@@ -10,6 +10,10 @@ function Get-BellumConceptArticles {
             $title = $Matches[1]
             $slug = $title.ToLowerInvariant() -replace '[^a-z0-9 -]', '' -replace ' ', '-'
             $key = $slug.Replace('-', '_')
+            if ($key -eq 'war_enthusiasm_and_strategic_ambition') {
+                # Preserve the shipped concept and translation IDs after renaming the title.
+                $key = 'war_will_and_strategic_ambition'
+            }
             $article = [pscustomobject]@{
                 Title = $title; Section = $section; Slug = $slug
                 Id = 'bc_concept_' + $key
@@ -23,7 +27,7 @@ function Get-BellumConceptArticles {
         }
         elseif ($article -and ![string]::IsNullOrWhiteSpace($line)) { $article.Paragraphs.Add($line.Trim()) }
     }
-    if ($articles.Count -ne 31) { throw "Expected 31 approved articles, found $($articles.Count)." }
+    if ($articles.Count -ne 35) { throw "Expected 35 articles, found $($articles.Count)." }
     $bySlug = @{}
     foreach ($item in $articles) {
         if ($bySlug.ContainsKey($item.Slug)) { throw "Duplicate article: $($item.Title)" }

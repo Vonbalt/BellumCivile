@@ -1,34 +1,53 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-. (Join-Path $PSScriptRoot 'ConceptArticleSource.ps1')
-$expected = @(Get-BellumConceptArticles -Root $root)
 [xml]$concepts = Get-Content (Join-Path $root 'ModuleData/bellum_concepts.xml') -Raw
 [xml]$strings = Get-Content (Join-Path $root 'ModuleData/Languages/EN/strings.xml') -Raw
 [xml]$module = Get-Content (Join-Path $root '_Module/SubModule.xml') -Raw
 [xml]$project = Get-Content (Join-Path $root 'BellumCivile.csproj') -Raw
 $nodes = @($concepts.Concepts.Concept)
-if ($nodes.Count -ne 31) { throw 'Expected 31 shipped articles.' }
+if ($nodes.Count -ne 35) { throw 'Expected 35 shipped articles.' }
 foreach ($attribute in @('id', 'link_id')) {
-    if (@($nodes | ForEach-Object { $_.$attribute } | Select-Object -Unique).Count -ne 31) {
+    if (@($nodes | ForEach-Object { $_.$attribute } | Select-Object -Unique).Count -ne $nodes.Count) {
         throw "Duplicate $attribute."
     }
 }
 $links = @($nodes | ForEach-Object { $_.link_id })
-foreach ($article in $expected) {
-    $node = @($nodes | Where-Object { $_.id -ceq $article.Id })
-    if ($node.Count -ne 1 -or $node[0].group -cne 'BellumCivile' -or $node[0].link_id -cne $article.Link) {
-        throw "Invalid article identity/group: $($article.Id)"
+foreach ($node in $nodes) {
+    $key = $node.id -creplace '^bc_concept_', ''
+    if ($node.id -cnotmatch '^bc_concept_[a-z0-9_]+$' -or $node.group -cne 'BellumCivile' -or
+        $node.link_id -cne ('BC_CONCEPT_' + $key.ToUpperInvariant() + '_LINK')) {
+        throw "Invalid article identity/group: $($node.id)"
     }
-    foreach ($pair in @(@('title', $article.TitleKey, $article.Title), @('text', $article.TextKey, $article.Text))) {
+    foreach ($pair in @(@('title', 'Title'), @('text', 'Text'))) {
         $field = $pair[0]
-        if ($node[0].$field -cne ('{=' + $pair[1] + '}' + $pair[2])) { throw "Draft mismatch: $($article.Id)/$field" }
-        $entry = @($strings.SelectNodes('//string') | Where-Object { $_.id -ceq $pair[1] })
-        if ($entry.Count -ne 1 -or $entry[0].text -cne $pair[2]) { throw "Missing/mismatched localization: $($pair[1])" }
+        $id = 'BC_Concept_' + $key + '_' + $pair[1]
+        $prefix = '{=' + $id + '}'
+        if (!$node.$field.StartsWith($prefix, [StringComparison]::Ordinal) -or $node.$field.Length -eq $prefix.Length) {
+            throw "Missing fallback text: $($node.id)/$field"
+        }
+        $entry = @($strings.SelectNodes("//string[@id='$id']"))
+        if ($entry.Count -ne 1 -or $entry[0].text -cne $node.$field.Substring($prefix.Length)) {
+            throw "Missing/mismatched localization: $id"
+        }
     }
-    if ($article.Text -match '\]\(#|^###|\*\*') { throw "Unconverted Markdown: $($article.Id)" }
-    foreach ($token in [regex]::Matches($article.Text, '\{([^}]+)\}')) {
+    $text = $node.text.Substring($node.text.IndexOf('}') + 1)
+    if ($text -match '\]\(#|^###|\*\*') { throw "Unconverted Markdown: $($node.id)" }
+    foreach ($token in [regex]::Matches($text, '\{([^}]+)\}')) {
         if ($token.Groups[1].Value -cne 'newline' -and $token.Groups[1].Value -cnotin $links) {
             throw "Unresolved text variable: $($token.Value)"
+        }
+    }
+}
+foreach ($topic in @('village_lordships_and_retainers', 'betrothals', 'exile_and_asylum', 'defensive_pacts_and_threat', 'war_will_and_strategic_ambition')) {
+    if (('bc_concept_' + $topic) -cnotin $nodes.id) { throw "Missing article: $topic" }
+}
+if (Test-Path (Join-Path $root 'docs/encyclopedia-articles-draft.md')) {
+    . (Join-Path $PSScriptRoot 'ConceptArticleSource.ps1')
+    foreach ($article in (Get-BellumConceptArticles -Root $root)) {
+        $node = $concepts.SelectSingleNode("//Concept[@id='$($article.Id)']")
+        if ($null -eq $node -or $node.title -cne ('{=' + $article.TitleKey + '}' + $article.Title) -or
+            $node.text -cne ('{=' + $article.TextKey + '}' + $article.Text)) {
+            throw "Manuscript mismatch: $($article.Id)"
         }
     }
 }
@@ -46,4 +65,4 @@ if ('Campaign' -cnotin $modes -or 'CampaignStoryMode' -cnotin $modes) { throw 'B
 if (!($project.SelectNodes('//Content') | Where-Object { $_.Include -eq 'ModuleData\bellum_concepts.xml' })) {
     throw 'Concept file missing from project content.'
 }
-Write-Output 'PASS: 31 articles match the approved draft; 63 localized strings; all links, overview entries, return links and both campaign registrations validated.'
+Write-Output 'PASS: 35 articles, 71 localized strings, overview and return links, and both campaign registrations validated.'

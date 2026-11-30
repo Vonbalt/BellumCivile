@@ -34,7 +34,9 @@ internal static class EncyclopediaConceptTests
                 HyperlinkTexts.GetConceptHyperlinkText("Concept-" + concept.StringId, concept.Title));
         }
         MBTextManager.SetTextVariable("newline", "\n");
-        check(concepts.Count == 31, "Native deserialization loads all 31 Bellum articles");
+        check(concepts.Count == 35, "Native deserialization loads all 35 Bellum articles");
+        var overview = concepts.Single(c => c.StringId == "bc_concept_bellum_civile");
+        string overviewText = overview.Description.ToString();
         foreach (var concept in concepts)
         {
             string text = concept.Description.ToString();
@@ -42,6 +44,8 @@ internal static class EncyclopediaConceptTests
                 "Native article text resolves paragraphs and concept links: " + concept.StringId);
             check(text.Contains("bc_concept_bellum_civile") || concept.StringId == "bc_concept_bellum_civile",
                 "Native text retains clickable overview return target: " + concept.StringId);
+            check(concept == overview || overviewText.Contains("Concept-" + concept.StringId + "\""),
+                "Native overview links to article: " + concept.StringId);
         }
 
         var patchType = typeof(RelationMemoryService).Assembly.GetType("BellumCivile.Patches.EncyclopediaConceptFilterPatch", true);

@@ -779,7 +779,7 @@ Apply clan additions to the final XML document. Import element-only subtrees: in
 
 ### Encyclopedia Concepts
 
-[ModuleData/bellum_concepts.xml](ModuleData/bellum_concepts.xml) contains **31 articles**, including the overview. The manifest registers native `Concepts` XML for `Campaign` and `CampaignStoryMode`. [Patches/EncyclopediaConceptFilterPatch.cs](Patches/EncyclopediaConceptFilterPatch.cs) adds **Bellum Civile** to the existing Types filter rather than a separate intersecting group.
+[ModuleData/bellum_concepts.xml](ModuleData/bellum_concepts.xml) contains **35 articles**, including the overview. The manifest registers native `Concepts` XML for `Campaign` and `CampaignStoryMode`. [Patches/EncyclopediaConceptFilterPatch.cs](Patches/EncyclopediaConceptFilterPatch.cs) adds **Bellum Civile** to the existing Types filter rather than a separate intersecting group.
 
 The overview links to all specialist articles and each links back. Titles, bodies, and filter have **63 English localization entries**. Native pages supply scrolling, bookmarks, and navigation. Articles explain gameplay in the native conceptual style; implementation details belong here.
 
@@ -1204,7 +1204,7 @@ The engine harness accepts an installation path as its first positional argument
 
 `--starting-clientage` checks real XML parsing/overrides, the new-game gate, graph validation, complete bloc diplomacy, scoped native alliance-event suppression, interrupted initialization, save compatibility, and prevention of reapplication after independence. War/peace actions and agreement delivery use test doubles; test a new campaign and save/reload with the intended conversion mod as well.
 
-`Tests/EncyclopediaConcepts.Tests.ps1` also compares text with the manuscript through `Tests/ConceptArticleSource.ps1`. It needs `docs/encyclopedia-articles-draft.md` and **cannot run unchanged in a clean clone without that private file**. The engine harness separately checks shipped Concepts XML/filter. Runtime has no manuscript dependency.
+`Tests/EncyclopediaConcepts.Tests.ps1` checks the shipped article text, localization and links in a clean clone. When the private `docs/encyclopedia-articles-draft.md` is present, it also compares the text with the manuscript through `Tests/ConceptArticleSource.ps1`. The engine harness separately checks native deserialization and the Concepts filter. Runtime has no manuscript dependency.
 
 ### Logs and Console Tools
 
