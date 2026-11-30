@@ -8,13 +8,13 @@ For download of released versions go to the mod nexus page in: https://www.nexus
 
 | Item | Current state |
 | --- | --- |
-| Documentation revision | October 27, 2026 |
-| Module manifest version | Bellum Civile 1.4.12 |
+| Documentation revision | November 29, 2026 |
+| Module manifest version | Bellum Civile 1.5.2 (see [the checked-in manifest](_Module/SubModule.xml)) |
 | Target game version | Bannerlord 1.5.7 |
 | Core runtime | .NET Framework 4.7.2 (`net472`) |
 | Required mod dependencies | Harmony, UIExtenderEx, Mod Configuration Menu v5 |
-| Optional integrations | Diplomacy, True Noble Opinion, Harvest and Production Overhaul (HAP), custom-banner integrations, Naval DLC / War Sails |
-| Development branch | `main` |
+| Optional integrations | Diplomacy, True Noble Opinion, HAP, RBM Campaign, encyclopedia/banner integrations, Naval DLC / War Sails |
+| Branches | `main` for public releases; `bug-fixes` for local development |
 | License | [CC BY-NC-SA 4.0](LICENSE.txt) |
 
 ### Reading This Guide
@@ -61,11 +61,13 @@ Shared records and services mostly live at the project root. Campaign owners are
 | Title presentation | `FeudalTitleDisplayHelper.cs`, `RealmSovereignSelection.cs`, `RealmNameConfig.cs`, `DynamicKingdomTitleNameHelper.cs`, `Patches/FeudalTitleHeroNamePatch.cs` |
 | Crown succession | [CrownAccessionBehavior](Behaviors/CrownAccessionBehavior.cs), elective succession, hereditary loyalty, succession challenge, regency, and dynastic-heir behaviors |
 | Estates and realms | [PartitionSuccessionBehavior](Behaviors/PartitionSuccessionBehavior.cs), `FeudalInheritancePlanner.cs`, `Behaviors/CrownPartition*.cs`, `Behaviors/CrownRealmUnion*.cs`, shared `RealmUnion*.cs` services |
-| Marriage | [StrategicMarriageBehavior](Behaviors/StrategicMarriageBehavior.cs), `Behaviors/BellumMarriageEvaluation.cs`, household/health/political helpers, `SpecificMarriageProposalBehavior` |
+| Marriage and betrothals | [StrategicMarriageBehavior](Behaviors/StrategicMarriageBehavior.cs) and scheduler, `BellumMarriageEvaluation.cs`, [BetrothalBehavior](Behaviors/BetrothalBehavior.cs), `MarriagePayments.cs` |
+| Household service | [LordshipBehavior](Behaviors/LordshipBehavior.cs), `Behaviors/RetainerIndentures.cs`, `LordshipEligibility.cs`, `LordshipIncome.cs`; household status is not a native occupation |
 | War readiness and targeting | [WarPeaceRevampBehavior](Behaviors/WarPeaceRevampBehavior.cs), [WarTargetScoringService](WarPeace/WarTargetScoringService.cs) |
 | Conflict score | [WarScoreBehavior](Behaviors/WarScoreBehavior.cs), [PeaceReadiness](PeaceReadiness.cs) |
 | Treaties | [ForeignTreatyBehavior](Behaviors/ForeignTreatyBehavior.cs), `TreatyAiDraftService.cs`, `TreatyDraftService.cs`, `TreatyRatificationService.cs`, `TreatyWarScoreAccounting.cs` |
-| Hostages and clients | `HostagePactBehavior`, `RetainedTreatyPrisonerBehavior`, `HouseholdRansomBehavior`, `ClientKingdomBehavior` under `Behaviors/` |
+| Hostages and clients | `HostagePactBehavior`, `VoluntaryPactProposalBehavior`, `RetainedTreatyPrisonerBehavior`, `HouseholdRansomBehavior`, `ClientKingdomBehavior` under `Behaviors/` |
+| Defensive pacts and threat | [DefensivePactBehavior](Behaviors/DefensivePactBehavior.cs), [DefensivePactThreatBehavior](Behaviors/DefensivePactThreatBehavior.cs), `DefensivePactEligibilityRules.cs`, `DefensivePactFrontierCache.cs`, `DefensivePactTreatyJournal.cs` |
 | Relations | [DynamicRelationBehavior](Behaviors/DynamicRelationBehavior.cs), `DynamicRelationBaselineHelper.cs`, `RelationMemoryService.cs`, `RelationMemoryRecord.cs` |
 | Shared spending | [NpcInfluenceBudgetService](NpcInfluenceBudgetService.cs); reserves, payments, refunds, and telemetry |
 | Settings and saves | `BellumCivileSettings.cs`, `BellumCivileOptions.cs`, `BellumCivileConstants.cs`, [BellumCivileSaveDefiner](BellumCivileSaveDefiner.cs) |
@@ -128,6 +130,8 @@ The ruler may favor a bloc once per term for **100 influence**, or remain impart
 
 Ordinary agendas open once per configured term, default **one campaign year**. Membership and leadership settle before motion selection. Eligible blocs normally require two houses. Registered candidate sources propose weighted, valid business; a bloc without viable business waits for the next term.
 
+Term dates stay aligned when many realms are due at once. `CourtTermScheduler` normally budgets five realm preparations per day, spreads openings across campaign hours, and raises the budget where necessary to meet filing deadlines. The Factions tab shows that the agenda is still to be announced while its preparation is queued. Regular maintenance and deadline-sensitive business continue separately.
+
 Player faction leaders receive **Approve / Block / Substitute** choices. Taking leadership at term opening also triggers review of the pending motion. Substitution exposes eligible alternatives and has an influence cost. Policy and council motions can grant a filing mandate: the leader uses the normal Policies or Privy Council buttons during that window. Missing an unused mandate angers the faction; unrelated decisions do not consume it.
 
 The agenda saves dates, targets, deadlines, outcomes, and execution receipts. Success, failure, invalidation, and player neglect are distinct results. An objective can encourage war, marriage, trade, or peace without guaranteeing acceptance by the relevant parties.
@@ -171,7 +175,7 @@ Mood ranges from -100 to +100. Material baselines reflect landholding, law, cent
 
 ### Political Power and Challenges
 
-Projected conflict power combines military strength and influence with eligible direct vassals, same-realm marriage allies, and close friends. Wealth is not added. Supporters are counted once, opposing commitments are excluded, and mood affects expected commitment. The Crown belongs to the loyalist side.
+Projected conflict power combines military strength and influence, not wealth. Pledged houses contribute their own power and are the only sponsors that can draw expected support. Uncommitted houses do not sponsor chains of vassals or friends. An eligible direct vassal is capped by its service share; qualifying friends, marriage allies and close dynastic kin are capped at 50% before willingness is applied. Multiple routes do not stack. Opposing commitments are excluded, loyalist mood affects commitment, and the ruling house belongs to the loyalist side. An NPC ruler assessing whether to concede uses a more conservative estimate than the faction's displayed forecast.
 
 At the ordinary rebellious mood threshold of **-60**, a bloc can challenge the ruler when projected support is credible. Other hostile blocs may form a grand coalition. Emergency -100 attempts have bounded retry rules. These conflicts seek abdication through the appropriate succession handler; faction mood cannot manufacture a throne claim.
 
@@ -216,7 +220,7 @@ Captive incumbents remain eligible for retention votes; other captive nobles can
 
 Each skill contributes up to 40 points after clamping to 0-300; the attribute contributes up to 20 after clamping to 0-10. Raw competence therefore ranges from 0 to 100. Advisor bonuses can change effective core-office competence. Assignment benefit and drawback multipliers use that effective value; 50 is their neutral baseline. Do not substitute a candidate's raw competence for the incumbent's effective runtime value when displaying assignment effects.
 
-Core-office controversy attributes failures to the responsible office: military reverses to the Marshal, diplomatic/court failures to the Chancellor, economic distress to the Seneschal, and hostile intrigue to the Spymaster. Successes can reduce it. Repeated military events are capped. Ruler controversy derives from core-office controversy and sustainable vacancies and feeds rebellious intent.
+Core-office controversy attributes failures to the responsible office: military reverses to the Marshal, diplomatic/court failures to the Chancellor, economic distress to the Seneschal, and hostile intrigue to the Spymaster. Successes can reduce it. Noble captures and deaths share a **15-point Marshal controversy cap per battle and realm**. Ruler controversy derives from core-office controversy and sustainable vacancies and feeds rebellious intent.
 
 `PrivyCouncilOfficeRecord.Controversy` is clamped to **0-100**, not an unbounded accumulator. All occupied offices, including advisors, recover **0.1-0.3 controversy per day** according to competence while their holder is free. Core-office recovery uses effective competence; advisor recovery uses the advisor's own competence. Support separately measures political security through competence, relations, representation, appointment history, monopolies, and current conditions. Low support is not the same as high controversy.
 
@@ -244,6 +248,7 @@ Assignments normally have a **30-day change cooldown**. Captivity preserves the 
 | Chancellor | Appease the Nobility | About +1 relation weekly with an estranged loyal vassal, up to +25; weekly controversy |
 | Chancellor | Improve Foreign Relations | About +1 relation weekly with an estranged neighboring ruler at peace, up to +25; weekly controversy |
 | Chancellor | Fabricate Grievances | Ruling-house fabrication 25% faster with +5 percentage points discovery risk; weekly controversy |
+| Chancellor | Reassure Other Realms | Up to 100% faster threat decay after the realm-size adjustment; +1 controversy per week at average competence |
 | Seneschal | Audit Vassals | +10% feudal service income to the Crown; weekly controversy |
 | Seneschal | Subsidize Infrastructure | +10% construction; 50 denars per stronghold daily, only when the full cost is affordable |
 | Seneschal | Stockpile Provisions | Up to +2 food per stronghold daily; 30 denars per stronghold, all-or-nothing funding; HAP uses market requisition instead |
@@ -274,9 +279,13 @@ When changing votes, check both deliberation and the final decision. `DelayedVot
 
 ### Rebel Movements and Solidarity
 
-Rebellious Intent combines grievances, mood, ruler controversy, demesne hoarding, culture, claims, rank, land need, relations, and personality. The default threshold is **100**. Armed movement types are **Independence**, **Abdication**, and **Install Ruler**. Claims and feuds replace the former redistribution rebellion.
+Rebellious Intent combines grievances, mood, ruler controversy, demesne hoarding, culture, claims, rank, land need, relations, and personality. The default threshold for an ordinary conspiracy is **100**. Armed movements include **Independence**, **Abdication**, **Install Ruler**, and **Press a Claim Against the Crown**. The last contests a specific subordinate title, not the throne. A victorious claimant rejoins the realm with the disputed title and no rebel tribunal; a victorious Crown can try the rebels. Defying a Crown revocation can launch an existing rebellion's ultimatum or, absent one, an abdication rebellion; resisted treason expulsions also demand abdication rather than independence.
 
 Political membership uses cause-specific legitimacy and relationship rules. Power is checked at escalation and when joining an active war. A succession crisis can accelerate an existing claimant movement.
+
+Discontent is separate from clan intent. Each daily tick for a warming rebellion uses fresh projected power. At or above the leader's required ratio (80% by default, adjusted by Calculating/Valor with a 40% floor), gain is **2 x actual/required power ratio**, reduced by up to 25% by **Uncover Dissent**. At zero loyalist power the qualifying tick uses the base gain before modifiers. Below threshold, lose one point per day. Foreign wars do not freeze this meter. The player leader can initiate at 80% discontent; at 100% the faction attempts an ultimatum, subject to safety checks. Pending ultimatums, active or tracked wars, and protected transitions do not progress through the ordinary meter.
+
+New games receive one calendar year of Crown pacification. A civil-war settlement records a separate configurable postwar grace period, **two years by default** (Reduced: 3; Increased: 1; 0 disables new postwar grace). Blocking begins during settlement; the countdown starts after the war shell and protected succession/transfer work settle. Formation and escalation of new Crown rebellions are blocked. Once settled, dormant conspiracies disband and affected player leaders or members receive a personal notice with the remaining days. This also reconciles still-active postwar grace when an older save loads, without restarting its clock. Already-issued ultimatums, committed challenges and judgment resistance are preserved. Private feuds and ordinary court affiliation are unaffected. See [CivilWarGrace.cs](Behaviors/CivilWarGrace.cs).
 
 Direct title-vassals, same-realm marriage allies, and close friends can receive calls to arms. Acceptance weighs duty, relations, personality, cause, ideology, and strength. Side-choice and messenger popups preserve player control. Mercenaries on the Crown's payroll are excluded from private-feud recruitment. Defection persuasion is blocked for active feud/civil-war participants where it would conflict with reintegration.
 
@@ -288,7 +297,7 @@ Direct title-vassals, same-realm marriage allies, and close friends can receive 
 4. Defiance can create temporary kingdoms for a contained private war.
 5. Victory, concession, white peace, enforcement, or invalidation ends the conflict and reintegrates the houses.
 
-The player initiates their own feuds through the Factions tab; AI ambition checks do not act on the player's inherited claims. NPC claims against the player remain valid. Petition closes once private war begins.
+The player initiates their own feuds through the Factions tab; AI ambition checks do not act on the player's inherited claims. NPC claims against the player remain valid. The petition and the armed escalation are blocked during a qualifying foreign war; a defied feud can wait at full pressure until that war ends. Private wars settle their recorded title, not an arbitrary occupation. An accepted judgment and a completed private war apply the same **one-year** claim-feud cooldown; the cooldown and Royal Peace also gate relevant claimed revocations. A marriage truce separately blocks new private feuds between the allied houses.
 
 A supporting player can **Leave** before or during war. Wartime withdrawal returns the house and its possessions to the parent realm and creates a ten-year **Oathbreaker** memory: -20 with the former side's leader and -10 with its other participants. Leaders use their dedicated settlement rules.
 
@@ -328,7 +337,7 @@ Displays use **(de facto only)** for possession without legal ownership and **(d
 
 Claims arise from fabrication, marriage, inheritance, dynastic succession, dispossession, and other legal transfers. They retain a carrier: strong claims can pass to the next generation as weak claims; weak claims expire with their carrier. Duplicate clan/title claims are normalized rather than stacked.
 
-Marriage grants the receiving house strong claims to the spouse's parental-house titles through the shared claim service. Current marriage birthrights and possible future inheritances are separate matchmaking considerations.
+Marriage birthrights come from blood ties to the spouse's birth house, not employment as a retainer. The claim service preserves legitimate personal ancestry; it does not mint claims to a retainer's employer's titles. Current marriage birthrights and future inheritances are separate matchmaking considerations.
 
 Fabrication defaults to **three campaign years**, configurable from one to ten. Targets include lieges, neighbors, held territory, same-realm opportunities, and immediate child titles below a held title. A child captured into another realm can remain eligible.
 
@@ -348,7 +357,7 @@ Abandonment and exposure impose one- and two-year same-target cooldowns. Technic
 
 ### Usurpation, Revocation, and Transfers
 
-Usurpation normally requires a claim, payment, and **more than half** of effective subordinate control units. `FeudalTitleUsurpationAssessmentService` finds the nearest active descendant tier, so a kingdom without duchies can still be evaluated through counties or baronies. A zero-child title has no artificial denominator. A legal holder may recover a vacant upper title without a redundant claim, subject to control and cost checks.
+Usurpation normally requires a claim, payment, and **more than half** of effective subordinate control units. `FeudalTitleUsurpationAssessmentService` finds the nearest active descendant tier, so a kingdom without duchies can still be evaluated through counties or baronies. Authority flowing only through the disputed title does not count. Independently held qualifying lands or vassals can still support a usurpation, including against a foreign title. A vassal cannot directly usurp a title held by their own Crown; use **Press a Claim Against the Crown**. A zero-child title has no artificial denominator. A legal holder may recover a vacant upper title without a redundant claim, subject to control and cost checks.
 
 Claimed revocation requires immediate de facto liege authority, a different same-realm holder, a claim to the target, 100 influence, and no conflicting feud commitment. Defiance can start a revocation war. Legal ownership of a higher title alone does not create political authority over a foreign ruler.
 
@@ -368,11 +377,15 @@ Drift defaults to **25 campaign years**. Temporary civil-war/feud membership doe
 
 Drift requires a suitable, fully controlled higher legal receiver. A title cannot drift into itself or an equal/lower rank. This preserves separate coequal Crown trees in a union. Blocked reasons appear in hierarchy tooltips.
 
+### Advanced Campaign Starts
+
+**Default Start** and **Advanced Starting Options > Default scenario** both load the configured hierarchy, even when other starting options differ. Alternate political scenarios normally generate kingdom crowns and settlement baronies from the actual map. **United Empire** adapts the configured hierarchy in memory: the three Imperial kingdom-tier titles are omitted and their branches attach directly to the Calradian Empire; non-Imperial realms keep the configured tree. If the expected native united realm is missing or invalid, use the generated hierarchy instead. The selected policy persists; existing title trees are not reseeded on load. Native landed player starts reconcile their granted baronies and Crown after the native setup phases. See [FeudalTitleAdvancedStart.cs](Behaviors/FeudalTitleAdvancedStart.cs) and `--advanced-start-titles`.
+
 ### Service, Grants, and Naming
 
 Immediate de facto links define liege/vassal service. Service Owed redirects subordinate income and affects summons costs/eligibility. `BellumFeudalClanFinanceModel` accounts for transfers without double-taxing village income. With restricted summons enabled, the ruler and Marshal can call the full host; other nobles use their hierarchy and permitted exceptions.
 
-Player vassals can grant eligible baronies to companions through subinfeudation dialogue. The new house joins under the existing title structure. Possession-only grants preserve third-party rights; full legal grants carry the larger formation reward. Ruler companion grants use native dialogue with Bellum ownership handling. AI grants weigh land need and strategic/economic value.
+Player vassals can grant eligible baronies to companions through subinfeudation dialogue. The new house joins under the existing title structure, and eligible spouses, children and other close relatives can follow its founder rather than staying behind as the player's retainers. Possession-only grants preserve third-party rights; full legal grants carry the larger formation reward. Ruler companion grants use native dialogue with Bellum ownership handling. AI grants weigh land need and strategic/economic value.
 
 Styles support holder, female holder, consort, landless house-head, mercenary-leader, and optional wanderer honorifics. `spouseRank`/`femaleSpouseRank`, `landlessLeaderRank`/`femaleLandlessLeaderRank`, and `mercenaryLeaderRank`/`femaleMercenaryLeaderRank` fall back to existing forms when omitted. Hero, party, army, and encyclopedia descriptions share styling services.
 
@@ -385,6 +398,14 @@ Realm rank follows the highest de facto title. The **Realm Name Display** select
 `DynamicKingdomTitleNameHelper` is the shared realm naming service. It supplies full names to kingdom names, encyclopedia titles, and Bannerlord's formal-name helper, and rank-free roots to `InformalName` for links and dialogue. Unknown identities and temporary rebellion/feud realms keep their native names. Realm renames affect Realm Identity; legal title renames affect Sovereign Title. Neither operation silently renames the other.
 
 The service keeps localized `TextObject` roots and formats intact, caches full/short projections by title display revision, ruler, mode and language, and preserves native names during save collection and serialization. No new campaign save fields are required. The retired MCM boolean migrates to Realm Identity when off and Sovereign Title when on; an existing selector value takes precedence. An optional adapter updates Artem's Better UI Visuals map labels in both naming modes without rebuilding borders or changing its settings. Configuration precedence is documented below.
+
+### Lordships and Indentured Retainers
+
+A lordship is a **personal, nonhereditary village grant**, not a native settlement transfer or a barony. The holder receives the village income otherwise payable to the parent holding, including its existing de-facto-only reduction; there is no separate lordship service levy. The grant ends on the holder's death, loss of the parent barony, or loss of the qualifying clan/realm relationship. An oath of vassalage can award one spare village from the ruler's lower-income candidates, without reserving a grant or making the player a retainer. That grant can survive a change of monarch if its granting house still controls the barony and shares the player's realm. Eligible landless vassals admitted through asylum can also receive a personal grant.
+
+Under the household appointment rules, family members can use the normal appointment paths; unrelated retainers need a lordship or an active indenture to govern or command. Player indentures cost **5,000 / 8,000 / 13,000 denars** for one, two or three campaign years, paid directly to the retainer. NPC commanders prefer family, then landed retainers, then existing indentures; a funded new indenture is a last resort before losing the slot. Qualified retainers' parties keep their native surplus remittance instead of sending it to the clan. Lost qualifications clear governorships and attempt a valid party-leader replacement before orderly disbandment. Load migration handles existing appointments; affected player retainers have a five-day window to qualify.
+
+The hierarchy exposes village grants under the selected barony. The nominal village banner, greeting and income display follow eligible grants without replacing native ownership. Presets can localize the title and an associated landed retainer honorific (Anglicized Sir/Dame); active indentures use the captain style instead. Generic rank and category labels say **Lordship**, not the cultural title. See `--lordships`, `--lordship-appointments`, `--lordship-api`, and `--retainer-indentures`.
 
 ## Succession, Marriage, and Households
 
@@ -429,29 +450,27 @@ Regency handovers wait for vanilla's complete adulthood event before activating 
 
 Custom adulthood defaults to **16**, configurable from 16 to 21. Education milestones default to **2, 5, 8, 10, 13, 15** and normalize into strictly increasing ages below adulthood. Completed stages are preserved. Disabling the option restores native ages; changes require restart. Marriage minimum ages are clamped to adulthood.
 
+**Allow New Regencies** defaults on. Turning it off leaves existing appointments in place but prevents new or replacement regents. A house without an eligible adult may follow native extinction; Crown settlement instead looks for a lawful eligible successor or emergency election. Keep pending estates and crown cases moving when changing this option. Starting hero biographies also follow the configured adulthood age for heroes newly eligible under that setting, without replacing supplied biographies. This avoids leaving blank entries for newly eligible heroes in integrations such as Start As Anyone.
+
 Strict gender-only laws exclude the opposite gender from title succession. If the lawful line is extinct, an engine-valid leader can preserve the house while title escheat follows its own rules. A living underage heir is not extinction.
 
 ### Strategic Marriage
 
-Matching runs a staggered annual house search. **Both houses evaluate the actual household outcome**: continuity, fertility, members retained/lost, status, relations, useful alliances, political interests, and transferable claims. Healthy houses can prioritize strategic ties; endangered houses relax status demands and prioritize continuity. Sending a daughter or other member away is not inherently a veto.
+NPC clans get separate annual dynastic and household opportunities, not guaranteed weddings. Dynastic health values bloodline continuity; household manpower values retainers who can staff the clan. Ordinary automated matches are inter-clan Family-to-Family or Retainer-to-Retainer. Both houses evaluate the actual household destination, including continuity, fertility, status, diplomacy and claims. The heir policy protects the first lawful clan and hereditary Crown heirs and the last realistic bloodline-continuation option; it can require matrilineal placement. Elective office does not create hereditary Crown protection. A 30-day saved prospect can reserve a temporarily unavailable ordinary pair and retry it without a new search.
 
-A reproductive marriage sending a blood relative to another house adds up to 30 acceptance points for the outgoing kinship tie. This benefit scales down to zero at maximum household risk; it does not waive departure penalties or the other house's consent. It is shared by ordinary and royal matchmaking.
+Automatic offers share a **seven-day player-clan cooldown**, including companions, and do not replace an existing offer. The native-style offer shows household placement, consequences and payment. Deliberate dialogue can negotiate for an NPC heir under separate safeguards. It can also request an NPC retainer joining the player's family at a lower price; a player retainer offered to an NPC noble receives a refusal. Candidate lists expose relevant temporary unavailability rather than hiding every blocked match. Turning off Bellum's strategic marriage logic restores the native dialogue and pricing paths.
 
-NPC matchmaking protects the first lawful Crown heiress in hereditary realms and the first lawful clan heiress under the house's succession laws. These women require a matrilineal household: the husband joins their clan. Elective realms protect the clan successor, without presuming inheritance of the elected Crown. A prospective husband who must remain as a leader or first lawful successor cannot be moved instead. Other marriages retain ordinary household placement, and both houses still need at least 95 acceptance; there is no extra matrilineal bonus.
+The **receiving house pays the sending house**, regardless of gender or which side proposed. `MarriagePayments` quotes both player-facing and NPC matches. A family match starts at **20,000 + 5,000 per sending clan tier**; upward renown/peerage gaps add a premium, weighting the larger gap fully and the smaller at half weight, with a 3x cap on that base. A departing protected heir adds 20,000, or 45,000 for a Crown heir instead. A departing retainer uses **4,000 + 500 per sending tier**. **Marriage Cost Multiplier (%)** scales new quotes (25-200%, default 100%); accepted terms are not repriced. NPC offers require funding. Direct adult negotiation can use native barter when the player owes gold or goods; the other house states its affordable limit when it would pay.
 
-Voluntary NPC marriages also cannot remove the house's last realistic bloodline-continuation option. Remaining blood children, viable unmarried relatives, and existing reproductive households preserve that option; army duty and captivity do not erase them. Household health remains a weighted consideration when alternatives exist. `MarriageHouseholdPolicy` caches heir and continuity lookups per evaluation, and `NpcMarriageClanContext` preserves the accepted destination through native wedding callbacks. The optional native NPC marriage path uses the same household protections when Bellum's strategic marriage logic is enabled.
+`PlayerMarriageAgreementBehavior` saves the original houses and exact destination for accepted offers. Temporary unavailability can postpone the wedding; invalid eligibility cancels rather than redirecting a spouse. Barter and final delivery revalidate the terms, and `NpcMarriageClanContext` preserves the agreed destination through native callbacks. Treaty marriages retain their own terms and eligibility.
 
-New offers to the player evaluate both permitted household arrangements and choose the one with the highest NPC acceptance, keeping ordinary placement on an equal score. This includes willing husbands joining women in the player's clan. Each arrangement must meet the NPC's 95 acceptance threshold and preserve its house's first lawful heir and last viable continuation. The native offer popup identifies patrilineal or matrilineal placement, the departing spouse, destination house, future children's household, and any departing Crown heir's retained rights. Sending the player's own nonleader heir away requires an additional confirmation. Existing marriages and pre-update pending offers are not migrated to new household terms.
+### Betrothals and Marriage Truces
 
-Specific-marriage dialogue supports selecting both candidates, paginated large households, and choosing the husband's or wife's house. **Deliberate player negotiations can secure the departure of an NPC first heir or sole viable continuation of the family line**, for either sex, with the usual heir premium and house-health compensation. They cannot move a current or legal clan head, the main character, or a pending accession household. A player clan leader can bring an heir into their house; another eligible clan member can instead join the heir's house. NPC matchmaking and unsolicited offers retain their heir and bloodline-continuation protections. Personal courtship uses the same pricing and final legality checks. Hereditary Crown rights survive the household move, and later accession may establish a separate ruling branch. Explicit treaty marriage placement retains precedence and its own eligibility restrictions. A favorable match does not promise an automatic realm alliance or an unearned inheritance package.
+`BetrothalBehavior` supports dynastic promises before both candidates reach adulthood. Direct selection and refusals use dialogue until the barter; incoming offers reuse the marriage portrait presentation with a betrothal heading and expected date. An accepted pledge reserves the couple and records the intended household and dowry. It does not move either hero before the wedding. Temporary wedding delays retry within their bounded window; invalid pledges lapse instead of forcing a transfer.
 
-`PlayerMarriagePricing` normalizes the native NPC-side valuation regardless of barter constructor order. The nonnegative native compensation is multiplied by `1 + 0.5 * min(4, max(0, NPC tier - player tier))`. An outgoing first clan heir adds **50,000 denars**, or **100,000** for a first hereditary Crown heir instead. Sending a viable bloodline member away adds up to **50,000** according to house-health risk. A reproductively useful spouse joining the NPC house instead discounts the base cost by up to **50%** at maximum risk. Fixed heir premiums are not tier-multiplied; matrilineality itself has no fee. Quotes cache their snapshot per barter item, use bounded arithmetic, and do not change NPC-to-NPC scoring.
+The receiving house escrows **25% of the quoted dowry**, rounded up; the remainder is paid at the wedding. On invalidation, refund the deposit where an eligible wallet still exists. If the receiving house renounces, it forfeits the deposit to the sending house. If the sending house renounces, it returns the deposit plus a 50% premium from its own funds. Deliberate renunciation adds a **-30 relation memory for ten calendar years**. Player renunciation is available in dialogue with the other house's leader. These are betrothal effects, not penalties for declining an incoming offer.
 
-`PlayerMarriageAgreementBehavior` saves each new offer's original houses and exact destination beside the native offer/waiting-list state. Temporary unavailability can postpone an accepted wedding; changed eligibility cancels it rather than switching houses. The queued pair's own engagement is ignored only during its validation/wedding. Barter preflight checks all offered marriage items before payment; the wedding also pins the agreed household through native callbacks. Save definition 128 and its list container are appended without renumbering existing types.
-
-A mutually acceptable ordinary match blocked by army duty or temporary unavailability can become a **30-day saved prospect**. Its first retry is scheduled for the following day, then every three days. Bellum reserves the pair against its other matches and rechecks legality and consent for the recorded destination before execution. Invalid/expired prospects cancel. Court dynastic accords use their named couple, recorded household, and term deadline instead.
-
-Matching shares short-lived house-health, kinship, claim, and political calculations. A pending prospect retries its pair without repeating the world search.
+New marriage alliances between houses require a **Family-to-Family** marriage; ambiguous legacy alliances retain their normal expiry. A marriage truce blocks new private feuds between the allied houses for **five years from the wedding** by default. Set 0 to disable or 100 to match the alliance's lifetime. Older alliances without a wedding date qualify only in lifetime mode. Existing feuds, valid claims, and crown rebellions are not removed. The clan encyclopedia shows the truce on the relevant alliance banner. See `--marriage-households`, `--marriage-revision`, and `--marriage-dowry-simulation`.
 
 ### Cadet Households and Mercenary Companies
 
@@ -557,7 +576,7 @@ Automatic mutual white peace requires absolute score **<=10**, both strength-wei
 
 ### Peace Parley and Ratification
 
-`ForeignTreatyBehavior` owns opening, AI drafting, council assessment, ratification, execution, and cleanup. The Parley displays both councils, score, terms, commitments, ruler choices, and predicted outcome.
+`ForeignTreatyBehavior` owns opening, AI drafting, council assessment, ratification, execution, and cleanup. The Parley shows council votes and enthusiasm, the strongest vote-aligned reason or reason for abstaining, and a combined ratification tooltip over the two support bars and handshake. The skull indicators separately forecast current and post-treaty threat. Ordinary separate peace honors native alliance Call to War restrictions at proposal and resolution, not only on the Diplomacy button.
 
 - Rulers edit **Fiefs, Prisoners, Politics, and Wealth** demands/offerings and choose Accept or Reject.
 - Vassals vote Yay, Nay, or Abstain, with 25/75/150 influence commitments; they cannot edit terms.
@@ -616,6 +635,30 @@ Expiry or replacement of either recorded ruling house ends the arrangement throu
 
 Dungeon dialogue permits honorable early return or dishonorable execution with confirmation, relation memories, and honor-trait effects. Reciprocal hostages use the other ruler's response, not guaranteed release. Protected hostages must not reach ordinary release dialogue that awards relations despite failing to release them.
 
+#### Voluntary Peacetime Pledges
+
+With the revamp on, neighboring sovereign realms at peace with each other can propose a **Non-Aggression Pact** for **100 influence**. Existing alliances, pacts and pending bilateral proposals block a new offer. Both ruling houses need an eligible relative and a secure holding; the deal exchanges hostages in both directions. Duration uses the same configurable minimum as Parley pacts. Optional one-way compensation improves the recipient's assessment with diminishing returns; it is not a mandatory fee.
+
+The player chooses a hostage, duration and compensation, previews the other side's likely acceptance, and can return to edit before filing. Both realms must ratify through the saved proposal flow before payment and custody complete. Refusal can impose a 90-day bilateral retry lock. NPC proposals use staggered 30-day reviews, a 5% roll and a daily budget of five realm evaluations. An active voluntary pledge can improve alliance acceptance; a later alliance does not cancel it. Use `--peacetime-pact-rules` for placement, payment and transaction coverage.
+
+### Defensive Pacts and Threat
+
+Defensive pacts are **target-specific**, not general alliances. They require the War & Peace Revamp and the separate **Enable Defensive Pacts** setting (on by default). The threat ledger is bounded to **0-100**. Only qualifying delivered treaty terms, not occupation by itself, change territorial threat: a retained or transferred fief adds a quarter of its War Score cost, doubled without a qualifying claim or de jure right; its previous realm loses a quarter-cost. Some imposed political terms also add threat. White peace and returned occupations do not produce territorial gains. The treaty multiplier (0-200%, default 100%) scales gains before the **+50 per treaty** gain cap, not concessions or other sources such as breaking a hostage pact. Draft previews are read-only and execution records committed terms once.
+
+Decay defaults to **one point per seven campaign days** before realm-size adjustment. Larger realms decay more slowly; **Reassure Other Realms** can speed up the adjusted rate. The ledger stores its value, date and decay rate and evaluates decay on demand; do not replace this with daily writes across all realms. Disable the feature to stop new threat, new pacts and new activations; stored threat and pacts are retained and existing threat can still decay. Pending votes may close.
+
+| Threat | Geographic reach |
+| ---: | --- |
+| 5 | Direct neighbors with 1-5 towns/castles, or landed direct neighbors sharing the target's culture |
+| 25 | Other direct neighbors |
+| 50 | Up to two borders away |
+| 75 | Up to three borders away |
+| 95 | Any distance |
+
+Joining also requires peace with other kingdoms, fewer than 25 towns/castles, strength below 80% of the target's, negative ruler relations, no other pact membership, and no disqualifying tie or cooldown. Each member retains its joining threshold. Falling **below half** that threshold or reaching +60 ruler relations can prompt departure; the player's realm votes rather than silently leaving, except when an alliance, hostage pact or clientage with the target makes membership incompatible. Player join/leave actions expose council support and cost 100 influence to propose. NPC checks are staggered.
+
+If the target deliberately attacks a member, the pact automatically calls the other members. The player receives a notice, not an opt-out. Resulting wars remain bilateral, and the fulfilled pact dissolves with a **100-day reform cooldown**. Existing wars between fellow members are not generally forbidden. An old war is not a new trigger for a subsequently formed pact. Keep activation and per-member war receipts distinct from ordinary alliance calls.
+
 ### Client Kingdoms
 
 Map and conversion mods can declare historical clientage with top-level `StartingClientage` entries in `bellum_feudal_titles.xml` or active-module `bellum_feudal_titles_patch.xml` files. These require exact client/suzerain kingdom IDs and `submission="Voluntary"` or `"Forced"`; optional `liberationCooldownDays` defaults to 0 and delays liberation rather than expiring clientage. Later patches replace the whole entry by client ID; `remove="true"` cancels an earlier declaration. Both shipped XML files contain commented examples. Terminology presets cannot create clientage.
@@ -628,7 +671,9 @@ Liberty Desire combines submission type, lawful suzerainty through the title hie
 
 The map widget and Kingdom Diplomacy client entries share `ClientLibertyTooltip`. Its compact layout shows the suzerain, Liberty Desire with a Content (below 40), Restless (40 to below 60), or Defiant (60+) status, and Liberation Readiness against the 100% power requirement. A short explanation identifies the current obstacle or readiness to propose liberation, with any remaining binding period shown separately. Weighted desire causes (including individual 0-100 limits) and the most defiant clan complete the tooltip. Readiness measures military strength plus influence, not the probability of rebellion; proposal eligibility and council approval remain separate requirements. Widget colours use unrounded desire so they change at the actual thresholds. Hovering refreshes the assessment in either view. Proposal previews use `PeekWarWill`, read-only influence assessments, and targeted strategy scoring without publishing AI preferences or recording spending attempts. Strategy/permission checks are deferred until the realm and a candidate clear the cheaper gates.
 
-The Crown can grant an eligible personally held barony to a client, excluding pending distribution. This is direct for player rulers and rare/situational for NPC agendas. The client ruler receives +25 relations for ten years at the default memory multiplier, capped at +50 from active grants. Only the donor's own legal rights accompany the land; higher titles and historical boundaries remain intact.
+The Crown can grant an eligible personally held barony to a client, excluding pending distribution. The client ruler initially acts as custodian; the **ordinary client-realm fief allocation vote** decides the recipient. This is direct Crown business for player rulers and rare/situational for NPC agendas. The client ruler receives up to +25 relations for ten years at the default memory multiplier, capped at +50 from active grants. Only the donor's own legal rights accompany the land; higher titles and historical boundaries remain intact.
+
+A player suzerain can release a client in person through dialogue with its ruler. This ends clientage, converts the forced diplomatic ties to ordinary alliance/trade agreements, and gives +40 gratitude for 15 calendar years at the default memory multiplier. NPCs do not use that dialogue path.
 
 A weak threatened realm can seek protection; acceptance includes joining its defensive war. Liberation preparation encourages the existing path rather than bypassing declaration rules.
 
@@ -679,7 +724,9 @@ Departure history persists separately from a current asylum request. Automatic r
 
 `RefugeSelectionHelper` compares eligible permanent, landed realms in one pool. The exile weighs ruler/court relations, culture, family ties, enemies of the origin, return distrust and capped desperation. NPC rulers separately weigh relations, court support, culture, family ties, strategic usefulness, clan tier, room for another house, Mercy and Generosity. **Ruler relation <= -60 always refuses admission**, regardless of other benefits or the exile's lack of alternatives. Automatic petitioners also avoid rulers they hate at that threshold. Desperation affects only the exile's preference, never the receiving ruler's acceptance.
 
-Players retain the asylum inquiry and may refuse. A refusal excludes their realm for the current exile episode. Native automatic recruitment delegates eligible exiles to the same scheduler; recruitment dialogue and barter check NPC admission again before transfer or payment. Scripted transfers continue to use native actions directly. New history uses existing registered dictionary types; older saves retain current exile exclusions without inventing a historical expelling dynasty. The `--exile-recovery` harness covers boundaries, history persistence, retries, admission and recruitment guards; an in-game save/load remains part of release validation.
+When petitioning the player ruler, a visitor waits **seven days** in the keep of an eligible stronghold, favoring the ruler's prosperous holdings over a vassal's fallback. The letter names the place and deadline; the audience explains the exile and lets the player hear homage, refuse, or accept with a selected vacant lordship when eligible. Acceptance gives +10 relations, plus the normal lordship reward if granted; explicit refusal gives -10. An unanswered audience expires without that relation penalty and the house resumes its search. `AsylumVisitRecord` tracks custody of the visitor and party, the response, and recovery.
+
+Native automatic recruitment delegates eligible exiles to the same scheduler; recruitment dialogue and barter check NPC admission again before transfer or payment. An explicit refusal excludes the realm for the current exile episode. Scripted transfers continue to use native actions directly. Older saves retain current exile exclusions without inventing a historical expelling dynasty. Use `--exile-recovery` and `--asylum-visits`; an in-game save/load remains part of release validation.
 
 ### Intrigue and Influence
 
@@ -699,10 +746,10 @@ These are Bellum spending floors, not native vote prices. Native fief support co
 | Hierarchy | `UI/VanillaTabs/Kingdoms/Hierarchy/`; legal/actual trees, claims, service, and selected-title action dropdown |
 | Succession Laws | `UI/VanillaTabs/Kingdoms/Succession/`; inline Policies panel, laws, heirs, and elective standings |
 | Peace Parley | `UI/Parley/`, `GUI/Prefabs/Parley/BellumPeaceParley.xml` |
-| Diplomacy Overview | Wars, native alliances, Bellum hostage pacts, and clients in a bounded scroll area alongside Stats |
+| Diplomacy Overview | Wars, native alliances, non-aggression pacts, defensive pacts and clients in a bounded scroll area alongside Stats |
 | Map widgets | `UI/Map/`, `GUI/Prefabs/Map/`; War Score and Liberty Desire, independently configurable |
 
-Overview hovers reuse score, alliance expiry, custody/duration, and Liberty Desire services. Direct client/suzerain relationships appear only under Client States instead of duplicating forced alliances. War widgets follow the player's actual conflict shell and include only relevant feuds.
+Overview hovers reuse score, alliance expiry, custody/duration, and Liberty Desire services. Defensive pact banners show the target, current threat and a roster; the separate skull hovers share the Parley threshold explanation. The revamp replaces the native proposal row with **Diplomatic Action**, a single picker with eligibility, influence cost and forecast hints. With the revamp off, supported native or external action rows remain available. Direct client/suzerain relationships appear only under Client States instead of duplicating forced alliances. War widgets follow the player's actual conflict shell and include only relevant feuds.
 
 Extensions add titles, offices, claims, relations, succession, policy tints, and prisoner guidance around native nodes. Preserve dimensions and hitboxes. Passive location/tooltip overlays must not block member selection. Refresh existing ViewModels where possible instead of recreating widgets every tick.
 
@@ -724,6 +771,12 @@ Compatibility is automatic, with no family-layout MCM toggle. Fallbacks are logg
 
 The native divider's late update normally unhides itself when its grid has children. `UI/EncyclopediaNativeFamilyDividerPatch.cs` suppresses that behavior only for `FamilyDivider` while Bellum owns the family layout; all headings retain native behavior in compatibility mode. List-bound family grids use literal column counts inside family-bound mode containers: a grid cannot resolve the enclosing family's properties from its list data source. `--encyclopedia-family` covers grouping, visibility, mode selection, native measurements and compatibility composition in both patch orders; `--encyclopedia-family-registry` tests actual UIExtender registrations and finalization without a campaign, and `--campaign-ui-startup` also exercises the actual UIExtender refresh transpiler before game-text initialization. `--encyclopedia-family-addon --family-addon-module=<module directory>` additionally composes the supported Family Tree DLL's six actual extensions and XML resources with Bellum in both orders; it does not construct a live campaign or render the tree.
 
+### Clan Encyclopedia
+
+The clan page splits Family and Retainers when the native member layout can safely be replaced. **Vassals & Alliances** follows Retainers, or uses the separate Settlements anchor if another mod owns the member list. Banners link to each eligible house. Their tooltips give clan details, support ties, relevant marriage and truce information, and the individual forecast where applicable. There is no aggregate power line: the projection is not pledged support and the Crown does not show a rebel-style forecast. The page uses the same direct support rules as faction forecasts.
+
+Apply clan additions to the final XML document. Import element-only subtrees: indentation preserved by `XmlDocumentFragment.InnerXml` can become a child node that Gauntlet tries to load as a widget. `--prefab-finalization` feeds the composed native clan page into Bannerlord's widget parser and covers the alternative Settlements anchor. XML well-formedness or XPath assertions alone do not catch that crash.
+
 ### Encyclopedia Concepts
 
 [ModuleData/bellum_concepts.xml](ModuleData/bellum_concepts.xml) contains **31 articles**, including the overview. The manifest registers native `Concepts` XML for `Campaign` and `CampaignStoryMode`. [Patches/EncyclopediaConceptFilterPatch.cs](Patches/EncyclopediaConceptFilterPatch.cs) adds **Bellum Civile** to the existing Types filter rather than a separate intersecting group.
@@ -744,18 +797,19 @@ Use `BellumCivileNotifications` for optional political chat messages. Its Disabl
 
 [BellumCivileSettings.cs](BellumCivileSettings.cs) declares MCM. Runtime callers use [BellumCivileOptions.cs](BellumCivileOptions.cs) for safe access/defaults. [BellumCivileConstants.cs](BellumCivileConstants.cs) contains compiled balance values. Do not expose a toggle solely to preserve an obsolete implementation detail.
 
-MCM hints compare Bellum and unmodded defaults where there is a meaningful counterpart; Bellum-only mechanics keep their own defaults. The comparisons were rechecked against Bannerlord **1.5.6 beta**: `PrisonerReleaseCampaignBehavior.DailyHeroTick` uses 4% in settlements and `4% * (5 - min(81, healthy members)^0.25)` in travelling parties (8-20%), before the player-captor reduction, perks and applicable Valor modifier. Vanilla normally releases prisoners at peace. `DefaultAgeModel`, `DefaultMarriageModel` and `EducationCampaignBehavior.ChildStateToAge` supply the unchanged age comparisons. Bellum's deliberation delay is additional to, not a replacement for, `KingdomDecision`'s 48-hour response window. Recheck these references when updating the target game version, and keep attribute fallbacks and English localization entries synchronized.
+MCM hints compare Bellum and unmodded defaults where there is a meaningful counterpart; Bellum-only mechanics keep their own defaults. In Bannerlord **1.5.7**, `PrisonerReleaseCampaignBehavior.DailyHeroTick` uses 4% in settlements and `4% * (5 - min(81, healthy members)^0.25)` in travelling parties (8-20%), before the player-captor reduction, perks and applicable Valor modifier. Vanilla normally releases prisoners at peace. `DefaultAgeModel`, `DefaultMarriageModel` and `EducationCampaignBehavior.ChildStateToAge` supply the age comparisons. Bellum's deliberation delay is additional to, not a replacement for, `KingdomDecision`'s 48-hour response window. Recheck these references when updating the target game version, and keep attribute fallbacks and English localization entries synchronized.
 
 | Group | Important defaults |
 | --- | --- |
 | Presentation | Anglicized titles; Sovereign Title name display; both widgets on |
 | War/peace | Revamp on; reluctance 50 strength/days (1-500); new hostage baseline 50 days (10-1,000, rounded up to tens); renewed-war peace interval 20 days (0-500), with client-liberation exemption |
+| Defensive pacts | On with the revamp; treaty threat gain 100% (0-200%); base decay 1 point per seven days (0-10) |
 | Treaty wealth/captivity | 5,000 gold or 250 daily tribute per point; dungeon/mobile escape 1%/3% |
-| Court | One-year terms (0.25-4); five-day deliberation; rebellion threshold 100; automatic treason indictments on |
-| Titles/armies | Three-year fabrication; minimum two children for formation; restricted summons on; friend exception +60 relation |
-| Succession | Partition on; primary heir reserves one fief; player legal-heir enforcement on |
+| Court and instability | One-year terms (0.25-4); five-day deliberation; Rebellious Intent threshold 100; automatic treason indictments on; postwar pacification 2 years (0-5), separate from startup grace |
+| Titles/armies | Three-year fabrication; minimum two child titles for formation; restricted summons on; personal-friend exception +60 relation |
+| Succession | Partition on; primary heir reserves one fief; player legal-heir enforcement and new regencies on |
 | Childhood | Custom adulthood on at 16; education 2/5/8/10/13/15 |
-| Marriage | Strategic matching and Bellum-only NPC marriages on; ages respect adulthood |
+| Marriage | Strategic matching and Bellum-only NPC marriages on; ages respect adulthood; new dowries 100% (25-200%); marriage truces 5 years (0 disables, 100 is alliance lifetime) |
 | Mercenaries | Limit 10, five-year evaluation, three officers, starting tier two |
 | Relations | Memory system on; duration 1x (0.25x-5x) |
 | Intrigue/notices | NPC subterfuge on; notifications Local & Major Events; debug messages off |
@@ -861,7 +915,7 @@ Restart after editing configuration XML or translation catalogs. Displayed `Text
 
 [BellumCivileSaveDefiner.cs](BellumCivileSaveDefiner.cs) reserves base ID **8456123**. Behaviors serialize through `SyncData`; records and nested containers need explicit registration.
 
-Saved families include court affiliations/agendas, council state, titles/claims/drift, conflict membership/cleanup, war score/custody, treaties/payments/pacts/clients, delayed decisions, laws/elections/accessions, heirs/regencies, estate/union journals, marriage prospects, mercenary history, and relation memories/migrations.
+Saved families include court affiliations/agendas, council state, titles/claims/drift, village grants and indentures, conflict membership and postwar grace, war score/custody, treaties/payments/pacts/clients, threat and activation receipts, delayed decisions, laws/elections/accessions, heirs/regencies, estate/union journals, betrothal escrow and marriage prospects, asylum visits, mercenary history, and relation memories/migrations.
 
 - Keep type, enum, and field identities stable; never reuse retired IDs.
 - Register new records and required nested containers. Compilation does not prove serialization.
@@ -991,13 +1045,9 @@ are backfilled for surviving old-save agendas and become durable when that campa
 
 ### Diplomacy
 
-Diplomacy is a soft integration and should load above Bellum. Bellum redirects its Factions button and supersedes the overlapping Overview while retaining compatible statistics/actions.
+Diplomacy is a soft integration and should load above Bellum. Disable its three civil-war formation/join/escalation chances (set all three to **0**) in either mode: Bellum's internal politics remain active independently of the revamp.
 
-With the revamp on, disable Diplomacy settings independently controlling overlapping exhaustion, proposal scheduling, or civil-war systems as identified by `DiplomacyCompatibilityBehavior`. In particular:
-
-- **Non-Aggression Pact Duration in Days: 0**
-- **Non-Aggression Pact Tendency: -100**
-- Diplomacy's minimum war duration: **0** when using Bellum's duration utility
+**Revamp off:** supported native and Diplomacy proposal buttons remain available, and non-overlapping Diplomacy systems can operate. **Revamp on:** Bellum owns overlapping war/peace and pact systems and hides the external action rows behind its own **Diplomatic Action** picker. Keep compatible quality-of-life features. In Diplomacy disable **War Exhaustion** (restart required), **Fief Repatriation**, **Player Diplomacy Control**, and **Kingdom Elimination**. Set its **Minimum War Duration**, **Declare War Cooldown**, and **Non-Aggression Pact Duration** to 0, and **Non-Aggression Pact Tendency** to -100.
 
 The warning waits until campaign UI is ready and returns on load while conflicts remain. Bellum reports incompatible settings; it does not change another mod's configuration. Reflection-based compatibility is build-sensitive and requires testing against supported external versions.
 
@@ -1014,6 +1064,8 @@ For Happy's Improved Mercenaries (`LongerMercenaryContracts`), `ModIntegrationHe
 True Noble Opinion integration retains hero-pair identity, including regular members/family. Verify displayed values, events, and save/load with and without it.
 
 HAP uses external requisition for Stockpile Provisions instead of direct food creation: up to 2% of eligible market food, subject to HAP capacity/supply. Bellum pays administration; HAP owns the food tooltip. Construction retains Bellum's modifier. See `CouncilAssignmentHapIntegration.cs`, `CouncilAssignmentRuntimePatches.cs`, and `BellumCouncilAssignmentModels.cs`.
+
+`LordshipHapIncome.cs` scopes village accounting to a detected HAP settlement-income patch, retaining HAP's tax handling without crediting the same village twice. Realistic Battle Mod (RBM) can skim party gold inside its campaign prefix, so Bellum's narrow qualifying-retainer exemption runs before that prefix; a postfix could not undo the deduction safely. Routine noncombat caravan removal must not count as a Marshal protection failure; actual attacks still count. Check both finance previews/withdrawals and caravan incident attribution when changing either integration.
 
 `KingdomVisualHelper` keeps two banner paths. Without an active POC policy or applicable Banner Color Persistence protection, native synchronization applies kingdom colors to clan banners, including on load. Multiple layers, mixed color fields and off-kingdom colors also occur in raw vanilla banners; they are not sufficient reasons to preserve artwork unless a custom-banner policy is active. Vanilla cadets receive generated sigils, and breakaway realms use their own uniform palette.
 
@@ -1037,7 +1089,7 @@ The companion also retains a separate module manifest declaring `v1.0.33`. Revie
 
 ### Prerequisites and Commands
 
-Build on Windows with a .NET SDK capable of SDK-style projects, .NET Framework 4.7.2 targeting support, and target game assemblies. Harmony, UIExtenderEx and MCM are referenced directly from the selected installation, so compile-time APIs match runtime dependencies. This beta migration was checked with Harmony **2.4.2.248**, UIExtenderEx **3.0.3**, MCM **5.12.3**, and runtime ButterLib **2.12.0**. The lightweight Court harness separately targets **.NET 9**.
+Build on Windows with a .NET SDK capable of SDK-style projects, .NET Framework 4.7.2 targeting support, and target game assemblies. Harmony, UIExtenderEx and MCM are referenced directly from the selected installation, so compile-time APIs match runtime dependencies. The 1.5 migration was checked with Harmony **2.4.2.248**, UIExtenderEx **3.0.3**, MCM **5.12.3**, and runtime ButterLib **2.12.0**; these are historical verification versions, not a minimum-version guarantee. The lightweight Court harness separately targets **.NET 9**.
 
 `Directory.Build.props` supplies a shared `GameFolder` default based on Windows' Program Files (x86) location and the standard Steam library layout. It is independent of where the repository is cloned. An explicit `-p:GameFolder` takes priority over the `GameFolder` environment variable, which in turn overrides the default.
 
@@ -1077,17 +1129,21 @@ BellumCivile/
 
 Ship manifest, XML, localization, and prefabs from the DLL's revision. A rebuilt DLL alone does not install Concepts articles. Do not redistribute game/dependency assemblies merely because they appear in test output.
 
+Use a Bannerlord version token such as `v1.5.2` in the core manifest's `Version` element. Keep release notes or branch labels out of that attribute; an invalid token can prevent the launcher from loading the module. The companion has independent metadata.
+
 `main` targets Bannerlord 1.5.7; `bug-fixes` is the local development branch for fixes and new features. Generated `bin/` and `obj/` outputs, local IDE/tool settings, and private research under `docs/` are excluded from source control. Keep credentials, saves, and logs out of commits as well. Build runtime packages from the tracked source and assets; a source checkout or Git push does not install or publish a packaged release.
 
 ### Game Version Boundaries
 
 The 1.5 integration uses `Kingdom.FormalName` and the three-argument rename API while keeping native names at the save boundary. Council incidents use the new string type IDs and hint objects. Relation calculations, execution/rescue hooks, fief-confirmation callbacks, prisoner perks and UIExtenderEx prefab attributes follow the 1.5 APIs. Active treaty hostages are excluded from the new native blood-feud execution queues; ordinary prisoners and Bellum's explicit treaty judgments retain their execution paths.
 
+Native **blood feuds** are distinct from Bellum's title claim feuds. In 1.5.7 a captor can execute an ordinary player-clan prisoner without a prior blood feud at an effective clan relation of -50 or worse; captor Mercy affects the odds. Bellum's relationship model can affect that input but does not change the native aggressor decision. The native AI-started handler identifies the AI clan in its notice but can still apply the broader execution penalties to the player clan. When triaging, distinguish the actual killer, the feud-start notice and the relation fallout; do not infer a Bellum claim war from a native execution notification.
+
 The 1.5.6 update moves `BattleEnvironment` to the optional final argument of `PerkHelper.AddPerkBonusForCharacter`. Retained-prisoner escape uses this signature with the same secondary perk bonus and `Any` environment as native prisoner release. The engine harness's `--game-version-compatibility` suite verifies the installed helper, its native and Bellum callers, and the by-reference escape bonus.
 
 The 1.5.7 update adds an explicit sea-state parameter to `PartySizeLimitModel.GetPartyMemberSizeLimit`. Council patrol sizing and its runtime hook use the new signature, with the party's current navigation state, as native party sizing does. The game-version compatibility suite checks both calls and hook registration.
 
-Bellum's 1.5 migration did not intentionally change existing saveable type IDs, field IDs or stored records. This does not guarantee that the game itself can roundtrip a 1.4.8 save through 1.5.7. Test with copies, keep the 1.4.8 installation and saves separate, and do not overwrite an older campaign when testing the new version. A new campaign, an existing-save load/save/reload, and live UI/event testing are still required before declaring release compatibility.
+The 1.5 engine migration preserved existing save identifiers; subsequent features append records and fields as needed. This does not guarantee that the game itself can roundtrip a 1.4.8 save through 1.5.7. Test with copies, keep the 1.4.8 installation and saves separate, and do not overwrite an older campaign when testing the new version. A new campaign, an existing-save load/save/reload, and live UI/event testing are still required before declaring release compatibility.
 
 ## Verification and Diagnostics
 
@@ -1129,6 +1185,17 @@ dotnet run --project Tests/SuccessionEngineHarness/SuccessionEngineHarness.cspro
 
 Use the default Debug configuration for the combined engine harness: its Harmony mocks can otherwise be bypassed by Release JIT inlining. Keep name-cache checks isolated because Harmony/JIT fixtures can affect other checks. Run the startup and version-contract probes against a Release build as well. Record results with the revision/environment rather than maintaining a stale passed-check count here.
 
+For newer systems, pass one focused switch at a time using the same harness invocation:
+
+| Area | Harness switches |
+| --- | --- |
+| Crown and court | `--civil-war-grace`, `--crown-rebellion-safety`, `--civil-war-settlement`, `--court-term-preparation` |
+| Matchmaking, payments and betrothals | `--marriage-revision`, `--marriage-households`, `--marriage-dowry-simulation` |
+| Village grants, appointments and asylum | `--lordships`, `--lordship-appointments`, `--retainer-indentures`, `--asylum-visits` |
+| Foreign diplomacy | `--peacetime-pact-rules`, `--defensive-pact-threat`, `--defensive-pact-votes`, `--diplomacy-overview` |
+| New starts and encyclopedia | `--advanced-start-titles`, `--prefab-finalization`, `--encyclopedia-family-registry` |
+| Campaign performance | `--feudal-politics`, `--title-maintenance-performance`, `--war-target-performance`, `--war-reconciliation` |
+
 `--campaign-ui-startup` installs the startup and deferred encyclopedia patches against the selected DLLs. `--game-version-compatibility` checks reflected members, council model hooks, incident construction, retained-prisoner perk calls, native prefab insertion anchors and view-model refresh hooks. Build the Release War Sails companion first when its game module is installed, and run this probe from the repository root. These checks do not render Gauntlet screens or validate third-party mods in a live campaign. The harness-only `App.config` permits loading locally installed dependencies marked as downloaded by Windows; it does not change game or system-wide loader settings.
 
 The engine harness accepts an installation path as its first positional argument, ahead of the `GameFolder` environment variable and the standard Steam default. `ChildhoodEducation.Tests.ps1` accepts `-GameFolder` with the same precedence. Court prototypes resolve Sandbox data through `GameFolder`; their existing `-ModuleData` parameter overrides that location. Prototypes supporting `-SyntheticOnly` can run without game data.
@@ -1156,7 +1223,7 @@ Mount and Blade II Bannerlord/Configs/ModLogs/
 
 `[BellumCivile realm leadership diagnostic]` is always-on, file-only logging for live realms with a missing/dead ruler, independent of debug notifications. It records previous/current leadership, bounded house and holding lists, pending recovery records, causal call stacks where available, and Harmony patch owners, then flushes immediately. Repeated checks of the same incident are silent; recovery, retirement, and uncompleted destruction requests have separate markers. Observation starts at game-loaded/session-launched readiness, not during partial XML initialization or save hydration. Load/session and hourly audits catch old save state or raw-field changes, explicitly without claiming to know their original call stack. Brief succession/destruction gaps can be legitimate. Nothing is repaired, suppressed or changed by the observer; its session state is not saved.
 
-Restored-realm recovery separately saves the intended successor before allocation and resumes interrupted household transfers and realm retirement. Cleanup verifies actual elimination; a deferred destruction retains its retry. Restored kingdoms publish the native kingdom-created event once membership, leadership, crown delivery and predecessor retirement are ready, with a saved receipt to avoid replaying listeners. Old empty, rulerless restored predecessors can retire only with a valid successor and no pending inheritance/conflict ownership; ordinary live landless realms are preserved. The legacy native duplicate-ruler load migration cannot leave a Bellum-protected realm rulerless after deferred destruction. The lifecycle audit is private research under `docs/`, not part of the source checkout. Focused engine checks: `--restored-realm-recovery`; source contracts: `Tests/RestoredRealmRecovery.Tests.ps1`.
+Restored-realm recovery separately saves the intended successor before allocation and resumes interrupted household transfers and realm retirement. Cleanup verifies actual elimination; a deferred destruction retains its retry. Restored kingdoms publish the native kingdom-created event once membership, leadership, crown delivery and predecessor retirement are ready, with a saved receipt to avoid replaying listeners. Old empty, rulerless restored predecessors can retire only with a valid successor and no pending inheritance/conflict ownership. Unrelated landless realms are handled by the separate landless-realm recovery described above. The legacy native duplicate-ruler load migration cannot leave a Bellum-protected realm rulerless after deferred destruction. Focused engine checks: `--restored-realm-recovery`; source contracts: `Tests/RestoredRealmRecovery.Tests.ps1`.
 
 Continuing hereditary civil-war collapses preserve the original coalition during their own recorded household moves and settle against the saved winning house, not a later coalition leader. Stage-three recovery verifies and records legal Crown ownership before finalizing the estate and retiring empty predecessors. Existing Crown receipts survive later deaths or ruler changes without reinstalling a historical dynasty. Unfinished collapse realms remain visible to diagnostics even after faction tracking ends. Checks: `--collapse-claimant-recovery`.
 
@@ -1168,6 +1235,19 @@ Treaty openings are counted by creation date; applied, rejected, and cancelled o
 
 `civilwars.force_marriage_offer matrilineal` and `civilwars.force_marriage_offer patrilineal` send a normal marriage-offer notification for a random eligible house and player-clan pairing of that arrangement. Both legal household destinations are evaluated, so a matrilineal request can find a husband joining a player-clan sister as well as a player-clan brother leaving. Omit the arguments, or use `any`, to allow either type. Add a player-clan hero's StringId or exact display name after the mode to test a specific member: `civilwars.force_marriage_offer matrilineal <hero_id>`. The command bypasses scheduling/cooldown, not age, availability, reservations, NPC acceptance or household protections, and will not replace an active offer. Bellum strategic marriage must be enabled and the player clan must belong to an active kingdom. Search diagnostics are written to ModLogs even when no offer is found, including household restrictions and the closest refused match's acceptance score. The console identifies the spouses and departing member; open the notification to inspect the popup. Accepting completes a real marriage, so use a disposable test save.
 
+Useful feature-specific commands (use a disposable save for mutations):
+
+| Command | Purpose |
+| --- | --- |
+| `civilwars.force_betrothal_offer [matrilineal/patrilineal/any] [hero ID or name]` | Open a normal eligible player-clan betrothal offer |
+| `civilwars.test_asylum [clan ID]` | As player ruler, run an eligible foreign landless house through real exile and asylum |
+| `civilwars.defensive_pact_status <target>` | Inspect target threat, pact membership and cooldown |
+| `civilwars.defensive_pact_threat <realm> \| <0..100>` | Set actual threat in the test campaign |
+| `civilwars.defensive_pact_join <member> \| <target> [\| force]` | Add a pact member without its council vote; optional force mode bypasses normal entry eligibility checks |
+| `civilwars.defensive_pact_attack <target> \| <member>` | Start a real war through the pact activation path |
+
+With in-game debug messages enabled, marriage diagnostics record quoted dowry, payer/payee, funds due or available, and betrothal escrow settlement. For stuck discontent, capture the actual meter, balance threshold, grace status, and faction identity. `Ultimatum delayed at preflight` is an attempted escalation, not proof that the daily tick stopped.
+
 `Patches/KingdomManagementTabDiagnosticsPatch.cs` emits `KTAB-*` only with debug notifications enabled and a settled UI failing to bind. It reports relevant mixin/provider/command and optional Diplomacy state while remaining silent when healthy.
 
 ### Performance Boundaries
@@ -1177,7 +1257,10 @@ Existing optimizations focus on repeated reads without changing political rules:
 - Hero-name caches retain titled/untitled results with household/rulership context and a separate display revision.
 - A reverse hero-to-realm Crown-heir index avoids scanning every realm for non-heirs.
 - `TreatyDraftReadScope` reuses heir/prisoner/fief reads within one synchronous search; execution validates fresh state.
-- Marriage searches share local health/kinship/claim data; prospects retry only their pair.
+- Marriage searches share local health/kinship/claim data. Daily admission creates queued opportunities; the hourly worker is limited to three jobs and 768 work units per tick. A job can span ticks; prospects retry only their recorded pair.
+- Feudal ambition keeps a saved due-clan batch and drains it on campaign hours. Fabrication and title maintenance reuse rank/realm candidate indexes and batch index refreshes. Persist scheduling receipts, not transient search indexes.
+- Court term preparation runs on a budget separate from daily maintenance. Share mood and objective inputs within a pass; keep eligibility predicates and event invalidation intact. A daily rebellion tick refreshes its forecast and reuses it for a synchronous NPC ultimatum rather than scoring twice.
+- Foreign-war recovery uses native enemy lists to build active pairs, retaining exhaustive fallbacks for recovery and unfamiliar diplomacy models. Target scoring shares cheap spatial and strategic inputs within its own evaluation scope; do not promote those snapshots into settlement authority.
 - Relation caches are bounded; expiry uses indexed checks and stable compaction.
 
 Do not retain search caches through settlement or serialize derived caches as authority. Invalidate on relevant events and keep campaign work staggered/event-driven. Avoid world scans in application/mission ticks.
