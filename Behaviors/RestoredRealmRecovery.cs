@@ -15,6 +15,10 @@ namespace BellumCivile.Behaviors
 
         internal bool IsRestoredCreationPending(Kingdom realm) => _restoredCreations.Any(r => r.Protects(realm));
 
+        internal bool IsRestorationPredecessor(Kingdom realm) => realm != null
+            && _restoredCreations.Any(r => !r.Ready && r.Initialized && r.Successor != null
+                && r.Successor != realm && (r.Source == realm || r.Parent == realm));
+
         private void ResumePendingRestoredCreations()
         {
             foreach (var record in _restoredCreations.Where(r => !r.Ready).ToList())
@@ -82,13 +86,14 @@ namespace BellumCivile.Behaviors
                 }
                 KingdomVisualHelper.ApplyKingdomPalette(realm, visuals);
                 RebelPolicyHelper.CopyPolicies(parent.ActivePolicies.Any() ? parent : source, realm);
-                if (!record.MovesComplete)
+                if (!record.MovesComplete || !IsRestorationRealmEmpty(source))
                 {
-                    bool moved = replacement ? TransferLiveClansFromEliminatedKingdom(source, realm, record.Founder)
-                        : TransferClansToKingdom(source, realm, record.Founder);
-                    if (!moved || record.Houses.Any(c => !c.IsEliminated && c.Kingdom != realm)
-                        || !NobleClanEligibilityHelper.IsValidRulingClan(realm.RulingClan, realm))
-                    { RecordRestorationFailure(record, "household transfer pending"); return null; }
+                    if (IsRestorationMovementProtected(source) || IsRestorationMovementProtected(realm))
+                    { RecordRestorationFailure(record, "source or successor is protected by another transfer"); return null; }
+                    // The snapshot records who fought, not an obligation to rejoin if they left the war.
+                    string failure = MoveRestorationHouseholds(source, realm, record.Founder);
+                    if (failure != null)
+                    { RecordRestorationFailure(record, "source " + failure); return null; }
                     record.MovesComplete = true;
                 }
                 if (!replacement)
@@ -96,15 +101,13 @@ namespace BellumCivile.Behaviors
                     PreservePromotedRebelForeignWars(source, realm, parent);
                     if (!DrainAndDestroyRebelKingdom(source, realm))
                     { RecordRestorationFailure(record, "source retirement pending"); return null; }
-                    if (parent.IsEliminated)
-                    {
-                        if (!TransferLiveClansFromEliminatedKingdom(parent, realm, record.Founder))
-                        { RecordRestorationFailure(record, "former parent household transfer pending"); return null; }
-                    }
-                    else if (!DrainAndDestroyRebelKingdom(parent, realm))
+                    if (IsRestorationMovementProtected(parent) || IsRestorationMovementProtected(realm))
+                    { RecordRestorationFailure(record, "parent or successor is protected by another transfer"); return null; }
+                    string failure = MoveRestorationHouseholds(parent, realm, record.Founder);
+                    if (failure != null)
+                    { RecordRestorationFailure(record, "parent " + failure); return null; }
+                    if (!parent.IsEliminated && !DrainAndDestroyRebelKingdom(parent, realm))
                     { RecordRestorationFailure(record, "parent retirement pending"); return null; }
-                    if (record.ParentHouses.Any(c => !c.IsEliminated && c.Kingdom != realm))
-                    { RecordRestorationFailure(record, "recorded parent household transfer pending"); return null; }
                 }
                 EnsureValidRulingClan(realm, record.Founder);
                 if (!NobleClanEligibilityHelper.IsValidRulingClan(realm.RulingClan, realm)) return null;
@@ -129,6 +132,11 @@ namespace BellumCivile.Behaviors
                 record.Ready = true;
                 record.Failure = null;
                 if (challenge != null) challenge.RestoredRealmReady = true;
+                var departed = record.Houses.Concat(record.ParentHouses)
+                    .Where(c => c != null && !c.IsEliminated && c.Kingdom != realm).Distinct()
+                    .Select(c => $"{c.StringId}:{c.Kingdom?.StringId ?? "independent"}").ToArray();
+                if (departed.Length > 0)
+                    BellumCivileLogger.Log($"Finished realm restoration without redirecting departed houses; successor={realm.StringId}; houses={string.Join(",", departed)}.");
                 return realm;
             }
             catch (Exception ex) { RecordRestorationFailure(record, ex.Message); return null; }
@@ -140,7 +148,48 @@ namespace BellumCivile.Behaviors
             && !CivilWarConflictBehavior.IsOtherRealmTransferPending(realm);
 
         internal bool IsRestoredRetirementAuthorized(Kingdom realm) => IsRestoredDrainAuthorized(realm)
-            && !realm.Clans.Any(c => c != null && !c.IsEliminated) && CountStrongholds(realm) == 0;
+            && IsRestorationRealmEmpty(realm);
+
+        private static string MoveRestorationHouseholds(Kingdom source, Kingdom successor, Clan founder)
+        {
+            return RunWithRulerRepairSuppressed(source, () =>
+            {
+                if (!ReleaseMercenariesFromKingdom(source)) return "mercenary dismissal pending";
+                if (founder.Kingdom == source && !TransferCivilWarClan(founder, source, successor))
+                    return "founder transfer pending: " + founder.StringId;
+                if (founder.Kingdom != successor || !NobleClanEligibilityHelper.IsValidRulingClan(founder, successor))
+                    return "founder no longer belongs to the successor";
+
+                EnsureValidRulingClan(successor, founder);
+                var houses = source.Clans.Concat(Clan.All)
+                    .Where(c => c != null && !c.IsEliminated && c.Kingdom == source).Distinct().ToList();
+                foreach (var house in houses)
+                    TransferCivilWarClan(house, source, successor);
+                if (!NobleClanEligibilityHelper.IsValidRulingClan(successor.RulingClan, successor))
+                    return "successor ruling clan is not ready";
+                return GetRestorationRealmBlocker(source);
+            });
+        }
+
+        private static bool IsRestorationRealmEmpty(Kingdom realm) => GetRestorationRealmBlocker(realm) == null;
+
+        private static bool IsRestorationMovementProtected(Kingdom realm)
+            => CivilWarConflictBehavior.IsOtherRealmTransferPending(realm)
+                || CrownAccessionBehavior.Instance?.IsRealmUnionProtected(realm) == true
+                || Campaign.Current?.GetCampaignBehavior<PartitionSuccessionBehavior>()?.IsCrownPromotionRealmProtected(realm) == true;
+
+        private static string GetRestorationRealmBlocker(Kingdom realm)
+        {
+            var member = realm.Clans.FirstOrDefault(c => c != null && !c.IsEliminated)
+                ?? Clan.All.FirstOrDefault(c => c != null && !c.IsEliminated && c.Kingdom == realm);
+            if (member != null)
+                return member.Kingdom == realm ? "household transfer pending: " + member.StringId
+                    : "clan roster still references " + member.StringId;
+            var holding = Settlement.All.FirstOrDefault(s => s != null && (s.IsTown || s.IsCastle)
+                && s.OwnerClan?.Kingdom == realm);
+            if (holding != null) return "settlement ownership still references " + holding.StringId;
+            return CountStrongholds(realm) > 0 ? "stronghold roster is not empty" : null;
+        }
 
         private static void RecordRestorationFailure(RestoredRealmCreationRecord record, string failure)
         {

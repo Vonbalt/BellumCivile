@@ -8,7 +8,9 @@ using BellumCivile.Behaviors;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.CampaignSystem.ViewModelCollection.KingdomManagement.Diplomacy;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -47,6 +49,12 @@ internal static class RestoredRealmRecoveryTests
     private static readonly Dictionary<Kingdom, FeudalTitleRecord> Crowns = new Dictionary<Kingdom, FeudalTitleRecord>();
     private static readonly HashSet<Kingdom> Gone = new HashSet<Kingdom>(), BlockDestroy = new HashSet<Kingdom>(), Protected = new HashSet<Kingdom>();
     private static readonly Dictionary<Kingdom, int> Holds = new Dictionary<Kingdom, int>();
+    private static readonly Dictionary<Kingdom, Clan> StaleClanEntries = new Dictionary<Kingdom, Clan>();
+    private static readonly Dictionary<Settlement, Clan> SettlementOwners = new Dictionary<Settlement, Clan>();
+    private static readonly HashSet<Clan> HiddenMembers = new HashSet<Clan>(), EliminatedMembers = new HashSet<Clan>();
+    private static MBReadOnlyList<IFaction> _enemies;
+    private static (Hero ruler, Hero rebel, int value) _relation;
+    private static int _relationWrites;
     private static Clan _blockedHouse;
     private static Kingdom _blockedMercenaries;
     private static int _created, _initialized, _published, _destroyed;
@@ -63,9 +71,17 @@ internal static class RestoredRealmRecoveryTests
     private static bool All(ref MBReadOnlyList<Kingdom> __result) { __result = new MBReadOnlyList<Kingdom>(Kingdoms); return false; }
     private static bool AllClans(ref MBReadOnlyList<Clan> __result) { __result = new MBReadOnlyList<Clan>(Realms.Keys.ToList()); return false; }
     private static bool NoSettlements(ref MBReadOnlyList<Settlement> __result) { __result = new MBReadOnlyList<Settlement>(new List<Settlement>()); return false; }
+    private static bool ActualSettlements(ref MBReadOnlyList<Settlement> __result)
+    { __result = new MBReadOnlyList<Settlement>(SettlementOwners.Keys.ToList()); return false; }
+    private static bool ActualOwner(Settlement __instance, ref Clan __result)
+    { SettlementOwners.TryGetValue(__instance, out __result); return false; }
     private static bool NoPolicies(ref IList<PolicyObject> __result) { __result = new List<PolicyObject>(); return false; }
     private static bool Clans(Kingdom __instance, ref MBReadOnlyList<Clan> __result)
-    { __result = new MBReadOnlyList<Clan>(Realms.Where(p => p.Value == __instance).Select(p => p.Key).ToList()); return false; }
+    {
+        var roster = Realms.Where(p => p.Value == __instance && !HiddenMembers.Contains(p.Key)).Select(p => p.Key).ToList();
+        if (StaleClanEntries.TryGetValue(__instance, out var stale)) roster.Add(stale);
+        __result = new MBReadOnlyList<Clan>(roster); return false;
+    }
     private static bool Realm(Clan __instance, ref Kingdom __result) { Realms.TryGetValue(__instance, out __result); return false; }
     private static bool Head(Clan __instance, ref Hero __result) { Heads.TryGetValue(__instance, out __result); return false; }
     private static bool Ruler(Kingdom __instance, ref Clan __result) { Rulers.TryGetValue(__instance, out __result); return false; }
@@ -73,6 +89,10 @@ internal static class RestoredRealmRecoveryTests
     private static bool Leader(Kingdom __instance, ref Hero __result)
     { __result = Rulers.TryGetValue(__instance, out var c) && c != null ? Heads[c] : null; return false; }
     private static bool Eliminated(Kingdom __instance, ref bool __result) { __result = Gone.Contains(__instance); return false; }
+    private static bool ClanEliminated(Clan __instance, ref bool __result) { __result = EliminatedMembers.Contains(__instance); return false; }
+    private static bool Enemies(ref MBReadOnlyList<IFaction> __result) { __result = _enemies; return false; }
+    private static bool Relation(Hero __instance, Hero __0, int __1)
+    { _relationWrites++; _relation = (__instance, __0, __1); return false; }
     private static bool OtherPending(Kingdom realm, ref bool __result) { __result = Protected.Contains(realm); return false; }
     private static bool Holding(Kingdom kingdom, ref int __result) { Holds.TryGetValue(kingdom, out __result); return false; }
     private static bool Release(Kingdom kingdom, ref bool __result) { __result = kingdom != _blockedMercenaries; return false; }
@@ -121,6 +141,7 @@ internal static class RestoredRealmRecoveryTests
         void Reset()
         {
             Kingdoms.Clear(); Realms.Clear(); Heads.Clear(); Rulers.Clear(); Crowns.Clear(); Gone.Clear(); BlockDestroy.Clear(); Protected.Clear(); Holds.Clear();
+            StaleClanEntries.Clear(); SettlementOwners.Clear(); HiddenMembers.Clear(); EliminatedMembers.Clear();
             _created = _initialized = _published = _destroyed = 0;
             _throwPublish = _blockCrown = false; _duringPublish = null; _blockedHouse = null; _blockedMercenaries = null;
             resolver = new CivilWarResolutionBehavior(); manager.Items.Clear(); manager.Items.Add(resolver);
@@ -135,13 +156,16 @@ internal static class RestoredRealmRecoveryTests
             Patch(AccessTools.PropertyGetter(typeof(Campaign), "Current"), nameof(Current));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"), nameof(All));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "All"), nameof(AllClans));
-            Patch(AccessTools.PropertyGetter(typeof(Settlement), "All"), nameof(NoSettlements));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "All"), nameof(ActualSettlements));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "OwnerClan"), nameof(ActualOwner));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "IsTown"), nameof(Yes));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Settlements"), nameof(NoSettlements));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Settlements"), nameof(NoSettlements));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "ActivePolicies"), nameof(NoPolicies));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Clans"), nameof(Clans));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Kingdom"), nameof(Realm));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Leader"), nameof(Head));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "IsEliminated"), nameof(ClanEliminated));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "IsUnderMercenaryService"), nameof(No));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "IsMinorFaction"), nameof(No));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "RulingClan"), nameof(Ruler));
@@ -211,6 +235,46 @@ internal static class RestoredRealmRecoveryTests
             check(Prepare(parent, source, founder) != null && _created == 1 && _published == 1 && Realms[founder] == Realms[follower],
                 "The transfer retry completes both houses without duplicating the realm");
 
+            Reset(); parent = NewRealm("aserai"); source = NewRealm("aserai_rebels_nobility"); founder = House("founder", source);
+            var departed = House("departed_to_another_realm", source); var independent = House("independent_house", source);
+            var foreign = NewRealm("another_realm");
+            Rulers[source] = founder; _blockedHouse = departed;
+            check(Prepare(parent, source, founder) == null && !Records()[0].MovesComplete && _published == 0,
+                "A restoration remains pending when a recorded house still belongs to the source");
+            successor = Records()[0].Successor;
+            Realms[departed] = foreign; Realms[independent] = null; Rulers[source] = null;
+            store = new Store(); resolver.SyncData(store); store.IsLoading = true;
+            resolver = new CivilWarResolutionBehavior(); resolver.SyncData(store);
+            manager.Items.RemoveAll(b => b is CivilWarResolutionBehavior); manager.Items.Add(resolver);
+            check(Prepare(parent, source, founder) == successor && Records()[0].Ready && Records()[0].MovesComplete
+                && Gone.Contains(source) && Gone.Contains(parent) && Realms[departed] == foreign && Realms[independent] == null
+                && Records()[0].Houses.Contains(departed) && Records()[0].Houses.Contains(independent)
+                && _created == 1 && _published == 1 && Records()[0].Failure == null,
+                "An affected save retires the empty shell, preserves departed allegiances and its historical roster, and reuses the successor");
+
+            Reset(); parent = NewRealm("parent"); source = NewRealm("parent_rebels_house"); founder = House("founder", source);
+            var hidden = House("missing_from_source_roster", source); HiddenMembers.Add(hidden); _blockedHouse = hidden;
+            check(Prepare(parent, source, founder) == null && !Gone.Contains(source) && Realms[hidden] == source
+                && Records()[0].Failure.Contains(hidden.StringId),
+                "A clan missing from the source roster still blocks retirement and is named in the diagnostic");
+            _blockedHouse = null;
+            check(Prepare(parent, source, founder) != null && Gone.Contains(source) && Realms[hidden] == Records()[0].Successor,
+                "An actual source member is retried even when the source roster omitted it");
+
+            Reset(); parent = NewRealm("parent"); source = NewRealm("parent_rebels_house"); founder = House("founder", source);
+            foreign = NewRealm("another_realm"); departed = House("stale_roster_house", foreign); StaleClanEntries[source] = departed;
+            check(Prepare(parent, source, founder) == null && !Gone.Contains(source) && Realms[departed] == foreign
+                && Records()[0].Failure.Contains("clan roster still references"),
+                "An inconsistent native roster is not handed to destruction or used to move a foreign clan");
+            StaleClanEntries.Remove(source);
+            var landOwner = House("old_owner", source); EliminatedMembers.Add(landOwner);
+            var hiddenHolding = Blank<Settlement>(); hiddenHolding.StringId = "hidden_stronghold"; SettlementOwners[hiddenHolding] = landOwner;
+            check(Prepare(parent, source, founder) == null && !Gone.Contains(source)
+                && Records()[0].Failure.Contains(hiddenHolding.StringId),
+                "A real stronghold still blocks retirement even when the source's cached fiefs and living roster are empty");
+            SettlementOwners.Clear();
+            check(Prepare(parent, source, founder) != null && Gone.Contains(source), "Recovery proceeds after the remaining native references clear");
+
             Reset(); parent = NewRealm("parent"); source = NewRealm("parent_rebels_house"); founder = House("founder", source); var loyalist = House("loyalist", parent);
             Rulers[source] = founder; Rulers[parent] = loyalist; _blockedHouse = loyalist;
             check(Prepare(parent, source, founder) == null && !Gone.Contains(parent) && Realms[loyalist] == parent && _published == 0,
@@ -221,6 +285,13 @@ internal static class RestoredRealmRecoveryTests
             BlockDestroy.Clear();
             check(Prepare(parent, source, founder) != null && Gone.Contains(parent) && _created == 1 && _published == 1,
                 "Parent retirement can resume without recreating or republishing the successor");
+
+            Reset(); parent = NewRealm("parent"); source = NewRealm("parent_rebels_house"); founder = House("founder", source);
+            loyalist = House("departed_loyalist", parent); foreign = NewRealm("new_allegiance"); _blockedHouse = loyalist;
+            check(Prepare(parent, source, founder) == null && !Gone.Contains(parent), "A loyalist still in the old parent blocks its retirement");
+            Realms[loyalist] = foreign;
+            check(Prepare(parent, source, founder) != null && Gone.Contains(parent) && Realms[loyalist] == foreign,
+                "A former loyalist on the parent snapshot does not block retirement after leaving, or get moved back");
 
             Reset(); parent = NewRealm("eliminated_parent"); Gone.Add(parent); founder = House("founder", parent); follower = House("follower", parent); _blockedHouse = follower;
             check(Prepare(parent, parent, founder, true) == null && !Records()[0].Ready && _published == 0,
@@ -306,6 +377,56 @@ internal static class RestoredRealmRecoveryTests
                 .Single(a => a.AttributeType.Name == "SaveableFieldAttribute").ConstructorArguments[0].Value)).ToArray();
             check(ids.Length == 17 && ids.Distinct().Count() == 17 && ids.Max() == 17,
                 "Saved restoration identity, household snapshots and publication receipts use unique append-only field IDs");
+
+            Reset();
+            var retiring = NewRealm("aserai_rebels_empty"); var liveRebels = NewRealm("vlandia_rebels_live");
+            var unrelated = NewRealm("unrelated_realm"); successor = NewRealm("aserai_restored");
+            var emptyWithoutJournal = NewRealm("sturgia_rebels_unrelated");
+            Rulers[liveRebels] = House("live_rebel_ruler", liveRebels);
+            Records().Add(new RestoredRealmCreationRecord { Source = retiring, Successor = successor, Initialized = true });
+            Patch(AccessTools.Method(assembly.GetType("BellumCivile.BellumKingdomVisibilityHelper", true), "CountStrongholds"), nameof(Holding));
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "FactionsAtWarWith"), nameof(Enemies));
+            var diplomacyList = assembly.GetType("BellumCivile.Patches.RestorationDiplomacyListPatch", true);
+            var diplomacySelection = assembly.GetType("BellumCivile.Patches.RestorationDiplomacySelectionPatch", true);
+            harmony.CreateClassProcessor(diplomacyList).Patch();
+            harmony.CreateClassProcessor(diplomacySelection).Patch();
+            var visibilityCalls = PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(KingdomDiplomacyVM), "RefreshDiplomacyList"));
+            check(visibilityCalls.Any(i => i.Calls(AccessTools.Method(diplomacyList, "VisibleKingdoms")))
+                && visibilityCalls.Any(i => i.Calls(AccessTools.Method(diplomacyList, "VisibleEnemies"))),
+                "The native diplomacy view is guarded in both the truce and war lists");
+            var visible = (MBReadOnlyList<Kingdom>)AccessTools.Method(diplomacyList, "VisibleKingdoms").Invoke(null, null);
+            _enemies = new MBReadOnlyList<IFaction>(new IFaction[] { retiring, liveRebels, unrelated, emptyWithoutJournal });
+            var enemies = (MBReadOnlyList<IFaction>)AccessTools.Method(diplomacyList, "VisibleEnemies").Invoke(null, new object[] { unrelated });
+            check(visible.SequenceEqual(new[] { liveRebels, unrelated, successor, emptyWithoutJournal })
+                && enemies.SequenceEqual(new IFaction[] { liveRebels, unrelated, emptyWithoutJournal }),
+                "Diplomacy hides only the journaled, empty retiring shell and preserves legitimate rebel realms and order");
+            var vm = Blank<KingdomDiplomacyVM>();
+            var staleEntry = Blank<KingdomTruceItemVM>();
+            var faction2 = AccessTools.Field(typeof(KingdomDiplomacyItemVM), "Faction2");
+            faction2.SetValue(staleEntry, retiring);
+            AccessTools.Method(typeof(KingdomDiplomacyVM), "OnSetCurrentDiplomacyItem").Invoke(vm, new object[] { staleEntry });
+            faction2.SetValue(staleEntry, liveRebels);
+            check((bool)AccessTools.Method(diplomacySelection, "Prefix").Invoke(null, new object[] { staleEntry }),
+                "A stale click on the ghost row cannot score trade; a live rebel row still reaches native selection");
+            Holds[retiring] = 1;
+            check(((MBReadOnlyList<Kingdom>)AccessTools.Method(diplomacyList, "VisibleKingdoms").Invoke(null, null)).Contains(retiring),
+                "A predecessor with a stronghold is not hidden as an empty shell");
+
+            var uprising = assembly.GetType("BellumCivile.Patches.SettlementUprisingRelationGuardPatch", true);
+            harmony.CreateClassProcessor(uprising).Patch();
+            var uprisingCalls = PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(RebellionsCampaignBehavior), "CreateRebelPartyAndClan"));
+            var safeRelation = AccessTools.Method(uprising, "SetRelationIfRulerPresent");
+            check(uprisingCalls.Count(i => i.Calls(safeRelation)) == 1
+                && uprisingCalls.Any(i => i.Calls(AccessTools.Method(typeof(ChangeOwnerOfSettlementAction), "ApplyByRebellion")))
+                && uprisingCalls.Any(i => i.Calls(AccessTools.Method(typeof(DeclareWarAction), "ApplyByRebellion"))),
+                "The uprising patch replaces one relation write and retains native war and ownership changes");
+            Patch(AccessTools.Method(typeof(Hero), "SetPersonalRelation", new[] { typeof(Hero), typeof(int) }), nameof(Relation));
+            var rebel = Blank<Hero>(); _relationWrites = 0;
+            safeRelation.Invoke(null, new object[] { null, rebel, -10 });
+            var ruler = Rulers[liveRebels].Leader;
+            safeRelation.Invoke(null, new object[] { ruler, rebel, -10 });
+            check(_relationWrites == 1 && _relation.ruler == ruler && _relation.rebel == rebel && _relation.value == -10,
+                "An absent ruler is skipped, while native relation writes for healthy kingdoms retain both heroes and the value");
 
             var migrationPatch = assembly.GetType("BellumCivile.Patches.ProtectedRealmLoadMigrationPatch", true);
             Patch(AccessTools.Method(migrationPatch, "IsMigrationActive"), nameof(Yes));

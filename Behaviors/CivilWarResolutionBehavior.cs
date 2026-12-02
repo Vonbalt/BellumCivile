@@ -2113,7 +2113,7 @@ namespace BellumCivile.Behaviors
 
             FactionObject strongestFaction = successionFactions[0].Key;
             Kingdom successorKingdom = successionFactions[0].Value;
-            Clan successorLeader = strongestFaction.Leader;
+            Clan successorLeader = restoration?.Founder ?? strongestFaction.Leader;
 
             if (successorKingdom == null || successorLeader == null) return;
             var resultNotice = ConflictOutcomeBehavior.Current?.BeginCivil(strongestFaction, successorKingdom);
@@ -2152,6 +2152,8 @@ namespace BellumCivile.Behaviors
             if (restoredSuccessorKingdom == null) return;
             if (SuccessionChallengeBehavior.Instance?.PrepareWarOutcome(strongestFaction, SuccessionChallengeOutcome.Victory, restoredSuccessorKingdom) == false) return;
             CompleteCivilWarTracker(strongestFaction, successorKingdom, "parent realm collapsed into a civil-war successor", restoredSuccessorKingdom);
+            successorWinnerClans.RemoveAll(c => c?.Kingdom != restoredSuccessorKingdom);
+            collapsedParentLoyalists.RemoveAll(c => c.Kingdom != restoredSuccessorKingdom);
             strongestFaction.RestoreCivilWarInfluenceSnapshots(successorWinnerClans);
             ApplyChallengeAwareVictoryRewards(strongestFaction, successorWinnerClans, successorLeader, "parent collapse succession");
 
@@ -3909,7 +3911,8 @@ namespace BellumCivile.Behaviors
                     return false;
                 }
 
-                if (CountStrongholds(rebelKingdom) > 0)
+                bool restoredPredecessor = _preparingRestoredCreations.Any(r => r.Source == rebelKingdom || r.Parent == rebelKingdom);
+                if (restoredPredecessor ? !IsRestorationRealmEmpty(rebelKingdom) : CountStrongholds(rebelKingdom) > 0)
                 {
                     if (allowDeferred) QueuePendingRebelCleanup(rebelKingdom, resolvedFallback);
                     return false;

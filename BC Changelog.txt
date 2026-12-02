@@ -902,3 +902,8 @@ Postwar pacification now dissolves rebel factions that haven’t issued an ultim
 Updated in-game encyclopedia articles with the current features of the mod.
 Fixed new independent realms in total conversions falling back to Calradian names when they have no founding title.
 New landed cadet branches use a localized “House of Place” name, replacing the previous seat name when a branch splits again.
+Post-war tribunals now confiscate a defeated house’s highest eligible title before taking a barony, leaving its fiefs intact.
+Higher titles now become vacant when their holder permanently loses the last holding that supports them, leaving the former legal holder with a strong claim.
+Fixed stalled kingdom restorations so affected saves can retire empty rebel realms without changing departed clans’ allegiances.
+Fixed a diplomacy crash caused by selecting an empty, leaderless rebel realm awaiting cleanup.
+Fixed a settlement uprising crash when vanilla tried to assign relations to a missing ruler.

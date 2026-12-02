@@ -27,7 +27,8 @@ namespace BellumCivile.Behaviors
             }
             // The saved queue also dispatches AI verdicts. Queue insertion and its
             // receipt have no intervening campaign callbacks.
-            QueuePlayerTribunal(realm, realm, record.OutcomeLosers, record.WarShell, record.OutcomeVictor,
+            var losers = record.RestoredRealmReady ? record.OutcomeLosers.Where(c => c?.Kingdom == realm) : record.OutcomeLosers;
+            QueuePlayerTribunal(realm, realm, losers, record.WarShell, record.OutcomeVictor,
                 record.WarOutcome == SuccessionChallengeOutcome.Defeat ? GetRebelExileCause(faction.Type) : GetLoyalistExileCause(faction.Type),
                 faction.ExportCivilWarStartFiefSnapshot(), winningClanIds: winningClanIds);
             record.TribunalQueued = true;
@@ -112,11 +113,13 @@ namespace BellumCivile.Behaviors
                 {
                     if (!DrainAndDestroyRebelKingdom(record.WarShell, realm)) return;
                 }
-                faction.RestoreCivilWarInfluenceSnapshots(faction.Members.Concat(record.OutcomeLosers));
+                var participants = faction.Members.Concat(record.OutcomeLosers);
+                faction.RestoreCivilWarInfluenceSnapshots(record.RestoredRealmReady ? participants.Where(c => c?.Kingdom == realm) : participants);
                 if (record.WarOutcome != SuccessionChallengeOutcome.WhitePeace)
                 {
                     var winners = record.WarOutcome == SuccessionChallengeOutcome.Victory ? faction.Members
                         : realm.Clans.Where(c => !record.OutcomeLosers.Contains(c));
+                    if (record.RestoredRealmReady) winners = winners.Where(c => c?.Kingdom == realm);
                     ApplyChallengeAwareVictoryRewards(faction, winners, victor, "recover dynastic challenge outcome",
                         loyalistVictory: record.WarOutcome == SuccessionChallengeOutcome.Defeat);
                 }

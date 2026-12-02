@@ -70,11 +70,19 @@ namespace BellumCivile
             if (IsTemporaryFeudKingdom(kingdom))
                 return true;
 
+            if (IsEmptyRetiringShell(kingdom))
+                return true;
+
             if (!kingdom.IsEliminated)
                 return false;
 
             return IsBellumGeneratedKingdom(kingdom) || IsCivilWarShell(kingdom) || HasBellumSuccessor(kingdom);
         }
+
+        internal static bool IsEmptyRetiringShell(Kingdom kingdom)
+            => kingdom != null && !kingdom.IsEliminated && kingdom.Leader == null
+                && Campaign.Current?.GetCampaignBehavior<CivilWarResolutionBehavior>()?.IsRestorationPredecessor(kingdom) == true
+                && !kingdom.Clans.Any(c => c != null && !c.IsEliminated) && CountStrongholds(kingdom) == 0;
 
         public static bool ShouldSuppressVanillaDestroyedNotification(Kingdom kingdom)
         {
