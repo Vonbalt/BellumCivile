@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -50,6 +51,7 @@ namespace BellumCivile.Behaviors
         private Dictionary<string, string> _tribunalLosingClanIds = new Dictionary<string, string>();
         private Dictionary<string, int> _tribunalExileCauseIds = new Dictionary<string, int>();
         private Dictionary<string, string> _tribunalCivilWarStartFiefSnapshots = new Dictionary<string, string>();
+        private Dictionary<string, string> _tribunalWinningClanIds = new Dictionary<string, string>();
         private Dictionary<string, bool> _tribunalAnyExecuted = new Dictionary<string, bool>();
         private Dictionary<string, bool> _tribunalAnyForgiven = new Dictionary<string, bool>();
         private Dictionary<string, bool> _tribunalAnyExiled = new Dictionary<string, bool>();
@@ -128,6 +130,7 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_TribunalLosingClanIds", ref _tribunalLosingClanIds);
             dataStore.SyncData("BellumCivile_TribunalExileCauseIds", ref _tribunalExileCauseIds);
             dataStore.SyncData("BellumCivile_TribunalCivilWarStartFiefSnapshots", ref _tribunalCivilWarStartFiefSnapshots);
+            dataStore.SyncData("BellumCivile_TribunalWinningClanIds", ref _tribunalWinningClanIds);
             dataStore.SyncData("BellumCivile_TribunalAnyExecuted", ref _tribunalAnyExecuted);
             dataStore.SyncData("BellumCivile_TribunalAnyForgiven", ref _tribunalAnyForgiven);
             dataStore.SyncData("BellumCivile_TribunalAnyExiled", ref _tribunalAnyExiled);
@@ -176,6 +179,7 @@ namespace BellumCivile.Behaviors
             if (_tribunalLosingClanIds == null) _tribunalLosingClanIds = new Dictionary<string, string>();
             if (_tribunalExileCauseIds == null) _tribunalExileCauseIds = new Dictionary<string, int>();
             if (_tribunalCivilWarStartFiefSnapshots == null) _tribunalCivilWarStartFiefSnapshots = new Dictionary<string, string>();
+            if (_tribunalWinningClanIds == null) _tribunalWinningClanIds = new Dictionary<string, string>();
             if (_tribunalAnyExecuted == null) _tribunalAnyExecuted = new Dictionary<string, bool>();
             if (_tribunalAnyForgiven == null) _tribunalAnyForgiven = new Dictionary<string, bool>();
             if (_tribunalAnyExiled == null) _tribunalAnyExiled = new Dictionary<string, bool>();
@@ -573,7 +577,7 @@ namespace BellumCivile.Behaviors
             _pendingSuccessionCanReplacePlayerRuler.Remove(kingdomId);
         }
 
-        private void QueueDeferredSuccessionTribunal(Kingdom rewardKingdom, Kingdom destinationKingdom, IEnumerable<Clan> losingClans, Kingdom excludedRefuge, ExileCause exileCause = ExileCause.Unknown, string civilWarStartFiefSnapshot = null, string abdicationCauseId = null)
+        private void QueueDeferredSuccessionTribunal(Kingdom rewardKingdom, Kingdom destinationKingdom, IEnumerable<Clan> losingClans, Kingdom excludedRefuge, ExileCause exileCause = ExileCause.Unknown, string civilWarStartFiefSnapshot = null, string abdicationCauseId = null, string winningClanIds = null)
         {
             EnsureCollectionsInitialized();
             if (rewardKingdom == null || rewardKingdom.IsEliminated || destinationKingdom == null || destinationKingdom.IsEliminated)
@@ -597,6 +601,7 @@ namespace BellumCivile.Behaviors
             _pendingSuccessionTribunalLosingClanIds[groupId] = losingClanIds;
             _pendingSuccessionTribunalExileCauseIds[groupId] = (int)exileCause;
             _pendingSuccessionTribunalCivilWarStartFiefSnapshots[groupId] = civilWarStartFiefSnapshot ?? string.Empty;
+            _tribunalWinningClanIds[groupId] = winningClanIds ?? string.Empty;
 
             if (!_pendingSuccessionTribunalGroups.Contains(groupId))
                 _pendingSuccessionTribunalGroups.Add(groupId);
@@ -615,6 +620,8 @@ namespace BellumCivile.Behaviors
             _pendingSuccessionTribunalLosingClanIds.Remove(groupId);
             _pendingSuccessionTribunalExileCauseIds.Remove(groupId);
             _pendingSuccessionTribunalCivilWarStartFiefSnapshots.Remove(groupId);
+            if (!handedOff || !_tribunalRewardKingdomIds.ContainsKey(groupId))
+                _tribunalWinningClanIds.Remove(groupId);
         }
 
         internal bool HasPendingPostWarJudgments(Kingdom realm)
@@ -640,6 +647,7 @@ namespace BellumCivile.Behaviors
                 string losingClanIds = GetDictionaryValue(_pendingSuccessionTribunalLosingClanIds, groupId);
                 ExileCause exileCause = GetStoredExileCause(_pendingSuccessionTribunalExileCauseIds, groupId);
                 string civilWarStartFiefSnapshot = GetDictionaryValue(_pendingSuccessionTribunalCivilWarStartFiefSnapshots, groupId);
+                string winningClanIds = GetDictionaryValue(_tribunalWinningClanIds, groupId);
 
                 if (rewardKingdom == null || rewardKingdom.IsEliminated || destinationKingdom == null || destinationKingdom.IsEliminated)
                 {
@@ -678,11 +686,11 @@ namespace BellumCivile.Behaviors
 
                 if (CanPlayerJudgeTribunal(rewardKingdom, crownedRuler))
                 {
-                    QueuePlayerTribunal(rewardKingdom, destinationKingdom, losingClans, excludedRefuge, crownedRuler, exileCause, civilWarStartFiefSnapshot, groupId);
+                    QueuePlayerTribunal(rewardKingdom, destinationKingdom, losingClans, excludedRefuge, crownedRuler, exileCause, civilWarStartFiefSnapshot, groupId, winningClanIds);
                 }
                 else
                 {
-                    ApplyPostWarConsequences(rewardKingdom, losingClans, destinationKingdom, out bool anyExec, out bool anyForgive, out bool anyExile, out bool oldKingExec, excludedRefuge, exileCause, civilWarStartFiefSnapshot, groupId);
+                    ApplyPostWarConsequences(rewardKingdom, losingClans, destinationKingdom, out bool anyExec, out bool anyForgive, out bool anyExile, out bool oldKingExec, excludedRefuge, exileCause, civilWarStartFiefSnapshot, groupId, winningClanIds);
                 }
 
                 RemovePendingSuccessionTribunal(groupId, handedOff: true);
@@ -1153,7 +1161,7 @@ namespace BellumCivile.Behaviors
             return !string.IsNullOrEmpty(groupId) && !string.IsNullOrEmpty(clanId);
         }
 
-        private void QueuePlayerTribunal(Kingdom rewardKingdom, Kingdom destinationKingdom, IEnumerable<Clan> losingClans, Kingdom excludedRefuge, Clan victorClan, ExileCause exileCause = ExileCause.Unknown, string civilWarStartFiefSnapshot = null, string reactionGroupId = null)
+        private void QueuePlayerTribunal(Kingdom rewardKingdom, Kingdom destinationKingdom, IEnumerable<Clan> losingClans, Kingdom excludedRefuge, Clan victorClan, ExileCause exileCause = ExileCause.Unknown, string civilWarStartFiefSnapshot = null, string reactionGroupId = null, string winningClanIds = null)
         {
             EnsureCollectionsInitialized();
             if (rewardKingdom == null || rewardKingdom.IsEliminated || destinationKingdom == null || destinationKingdom.IsEliminated || victorClan == null)
@@ -1172,6 +1180,7 @@ namespace BellumCivile.Behaviors
             _tribunalLosingClanIds[groupId] = string.Join(",", tribunalClans.Select(c => c.StringId).Distinct());
             _tribunalExileCauseIds[groupId] = (int)exileCause;
             _tribunalCivilWarStartFiefSnapshots[groupId] = civilWarStartFiefSnapshot ?? string.Empty;
+            _tribunalWinningClanIds[groupId] = winningClanIds ?? string.Empty;
             _tribunalAnyExecuted[groupId] = false;
             _tribunalAnyForgiven[groupId] = false;
             _tribunalAnyExiled[groupId] = false;
@@ -1364,7 +1373,7 @@ namespace BellumCivile.Behaviors
             List<InquiryElement> verdicts = new List<InquiryElement>
             {
                 new InquiryElement((int)TribunalVerdict.Pardon, new TextObject("{=BC_Tribunal_Pardon}Pardon").ToString(), null, true, new TextObject("{=BC_Tribunal_Pardon_Desc}Spare the defeated lord, restore his standing, and demand submission.").ToString()),
-                new InquiryElement((int)TribunalVerdict.Punish, new TextObject("{=BC_Tribunal_Punish}Punish").ToString(), null, true, new TextObject("{=BC_Tribunal_Punish_Desc}Confiscate a major fief and force submission; landless lords are cast out.").ToString()),
+                new InquiryElement((int)TribunalVerdict.Punish, new TextObject("{=BC_Tribunal_Punish}Punish").ToString(), null, true, BuildTribunalPunishHint(itemKey, losingClan)),
                 new InquiryElement((int)TribunalVerdict.Execute, new TextObject("{=BC_Tribunal_Execute}Execute").ToString(), null, true, new TextObject("{=BC_Tribunal_Execute_Desc}Put the defeated lord to death and let his house bear the consequences.").ToString())
             };
 
@@ -1463,6 +1472,7 @@ namespace BellumCivile.Behaviors
             _tribunalLosingClanIds.Remove(groupId);
             _tribunalExileCauseIds.Remove(groupId);
             _tribunalCivilWarStartFiefSnapshots.Remove(groupId);
+            _tribunalWinningClanIds.Remove(groupId);
             _tribunalAnyExecuted.Remove(groupId);
             _tribunalAnyForgiven.Remove(groupId);
             _tribunalAnyExiled.Remove(groupId);
@@ -1664,14 +1674,16 @@ namespace BellumCivile.Behaviors
             Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.RemoveFaction(faction);
 
             bool playerTribunal = faction.ParentKingdom.RulingClan == Clan.PlayerClan;
-            if (TryQueueChallengeTribunal(faction, faction.ParentKingdom)) { }
+            var rewardHistory = CivilWarConflictBehavior.Instance?.GetRewardHistory(faction);
+            string winningClanIds = PackTribunalWinners(loyalistWinners.Where(c => rewardHistory?.CanReceiveLoyalistReward(c) != false));
+            if (TryQueueChallengeTribunal(faction, faction.ParentKingdom, winningClanIds)) { }
             else if (playerTribunal)
             {
-                QueuePlayerTribunal(faction.ParentKingdom, faction.ParentKingdom, losingClans, rebelKingdom, faction.ParentKingdom.RulingClan, GetRebelExileCause(faction.Type), civilWarStartFiefSnapshot);
+                QueuePlayerTribunal(faction.ParentKingdom, faction.ParentKingdom, losingClans, rebelKingdom, faction.ParentKingdom.RulingClan, GetRebelExileCause(faction.Type), civilWarStartFiefSnapshot, winningClanIds: winningClanIds);
             }
             else
             {
-                ApplyPostWarConsequences(faction.ParentKingdom, losingClans, faction.ParentKingdom, out bool anyExec, out bool anyForgive, out bool anyExile, out bool oldKingExec, rebelKingdom, GetRebelExileCause(faction.Type), civilWarStartFiefSnapshot);
+                ApplyPostWarConsequences(faction.ParentKingdom, losingClans, faction.ParentKingdom, out bool anyExec, out bool anyForgive, out bool anyExile, out bool oldKingExec, rebelKingdom, GetRebelExileCause(faction.Type), civilWarStartFiefSnapshot, winningClanIds: winningClanIds);
             }
 
             DrainAndDestroyRebelKingdom(rebelKingdom, faction.ParentKingdom, reunification: true);
@@ -1795,6 +1807,7 @@ namespace BellumCivile.Behaviors
             PacifyIdeologies(faction.ParentKingdom, victoriousLeader);
 
             List<Clan> rebelWinners = rebelKingdom.Clans.ToList();
+            string winningClanIds = PackTribunalWinners(rebelWinners);
             List<Clan> parentClansAtResolution = faction.ParentKingdom.Clans.ToList();
             CaptureCurrentCivilWarFiefSnapshot(faction, rebelKingdom);
             string civilWarStartFiefSnapshot = faction.ExportCivilWarStartFiefSnapshot();
@@ -1841,7 +1854,7 @@ namespace BellumCivile.Behaviors
                     }
                     QueueDeferredSuccessionTribunal(faction.ParentKingdom, faction.ParentKingdom, abdicationLoyalists,
                         rebelKingdom, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot,
-                        faction.IsHereditaryAbdication ? faction.AbdicationCauseId : null);
+                        faction.IsHereditaryAbdication ? faction.AbdicationCauseId : null, winningClanIds);
                     tribunalDeferredUntilSuccession = true;
 
                     DrainAndDestroyRebelKingdom(rebelKingdom, faction.ParentKingdom, reunification: true);
@@ -1861,16 +1874,16 @@ namespace BellumCivile.Behaviors
                     Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>()
                         ?.TrySetKingdomTitleRuler(faction.ParentKingdom, victoriousLeader, legalTransfer: true, reason: "install-ruler victory");
 
-                    if (TryQueueChallengeTribunal(faction, faction.ParentKingdom))
+                    if (TryQueueChallengeTribunal(faction, faction.ParentKingdom, winningClanIds))
                         tribunalDeferredUntilSuccession = true;
                     else if (victoriousLeader == Clan.PlayerClan)
                     {
                         usedPlayerTribunal = true;
-                        QueuePlayerTribunal(faction.ParentKingdom, faction.ParentKingdom, coupLoyalists, rebelKingdom, victoriousLeader, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot);
+                        QueuePlayerTribunal(faction.ParentKingdom, faction.ParentKingdom, coupLoyalists, rebelKingdom, victoriousLeader, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot, winningClanIds: winningClanIds);
                     }
                     else
                     {
-                        ApplyPostWarConsequences(faction.ParentKingdom, coupLoyalists, faction.ParentKingdom, out anyExec, out anyForgive, out anyExile, out oldKingExec, rebelKingdom, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot);
+                        ApplyPostWarConsequences(faction.ParentKingdom, coupLoyalists, faction.ParentKingdom, out anyExec, out anyForgive, out anyExile, out oldKingExec, rebelKingdom, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot, winningClanIds: winningClanIds);
                     }
 
                     DrainAndDestroyRebelKingdom(rebelKingdom, faction.ParentKingdom, reunification: true);
@@ -2191,7 +2204,8 @@ namespace BellumCivile.Behaviors
                     deposedRuler,
                     collapsedParentLoyalists,
                     civilWarStartFiefSnapshot,
-                    abdicationHeir);
+                    abdicationHeir,
+                    PackTribunalWinners(successorWinnerClans));
             }
 
             InheritExternalWars(restoredSuccessorKingdom, inheritedWars);
@@ -2272,7 +2286,8 @@ namespace BellumCivile.Behaviors
             Clan deposedRuler,
             List<Clan> loyalists,
             string civilWarStartFiefSnapshot,
-            Hero abdicationHeir)
+            Hero abdicationHeir,
+            string winningClanIds)
         {
             if (faction == null || restoredKingdom == null || victoriousLeader == null)
                 return;
@@ -2293,7 +2308,7 @@ namespace BellumCivile.Behaviors
                         legalTransfer: true,
                         reason: "decisive collapsed install-ruler victory");
 
-                    if (TryQueueChallengeTribunal(faction, restoredKingdom)) { }
+                    if (TryQueueChallengeTribunal(faction, restoredKingdom, winningClanIds)) { }
                     else if (victoriousLeader == Clan.PlayerClan)
                     {
                         QueuePlayerTribunal(
@@ -2303,7 +2318,7 @@ namespace BellumCivile.Behaviors
                             formerRebelKingdom,
                             victoriousLeader,
                             GetLoyalistExileCause(faction.Type),
-                            civilWarStartFiefSnapshot);
+                            civilWarStartFiefSnapshot, winningClanIds: winningClanIds);
                     }
                     else
                     {
@@ -2317,7 +2332,7 @@ namespace BellumCivile.Behaviors
                             out bool oldKingExec,
                             formerRebelKingdom,
                             GetLoyalistExileCause(faction.Type),
-                            civilWarStartFiefSnapshot);
+                            civilWarStartFiefSnapshot, winningClanIds: winningClanIds);
                         FlushTribunalReactions();
                     }
 
@@ -2332,7 +2347,7 @@ namespace BellumCivile.Behaviors
                         CrownAccessionBehavior.Instance.BeginForcedAbdication(restoredKingdom,
                             deposedRuler, faction.AbdicationMonarch, faction.AbdicationLaws, faction.AbdicationCauseId, abdicationHeir);
                         QueueDeferredSuccessionTribunal(restoredKingdom, restoredKingdom, loyalists,
-                            formerRebelKingdom, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot, faction.AbdicationCauseId);
+                            formerRebelKingdom, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot, faction.AbdicationCauseId, winningClanIds);
                         break;
                     }
                     if (ElectiveSuccessionBehavior.UsesElection(restoredKingdom))
@@ -2340,7 +2355,7 @@ namespace BellumCivile.Behaviors
                         ElectiveSuccessionBehavior.Instance.BeginDeposition(restoredKingdom, victoriousLeader,
                             faction.AbdicationMonarch ?? ElectiveSuccessionBehavior.LegalHead(deposedRuler));
                         QueueDeferredSuccessionTribunal(restoredKingdom, restoredKingdom, loyalists,
-                            formerRebelKingdom, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot);
+                            formerRebelKingdom, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot, winningClanIds: winningClanIds);
                         EnsureAbdicationElectionPostcondition(restoredKingdom, victoriousLeader, deposedRuler);
                         break;
                     }
@@ -2376,7 +2391,7 @@ namespace BellumCivile.Behaviors
                         loyalists,
                         formerRebelKingdom,
                         GetLoyalistExileCause(faction.Type),
-                        civilWarStartFiefSnapshot);
+                        civilWarStartFiefSnapshot, winningClanIds: winningClanIds);
                     EnsureAbdicationElectionPostcondition(restoredKingdom, victoriousLeader, interimRuler);
                     break;
                 }
@@ -2481,7 +2496,7 @@ namespace BellumCivile.Behaviors
 
         // What does this complex formula do?
         // Calculates the probability of the victorious ruler executing, forgiving, or confiscating land from the defeated lords, scaling heavily on the ruler's Mercy and Generosity traits.
-        private void ApplyPostWarConsequences(Kingdom winningKingdom, List<Clan> losingClans, Kingdom destinationKingdom, out bool anyExecuted, out bool anyForgiven, out bool anyExiled, out bool oldKingExecuted, Kingdom excludedRefuge = null, ExileCause exileCause = ExileCause.Unknown, string civilWarStartFiefSnapshot = null, string reactionGroupId = null)
+        private void ApplyPostWarConsequences(Kingdom winningKingdom, List<Clan> losingClans, Kingdom destinationKingdom, out bool anyExecuted, out bool anyForgiven, out bool anyExiled, out bool oldKingExecuted, Kingdom excludedRefuge = null, ExileCause exileCause = ExileCause.Unknown, string civilWarStartFiefSnapshot = null, string reactionGroupId = null, string winningClanIds = null)
         {
             anyExecuted = false;
             anyForgiven = false;
@@ -2517,6 +2532,7 @@ namespace BellumCivile.Behaviors
             HashSet<Clan> defeatedClans = BuildClanSet(losingClans);
             Dictionary<Clan, int> civilWarStartFiefCounts = ResolveCivilWarStartFiefSnapshot(civilWarStartFiefSnapshot);
             List<Clan> rewardCandidates = BuildRewardCandidates(winningKingdom, winnerRuler, defeatedClans, civilWarStartFiefCounts);
+            var winningHouses = ParseTribunalWinners(winningClanIds);
             int nextRewardeeIndex = 0;
 
             foreach (Clan losingClan in losingClans.ToList())
@@ -2542,7 +2558,7 @@ namespace BellumCivile.Behaviors
                 bool willConfiscate = losingClan.Fiefs.Count > 0 && MBRandom.RandomFloat <= confiscateChance;
                 if (willConfiscate)
                 {
-                    bool confiscated = ApplyPostWarPunishment(winningKingdom, winnerRuler, losingClan, rewardCandidates, ref nextRewardeeIndex);
+                    bool confiscated = ApplyPostWarPunishment(winningKingdom, winnerRuler, losingClan, rewardCandidates, ref nextRewardeeIndex, winningHouses);
                     bool exiled = ApplyPostWarExileOrSubmission(losingClan, destinationKingdom, excludedRefuge, exileCause);
                     if (exiled)
                         anyExiled = true;
@@ -2609,7 +2625,8 @@ namespace BellumCivile.Behaviors
             bool willConfiscate = losingClan.Fiefs.Count > 0 && MBRandom.RandomFloat <= confiscateChance;
             if (willConfiscate)
             {
-                bool confiscated = ApplyPostWarPunishment(rewardKingdom, victor, losingClan, rewardCandidates, ref nextRewardeeIndex);
+                bool confiscated = ApplyPostWarPunishment(rewardKingdom, victor, losingClan, rewardCandidates, ref nextRewardeeIndex,
+                    ParseTribunalWinners(GetDictionaryValue(_tribunalWinningClanIds, groupId)));
                 bool exiled = ApplyPostWarExileOrSubmission(losingClan, destinationKingdom, excludedRefuge, exileCause);
                 if (exiled)
                     MarkTribunalExiled(groupId);
@@ -2739,8 +2756,58 @@ namespace BellumCivile.Behaviors
                 KingdomVisualHelper.ApplyJoinToKingdomPreservingCustomBanner(losingClan, destinationKingdom, showNotification: false);
         }
 
-        private bool ApplyPostWarPunishment(Kingdom rewardKingdom, Hero winnerRuler, Clan losingClan, List<Clan> rewardCandidates, ref int nextRewardeeIndex)
+        private static string PackTribunalWinners(IEnumerable<Clan> clans) => string.Join(",",
+            clans.Where(c => c != null && !c.IsEliminated && !c.IsUnderMercenaryService && !IsNonPlayerMinorClan(c))
+                .Select(c => c.StringId).Distinct());
+
+        private static HashSet<string> ParseTribunalWinners(string ids)
+            => new HashSet<string>((ids ?? string.Empty).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+
+        private string BuildTribunalPunishHint(string itemKey, Clan defeated)
         {
+            if (TryParseTribunalItemKey(itemKey, out string groupId, out _))
+            {
+                Kingdom realm = ResolveKingdomById(GetDictionaryValue(_tribunalRewardKingdomIds, groupId));
+                FeudalTitleRecord title = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>()?.FindTribunalUpperTitle(realm, defeated);
+                if (title != null)
+                {
+                    TextObject hint = new TextObject("{=BC_Tribunal_Punish_Title_Desc}Confiscate {TITLE_NAME} without taking its fiefs. The defeated house must submit; landless houses are cast out.");
+                    hint.SetTextVariable("TITLE_NAME", FeudalTitleDisplayHelper.FormatTitleName(title, defeated));
+                    return hint.ToString();
+                }
+            }
+            return new TextObject("{=BC_Tribunal_Punish_Desc}Confiscate one major fief from the clan. If that leaves them landless, they will be expelled from the realm.").ToString();
+        }
+
+        private bool ApplyPostWarPunishment(Kingdom rewardKingdom, Hero winnerRuler, Clan losingClan, List<Clan> rewardCandidates, ref int nextRewardeeIndex, HashSet<string> winningHouses = null)
+        {
+            Clan crown = rewardKingdom?.RulingClan;
+            var titles = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
+            if (winnerRuler?.Clan == crown && crown != null
+                && titles?.TryConfiscateTribunalUpperTitle(rewardKingdom, losingClan, out FeudalTitleRecord title) == true)
+            {
+                Clan recipient = crown;
+                if (crown != Clan.PlayerClan && winningHouses?.Count > 0)
+                {
+                    Clan claimant = rewardCandidates.FirstOrDefault(c => c != crown && winningHouses.Contains(c.StringId)
+                        && titles.CanReceiveTribunalUpperTitle(c, title));
+                    if (claimant != null && titles.TryGrantTitleByRuler(crown, claimant, title, false, out _, out _))
+                        recipient = claimant;
+                }
+
+                string titleName = FeudalTitleDisplayHelper.FormatTitleName(title, losingClan);
+                TextObject confiscation = recipient == crown
+                    ? new TextObject("{=BC_Resolution_TribunalUpperCustody}{RULER_NAME} has stripped the {CLAN_NAME} of {TITLE_NAME} and taken the title into the Crown's keeping.")
+                    : new TextObject("{=BC_Resolution_TribunalUpperReward}{RULER_NAME} has stripped the {CLAN_NAME} of {TITLE_NAME} and granted the title to the {RECIPIENT_CLAN_NAME}.");
+                confiscation.SetTextVariable("RULER_NAME", winnerRuler.Name);
+                confiscation.SetTextVariable("CLAN_NAME", losingClan.Name);
+                confiscation.SetTextVariable("TITLE_NAME", titleName);
+                confiscation.SetTextVariable("RECIPIENT_CLAN_NAME", recipient.Name);
+                BellumCivileNotifications.Show(confiscation, BellumNotificationColors.Land, primaryKingdom: rewardKingdom, primaryClan: crown, secondaryClan: losingClan);
+                ApplyTribunalConfiscationRelation(losingClan, winnerRuler, titleName);
+                return true;
+            }
+
             Town mostProsperousFief = losingClan.Fiefs
                 .Where(f => f.IsTown || f.IsCastle)
                 .OrderByDescending(f => f.Prosperity)
@@ -2772,11 +2839,15 @@ namespace BellumCivile.Behaviors
             confiscateText.SetTextVariable("RECIPIENT_CLAN_NAME", loyalistRewardee?.Name ?? rewardKingdom.RulingClan?.Name ?? rewardKingdom.Name);
             BellumCivileNotifications.Show(confiscateText, BellumNotificationColors.Land, primaryKingdom: rewardKingdom, primaryClan: winnerRuler?.Clan, secondaryClan: losingClan);
 
+            ApplyTribunalConfiscationRelation(losingClan, winnerRuler, mostProsperousFief.Name?.ToString());
+            return true;
+        }
+
+        private static void ApplyTribunalConfiscationRelation(Clan losingClan, Hero winnerRuler, string titleName)
+        {
             if (losingClan.Leader != null && !losingClan.Leader.IsDead)
                 RelationMemoryService.ApplyChange(losingClan.Leader, winnerRuler, C.PostWarConfiscationPenalty, false,
-                    RelationMemorySources.ConfiscatedMyHouse, 20f, RelationMemoryScope.House, mostProsperousFief.Name?.ToString());
-
-            return true;
+                    RelationMemorySources.ConfiscatedMyHouse, 20f, RelationMemoryScope.House, titleName);
         }
 
         private void QueuePostWarExecution(

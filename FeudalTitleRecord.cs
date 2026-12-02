@@ -18,6 +18,7 @@ namespace BellumCivile
         [SaveableField(12)] private string _deFactoParentTitleId;
         [SaveableField(13)] private string _fallbackCultureRef;
         [SaveableField(14)] private bool _isDeliberatelyDissolved;
+        [SaveableField(15)] private string _tribunalCustodianClanId;
 
         public string TitleId => _titleId;
         public string Name => _name;
@@ -33,6 +34,10 @@ namespace BellumCivile
         public string DeFactoParentTitleId => _deFactoParentTitleId ?? string.Empty;
         public string FallbackCultureRef => _fallbackCultureRef ?? string.Empty;
         public bool IsDeliberatelyDissolved => _isDeliberatelyDissolved;
+        internal bool IsInTribunalCustody(string clanId)
+            => !string.IsNullOrEmpty(clanId) && _tribunalCustodianClanId == clanId;
+
+        internal void SetTribunalCustodian(string clanId) => _tribunalCustodianClanId = clanId;
 
         public FeudalTitleRecord(
             string titleId,
@@ -71,11 +76,19 @@ namespace BellumCivile
         public void SetDeJureHolder(string clanId)
         {
             _deJureHolderClanId = clanId ?? string.Empty;
+            ClearDepartedTribunalCustodian();
         }
 
         public void SetDeFactoHolder(string clanId)
         {
             _deFactoHolderClanId = clanId ?? string.Empty;
+            ClearDepartedTribunalCustodian();
+        }
+
+        private void ClearDepartedTribunalCustodian()
+        {
+            if (_tribunalCustodianClanId != _deJureHolderClanId && _tribunalCustodianClanId != _deFactoHolderClanId)
+                _tribunalCustodianClanId = null;
         }
 
         public void SetParentTitle(string titleId)

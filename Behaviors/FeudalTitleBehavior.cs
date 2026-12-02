@@ -98,6 +98,14 @@ namespace BellumCivile.Behaviors
 
             dataStore.SyncData("BellumCivile_FeudalTitles", ref _titlesById);
             dataStore.SyncData("BellumCivile_FeudalClaims", ref _claims);
+            dataStore.SyncData("BellumCivile_UpperTitleFootingLosses", ref _upperTitleFootingLosses);
+            _upperTitleFootingLosses = _upperTitleFootingLosses ?? new Dictionary<string, string>();
+            if (dataStore.IsLoading)
+            {
+                _upperTitleFootingOrder.Clear();
+                foreach (string key in _upperTitleFootingLosses.Keys)
+                    _upperTitleFootingOrder.Enqueue(key);
+            }
             dataStore.SyncData("BellumCivile_AllocationCustodians", ref _allocationCustodianByTitle);
             if (_allocationCustodianByTitle == null)
                 _allocationCustodianByTitle = new Dictionary<string, string>();
@@ -2331,7 +2339,11 @@ namespace BellumCivile.Behaviors
             if (grantorHeldDeJure)
                 title.SetDeJureHolder(recipientClan.StringId);
             if (grantorHeldDeFacto)
+            {
+                if (title.TitleType > FeudalTitleType.Barony)
+                    RecordUpperTitleFootingLoss(title, oldDeFacto, null, null);
                 title.SetDeFactoHolder(recipientClan.StringId);
+            }
 
             if (createIndependentRealm)
             {
@@ -2596,6 +2608,8 @@ namespace BellumCivile.Behaviors
                 }
             }
 
+            if (title.TitleType > FeudalTitleType.Barony && oldDeFacto != claimantClan.StringId)
+                RecordUpperTitleFootingLoss(title, oldDeFacto, null, null);
             title.SetDeJureHolder(claimantClan.StringId);
             title.SetDeFactoHolder(claimantClan.StringId);
             title.MarkSynced(CurrentDay);
@@ -2694,6 +2708,7 @@ namespace BellumCivile.Behaviors
 
             string oldDeJure = title.DeJureHolderClanId;
             string oldDeFacto = title.DeFactoHolderClanId;
+            RecordUpperTitleFootingLoss(title, oldDeFacto, null, null);
             title.SetDeJureHolder(usurperClan.StringId);
             title.SetDeFactoHolder(usurperClan.StringId);
             if (oldHolder?.Leader != null && !oldHolder.Leader.IsDead && oldHolder != usurperClan)
@@ -3329,6 +3344,7 @@ namespace BellumCivile.Behaviors
 
         private void OnHourlyTick()
         {
+            ProcessUpperTitleFootingLosses();
             if (!_titleDisplayRefreshPending && _lastTitleDisplayRefreshRevision == DisplayRevision)
                 return;
 
@@ -3800,6 +3816,14 @@ namespace BellumCivile.Behaviors
             _titlesById.TryGetValue(BuildBaronyTitleId(settlement), out FeudalTitleRecord titleBeforeTransfer);
             string previousDeJure = titleBeforeTransfer?.DeJureHolderClanId;
             string previousDeFacto = oldOwner?.Clan?.StringId ?? titleBeforeTransfer?.DeFactoHolderClanId;
+            Clan newClan = newOwner?.Clan ?? settlement.OwnerClan;
+            if (newClan != null && previousDeFacto != newClan.StringId)
+            {
+                bool siege = detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege;
+                RecordUpperTitleFootingLoss(titleBeforeTransfer, previousDeFacto,
+                    siege ? (oldOwner?.Clan ?? ResolveClan(previousDeFacto))?.Kingdom : null,
+                    siege ? newClan.Kingdom : null);
+            }
             bool possessionOnly = titleBeforeTransfer != null
                 && string.Equals(_deFactoOnlySettlementTransferTitleId, titleBeforeTransfer.TitleId, StringComparison.Ordinal);
             bool preserveLegalHierarchy = ShouldPreserveDomesticBaronyHierarchy(titleBeforeTransfer, newOwner?.Clan ?? settlement.OwnerClan);
@@ -3827,7 +3851,6 @@ namespace BellumCivile.Behaviors
                 previousDeJure = oldOwner?.Clan?.StringId ?? title.DeJureHolderClanId;
                 title.SetDeJureHolder(previousDeJure);
             }
-            Clan newClan = newOwner?.Clan ?? settlement.OwnerClan;
             string newClanId = newClan?.StringId ?? string.Empty;
             bool wasAllocationCustody = ConsumeAllocationCustody(title.TitleId, previousDeFacto, newClanId, detail);
             bool voluntaryRelinquishment = detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.ByKingDecision

@@ -208,7 +208,7 @@ namespace BellumCivile
         [SettingPropertyGroup(WarAftermath, GroupOrder = WarAftermathGroupOrder)]
         public float PostWarExecutionBase { get; set; } = C.PostWarExecutionBase;
 
-        [SettingPropertyFloatingInteger("{=BC_MCM_PostWarConfiscation}Post-War Confiscation Chance", 0f, 1f, "#0%", Order = 10, RequireRestart = false, HintText = "{=BC_MCM_PostWarConfiscation_Hint}Base chance that a defeated clan has one fief confiscated if execution does not fire. Default: 20%. If execution and confiscation both fail, the clan is pardoned.")]
+        [SettingPropertyFloatingInteger("{=BC_MCM_PostWarConfiscation}Post-War Confiscation Chance", 0f, 1f, "#0%", Order = 10, RequireRestart = false, HintText = "{=BC_MCM_PostWarConfiscation_Hint}Base chance of confiscating one title from a defeated landed clan spared execution. The highest eligible title is taken first. Sovereign titles are exempt. Default: 20%.")]
         [SettingPropertyGroup(WarAftermath, GroupOrder = WarAftermathGroupOrder)]
         public float PostWarConfiscationBase { get; set; } = C.PostWarConfiscationBase;
 

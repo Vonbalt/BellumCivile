@@ -9,7 +9,7 @@ namespace BellumCivile.Behaviors
     {
         private readonly HashSet<SuccessionChallengeRecord> _settlingChallenges = new HashSet<SuccessionChallengeRecord>();
 
-        private bool TryQueueChallengeTribunal(FactionObject faction, Kingdom realm)
+        private bool TryQueueChallengeTribunal(FactionObject faction, Kingdom realm, string winningClanIds = null)
         {
             var challenges = SuccessionChallengeBehavior.Instance;
             var record = challenges?.GetWarRecord(faction);
@@ -29,7 +29,7 @@ namespace BellumCivile.Behaviors
             // receipt have no intervening campaign callbacks.
             QueuePlayerTribunal(realm, realm, record.OutcomeLosers, record.WarShell, record.OutcomeVictor,
                 record.WarOutcome == SuccessionChallengeOutcome.Defeat ? GetRebelExileCause(faction.Type) : GetLoyalistExileCause(faction.Type),
-                faction.ExportCivilWarStartFiefSnapshot());
+                faction.ExportCivilWarStartFiefSnapshot(), winningClanIds: winningClanIds);
             record.TribunalQueued = true;
             return true;
         }

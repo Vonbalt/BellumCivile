@@ -33,6 +33,9 @@ namespace BellumCivile.Behaviors
             && _pendingPartitions.Any(r => r != null && r.ParentClanId == clan.StringId
                 && r.DeadLeaderId == predecessor.StringId);
 
+        internal bool HasPendingUpperTitleSettlement(Clan clan) => clan != null
+            && _pendingPartitions.Any(r => r != null && r.ParentClanId == clan.StringId);
+
         public override void RegisterEvents()
         {
             CampaignEvents.HeroKilledEvent.AddNonSerializedListener(this, OnHeroKilled);

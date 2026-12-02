@@ -239,7 +239,7 @@ namespace BellumCivile.Behaviors
                     if (record.Challenge != null)
                     {
                         if (!PrepareCollapseChallengeVictory(record)) return;
-                        TryQueueChallengeTribunal(record.Winner, record.Successor);
+                        TryQueueChallengeTribunal(record.Winner, record.Successor, PackTribunalWinners(record.WinnerClans));
                         if (!record.Challenge.TribunalQueued) return;
                     }
                     CompleteCivilWarTracker(record.Winner, record.WinnerRealm, record.Transfer != null

@@ -348,7 +348,7 @@
     <string id="BC_MCM_PostWarExecution" text="Post-War Execution Chance" />
     <string id="BC_MCM_PostWarExecution_Hint" text="Base chance that a defeated clan leader is executed during post-war tribunal logic. Default: 10%. If execution fails, confiscation is checked next; if both fail, the clan is pardoned." />
     <string id="BC_MCM_PostWarConfiscation" text="Post-War Confiscation Chance" />
-    <string id="BC_MCM_PostWarConfiscation_Hint" text="Base chance that a defeated clan has one fief confiscated if execution does not fire. Default: 20%. If execution and confiscation both fail, the clan is pardoned." />
+    <string id="BC_MCM_PostWarConfiscation_Hint" text="Base chance of confiscating one title from a defeated landed clan spared execution. The highest eligible title is taken first. Sovereign titles are exempt. Default: 20%." />
     <string id="BC_MCM_EnableAutomaticTreasonIndictments" text="Enable Indictments of Treason" />
     <string id="BC_MCM_TermTreason_Hint" text="Enables new automatic Crown treason agendas from -60 relations and scheduled royal decree cases at -100. Turning this off does not cancel existing agendas or deferred decree cases, or change their saved dates. Existing proceedings remain subject to normal validity checks. Manual player nominations remain available. Default: On." />
     <string id="BC_MCM_EnablePartitionSuccession" text="Enable Partition Succession" />
@@ -1318,6 +1318,8 @@
     <string id="BC_Resolution_Execution_Rebel" text="By decree, {RULER_NAME} has executed {LEADER_NAME} of the {CLAN_NAME} {EXECUTION_REASON}!" />
     <string id="BC_Resolution_SpoilsOfWar" text="As spoils of war, {RULER_NAME} has stripped the {CLAN_NAME} of {FIEF_NAME} and granted it to the {RECIPIENT_CLAN_NAME}." />
     <string id="BC_Resolution_SpoilsOfWar_PlayerCustody" text="As spoils of war, {RULER_NAME} has stripped the {CLAN_NAME} of {FIEF_NAME}. The fief has been placed under {RECIPIENT_CLAN_NAME} authority pending redistribution." />
+    <string id="BC_Resolution_TribunalUpperCustody" text="{RULER_NAME} has stripped the {CLAN_NAME} of {TITLE_NAME} and taken the title into the Crown's keeping." />
+    <string id="BC_Resolution_TribunalUpperReward" text="{RULER_NAME} has stripped the {CLAN_NAME} of {TITLE_NAME} and granted the title to the {RECIPIENT_CLAN_NAME}." />
     <string id="BC_Resolution_Banished" text="Stripped of their lands, the {CLAN_NAME} have been banished and are rumored to have sought exile in {KINGDOM_NAME}." />
     <string id="BC_Resolution_Landless" text="Stripped of their lands, the {CLAN_NAME} have been banished and are rumored to be wandering in exile." />
     <string id="BC_Resolution_AsylumPending" text="Stripped of their lands, the {CLAN_NAME} have fled into exile and sent envoys seeking asylum." />
@@ -1424,6 +1426,7 @@
     <string id="BC_Tribunal_Pardon_Desc" text="Forgive the defeated lord, restore his standing, and compel his clan to submit to the new order." />
     <string id="BC_Tribunal_Punish" text="Punish" />
     <string id="BC_Tribunal_Punish_Desc" text="Confiscate one major fief from the clan. If that leaves them landless, they will be expelled from the realm." />
+    <string id="BC_Tribunal_Punish_Title_Desc" text="Confiscate {TITLE_NAME} without taking its fiefs. The defeated house must submit; landless houses are cast out." />
     <string id="BC_Tribunal_Execute" text="Execute" />
     <string id="BC_Tribunal_Execute_Desc" text="Put the defeated lord to death and let his house bear the consequences." />
     <string id="BC_Tribunal_Confirm" text="Pass Judgment" />

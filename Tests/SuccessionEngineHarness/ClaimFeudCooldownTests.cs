@@ -45,6 +45,8 @@ internal static class ClaimFeudCooldownTests
                 object value = data;
                 if (value is List<ClaimFeudRecord> records)
                     value = records.Select(Clone).ToList();
+                if (value is Dictionary<string, string> ids)
+                    value = new Dictionary<string, string>(ids);
                 _data[key] = value;
             }
             else if (_data.TryGetValue(key, out object value)) data = (T)value;
@@ -98,6 +100,16 @@ internal static class ClaimFeudCooldownTests
     private static bool No(ref bool __result) { __result = false; return false; }
     private static bool ZeroFloat(ref float __result) { __result = 0; return false; }
     private static bool ZeroInt(ref int __result) { __result = 0; return false; }
+    private static Kingdom _tenureEnemy;
+    private static bool TestKingdomReference(string value, ref Kingdom __result)
+    {
+        __result = new[] { _realm, _tenureEnemy }.FirstOrDefault(realm => realm != null && realm.StringId == value);
+        return false;
+    }
+    private static bool TestSettlementReference(string settlementId, ref Settlement __result)
+    { __result = Owners.Keys.FirstOrDefault(s => s.StringId == settlementId); return false; }
+    private static bool HeroHouse(Hero __instance, ref Clan __result)
+    { __result = Heads.FirstOrDefault(entry => entry.Value == __instance).Key; return false; }
     private static bool Current(ref Campaign __result) { __result = _campaign; return false; }
     private static bool Player(ref Clan __result) { __result = _player; return false; }
     private static bool Head(Clan __instance, ref Hero __result) { Heads.TryGetValue(__instance, out __result); return false; }
@@ -312,8 +324,235 @@ internal static class ClaimFeudCooldownTests
             Patch(AccessTools.Method(marriageType, "FindClan"), nameof(LookupMarriageClan));
             Patch(AccessTools.Method(marriageType, "FindHero"), nameof(LookupMarriageHero));
             RunMarriageTruceCases(check);
+            Patch(AccessTools.Method(typeof(FeudalTitleBehavior), "ReconcileAllDeFactoParents"), nameof(ZeroInt));
+            Patch(AccessTools.Method(typeof(FeudalTitleBehavior), "ResolveKingdomReference"), nameof(TestKingdomReference));
+            Patch(AccessTools.Method(typeof(FeudalTitleBehavior), "ResolveSettlement"), nameof(TestSettlementReference));
+            Getter(typeof(Hero), "Clan", nameof(HeroHouse));
+            Getter(typeof(Hero), "Name", nameof(Name));
+            Getter(typeof(Clan), "Name", nameof(Name));
+            Patch(AccessTools.Method(mod.GetType("BellumCivile.RelationMemoryService"), "ApplyChange"), nameof(Skip));
+            Patch(AccessTools.Method(mod.GetType("BellumCivile.BellumCivileNotifications"), "Show",
+                new[] { typeof(TextObject), typeof(Color), typeof(Kingdom), typeof(Kingdom), typeof(Clan), typeof(Clan), typeof(bool), typeof(bool) }), nameof(Skip));
+            RunUpperTitleTenureCases(check);
+            h.Unpatch(AccessTools.Method(typeof(FeudalTitleBehavior), "GetRealmSovereignTitle",
+                new[] { typeof(Kingdom), typeof(FeudalHierarchyMode) }), HarmonyPatchType.Prefix, h.Id);
+            RunImperialTitleTenureCases(check);
         }
         finally { h.UnpatchAll(h.Id); _campaign = null; _allowSpend = false; RealmOverrides.Clear(); Owners.Clear(); }
+    }
+
+    private static void RunUpperTitleTenureCases(Action<bool, string> check)
+    {
+        FeudalTitleRecord duchy = null, first = null, second = null;
+        void SetupTenure()
+        {
+            Owners.Clear();
+            Reset();
+            _sovereign = null;
+            _tenureEnemy = Blank<Kingdom>(); _tenureEnemy.StringId = "enemy";
+            var registry = Field<Dictionary<string, FeudalTitleRecord>>(_titles, "_titlesById");
+            duchy = registry[_title.ParentTitleId];
+            first = new FeudalTitleRecord("first_barony", "First", FeudalTitleType.Barony,
+                _holder.StringId, _holder.StringId, _title.TitleId, "", _realm.StringId, 0, 0);
+            second = new FeudalTitleRecord("second_barony", "Second", FeudalTitleType.Barony,
+                _other.StringId, _other.StringId, _title.TitleId, "", _realm.StringId, 0, 0);
+            registry.Add(first.TitleId, first);
+            registry.Add(second.TitleId, second);
+            Call(_titles, "RebuildRuntimeIndexes", true, false);
+        }
+        void StartLoss(FeudalTitleRecord child, Clan next, Kingdom warFrom = null, Kingdom warTo = null)
+        {
+            Call(_titles, "RecordUpperTitleFootingLoss", child, child.DeFactoHolderClanId, warFrom, warTo);
+            child.SetDeFactoHolder(next.StringId);
+            Call(_titles, "RebuildRuntimeIndexes", true, false);
+        }
+        void ProcessLosses() => Call(_titles, "ProcessUpperTitleFootingLosses");
+        bool Punish(params Clan[] verifiedWinners) => (bool)Call(new CivilWarResolutionBehavior(),
+            "ApplyPostWarPunishment", _realm, Heads[_crown], _holder, new List<Clan> { _other, _claimant }, 0,
+            new HashSet<string>(verifiedWinners.Select(clan => clan.StringId)));
+
+        SetupTenure();
+        duchy.SetDeJureHolder(_holder.StringId); duchy.SetDeFactoHolder(_holder.StringId);
+        Call(_titles, "RebuildRuntimeIndexes", true, false);
+        check(Call(_titles, "FindTribunalUpperTitle", _realm, _holder) == duchy,
+            "A tribunal chooses the duchy before the defeated house's county");
+        var confiscate = new object[] { _realm, _holder, null };
+        check((bool)Call(_titles, "TryConfiscateTribunalUpperTitle", confiscate) && confiscate[2] == duchy
+            && duchy.DeJureHolderClanId == _crown.StringId && duchy.DeFactoHolderClanId == _crown.StringId
+            && _title.DeFactoHolderClanId == _holder.StringId && first.DeFactoHolderClanId == _holder.StringId
+            && _titles.GetStrongestActiveClaim(_holder, duchy)?.Strength == FeudalClaimStrength.Strong,
+            "Confiscation transfers one title, leaves the holdings untouched, and preserves a strong claim");
+        check(!(bool)Call(_titles, "CanReceiveTribunalUpperTitle", _other, _title)
+            && !(bool)Call(_titles, "CanReceiveTribunalUpperTitle", _claimant, _title),
+            "An automatic reward needs both a claim to the exact title and a child holding");
+        _titles.RegisterClaim(_other, _title, FeudalClaimStrength.Weak, "fixture");
+        check((bool)Call(_titles, "CanReceiveTribunalUpperTitle", _other, _title),
+            "A valid claimant with their own child holding can receive the confiscated title");
+        _title.SetDeFactoHolder(_crown.StringId);
+        Call(_titles, "RebuildRuntimeIndexes", true, false);
+        StartLoss(_title, _other);
+        ProcessLosses();
+        check(duchy.DeFactoHolderClanId == _crown.StringId, "Royal tribunal custody does not immediately become vacant");
+
+        SetupTenure();
+        _titles.RegisterClaim(_other, _title, FeudalClaimStrength.Weak, "fixture");
+        check(Punish(_other, _claimant) && _title.DeFactoHolderClanId == _other.StringId
+            && _titles.GetStrongestActiveClaim(_holder, _title)?.Strength == FeudalClaimStrength.Strong,
+            "An NPC ruler grants the confiscated county only to a qualifying winning house");
+        SetupTenure();
+        _titles.RegisterClaim(_other, _title, FeudalClaimStrength.Weak, "fixture");
+        check(Punish(_claimant) && _title.DeFactoHolderClanId == _crown.StringId,
+            "An eligible child holder without a winning-side receipt does not receive the confiscated county");
+        SetupTenure();
+        _player = _crown;
+        _titles.RegisterClaim(_other, _title, FeudalClaimStrength.Weak, "fixture");
+        check(Punish(_other) && _title.DeFactoHolderClanId == _player.StringId,
+            "A player ruler keeps the confiscated county even when a winning claimant could take it");
+
+        SetupTenure();
+        _sovereign = _title;
+        check(Call(_titles, "FindTribunalUpperTitle", _realm, _holder) == null, "Sovereign titles are never tribunal spoils");
+        _sovereign = null;
+
+        SetupTenure();
+        second.SetDeFactoHolder(_holder.StringId);
+        Call(_titles, "RebuildRuntimeIndexes", true, false);
+        StartLoss(first, _claimant);
+        ProcessLosses();
+        check(_title.DeFactoHolderClanId == _holder.StringId, "A second independent holding preserves the county");
+        WarEnemies.Add(_tenureEnemy);
+        StartLoss(second, _claimant, _realm, _tenureEnemy);
+        ProcessLosses();
+        check(_title.DeFactoHolderClanId == _holder.StringId, "Occupation cannot vacate a county while the war is active");
+        var store = new Store();
+        _titles.SyncData(store);
+        store.IsLoading = true;
+        _titles.SyncData(store);
+        ProcessLosses();
+        check(_title.DeFactoHolderClanId == _holder.StringId, "An unresolved occupation survives a save/load");
+
+        // Keep the realm resolvable, but report peace.
+        WarEnemies.Clear();
+        ProcessLosses();
+        check(_title.IsActive && string.IsNullOrEmpty(_title.DeJureHolderClanId) && string.IsNullOrEmpty(_title.DeFactoHolderClanId)
+            && _title.ParentTitleId == duchy.TitleId && first.ParentTitleId == _title.TitleId
+            && _titles.GetStrongestActiveClaim(_holder, _title)?.Strength == FeudalClaimStrength.Strong,
+            "Permanent loss of the last holding vacates both rights, preserves the tree, and leaves a strong claim");
+        check(FeudalTitleUsurpationAssessmentService.Evaluate(_titles, _claimant, _title, checkResources: false).CanUsurp
+            && !FeudalTitleUsurpationAssessmentService.Evaluate(_titles, _other, _title, checkResources: false).CanUsurp,
+            "A vacant title still uses normal claim and independent control requirements");
+
+        SetupTenure();
+        WarEnemies.Add(_tenureEnemy);
+        StartLoss(first, _other, _realm, _tenureEnemy);
+        ProcessLosses();
+        first.SetDeFactoHolder(_holder.StringId);
+        WarEnemies.Clear();
+        Call(_titles, "RebuildRuntimeIndexes", true, false);
+        ProcessLosses();
+        check(_title.DeFactoHolderClanId == _holder.StringId, "A returned occupation preserves the holder at peace");
+
+        SetupTenure();
+        var settlement = Blank<Settlement>(); settlement.StringId = "test_fief";
+        first.SetCapitalSettlement(settlement.StringId);
+        Owners[settlement] = _claimant;
+        Field<Dictionary<string, string>>(_titles, "_allocationCustodianByTitle")[first.TitleId] = _claimant.StringId;
+        StartLoss(first, _claimant);
+        ProcessLosses();
+        check(_title.DeFactoHolderClanId == _holder.StringId, "A pending fief allocation cannot vacate an upper title");
+        Field<Dictionary<string, string>>(_titles, "_allocationCustodianByTitle").Remove(first.TitleId);
+        ProcessLosses();
+        check(string.IsNullOrEmpty(_title.DeFactoHolderClanId), "The footing check resumes once allocation is final");
+
+        SetupTenure();
+        duchy.SetDeJureHolder(_holder.StringId);
+        duchy.SetDeFactoHolder(_holder.StringId);
+        // Put the duchy check ahead of the county check; the duchy initially still has the county.
+        first.SetDeFactoParentTitle(duchy.TitleId);
+        Call(_titles, "RebuildRuntimeIndexes", true, false);
+        StartLoss(first, _other);
+        ProcessLosses();
+        ProcessLosses();
+        check(string.IsNullOrEmpty(_title.DeFactoHolderClanId) && string.IsNullOrEmpty(duchy.DeFactoHolderClanId)
+            && _titles.GetStrongestActiveClaim(_holder, duchy)?.Strength == FeudalClaimStrength.Strong,
+            "Losing the last landed county can also vacate its duchy without removing either title");
+
+        SetupTenure();
+        _title.SetDeJureHolder(_other.StringId);
+        StartLoss(first, _claimant);
+        ProcessLosses();
+        check(_title.DeJureHolderClanId == _other.StringId && _title.DeFactoHolderClanId == _holder.StringId,
+            "A settled child transfer cannot erase split third-party rights");
+    }
+
+    private static void RunImperialTitleTenureCases(Action<bool, string> check)
+    {
+        FeudalTitleRecord empire = null, kingdom = null, duchy = null, barony = null, allyDuchy = null, allyBarony = null;
+        void Index() => Call(_titles, "RebuildRuntimeIndexes", true, false);
+        void SetUp()
+        {
+            Reset();
+            _sovereign = null;
+            _tenureEnemy = Blank<Kingdom>(); _tenureEnemy.StringId = "independent_realm";
+            var registry = Field<Dictionary<string, FeudalTitleRecord>>(_titles, "_titlesById");
+            FeudalTitleRecord AddTitle(string id, FeudalTitleType rank, Clan clan, FeudalTitleRecord parent = null)
+            {
+                var title = new FeudalTitleRecord(id, id, rank, clan.StringId, clan.StringId,
+                    parent?.TitleId ?? "", "", _realm.StringId, 0, 0);
+                registry.Add(id, title);
+                return title;
+            }
+            empire = AddTitle("empire", FeudalTitleType.Empire, _crown);
+            kingdom = AddTitle("vassal_kingdom", FeudalTitleType.Kingdom, _holder, empire);
+            duchy = registry[_title.ParentTitleId];
+            duchy.SetParentTitle(kingdom.TitleId); duchy.SetDeFactoParentTitle(kingdom.TitleId);
+            duchy.SetDeJureHolder(_holder.StringId); duchy.SetDeFactoHolder(_holder.StringId);
+            barony = AddTitle("imperial_barony", FeudalTitleType.Barony, _holder, _title);
+            allyDuchy = AddTitle("ally_duchy", FeudalTitleType.Duchy, _other, kingdom);
+            allyBarony = AddTitle("ally_barony", FeudalTitleType.Barony, _other, allyDuchy);
+            Index();
+        }
+        void TransferLastBarony()
+        {
+            Call(_titles, "RecordUpperTitleFootingLoss", barony, barony.DeFactoHolderClanId, null, null);
+            barony.SetDeFactoHolder(_other.StringId);
+            Index();
+            for (int i = 0; i < 4; i++)
+                Call(_titles, "ProcessUpperTitleFootingLosses");
+        }
+        bool Vacant(FeudalTitleRecord title) => title.IsActive && string.IsNullOrEmpty(title.DeJureHolderClanId)
+            && string.IsNullOrEmpty(title.DeFactoHolderClanId);
+
+        SetUp();
+        check(_titles.IsRealmSovereignTitle(_realm, empire)
+            && !_titles.IsRealmSovereignTitle(_realm, kingdom)
+            && Call(_titles, "FindTribunalUpperTitle", _realm, _holder) == kingdom,
+            "An empire can confiscate a subordinate kingdom before the defeated house's duchy and county");
+        _titles.RegisterClaim(_other, kingdom, FeudalClaimStrength.Weak, "fixture");
+        bool confiscated = (bool)Call(new CivilWarResolutionBehavior(), "ApplyPostWarPunishment", _realm, Heads[_crown], _holder,
+            new List<Clan> { _other }, 0, new HashSet<string> { _other.StringId });
+        check(confiscated && kingdom.DeJureHolderClanId == _other.StringId && kingdom.DeFactoHolderClanId == _other.StringId
+            && duchy.DeFactoHolderClanId == _holder.StringId && _title.DeFactoHolderClanId == _holder.StringId
+            && barony.DeFactoHolderClanId == _holder.StringId && allyBarony.DeFactoHolderClanId == _other.StringId
+            && _titles.GetStrongestActiveClaim(_holder, kingdom)?.Strength == FeudalClaimStrength.Strong,
+            "An emperor can reward an eligible winning claimant with the kingdom without transferring the subordinate holdings");
+
+        SetUp();
+        TransferLastBarony();
+        check(Vacant(_title) && Vacant(duchy) && Vacant(kingdom) && kingdom.ParentTitleId == empire.TitleId
+            && allyDuchy.ParentTitleId == kingdom.TitleId && empire.DeFactoHolderClanId == _crown.StringId
+            && _titles.GetStrongestActiveClaim(_holder, kingdom)?.Strength == FeudalClaimStrength.Strong,
+            "Loss of the last landed branch vacates a subordinate kingdom without dismantling the hierarchy or touching the empire");
+
+        SetUp();
+        WarEnemies.Add(_tenureEnemy);
+        Field<Dictionary<string, string>>(_titles, "_independentRealmSourceTitleByKingdomId")[_tenureEnemy.StringId] = kingdom.TitleId;
+        check(_titles.IsRealmSovereignTitle(_tenureEnemy, kingdom) && Call(_titles, "FindTribunalUpperTitle", _realm, _holder) == duchy,
+            "A kingdom that is another live realm's sovereign title is skipped even if it still has imperial de jure ties");
+        TransferLastBarony();
+        check(kingdom.DeJureHolderClanId == _holder.StringId && kingdom.DeFactoHolderClanId == _holder.StringId
+            && empire.DeFactoHolderClanId == _crown.StringId,
+            "Losing a sovereign kingdom's last landed branch does not vacate its crown");
     }
 
     private static void RunMarriageTruceCases(Action<bool, string> check)
