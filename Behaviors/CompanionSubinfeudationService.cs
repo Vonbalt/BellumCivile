@@ -466,7 +466,7 @@ namespace BellumCivile.Behaviors
                 && !kingdom.IsMinorFaction
                 && !kingdom.IsBanditFaction
                 && !string.IsNullOrWhiteSpace(kingdom.StringId)
-                && !kingdom.StringId.Contains("_rebels_")
+                && !BellumKingdomVisibilityHelper.IsCivilWarShell(kingdom)
                 && !kingdom.StringId.StartsWith("bc_feud_", StringComparison.OrdinalIgnoreCase);
         }
     }

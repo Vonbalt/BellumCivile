@@ -49,6 +49,7 @@ namespace BellumCivile.Behaviors
         {
             Instance = this;
             CampaignEvents.OnGameLoadedEvent.AddNonSerializedListener(this, RealmLeadershipDiagnostics.OnGameLoaded);
+            CampaignEvents.OnNewGameCreatedEvent.AddNonSerializedListener(this, ArmOpeningCivilWars);
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, RealmLeadershipDiagnostics.OnSessionLaunched);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, RealmLeadershipDiagnostics.OnHourlyTick);
             CampaignEvents.OnNewGameCreatedEvent.AddNonSerializedListener(this, ArmInitialCivilWarGrace);
@@ -70,6 +71,7 @@ namespace BellumCivile.Behaviors
         {
             Instance = this;
             dataStore.SyncData("BellumCivile_ActiveFactions", ref _activeFactions);
+            SyncOpeningCivilWars(dataStore);
             dataStore.SyncData("BellumCivile_PacifiedClans", ref _pacifiedClans);
             dataStore.SyncData("BellumCivile_SettlementSyncStamps", ref _settlementSyncStamps);
             dataStore.SyncData("BellumCivile_PendingSettlementRefreshClans", ref _pendingSettlementRefreshClans);
@@ -320,11 +322,7 @@ namespace BellumCivile.Behaviors
         }
 
         private static bool IsBellumCivileRebelKingdomShell(Kingdom kingdom)
-        {
-            return kingdom != null
-                && !string.IsNullOrEmpty(kingdom.StringId)
-                && kingdom.StringId.Contains("_rebels_");
-        }
+            => BellumKingdomVisibilityHelper.IsCivilWarShell(kingdom);
 
         private void DestroySupersededEmptyKingdomShells()
         {

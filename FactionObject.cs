@@ -499,6 +499,21 @@ namespace BellumCivile
             return true;
         }
 
+        internal void InitializeOpeningRebellion(Kingdom rebelKingdom)
+        {
+            Members = rebelKingdom.Clans.Where(clan => clan?.Kingdom == rebelKingdom
+                && NobleClanEligibilityHelper.IsLiveNobleClan(clan)).Distinct().ToList();
+            SetRebelKingdom(rebelKingdom);
+            CaptureCivilWarStartFiefCounts(ParentKingdom.Clans);
+            CaptureCivilWarStartFiefCounts(Members);
+            CaptureCivilWarStartInfluence(ParentKingdom.Clans);
+            CaptureCivilWarStartInfluence(Members);
+            _ultimatumResolved = true;
+            _solidarityRecruitmentApplied = true;
+            _rebellionCreationStarted = true;
+            _rebellionCreationCompleted = true;
+        }
+
         internal bool TryCompletePartialRebellionCreation(out string failureReason)
         {
             failureReason = null;

@@ -51,6 +51,7 @@ namespace BellumCivile
                 case "BC_Resolution_AseraiIndep":
                 case "BC_Resolution_KhuzaitIndep":
                 case "BC_Resolution_DefaultIndep":
+                case "BC_Resolution_ProfileIndep":
                     if (name.Attributes != null
                         && name.Attributes.TryGetValue("CLAN_NAME", out object value)
                         && value is TextObject root
@@ -74,6 +75,14 @@ namespace BellumCivile
             CultureObject culture = leaderClan?.Culture ?? parentKingdom?.Culture;
             if (sourceTitle != null)
                 return CreateTitleBasedProfile(leaderClan, parentKingdom, culture, sourceTitle);
+
+            if (BellumWorldProfile.Current.IsActive)
+            {
+                var naming = BellumWorldProfile.Current.IndependentRealmNaming;
+                var title = new TextObject((leaderClan?.Leader?.IsFemale == true ? naming.FemaleRulerTitle : naming.RulerTitle)
+                    ?? "{=BC_Resolution_Title_Ruler}Ruler");
+                return CreateProfile(BuildProfileFallbackName(leaderClan), title, parentKingdom, culture);
+            }
 
             string cultureId = culture?.StringId?.ToLower() ?? string.Empty;
             TextObject name;
@@ -115,13 +124,30 @@ namespace BellumCivile
                     break;
             }
 
-            name.SetTextVariable("CLAN_NAME", leaderClan?.Name ?? new TextObject("{=BC_Resolution_UnknownClan}Unknown Clan"));
+            name.SetTextVariable("CLAN_NAME", GetHouseName(leaderClan));
+            return CreateProfile(name, rulerTitle, parentKingdom, culture);
+        }
 
+        private static TextObject GetHouseName(Clan clan) => clan?.Name ?? new TextObject("{=BC_Resolution_UnknownClan}Unknown Clan");
+
+        private static TextObject BuildProfileFallbackName(Clan leaderClan)
+        {
+            var house = GetHouseName(leaderClan);
+            var formattedName = new TextObject(BellumWorldProfile.Current.IndependentRealmNaming.NameFormat
+                ?? "{=BC_Resolution_NeutralIndep}Realm of {CLAN_NAME}").SetTextVariable("CLAN_NAME", house);
+            // One stable ID allows rankless name recovery even for custom localized formats.
+            return new TextObject("{=BC_Resolution_ProfileIndep}{PROFILE_NAME}")
+                .SetTextVariable("PROFILE_NAME", formattedName).SetTextVariable("CLAN_NAME", house);
+        }
+
+        private static IndependentKingdomProfile CreateProfile(TextObject name, TextObject rulerTitle, Kingdom parentKingdom,
+            CultureObject culture, FeudalTitleRecord sourceTitle = null)
+        {
             TextObject encyclopediaText = new TextObject("{=BC_Resolution_IndepRealmText}Once a part of {PARENT_KINGDOM}, the {NEW_KINGDOM} successfully fought a war for independence.");
             encyclopediaText.SetTextVariable("PARENT_KINGDOM", parentKingdom?.Name ?? new TextObject("{=BC_Resolution_FormerRealm}a former realm"));
             encyclopediaText.SetTextVariable("NEW_KINGDOM", name);
 
-            return new IndependentKingdomProfile(name, name, rulerTitle, encyclopediaText, culture);
+            return new IndependentKingdomProfile(name, name, rulerTitle, encyclopediaText, culture, sourceTitle?.TitleId, sourceTitle?.TitleType);
         }
 
         private static IndependentKingdomProfile CreateTitleBasedProfile(Clan leaderClan, Kingdom parentKingdom, CultureObject culture, FeudalTitleRecord sourceTitle)
@@ -129,11 +155,7 @@ namespace BellumCivile
             TextObject name = BuildTitleBasedRealmName(leaderClan, sourceTitle);
             TextObject rulerTitle = new TextObject("{=!}" + FeudalTitleDisplayHelper.ResolveDisplayTitle(sourceTitle, leaderClan?.Leader?.IsFemale == true, leaderClan));
 
-            TextObject encyclopediaText = new TextObject("{=BC_Resolution_IndepRealmText}Once a part of {PARENT_KINGDOM}, the {NEW_KINGDOM} successfully fought a war for independence.");
-            encyclopediaText.SetTextVariable("PARENT_KINGDOM", parentKingdom?.Name ?? new TextObject("{=BC_Resolution_FormerRealm}a former realm"));
-            encyclopediaText.SetTextVariable("NEW_KINGDOM", name);
-
-            return new IndependentKingdomProfile(name, name, rulerTitle, encyclopediaText, culture, sourceTitle.TitleId, sourceTitle.TitleType);
+            return CreateProfile(name, rulerTitle, parentKingdom, culture, sourceTitle);
         }
 
         private static TextObject BuildTitleBasedRealmName(Clan leaderClan, FeudalTitleRecord sourceTitle)
@@ -141,9 +163,11 @@ namespace BellumCivile
             string name = FeudalTitleDisplayHelper.FormatTitleName(sourceTitle, leaderClan);
             if (!string.IsNullOrWhiteSpace(name))
                 return new TextObject("{=!}" + name);
+            if (BellumWorldProfile.Current.IsActive)
+                return BuildProfileFallbackName(leaderClan);
 
             TextObject fallback = new TextObject("{=BC_Resolution_DefaultIndep}{CLAN_NAME} Confederacy");
-            fallback.SetTextVariable("CLAN_NAME", leaderClan?.Name ?? new TextObject("{=BC_Resolution_UnknownClan}Unknown Clan"));
+            fallback.SetTextVariable("CLAN_NAME", GetHouseName(leaderClan));
             return fallback;
         }
 

@@ -35,6 +35,13 @@ namespace BellumCivile
         private static void Load()
         {
             _entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+            BellumWorldProfile profile = BellumWorldProfile.Current;
+            if (profile.IsExclusive)
+            {
+                ReadEntries(profile.GetDocument(BellumWorldProfile.RealmNamesFile));
+                return;
+            }
+
             foreach (ModuleInfo module in ModuleHelper.GetActiveModules())
             {
                 if (string.IsNullOrWhiteSpace(module?.FolderPath)) continue;
@@ -46,20 +53,26 @@ namespace BellumCivile
                     {
                         var document = new XmlDocument { XmlResolver = null };
                         document.Load(path);
-                        foreach (XmlNode node in document.SelectNodes("/RealmNames/Realm[@id]"))
-                        {
-                            string id = node.Attributes["id"].Value.Trim();
-                            string root = node.Attributes["root"]?.Value;
-                            if (id.Length == 0) continue;
-                            if (string.IsNullOrWhiteSpace(root)) { _entries.Remove(id); continue; }
-                            _entries[id] = new Entry { Root = root, NativeName = node.Attributes["nativeName"]?.Value };
-                        }
+                        ReadEntries(document);
                     }
                     catch (Exception ex)
                     {
                         BellumCivileLogger.Log($"Failed to load realm name roots from {path}: {ex.Message}");
                     }
                 }
+            }
+        }
+
+        private static void ReadEntries(XmlDocument document)
+        {
+            if (document == null) return;
+            foreach (XmlNode node in document.SelectNodes("/RealmNames/Realm[@id]"))
+            {
+                string id = node.Attributes["id"].Value.Trim();
+                string root = node.Attributes["root"]?.Value;
+                if (id.Length == 0) continue;
+                if (string.IsNullOrWhiteSpace(root)) { _entries.Remove(id); continue; }
+                _entries[id] = new Entry { Root = root, NativeName = node.Attributes["nativeName"]?.Value };
             }
         }
     }

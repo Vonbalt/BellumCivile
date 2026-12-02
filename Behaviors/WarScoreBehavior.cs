@@ -401,6 +401,15 @@ namespace BellumCivile.Behaviors
             return record;
         }
 
+        internal WarScoreRecord RegisterOpeningCivilWar(FactionObject faction, Kingdom rebels)
+        {
+            // A native stance event can reach the ledger before session startup assigns the rebel role.
+            var existing = GetActiveWar(rebels, faction.ParentKingdom);
+            if (existing?.ConflictType == WarScoreConflictType.ForeignWar)
+                MarkWarEnded(existing);
+            return RegisterCivilWar(faction, rebels);
+        }
+
         internal WarScoreRecord RegisterCivilWarRivalry(string pairId, Kingdom attacker, Kingdom defender)
         {
             if (pairId?.StartsWith(CivilWarPairRecord.RivalryPrefix, StringComparison.Ordinal) != true) return null;
@@ -456,6 +465,7 @@ namespace BellumCivile.Behaviors
 
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
+            Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.EnsureOpeningCivilWarsAdopted();
             ReconcileExistingWars(exhaustive: true);
             ReconcileReversibleScores();
         }
@@ -1707,6 +1717,7 @@ namespace BellumCivile.Behaviors
         {
             if (first == second || !IsValidForeignWarParticipant(first) || !IsValidForeignWarParticipant(second)) return false;
             var manager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
+            if (manager?.IsPendingOpeningCivilWarPair(first, second) == true) return false;
             var firstParent = manager?.GetFactionByRebelKingdom(first)?.ParentKingdom ?? first;
             var secondParent = manager?.GetFactionByRebelKingdom(second)?.ParentKingdom ?? second;
             // Parent/rebel and rival-claimant pairs belong exclusively to the civil-war ledger.

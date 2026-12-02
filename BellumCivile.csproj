@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <Compile Remove="BellumCivile.NavalDLCPatch\\**\\*.cs" />
+    <Compile Remove="DadgBellumPatch\**\*.cs" />
     <EmbeddedResource Include="ModuleData\bellum_policy_agendas.xml" />
     <EmbeddedResource Include="ModuleData\bellum_laws.xml" />
     <Compile Remove="Tests\CourtRedesignHarness\**\*.cs" />

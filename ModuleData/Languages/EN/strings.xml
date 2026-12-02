@@ -407,6 +407,7 @@
     <string id="BC_Address_Lord" text="lord" />
     <string id="BC_Address_Lady" text="lady" />
     <string id="BC_CadetName_Generic" text="Cadet Branch" />
+    <string id="BC_CadetName_Territorial" text="{HOUSE_NAME} of {SETTLEMENT_NAME}" />
     <string id="BC_CadetName_CastlePattern" text="{ROOT_NAME} Castle" />
     <string id="BC_CadetName_Default" text="{ROOT_NAME}" />
     <string id="BC_CadetName_Vlandia" text="dey {ROOT_NAME}" />
@@ -1287,6 +1288,9 @@
     <string id="BC_Resolution_AseraiIndep" text="Emirate of {CLAN_NAME}" />
     <string id="BC_Resolution_KhuzaitIndep" text="{CLAN_NAME} Horde" />
     <string id="BC_Resolution_DefaultIndep" text="{CLAN_NAME} Confederacy" />
+    <string id="BC_Resolution_ProfileIndep" text="{PROFILE_NAME}" />
+    <string id="BC_Resolution_NeutralIndep" text="Realm of {CLAN_NAME}" />
+    <string id="BC_Resolution_LordshipIndep" text="Lordship of {CLAN_NAME}" />
     <string id="BC_Resolution_BaronyIndep" text="Barony of {CLAN_NAME}" />
     <string id="BC_Resolution_CountyIndep" text="County of {CLAN_NAME}" />
     <string id="BC_Resolution_DuchyIndep" text="Duchy of {CLAN_NAME}" />
@@ -1300,6 +1304,9 @@
     <string id="BC_Resolution_Title_Emir" text="Emir" />
     <string id="BC_Resolution_Title_Khan" text="Khan" />
     <string id="BC_Resolution_Title_LordProtector" text="Lord Protector" />
+    <string id="BC_Resolution_Title_Ruler" text="Ruler" />
+    <string id="BC_Resolution_Title_Lord" text="Lord" />
+    <string id="BC_Resolution_Title_Lady" text="Lady" />
     <string id="BC_Resolution_UnknownClan" text="Unknown Clan" />
     <string id="BC_Resolution_FormerRealm" text="a former realm" />
     <string id="BC_Resolution_IndepRealmText" text="Once a part of {PARENT_KINGDOM}, the {NEW_KINGDOM} successfully fought a war for independence." />
@@ -8340,5 +8347,6 @@
     <string id="BC_FeudConfirm_Unavailable" text="The dispute is no longer available." />
     <string id="BC_FeudConfirm_HolderChanged" text="The title's holder has changed. Please review the dispute again." />
     <string id="BC_FeudConfirm_Started" text="You have begun pressing your claim to {TITLE} against {HOLDER}." />
+    <string id="BC_WorldProfileUnavailable" text="Bellum Civile was not enabled: {REASON}" />
   </strings>
 </base>

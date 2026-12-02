@@ -627,6 +627,7 @@ namespace BellumCivile.Behaviors
 
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
+            Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.EnsureOpeningCivilWarsAdopted();
             InitializeExistingWarMomentum(exhaustive: true);
         }
 
@@ -1019,6 +1020,9 @@ namespace BellumCivile.Behaviors
             InvalidateKingdom(first);
             InvalidateKingdom(second);
             if (!IsRevampEnabled() || !IsValidWarKingdom(first) || !IsValidWarKingdom(second))
+                return;
+            if (Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()
+                ?.IsPendingOpeningCivilWarPair(first, second) == true)
                 return;
 
             bool scripted = StorylineWarProtectionHelper.IsPeaceBlocked(first, second);

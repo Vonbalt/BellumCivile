@@ -36,6 +36,8 @@ namespace BellumCivile
         protected override void OnSubModuleLoad()
         {
             base.OnSubModuleLoad();
+            BellumWorldProfile.Initialize();
+            if (BellumWorldProfile.Current.Error != null) return;
 
             _harmony = new Harmony("com.bellumcivile.patch");
             try
@@ -76,6 +78,13 @@ namespace BellumCivile
         protected override void OnBeforeInitialModuleScreenSetAsRoot()
         {
             base.OnBeforeInitialModuleScreenSetAsRoot();
+            if (BellumWorldProfile.Current.Error is string profileError)
+            {
+                var hint = new TextObject("{=BC_WorldProfileUnavailable}Bellum Civile was not enabled: {REASON}");
+                hint.SetTextVariable("REASON", profileError);
+                InformationManager.DisplayMessage(new InformationMessage(hint.ToString()));
+                return;
+            }
             InitializeDiplomacyIntegration(finalAttempt: false);
             Patches.ArtemRealmNameCompatibility.TryApply(_harmony);
             Patches.FamilyTreeRefreshCompatibility.TryApply(_harmony);
@@ -243,6 +252,7 @@ namespace BellumCivile
         protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
         {
             base.OnGameStart(game, gameStarterObject);
+            if (BellumWorldProfile.Current.Error != null) return;
 
             if (game.GameType is Campaign)
             {

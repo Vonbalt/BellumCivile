@@ -6,8 +6,7 @@ using TaleWorlds.Localization;
 
 namespace BellumCivile
 {
-    // Naming inputs retain their source: territorial roots get cultural styling;
-    // existing surnames do not. Only recorded components are treated as compounds.
+    // Only recorded components are treated as compounds or territorial suffixes.
     internal static class CadetClanNameBuilder
     {
         private static readonly string[] PrefixFormats = {
@@ -17,35 +16,45 @@ namespace BellumCivile
         private static readonly string[] NativePrefixes = { "dey", "fen", "Banu" };
         private const string Marker = "BCNAMEROOTMARKER";
 
-        internal static CadetNameRecord Territorial(string culture, string seed, IEnumerable<TextObject> roots,
-            CadetNameRecord family, HashSet<string> occupied)
+        internal static CadetNameRecord Territorial(IEnumerable<TextObject> roots, CadetNameRecord family, HashSet<string> occupied)
         {
+            family = family ?? TerritorialFamily(null, null);
             CadetNameRecord first = null;
             foreach (var name in roots ?? Enumerable.Empty<TextObject>())
             {
                 var root = CleanSettlementName(name);
                 if (string.IsNullOrWhiteSpace(root?.ToString())) continue;
-                TextObject styled = Style(culture, seed, root);
-                // A suffix is part of the surname, while a leading dey/fen/Banu is omitted as a second family.
-                var candidate = Create(styled, IsPrefixCulture(culture) ? root : styled, null);
+                var candidate = Create(family.PrimaryName, family.PrimaryRoot, OtherRoots(family), root);
                 if (first == null) first = candidate;
                 if (!occupied.Contains(Normalize(candidate.Name.ToString()))) return candidate;
             }
-            return MakeUnique(first ?? family ?? Family(null, null), occupied);
+            return MakeUnique(first ?? family, occupied);
+        }
+
+        internal static CadetNameRecord TerritorialFamily(TextObject currentName, CadetNameRecord known)
+        {
+            if (MatchesSavedName(currentName, known))
+                return Create(known.PrimaryName, known.PrimaryRoot, OtherRoots(known));
+
+            TextObject name = CleanName(currentName) ?? new TextObject("{=BC_CadetName_Generic}Cadet Branch");
+            return Create(name, name, null);
         }
 
         internal static CadetNameRecord Family(TextObject currentName, CadetNameRecord known)
         {
-            if (known?.PrimaryName != null && known.PrimaryRoot != null && known.Name != null
-                && SameName(known.Name.ToString(), currentName?.ToString()))
-                return Create(known.PrimaryName, known.PrimaryRoot, OtherRoots(known));
-
-            string name = Clean(currentName?.ToString());
-            if (name.Length == 0)
+            if (MatchesSavedName(currentName, known))
             {
-                var generic = new TextObject("{=BC_CadetName_Generic}Cadet Branch");
-                return Create(generic, generic, null);
+                // The preserved family name can still have a prefix that is omitted when
+                // this house is the second member of a dynastic compound.
+                if (known.SecondaryRoot == null && (known.Territory != null
+                    || SameName(known.PrimaryName.ToString(), known.PrimaryRoot.ToString())))
+                    return Family(known.PrimaryName, null);
+                return Create(known.PrimaryName, known.PrimaryRoot, OtherRoots(known));
             }
+
+            TextObject intact = CleanName(currentName);
+            if (intact == null) return TerritorialFamily(null, null);
+            string name = intact.ToString();
             var prefixes = GetPrefixes();
             int style = FindPrefix(name, prefixes, out _);
             if (style >= 0)
@@ -54,9 +63,12 @@ namespace BellumCivile
                 var rootText = Literal(root);
                 return Create(Format(PrefixFormats[style], "ROOT_NAME", rootText), rootText, null);
             }
-            TextObject intact = name == currentName.ToString() ? currentName : Literal(name);
             return Create(intact, intact, null);
         }
+
+        private static bool MatchesSavedName(TextObject currentName, CadetNameRecord known) =>
+            known?.PrimaryName != null && known.PrimaryRoot != null && known.Name != null
+            && SameName(known.Name.ToString(), currentName?.ToString());
 
         internal static CadetNameRecord Dynastic(CadetNameRecord dynasty, CadetNameRecord marital)
         {
@@ -68,7 +80,7 @@ namespace BellumCivile
 
         internal static CadetNameRecord MakeUnique(CadetNameRecord basis, HashSet<string> occupied)
         {
-            var result = Create(basis.PrimaryName, basis.PrimaryRoot, OtherRoots(basis));
+            var result = Create(basis.PrimaryName, basis.PrimaryRoot, OtherRoots(basis), basis.Territory);
             TextObject baseName = result.Name;
             int number = Math.Max(1, basis.Number);
             do
@@ -84,7 +96,8 @@ namespace BellumCivile
         private static IEnumerable<TextObject> OtherRoots(CadetNameRecord name) => new[] { name.SecondaryRoot }
             .Concat(name.AdditionalRoots ?? Enumerable.Empty<TextObject>());
 
-        private static CadetNameRecord Create(TextObject primary, TextObject root, IEnumerable<TextObject> otherRoots)
+        private static CadetNameRecord Create(TextObject primary, TextObject root, IEnumerable<TextObject> otherRoots,
+            TextObject territory = null)
         {
             var result = new CadetNameRecord { PrimaryName = primary.CopyTextObject(), PrimaryRoot = root.CopyTextObject() };
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Normalize(root.ToString()) };
@@ -105,41 +118,21 @@ namespace BellumCivile
                 combined.SetTextVariable("BRANCH_NAME", component);
                 result.Name = combined;
             }
+            if (territory != null)
+            {
+                result.Territory = territory.CopyTextObject();
+                result.Name = Format("{=BC_CadetName_Territorial}{HOUSE_NAME} of {SETTLEMENT_NAME}",
+                    "HOUSE_NAME", result.Name, "SETTLEMENT_NAME", result.Territory);
+            }
             return result;
         }
-
-        private static TextObject Style(string culture, string seed, TextObject root)
-        {
-            switch (culture?.ToLowerInvariant())
-            {
-                case "vlandia": return Format(PrefixFormats[0], "ROOT_NAME", root);
-                case "battania": return Format(PrefixFormats[1], "ROOT_NAME", root);
-                case "aserai": return Format(PrefixFormats[2], "ROOT_NAME", root);
-                case "sturgia": return Format("{=BC_CadetName_Sturgia}{ROOT_NAME}ing", "ROOT_NAME", root);
-                case "nord": return Format("{=BC_CadetName_Nord}{ROOT_NAME}ing", "ROOT_NAME", root);
-                case "khuzait": return Format("{=BC_CadetName_Khuzait}{ROOT_NAME}it", "ROOT_NAME", root);
-                case "empire":
-                    uint hash = 17;
-                    unchecked { foreach (char ch in seed ?? string.Empty) hash = hash * 31 + ch; }
-                    // Retain the old deterministic suffix selection without Math.Abs(int.MinValue).
-                    long signed = (int)hash;
-                    switch (Math.Abs(signed) % 3)
-                    {
-                        case 0: return Format("{=BC_CadetName_EmpireEs}{ROOT_NAME}es", "ROOT_NAME", root);
-                        case 1: return Format("{=BC_CadetName_EmpireOs}{ROOT_NAME}os", "ROOT_NAME", root);
-                        default: return Format("{=BC_CadetName_EmpireIs}{ROOT_NAME}is", "ROOT_NAME", root);
-                    }
-                default: return Format("{=BC_CadetName_Default}{ROOT_NAME}", "ROOT_NAME", root);
-            }
-        }
-
-        private static bool IsPrefixCulture(string culture) => string.Equals(culture, "vlandia", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(culture, "battania", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(culture, "aserai", StringComparison.OrdinalIgnoreCase);
 
         internal static TextObject CleanSettlementName(TextObject name)
         {
             string value = Clean(name?.ToString());
+            // Some maps decorate settlement labels with matching middle dots.
+            if (value.Length > 2 && value[0] == '\u00b7' && value[value.Length - 1] == '\u00b7')
+                value = value.Substring(1, value.Length - 2).Trim();
             if (value.Length == 0) return null;
             string localized = Format("{=BC_CadetName_CastlePattern}{ROOT_NAME} Castle", "ROOT_NAME", Literal(Marker)).ToString();
             foreach (string pattern in new[] { localized, Marker + " Castle" }.Distinct())
@@ -192,6 +185,12 @@ namespace BellumCivile
         private static bool SameName(string first, string second) => string.Equals(Normalize(first), Normalize(second), StringComparison.OrdinalIgnoreCase);
         private static string Clean(string name) => string.IsNullOrWhiteSpace(name) ? string.Empty
             : string.Join(" ", name.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+        private static TextObject CleanName(TextObject name)
+        {
+            string original = name?.ToString();
+            string cleaned = Clean(original);
+            return cleaned.Length == 0 ? null : cleaned == original ? name : Literal(cleaned);
+        }
         private static TextObject Literal(string value) => new TextObject("{=!}" + value);
         private static TextObject Format(string format, string key, TextObject value, string otherKey = null, TextObject other = null)
         {

@@ -85,7 +85,16 @@ namespace BellumCivile.Patches
             try
             {
                 if (!ShouldApplyTitlePrefix(__instance))
+                {
+                    if (BellumWorldProfile.Current.IsActive && __instance.IsDead)
+                    {
+                        string original = __result.ToString();
+                        string personal = BellumWorldProfile.Current.ResolveHeroName(__instance.StringId, original);
+                        if (!string.Equals(original, personal, StringComparison.Ordinal))
+                            __result = new TextObject("{=!}" + personal);
+                    }
                     return;
+                }
 
                 if (_cacheOwner != FeudalTitleBehavior.Instance)
                 {
@@ -115,11 +124,13 @@ namespace BellumCivile.Patches
                 }
 
                 _misses++;
-                bool styled = FeudalTitleDisplayHelper.TryFormatHeroName(__instance, baseName, out string titledName)
-                    && !string.Equals(baseName, titledName, StringComparison.Ordinal);
+                string personalName = BellumWorldProfile.Current.ResolveHeroName(__instance.StringId, baseName);
+                string displayName = FeudalTitleDisplayHelper.TryFormatHeroName(__instance, personalName, out string titledName)
+                    ? titledName : personalName;
+                bool styled = !string.Equals(baseName, displayName, StringComparison.Ordinal);
                 // Null stores a successful decision to retain the native name.
-                NameCache[__instance] = new CachedHeroName(__instance, baseName, styled ? titledName : null, now, titleRevision, mercenaryLeader, indenturedCaptain);
-                if (styled) __result = new TextObject("{=!}" + titledName);
+                NameCache[__instance] = new CachedHeroName(__instance, baseName, styled ? displayName : null, now, titleRevision, mercenaryLeader, indenturedCaptain);
+                if (styled) __result = new TextObject("{=!}" + displayName);
             }
             catch (Exception ex)
             {

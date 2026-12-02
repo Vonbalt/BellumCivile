@@ -20,31 +20,27 @@ namespace BellumCivile.Behaviors
             if (!string.IsNullOrWhiteSpace(record.CadetName)) return record.CadetName;
             var occupied = GetOccupiedCadetNames(record);
             Clan household = record.EndowmentHouse;
+            var residence = GetCadetNamingFiefIds(record).OrderBy(id => id == record.CadetNamingSettlementId ? 0 : 1)
+                .Select(Settlement.Find).Select(s => s?.Town).FirstOrDefault(t => t != null);
+            CadetNameRecord family = null;
             if (record.Heir?.Spouse?.Clan == household && household != null
                 && record.PreviousHouse != null && record.PreviousHouse != household)
-                record.CadetNaming = CadetClanNameBuilder.MakeUnique(CadetClanNameBuilder.Dynastic(
-                    ReadCadetFamily(record.PreviousHouse), ReadCadetFamily(household)), occupied);
-            else
-            {
-                var ids = GetCadetNamingFiefIds(record).ToList();
-                string preferred = record.CadetNamingSettlementId;
-                var residence = ids.OrderBy(id => id == preferred ? 0 : 1).Select(Settlement.Find)
-                    .Select(s => s?.Town).FirstOrDefault(t => t != null);
-                record.CadetNaming = BuildTerritorialCadetName(household, residence, occupied);
-            }
+                family = CadetClanNameBuilder.Dynastic(ReadCadetFamily(record.PreviousHouse), ReadCadetFamily(household));
+            record.CadetNaming = BuildTerritorialCadetName(household, residence, occupied, family);
             return record.CadetNaming.Name.ToString();
         }
 
         private CadetNameRecord ReadCadetFamily(Clan clan) => string.IsNullOrWhiteSpace(clan?.Name?.ToString()) ? null
             : CadetClanNameBuilder.Family(clan.Name, GetKnownCadetName(clan));
 
-        private CadetNameRecord BuildTerritorialCadetName(Clan parent, Town residence, HashSet<string> occupied)
+        private CadetNameRecord BuildTerritorialCadetName(Clan parent, Town residence, HashSet<string> occupied,
+            CadetNameRecord family = null)
         {
             IEnumerable<TextObject> roots = residence == null ? Enumerable.Empty<TextObject>()
                 : new[] { residence.Settlement?.Name ?? residence.Name }
                     .Concat(residence.Villages.Select(v => v.Settlement?.Name));
-            return CadetClanNameBuilder.Territorial(parent?.Culture?.StringId,
-                $"{parent?.StringId ?? string.Empty}|{residence?.StringId ?? string.Empty}", roots, ReadCadetFamily(parent), occupied);
+            return CadetClanNameBuilder.Territorial(roots,
+                family ?? CadetClanNameBuilder.TerritorialFamily(parent?.Name, GetKnownCadetName(parent)), occupied);
         }
 
         private IEnumerable<CrownAccessionRecord> GetPendingCadetNames()

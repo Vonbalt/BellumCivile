@@ -13,5 +13,6 @@ namespace BellumCivile
         [SaveableField(5)] public int Number = 1;
         // Keep the original fields readable; older records simply have no further roots.
         [SaveableField(6)] public List<TextObject> AdditionalRoots;
+        [SaveableField(7)] public TextObject Territory;
     }
 }

@@ -123,15 +123,24 @@ namespace BellumCivile
             SuccessionConfig config = new SuccessionConfig();
             try
             {
-                string path = FindConfigPath();
-                if (path == null || !File.Exists(path))
+                BellumWorldProfile profile = BellumWorldProfile.Current;
+                XmlDocument document;
+                if (profile.IsExclusive)
                 {
-                    BellumCivileLogger.Log("succession_config.xml not found - using built-in defaults.");
-                    return config;
+                    document = profile.GetDocument(BellumWorldProfile.SuccessionFile);
+                    if (document == null) return config;
                 }
-
-                XmlDocument document = new XmlDocument();
-                document.Load(path);
+                else
+                {
+                    string path = FindConfigPath();
+                    if (path == null || !File.Exists(path))
+                    {
+                        BellumCivileLogger.Log("succession_config.xml not found - using built-in defaults.");
+                        return config;
+                    }
+                    document = new XmlDocument();
+                    document.Load(path);
+                }
 
                 foreach (XmlNode node in document.SelectNodes("/SuccessionConfig/Culture") ?? new EmptyNodeList())
                 {

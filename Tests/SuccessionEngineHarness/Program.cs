@@ -50,7 +50,12 @@ internal static class Program
         };
         try
         {
-            if (args.Contains("--advanced-start-titles"))
+            if (args.Contains("--world-profile"))
+            {
+                WorldProfileTests.Run(Check);
+                Console.WriteLine($"{_checks} world profile checks passed.");
+            }
+            else if (args.Contains("--advanced-start-titles"))
             {
                 AdvancedStartTitleTests.Run(Check);
                 Console.WriteLine($"{_checks} advanced start title checks passed.");

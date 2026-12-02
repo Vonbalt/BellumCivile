@@ -71,6 +71,7 @@ namespace BellumCivile
             public string LordshipFormat;
             public string HeldTitleFormat;
             public string HeroNameFormat;
+            public string CrownHeirHeroNameFormat;
             public string MaleRank;
             public string FemaleRank;
             public string SpouseRank;
@@ -90,7 +91,7 @@ namespace BellumCivile
         }
 
         private const string MainFileName = "bellum_feudal_titles.xml";
-        private const string PatchFileName = "bellum_feudal_titles_patch.xml";
+        private const string PatchFileName = BellumWorldProfile.HierarchyFile;
 
         private static FeudalTitleConfig _instance;
         public static FeudalTitleConfig Instance => _instance ?? (_instance = Load());
@@ -120,6 +121,15 @@ namespace BellumCivile
             FeudalTitleConfig config = new FeudalTitleConfig();
             try
             {
+                BellumWorldProfile profile = BellumWorldProfile.Current;
+                if (profile.IsExclusive)
+                {
+                    XmlDocument document = profile.GetDocument(BellumWorldProfile.HierarchyFile);
+                    if (document != null)
+                        config.LoadDocument(document, profile.Id, replaceExisting: true, stylesOnly: false);
+                    return config;
+                }
+
                 string moduleRoot = GetModuleRoot();
                 if (string.IsNullOrEmpty(moduleRoot))
                     return config;
@@ -156,7 +166,11 @@ namespace BellumCivile
         {
             XmlDocument doc = new XmlDocument();
             doc.Load(path);
+            LoadDocument(doc, path, replaceExisting, stylesOnly);
+        }
 
+        private void LoadDocument(XmlDocument doc, string path, bool replaceExisting, bool stylesOnly)
+        {
             if (!stylesOnly)
             {
                 foreach (XmlNode node in doc.SelectNodes("/BellumFeudalTitles/StartingClientage") ?? (XmlNodeList)new EmptyNodeList())
@@ -295,6 +309,7 @@ namespace BellumCivile
                 MergeValue(ref targetRank.LordshipFormat, sourceRank.LordshipFormat);
                 MergeValue(ref targetRank.HeldTitleFormat, sourceRank.HeldTitleFormat);
                 MergeValue(ref targetRank.HeroNameFormat, sourceRank.HeroNameFormat);
+                MergeValue(ref targetRank.CrownHeirHeroNameFormat, sourceRank.CrownHeirHeroNameFormat);
                 MergeValue(ref targetRank.MaleRank, sourceRank.MaleRank);
                 MergeValue(ref targetRank.FemaleRank, sourceRank.FemaleRank);
                 MergeValue(ref targetRank.SpouseRank, sourceRank.SpouseRank);
@@ -421,6 +436,7 @@ namespace BellumCivile
                     LordshipFormat = Attr(child, "lordshipFormat"),
                     HeldTitleFormat = FirstAttr(child, "heldTitleFormat", "heldFormat", "rankFormat"),
                     HeroNameFormat = FirstAttr(child, "heroNameFormat", "characterNameFormat", "honorificFormat"),
+                    CrownHeirHeroNameFormat = Attr(child, "crownHeirHeroNameFormat"),
                     MaleRank = FirstAttr(child, "maleRank", "displayTitle", "rankTitle", "maleTitle"),
                     FemaleRank = FirstAttr(child, "femaleRank", "femaleDisplayTitle", "femaleTitle"),
                     SpouseRank = FirstAttr(child, "spouseRank", "spouseTitle", "maleSpouseTitle", "consortTitle"),

@@ -10,3 +10,6 @@ obj/
 
 # Local documentation and archived research
 /docs/
+
+# Separately distributed compatibility module and its local tests
+/DadgBellumPatch/

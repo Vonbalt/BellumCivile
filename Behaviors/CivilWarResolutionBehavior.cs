@@ -3682,7 +3682,9 @@ namespace BellumCivile.Behaviors
                 .Where(k => k != null
                          && !k.IsEliminated
                          && k != eliminatedParent
-                         && k.StringId.StartsWith(rebelPrefix)
+                         && (k.StringId.StartsWith(rebelPrefix) || (BellumWorldProfile.Current.IsConfiguredOpeningSide(k.StringId)
+                             && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()
+                                 ?.GetFactionByTrackedRebelKingdomId(k.StringId)?.ParentKingdom == eliminatedParent))
                          && GetLiveNobleClans(k).Any())
                 .OrderByDescending(k => CountStrongholds(k))
                 .ThenByDescending(k => k.Clans.Count(c => c != null && !c.IsEliminated))
@@ -3690,11 +3692,7 @@ namespace BellumCivile.Behaviors
         }
 
         private static bool IsBellumCivileTemporaryKingdom(Kingdom kingdom)
-        {
-            return kingdom != null
-                && !string.IsNullOrEmpty(kingdom.StringId)
-                && kingdom.StringId.Contains("_rebels_");
-        }
+            => BellumKingdomVisibilityHelper.IsCivilWarShell(kingdom);
 
         private static bool TransferLiveClansFromEliminatedKingdom(Kingdom eliminatedKingdom, Kingdom targetKingdom, Clan preferredRuler = null)
         {

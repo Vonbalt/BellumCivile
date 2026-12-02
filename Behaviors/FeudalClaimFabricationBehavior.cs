@@ -957,7 +957,7 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
-            if (!string.IsNullOrWhiteSpace(clan.Kingdom.StringId) && clan.Kingdom.StringId.Contains("_rebels_"))
+            if (BellumKingdomVisibilityHelper.IsCivilWarShell(clan.Kingdom))
             {
                 reason = "clan is in a temporary rebel kingdom";
                 return false;

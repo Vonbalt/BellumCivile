@@ -94,13 +94,13 @@ internal static class TitlePresetLocalizationTests
                     preset + ": all shipped title roots load without identity changes");
 
                 configField.SetValue(null, config);
-                var rhodokRoot = new TextObject((string)Names(config)["bc_title_kingdom_nord2"]);
+                var rhodokRoot = new TextObject((string)Names(config)["bc_title_kingdom_rhodok"]);
                 check(rhodokRoot.GetID().StartsWith("BC_TitleRoot_") && rhodokRoot.ToString() == "Rhodok"
                     && english[rhodokRoot.GetID()] == "Rhodok",
                     preset + ": Rhodok has a localized territorial root without a rank");
                 Type display = typeof(FeudalTitleRecord).Assembly.GetType("BellumCivile.FeudalTitleDisplayHelper", true);
                 var rhodokRealm = (TextObject)AccessTools.Method(display, "FormatRealmName")
-                    .Invoke(null, new object[] { FeudalTitleType.Kingdom, rhodokRoot, null, null, "rhodok", "bc_title_kingdom_nord2" });
+                    .Invoke(null, new object[] { FeudalTitleType.Kingdom, rhodokRoot, null, null, "rhodok", "bc_title_kingdom_rhodok" });
                 string rhodokTitle = (string)AccessTools.Method(display, "FormatTitleName",
                     new[] { typeof(FeudalTitleType), typeof(string), typeof(Clan), typeof(Kingdom), typeof(string) })
                     .Invoke(null, new object[] { FeudalTitleType.Kingdom, rhodokRoot.Value, null, null, "rhodok" });
@@ -316,7 +316,7 @@ internal static class TitlePresetLocalizationTests
             check(vlandia.Name == "{=FjwRsf1C}Vlandia", "Existing unkeyed Crown root picks up the preset's native translation token");
             check(southern.Name == "{=BC_TitleRoot_Anglicized_bc_title_kingdom_empire_s}Southern Calradians",
                 "Existing Anglicized names are updated to the article-free root");
-            var rhodok = (FeudalTitleRecord)titles["bc_title_kingdom_nord2"];
+            var rhodok = (FeudalTitleRecord)titles["bc_title_kingdom_rhodok"];
             check(rhodok.Name == "{=BC_TitleRoot_Anglicized_bc_title_kingdom_nord2}Rhodok"
                 && rhodok.DeFactoHolderClanId == "holder" && rhodok.DeJureHolderClanId == "legal_holder"
                 && rhodok.CapitalSettlementId == "capital" && rhodok.AssociatedKingdomId == "realm",

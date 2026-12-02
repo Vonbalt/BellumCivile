@@ -15,6 +15,8 @@ namespace BellumCivile.Behaviors
         // A missing saved value preserves the hierarchy policy of pre-feature saves.
         private string _generatedHierarchyScenarioId = string.Empty;
         private bool _useUnitedEmpireHierarchy;
+        private string _savedWorldProfileId;
+        private bool _startingProfileClaimsPending;
         private bool _checkUnitedEmpireOnLaunch;
         private UnitedEmpireTitleHierarchy _unitedEmpireHierarchy;
         private bool _advancedTitleStartPending;
@@ -22,8 +24,19 @@ namespace BellumCivile.Behaviors
         private Dictionary<Kingdom, FeudalTitleRecord> _preStartCrowns;
 
         private IReadOnlyList<FeudalTitleConfig.ConfiguredTitle> ConfiguredHierarchyTitles =>
-            _useUnitedEmpireHierarchy ? GetUnitedEmpireHierarchy().Titles
+            BellumWorldProfile.Current.IsActive
+                ? (HasCurrentWorldProfile ? FeudalTitleConfig.Instance.Titles : null)
+                : _useUnitedEmpireHierarchy ? GetUnitedEmpireHierarchy().Titles
                 : string.IsNullOrEmpty(_generatedHierarchyScenarioId) ? FeudalTitleConfig.Instance.Titles : null;
+
+        private bool HasCurrentWorldProfile => _savedWorldProfileId != null
+            && _savedWorldProfileId == BellumWorldProfile.Current.Id;
+
+        private void CollectWorldProfileMetadata(List<KeyValuePair<string, string>> metadata)
+        {
+            if (HasCurrentWorldProfile)
+                metadata.Add(new KeyValuePair<string, string>(BellumWorldProfile.SaveKey, _savedWorldProfileId));
+        }
 
         private UnitedEmpireTitleHierarchy GetUnitedEmpireHierarchy() =>
             _unitedEmpireHierarchy ?? (_unitedEmpireHierarchy = UnitedEmpireTitleHierarchy.From(
@@ -32,7 +45,10 @@ namespace BellumCivile.Behaviors
         private void SelectStartingHierarchy(CampaignGameStarter starter)
         {
             var options = Campaign.Current?.AdvancedStartData;
-            _generatedHierarchyScenarioId = GetGeneratedHierarchyScenarioId(options?.GetScenario());
+            _savedWorldProfileId = BellumWorldProfile.Current.Id;
+            _startingProfileClaimsPending = BellumWorldProfile.Current.StartingClaims.Count > 0;
+            _generatedHierarchyScenarioId = _savedWorldProfileId == null
+                ? GetGeneratedHierarchyScenarioId(options?.GetScenario()) : string.Empty;
             _useUnitedEmpireHierarchy = false;
             _checkUnitedEmpireOnLaunch = _generatedHierarchyScenarioId == DefaultAdvancedStartOptions.ScenarioUnitedEmpireId;
             string startType = options?.GetStartType();
@@ -42,9 +58,29 @@ namespace BellumCivile.Behaviors
 
             if (!_checkUnitedEmpireOnLaunch)
             {
-                BellumCivileLogger.Log(string.IsNullOrEmpty(_generatedHierarchyScenarioId)
+                BellumCivileLogger.Log(_savedWorldProfileId != null
+                    ? $"Feudal starting hierarchy: exclusive profile '{_savedWorldProfileId}'."
+                    : string.IsNullOrEmpty(_generatedHierarchyScenarioId)
                     ? "Feudal starting hierarchy: default scenario, configured titles allowed."
                     : $"Feudal starting hierarchy: scenario={_generatedHierarchyScenarioId}, generated titles only.");
+            }
+        }
+
+        private void ApplyStartingProfileClaims()
+        {
+            if (!_startingProfileClaimsPending) return;
+            _startingProfileClaimsPending = false;
+            if (!HasCurrentWorldProfile) return;
+            foreach (var claim in BellumWorldProfile.Current.StartingClaims)
+            {
+                Clan clan = ResolveClan(claim.Clan);
+                FeudalTitleRecord title = GetTitle(claim.Title);
+                if (!NobleClanEligibilityHelper.IsLiveNobleClan(clan) || title?.IsActive != true)
+                {
+                    BellumCivileLogger.Log($"Skipped opening claim: clan={claim.Clan}; title={claim.Title}; missing live house or active title.");
+                    continue;
+                }
+                RegisterClaim(clan, title, claim.Strength, "scenario_opening", originClan: clan);
             }
         }
 

@@ -75,6 +75,8 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
             CampaignEvents.OnNewGameCreatedEvent.AddNonSerializedListener(this, SkipNewGameIndependenceRulerRepair);
             CampaignEvents.OnNewGameCreatedEvent.AddNonSerializedListener(this, SelectStartingHierarchy);
+            if (BellumWorldProfile.Current.IsActive)
+                CampaignEvents.CollectMetadataEntriesEvent.AddNonSerializedListener(this, CollectWorldProfileMetadata);
             CampaignEvents.OnCharacterCreationIsOverEvent.AddNonSerializedListener(this, ReconcileAdvancedPlayerStart);
             CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, StartIndependenceRulerRepair);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ProcessIndependenceRulerRepair);
@@ -110,6 +112,8 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_FeudalHierarchySchemaVersion", ref _hierarchySchemaVersion);
             dataStore.SyncData("BellumCivile_GeneratedHierarchyScenarioId", ref _generatedHierarchyScenarioId);
             dataStore.SyncData("BellumCivile_UseUnitedEmpireHierarchy", ref _useUnitedEmpireHierarchy);
+            if (BellumWorldProfile.Current.IsActive)
+                dataStore.SyncData("BellumCivile_WorldProfile", ref _savedWorldProfileId);
             EnsureCollectionsInitialized();
             if (dataStore.IsLoading)
                 MigrateDeFactoHierarchyIfNeeded();
@@ -3294,6 +3298,11 @@ namespace BellumCivile.Behaviors
         {
             Instance = this;
             EnsureCollectionsInitialized();
+            var factions = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
+            factions?.EnsureOpeningCivilWarsAdopted();
+            if (factions?.OpeningCivilWarSetupFailed == true)
+                _savedWorldProfileId = null;
+
             PrepareUnitedEmpireHierarchy();
             RecoverRestoredRealmTitleStyles();
             bool initializeConfiguredHierarchy = !_titlesById.Values.Any(title => title != null && title.IsActive);
@@ -3310,6 +3319,8 @@ namespace BellumCivile.Behaviors
             _registryRepairRequested = false;
             _nextRegistryIntegrityAuditDay = CurrentDay + RegistryIntegrityAuditIntervalDays;
             ReconcileCurrentRealmTitles();
+            factions?.CompleteOpeningCivilWarSetup(this);
+            ApplyStartingProfileClaims();
             RefreshCachedTitleNames();
             DynamicKingdomTitleNameHelper.CaptureNativeNamesAfterLoad();
             _sessionLaunched = true;
@@ -4186,6 +4197,9 @@ namespace BellumCivile.Behaviors
 
         private int ApplyConfiguredTitleNames(string reason)
         {
+            if (BellumWorldProfile.Current.IsActive && !HasCurrentWorldProfile)
+                return 0;
+
             IReadOnlyDictionary<string, string> configuredNames = FeudalTitleConfig.Instance.TitleNames;
             if (configuredNames == null || configuredNames.Count == 0)
                 return 0;
@@ -4650,7 +4664,10 @@ namespace BellumCivile.Behaviors
             Clan ownerClan = settlement.OwnerClan;
             string ownerClanId = ownerClan?.StringId ?? string.Empty;
             Kingdom ownerKingdom = ownerClan?.Kingdom ?? settlement.MapFaction as Kingdom;
-            string parentTitleId = ResolveKingdomLegalParentTitleId(ownerKingdom);
+            Kingdom legalRealm = BellumWorldProfile.Current.IsConfiguredOpeningSide(ownerKingdom?.StringId)
+                ? Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.GetOpeningCivilWarParent(ownerKingdom) ?? ownerKingdom
+                : ownerKingdom;
+            string parentTitleId = ResolveKingdomLegalParentTitleId(legalRealm);
             string baseTitleName = BuildConfiguredFallbackTitleRoot(FeudalTitleType.Barony, settlement, settlement, titleId);
             string titleName = ResolveEffectiveConfiguredTitleName(titleId, baseTitleName);
 
@@ -4683,9 +4700,9 @@ namespace BellumCivile.Behaviors
                     existing.SetDeFactoParentTitle(parentTitleId);
                     changed = true;
                 }
-                if (string.IsNullOrWhiteSpace(existing.AssociatedKingdomId) && ownerKingdom != null)
+                if (string.IsNullOrWhiteSpace(existing.AssociatedKingdomId) && legalRealm != null)
                 {
-                    existing.SetAssociatedKingdom(ownerKingdom.StringId);
+                    existing.SetAssociatedKingdom(legalRealm.StringId);
                     changed = true;
                 }
                 if (!string.Equals(existing.CapitalSettlementId, settlement.StringId, StringComparison.Ordinal))
@@ -4711,7 +4728,7 @@ namespace BellumCivile.Behaviors
                 ownerClanId,
                 parentTitleId,
                 settlement.StringId,
-                ownerKingdom?.StringId,
+                legalRealm?.StringId,
                 CurrentDay,
                 CurrentDay);
 
@@ -5016,9 +5033,7 @@ namespace BellumCivile.Behaviors
             if (kingdom == null)
                 return false;
 
-            if (!string.IsNullOrWhiteSpace(kingdom.StringId)
-                && (kingdom.StringId.Contains("_rebels_")
-                    || kingdom.StringId.StartsWith("bc_feud_")))
+            if (BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom))
             {
                 return true;
             }
@@ -6918,8 +6933,7 @@ namespace BellumCivile.Behaviors
                 && !kingdom.IsMinorFaction
                 && !kingdom.IsBanditFaction
                 && !string.IsNullOrWhiteSpace(kingdom.StringId)
-                && !kingdom.StringId.Contains("_rebels_")
-                && !kingdom.StringId.StartsWith("bc_feud_");
+                && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom);
         }
 
         private static bool ShouldBarterTransferLegalTitle(string legalHolderId, Clan seller, Clan buyer)

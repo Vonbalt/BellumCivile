@@ -900,3 +900,5 @@ Postwar pacification now dissolves rebel factions that haven’t issued an ultim
 1.5.3 CHANGELOG
 
 Updated in-game encyclopedia articles with the current features of the mod.
+Fixed new independent realms in total conversions falling back to Calradian names when they have no founding title.
+New landed cadet branches use a localized “House of Place” name, replacing the previous seat name when a branch splits again.

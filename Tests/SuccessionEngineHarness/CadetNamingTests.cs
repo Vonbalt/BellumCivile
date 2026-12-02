@@ -25,6 +25,10 @@ internal static class CadetNamingTests
     private static TextObject Text(string name) => name == null ? null : new TextObject("{=!}" + name);
     private static HashSet<string> Taken(params string[] names) => new HashSet<string>(names.Select(n => (string)Call("Normalize", n)), StringComparer.OrdinalIgnoreCase);
     private static CadetNameRecord Family(string name, CadetNameRecord known = null) => (CadetNameRecord)Call("Family", Text(name), known);
+    private static CadetNameRecord TerritorialFamily(string name, CadetNameRecord known = null) =>
+        (CadetNameRecord)Call("TerritorialFamily", Text(name), known);
+    private static CadetNameRecord Territory(CadetNameRecord family, IEnumerable<TextObject> roots, params string[] taken) =>
+        (CadetNameRecord)Call("Territorial", roots, family, Taken(taken));
     private static CadetNameRecord Combine(CadetNameRecord a, CadetNameRecord b) => (CadetNameRecord)Call("Dynastic", a, b);
     private static CadetNameRecord Unique(CadetNameRecord name, params string[] taken) => (CadetNameRecord)Call("MakeUnique", name, Taken(taken));
     private static Clan House(string name, string culture = "vlandia")
@@ -106,19 +110,42 @@ internal static class CadetNamingTests
         check(Family("dey Meroc-Pethros-Meroc").SecondaryRoot == null,
             "Unknown legacy compounds are not guessed apart by punctuation");
 
-        CadetNameRecord Territory(string culture, params string[] roots) => (CadetNameRecord)Call("Territorial", culture, "house|holding",
-            roots.Select(Text), meroc, Taken());
-        foreach (var test in new[] { new[] { "vlandia", "dey Rovalt" }, new[] { "battania", "fen Rovalt" },
-            new[] { "aserai", "Banu Rovalt" }, new[] { "sturgia", "Rovalting" }, new[] { "nord", "Rovalting" },
-            new[] { "khuzait", "Rovaltit" }, new[] { "conversion", "Rovalt" } })
-            check(Territory(test[0], "Rovalt Castle").Name.ToString() == test[1], "Territorial cultural format: " + test[0]);
-        check(Territory("empire", "Rovalt").Name.ToString() == Territory("empire", "Rovalt").Name.ToString(), "Imperial territorial suffix remains deterministic");
-        check(Territory("vlandia").Name.ToString() == "dey Meroc", "Unlanded branch uses the existing family without restyling it");
-        check(Territory("vlandia", "Castleton").Name.ToString() == "dey Castleton", "Settlement cleanup does not remove a substring of a proper name");
-        var villages = (CadetNameRecord)Call("Territorial", "vlandia", "seed", new[] { Text("Rovalt Castle"), Text("Mot") }, meroc, Taken("dey Rovalt"));
-        check(villages.Name.ToString() == "dey Mot", "Occupied settlement tries the associated village before a numeral");
-        var numbered = (CadetNameRecord)Call("Territorial", "vlandia", "seed", new[] { Text("Rovalt Castle"), Text("Mot") }, meroc, Taken("dey Rovalt", "dey Mot", "dey Rovalt II"));
-        check(numbered.Name.ToString() == "dey Rovalt III", "Exhausted place alternatives number the principal settlement in Roman numerals");
+        foreach (string name in new[] { "dey Meroc", "fen Gruffendoc", "Banu Hulyan", "Gundaroving", "Urkhunait", "MacDonald", "House of York" })
+            check(Territory(TerritorialFamily(name), new[] { Text("Talivel Castle") }).Name.ToString() == name + " of Talivel",
+                "Territorial names preserve the whole house name: " + name);
+        check(Territory(meroc, Array.Empty<TextObject>()).Name.ToString() == "dey Meroc", "Unlanded branch uses the existing family without restyling it");
+        check(Territory(meroc, new[] { Text("Castleton") }).Name.ToString() == "dey Meroc of Castleton",
+            "Settlement cleanup does not remove a substring of a proper name");
+        var roots = new[] { Text("Talivel Castle"), Text("Rodetan") };
+        var villages = Territory(meroc, roots, "dey Meroc of Talivel");
+        check(villages.Name.ToString() == "dey Meroc of Rodetan", "Occupied settlement tries the associated village before a numeral");
+        var numbered = Territory(meroc, roots, "dey Meroc of Talivel", "dey Meroc of Rodetan", "dey Meroc of Talivel II");
+        check(numbered.Name.ToString() == "dey Meroc of Talivel III", "Exhausted place alternatives number the principal settlement in Roman numerals");
+        var nextGeneration = TerritorialFamily(numbered.Name.ToString(), numbered);
+        check(Territory(nextGeneration, new[] { Text("Ostican") }).Name.ToString() == "dey Meroc of Ostican"
+            && Territory(nextGeneration, Array.Empty<TextObject>()).Name.ToString() == "dey Meroc",
+            "Descendants omit the prior settlement and collision suffix even when the next branch is unlanded");
+        check(!ReferenceEquals(numbered.Territory, roots[0]) && numbered.Territory.ToString() == "Talivel"
+            && Unique(numbered).Name.ToString() == numbered.Name.ToString(),
+            "Late collision checks preserve the saved place and chosen Roman suffix");
+        check(Territory(TerritorialFamily("dey Meroc of Chosenfield", numbered), new[] { Text("Ostican") }).Name.ToString()
+                == "dey Meroc of Chosenfield of Ostican",
+            "A custom rename is kept intact rather than guessing which words are a place");
+        var oldTerritorial = new CadetNameRecord { Name = new TextObject("{=BC_CadetName_Vlandia}dey {ROOT_NAME}")
+            .SetTextVariable("ROOT_NAME", Text("Talivel")), PrimaryName = Text("dey Talivel"), PrimaryRoot = Text("Talivel") };
+        check(Territory(TerritorialFamily("dey Talivel", oldTerritorial), new[] { Text("Ostican") }).Name.ToString() == "dey Talivel of Ostican"
+            && oldTerritorial.Name.ToString() == "dey Talivel", "Legacy territorial names remain intact without inventing a lost family root");
+        var marriedLanded = Territory(merocPethros, new[] { Text("Talivel Castle") });
+        check(Territory(TerritorialFamily(marriedLanded.Name.ToString(), marriedLanded), new[] { Text("Ostican") }).Name.ToString()
+            == "dey Meroc-Pethros of Ostican", "A royal marriage compound keeps both surnames but not its previous seat");
+        var plainLanded = Territory(TerritorialFamily("dey Meroc"), roots);
+        check(Combine(pethros, Family(plainLanded.Name.ToString(), plainLanded)).Name.ToString() == "Pethros-Meroc",
+            "A territorial cadet contributes its family, not its place, to a dynastic compound");
+        var plainUnlanded = Territory(TerritorialFamily("dey Meroc"), Array.Empty<TextObject>(), "dey Meroc");
+        check(Combine(pethros, Family(plainUnlanded.Name.ToString(), plainUnlanded)).Name.ToString() == "Pethros-Meroc",
+            "An unlanded cadet also contributes its family without the prefix or collision suffix");
+        check(Territory(TerritorialFamily("MacDonald"), new[] { Text("\u00b7 Dingwall \u00b7") }).Name.ToString() == "MacDonald of Dingwall",
+            "Decorated settlement labels from total conversions are cleaned without restyling the house");
         check(Unique(merocPethros, "dey Meroc-Pethros", "dey Meroc-Pethros II").Name.ToString() == "dey Meroc-Pethros III", "Dynastic names share Roman collision handling");
         var threeNumbered = Unique(threeHouses, threeHouses.Name.ToString());
         check(threeNumbered.Name.ToString() == "dey Meroc-Pethros-Mestricaros II"
@@ -209,27 +236,28 @@ internal static class CadetNamingTests
             ["BC_CadetName_Vlandia"] = "de {ROOT_NAME}", ["BC_CadetName_Aserai"] = "Beni {ROOT_NAME}",
             ["BC_CadetName_Battania"] = "fen {ROOT_NAME}",
             ["BC_CadetName_CastlePattern"] = "Chateau de {ROOT_NAME}",
+            ["BC_CadetName_Territorial"] = "{SETTLEMENT_NAME} : {HOUSE_NAME}",
             ["BC_DynasticHeiress_CadetName"] = "{DYNASTY_NAME} / {BRANCH_NAME}",
-            ["BC_Test_CadetPlace"] = "Rovalt traduit" };
+            ["BC_Test_CadetPlace"] = "Rovalt traduit", ["BC_Test_CadetHouse"] = "Maison Stewart" };
         var previous = translations.Keys.ToDictionary(key => key, key => texts[key]);
         int revision = 2200;
         void Language(string value) { language.SetValue(null, value); index.SetValue(null, ++revision); }
         try
         {
             Language("English");
-            var territory = (CadetNameRecord)Call("Territorial", "vlandia", "seed",
-                new[] { new TextObject("{=BC_Test_CadetPlace}Rovalt") }, Family("dey Meroc"), Taken());
-            var numbered = Unique(territory, "dey Rovalt");
-            var compound = Combine(Combine(Family("dey Meroc"), Family("Pethros")), territory);
-            check(numbered.Name.ToString() == "dey Rovalt II", "Generated names retain localizable roots before a language change");
+            var localizedHouse = (CadetNameRecord)Call("TerritorialFamily", new TextObject("{=BC_Test_CadetHouse}Stewart"), null);
+            var territory = Territory(localizedHouse, new[] { new TextObject("{=BC_Test_CadetPlace}Rovalt") });
+            var numbered = Unique(territory, "Stewart of Rovalt");
+            var compound = Combine(Combine(Family("dey Meroc"), Family("Pethros")), localizedHouse);
+            check(numbered.Name.ToString() == "Stewart of Rovalt II", "Generated names retain localizable roots before a language change");
             foreach (var pair in translations) texts[pair.Key] = pair.Value;
             Language("BellumCadetTestLanguage");
-            check(numbered.Name.ToString() == "de Rovalt traduit II", "Saved naming components follow translated roots and prefixes");
-            check(compound.Name.ToString() == "de Meroc / Pethros / Rovalt traduit"
-                && Family(compound.Name.ToString(), compound).AdditionalRoots.Single().ToString() == "Rovalt traduit",
+            check(numbered.Name.ToString() == "Rovalt traduit : Maison Stewart II", "Saved territorial names follow translated formatting, family and place");
+            check(compound.Name.ToString() == "de Meroc / Pethros / Maison Stewart"
+                && Family(compound.Name.ToString(), compound).AdditionalRoots.Single().ToString() == "Maison Stewart",
                 "Third and later components retain localized roots, formatting and provenance across language changes");
-            check(Family(numbered.Name.ToString(), numbered).PrimaryRoot.ToString() == "Rovalt traduit",
-                "Language change preserves generated naming provenance");
+            check(Territory(TerritorialFamily(numbered.Name.ToString(), numbered), new[] { Text("Stirling") }).Name.ToString()
+                == "Stirling : Maison Stewart", "Language changes do not make the next cadet inherit the previous territorial suffix");
             check(Family("de de Meroc").Name.ToString() == "de Meroc", "Translated duplicate prefixes are normalized");
             check(Combine(Family("de Meroc"), Family("Beni Hulyan")).Name.ToString() == "de Meroc / Hulyan",
                 "Cross-cultural translated prefixes and compound format are respected");
@@ -277,8 +305,8 @@ internal static class CadetNamingTests
                     "Unrecognized or unseparated word prefixes remain intact in Chinese: " + name);
 
             Language("English");
-            check(numbered.Name.ToString() == "dey Rovalt II", "The same name follows a language switch back without renaming the clan");
-            check(compound.Name.ToString() == "dey Meroc-Pethros-Rovalt", "Extended compounds also follow the switch back to English");
+            check(numbered.Name.ToString() == "Stewart of Rovalt II", "The same name follows a language switch back without renaming the clan");
+            check(compound.Name.ToString() == "dey Meroc-Pethros-Stewart", "Extended compounds also follow the switch back to English");
         }
         finally
         {

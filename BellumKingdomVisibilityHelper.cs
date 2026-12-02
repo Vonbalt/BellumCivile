@@ -73,7 +73,7 @@ namespace BellumCivile
             if (!kingdom.IsEliminated)
                 return false;
 
-            return IsBellumGeneratedKingdom(kingdom) || HasBellumSuccessor(kingdom);
+            return IsBellumGeneratedKingdom(kingdom) || IsCivilWarShell(kingdom) || HasBellumSuccessor(kingdom);
         }
 
         public static bool ShouldSuppressVanillaDestroyedNotification(Kingdom kingdom)
@@ -86,8 +86,16 @@ namespace BellumCivile
             if (kingdom == null || string.IsNullOrEmpty(kingdom.StringId))
                 return false;
 
-            return kingdom.StringId.Contains("_rebels_")
-                || IsTemporaryFeudKingdom(kingdom);
+            return IsCivilWarShell(kingdom) || IsTemporaryFeudKingdom(kingdom);
+        }
+
+        public static bool IsCivilWarShell(Kingdom kingdom)
+        {
+            if (string.IsNullOrEmpty(kingdom?.StringId)) return false;
+            if (kingdom.StringId.Contains("_rebels_")) return true;
+            return BellumWorldProfile.Current.IsConfiguredOpeningSide(kingdom.StringId)
+                && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()
+                    ?.IsAdoptedOpeningCivilWarShell(kingdom.StringId) == true;
         }
 
         public static bool IsTemporaryFeudKingdom(Kingdom kingdom)

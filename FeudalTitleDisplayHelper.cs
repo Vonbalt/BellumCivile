@@ -130,7 +130,7 @@ namespace BellumCivile
 
         public static bool TryGetDisplayStyle(Hero hero, out string displayTitle)
         {
-            return TryGetDisplayStyle(hero, out displayTitle, out _, out _);
+            return TryGetDisplayStyle(hero, out displayTitle, out _, out _, out _);
         }
 
         public static bool TryFormatHeroName(Hero hero, string heroName, out string formattedName)
@@ -141,7 +141,7 @@ namespace BellumCivile
                     hero,
                     out string displayTitle,
                     out FeudalTitleConfig.RankStyle rankStyle,
-                    out FeudalTitleRecord sourceTitle)
+                    out FeudalTitleRecord sourceTitle, out bool crownHeir)
                 || string.IsNullOrWhiteSpace(displayTitle))
             {
                 return false;
@@ -155,9 +155,7 @@ namespace BellumCivile
                     heldTitle = FormatHeldTitle(ResolveHeldTitleFormat(sourceTitle, rankStyle), displayTitle, territory);
             }
 
-            string format = string.IsNullOrWhiteSpace(rankStyle?.HeroNameFormat)
-                ? "{=BC_TitleDisplay_HeroNameFormat}{DISPLAY_TITLE} {HERO_NAME}"
-                : rankStyle.HeroNameFormat;
+            string format = ResolveHeroNameFormat(rankStyle, sourceTitle, crownHeir);
             TextObject text = new TextObject(format);
             text.SetTextVariable("DISPLAY_TITLE", new TextObject("{=!}" + displayTitle));
             text.SetTextVariable("HELD_TITLE", new TextObject("{=!}" + heldTitle));
@@ -174,15 +172,27 @@ namespace BellumCivile
             return !string.IsNullOrWhiteSpace(formattedName);
         }
 
+        private static string ResolveHeroNameFormat(FeudalTitleConfig.RankStyle style, FeudalTitleRecord sourceTitle, bool crownHeir)
+        {
+            if (crownHeir && !string.IsNullOrWhiteSpace(style?.CrownHeirHeroNameFormat))
+                return style.CrownHeirHeroNameFormat;
+            string landedFormat = BellumWorldProfile.Current.LandedHeroNameFormat;
+            if (sourceTitle != null && !string.IsNullOrWhiteSpace(landedFormat))
+                return landedFormat;
+            return string.IsNullOrWhiteSpace(style?.HeroNameFormat)
+                ? "{=BC_TitleDisplay_HeroNameFormat}{DISPLAY_TITLE} {HERO_NAME}" : style.HeroNameFormat;
+        }
+
         private static bool TryGetDisplayStyle(
             Hero hero,
             out string displayTitle,
             out FeudalTitleConfig.RankStyle rankStyle,
-            out FeudalTitleRecord sourceTitle)
+            out FeudalTitleRecord sourceTitle, out bool crownHeir)
         {
             displayTitle = null;
             rankStyle = null;
             sourceTitle = null;
+            crownHeir = false;
             if (TryGetMercenaryLeaderDisplayStyle(hero, out displayTitle, out rankStyle))
                 return true;
             if (!IsEligibleStyledHero(hero))
@@ -205,7 +215,10 @@ namespace BellumCivile
                 return true;
 
             if (TryGetCrownHeirDisplayStyle(hero, out displayTitle, out rankStyle, out sourceTitle))
+            {
+                crownHeir = true;
                 return true;
+            }
 
             if (TryGetRulerChildDisplayStyle(hero, out displayTitle, out rankStyle, out sourceTitle))
                 return true;
