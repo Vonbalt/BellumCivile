@@ -33,6 +33,8 @@ internal static class RetainerMarriageTests
     private static bool _marriageEnabled;
     private static Clan _player, _changedFrom;
     private static int _events, _clanEvents;
+    private static Hero _conversationHero, _changedOccupation;
+    private static RemoveCompanionAction.RemoveCompanionDetail? _removedAs;
     private static CampaignEventDispatcher _dispatcher;
     private static IReadOnlyCollection<FeudalTitleRecord> _held;
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
@@ -42,6 +44,12 @@ internal static class RetainerMarriageTests
     private static bool Engaged(Hero hero, ref bool __result) { __result = hero == _engaged; return false; }
     private static bool CanMarry(Hero hero, ref bool result) { _events++; if (hero == _barred) result = false; return false; }
     private static bool Changed(Hero hero, Clan oldClan) { _changedFrom = oldClan; _clanEvents++; return false; }
+    private static bool OccupationChanged(Hero hero, Occupation oldOccupation)
+    { if (oldOccupation == Occupation.Wanderer) _changedOccupation = hero; return false; }
+    private static bool CompanionRemoved(RemoveCompanionAction.RemoveCompanionDetail __1)
+    { _removedAs = __1; return false; }
+    private static bool ConversationHero(ref Hero __result) { __result = _conversationHero; return false; }
+    private static bool ConversationCharacter(ref CharacterObject __result) { __result = _conversationHero?.CharacterObject; return false; }
     private static bool Dispatcher(ref CampaignEventDispatcher __result) { __result = _dispatcher; return false; }
     private static bool Main(ref Hero __result) { __result = _main; return false; }
     private static bool Player(ref Clan __result) { __result = _player; return false; }
@@ -290,28 +298,59 @@ internal static class RetainerMarriageTests
             Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnBeforeHeroesMarried"), nameof(Skip));
             Patch(AccessTools.Method(typeof(Romance), "EndAllCourtships"), nameof(Skip));
             Patch(AccessTools.Method(typeof(ChangeRomanticStateAction), "Apply"), nameof(Skip));
-            check(h.CreateClassProcessor(Type("Patches.CompanionMarriageTransferPatch")).Patch().Count == 1,
-                "Installed game binds the wedding-only companion clan correction");
+            Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnHeroOccupationChanged"), nameof(OccupationChanged));
+            Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnCompanionRemoved"), nameof(CompanionRemoved));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "OneToOneConversationHero"), nameof(ConversationHero));
+            Patch(AccessTools.PropertyGetter(typeof(CharacterObject), "OneToOneConversationCharacter"), nameof(ConversationCharacter));
+            check(h.CreateClassProcessor(Type("Patches.CompanionMarriageTransferPatch")).Patch().Count == 1
+                && h.CreateClassProcessor(Type("Patches.CompanionWeddingClanChangedPatch")).Patch().Count == 1,
+                "Installed game binds the wedding-only clan transfer and source event correction");
+            var hire = AccessTools.Method(typeof(TaleWorlds.CampaignSystem.CampaignBehaviors.LordConversationsCampaignBehavior),
+                "conversation_hero_hire_on_condition");
+            bool CanHire(Hero hero)
+            {
+                _conversationHero = hero;
+                return (bool)hire.Invoke(Blank<TaleWorlds.CampaignSystem.CampaignBehaviors.LordConversationsCampaignBehavior>(), null);
+            }
+            check(CanHire(Person(null, "ordinary_wanderer", companion: true)), "The original hiring dialogue still accepts an ordinary wanderer");
             var scope = Type("NpcMarriageClanContext");
-            _clanEvents = 0;
+            _clanEvents = 0; _changedOccupation = null; _removedAs = null;
+            var personalName = new TextObject("{=!}Edward the Robber");
+            companion.SetName(personalName, new TextObject("{=!}Edward"));
             using ((IDisposable)Activator.CreateInstance(scope, BindingFlags.Instance | BindingFlags.NonPublic,
                 null, new object[] { companion, retainer, other }, null)) MarriageAction.Apply(companion, retainer, false);
             check(companion.Spouse == retainer && retainer.Spouse == companion && companion.Clan == other
-                && companion.CompanionOf == other && _changedFrom == _player && _clanEvents == 1,
+                && companion.CompanionOf == null && _changedFrom == _player && _clanEvents == 1,
                 "A real native wedding moves a departing companion and reports the correct previous house once");
             check(!_player.Heroes.Contains(companion) && !_player.Companions.Contains(companion)
-                && other.Heroes.Count(x => x == companion) == 1 && other.Companions.Contains(companion)
-                && !other.AliveLords.Contains(companion) && companion.IsWanderer,
-                "Wedding transfer leaves no stale old-clan membership or duplicate noble-roster entry");
+                && other.Heroes.Count(x => x == companion) == 1 && !other.Companions.Contains(companion)
+                && other.AliveLords.Count(x => x == companion) == 1 && companion.IsLord && !companion.IsWanderer,
+                "An outgoing companion becomes a regular member on exactly one destination roster");
+            check(_changedOccupation == companion && _removedAs == RemoveCompanionAction.RemoveCompanionDetail.ByTurningToLord
+                && ReferenceEquals(AccessTools.Field(typeof(Hero), "_name").GetValue(companion), personalName) && !CanHire(companion),
+                "Marriage uses native non-dismissal departure, preserves the adult name, and removes the native hiring option");
             check(existingChild.Clan == _player, "A companion's existing children do not follow their parent's wedding transfer");
             Invalidate();
-            check(!(bool)AccessTools.Method(household, "IsFamily").Invoke(null, new object[] { companion }),
+            check(!(bool)AccessTools.Method(household, "IsFamily").Invoke(null, new object[] { companion })
+                && (bool)AccessTools.Method(household, "IsRetainer").Invoke(null, new object[] { companion }),
                 "A companion marrying a retainer remains a retainer in the new household");
+            var dualRoster = Person(_player, "companion_with_existing_lord_membership", companion: true);
+            dualRoster.Clan = other;
+            dualRoster.SetNewOccupation(Occupation.Lord);
+            _changedOccupation = null;
+            _clanEvents = 0;
+            AccessTools.Method(Type("Patches.CompanionMarriageTransferPatch"), "SetWeddingClan")
+                .Invoke(null, new object[] { dualRoster, other });
+            check(dualRoster.Clan == other && dualRoster.CompanionOf == null && dualRoster.IsLord
+                && other.Heroes.Count(x => x == dualRoster) == 1 && _changedFrom == _player && _clanEvents == 1
+                && _changedOccupation == null,
+                "A companion already marked as Lord still detaches and reuses a pre-existing destination roster entry");
             var staying = Person(_player, "staying_companion", companion: true);
             var incoming = Person(other, "incoming_companion", true, true);
             using ((IDisposable)Activator.CreateInstance(scope, BindingFlags.Instance | BindingFlags.NonPublic,
                 null, new object[] { staying, incoming, _player }, null)) MarriageAction.Apply(staying, incoming, false);
             check(staying.Spouse == incoming && staying.CompanionOf == _player && incoming.CompanionOf == _player
+                && staying.IsWanderer && incoming.IsWanderer
                 && !other.Companions.Contains(incoming) && _player.Companions.Count(x => x == incoming) == 1,
                 "Companion-to-companion marriage supports an incoming spouse while the player companion stays home");
             var elevated = Person(other, "elevated_retainer", true, true);
@@ -334,7 +373,7 @@ internal static class RetainerMarriageTests
         }
         finally
         {
-            _legalHead = null; Invalidate(); h.UnpatchAll(h.Id);
+            _legalHead = _conversationHero = _changedOccupation = null; Invalidate(); h.UnpatchAll(h.Id);
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { oldCampaign });
         }
     }

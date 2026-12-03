@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
+using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
@@ -53,6 +54,48 @@ namespace BellumCivile.Patches
             Hero clanParent = player != null && (mother == player || father == player) ? player : father;
             Clan household = ResolveBirthClan(clanParent, mother, father);
             return HouseholdMembership.Supports(household) ? Occupation.Lord : occupation;
+        }
+    }
+
+    [HarmonyPatch(typeof(HeroCreator), "InitializeHeroFromSettings")]
+    internal static class ClanBornOffspringNamePatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var codes = instructions.ToList();
+            var args = AccessTools.Inner(typeof(HeroCreator), "HeroInitializationArgs");
+            var occupation = AccessTools.PropertyGetter(args, "Occupation");
+            var offspring = AccessTools.PropertyGetter(args, "IsOffspring");
+            var generate = AccessTools.Method(typeof(HeroCreationModel), nameof(HeroCreationModel.GenerateFirstAndFullName));
+            if (occupation == null || offspring == null || codes.Count(c => c.Calls(generate)) != 1)
+                throw new InvalidOperationException("Birth name hook: native name generation anchor changed.");
+
+            foreach (var code in codes)
+            {
+                if (code.Calls(generate))
+                {
+                    var hero = new CodeInstruction(OpCodes.Ldarg_0);
+                    hero.labels.AddRange(code.labels);
+                    hero.blocks.AddRange(code.blocks);
+                    code.labels.Clear();
+                    code.blocks.Clear();
+                    yield return hero;
+                    yield return new CodeInstruction(OpCodes.Ldarg_1);
+                    yield return new CodeInstruction(OpCodes.Callvirt, offspring);
+                    yield return new CodeInstruction(OpCodes.Ldarg_1);
+                    yield return new CodeInstruction(OpCodes.Callvirt, occupation);
+                    yield return CodeInstruction.Call(typeof(ClanBornOffspringNamePatch), nameof(ApplyBirthOccupationBeforeNaming));
+                }
+                yield return code;
+            }
+        }
+
+        private static void ApplyBirthOccupationBeforeNaming(Hero hero, bool isOffspring, Occupation finalOccupation)
+        {
+            // A newborn initially inherits the template's occupation. Native naming runs
+            // before the final occupation is applied and would still see a wanderer.
+            if (isOffspring && finalOccupation == Occupation.Lord && hero.IsWanderer && HouseholdMembership.Supports(hero.Clan))
+                hero.SetNewOccupation(finalOccupation);
         }
     }
 
