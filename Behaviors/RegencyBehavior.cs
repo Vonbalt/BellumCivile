@@ -226,14 +226,8 @@ namespace BellumCivile.Behaviors
             else
             {
                 SuccessionLawSet laws = SuccessionLawHelper.GetLawsForClan(clan);
-                legalLine = SuccessionLawHelper.GetLegalSuccessionLine(clan, dyingPlayer, laws);
+                legalLine = SuccessionLawHelper.GetPlayerSuccessionLine(clan, dyingPlayer, laws, out usedContinuityFallback);
                 ward = legalLine.FirstOrDefault();
-                if (ward == null)
-                {
-                    legalLine = GetHouseContinuityLine(clan, dyingPlayer);
-                    ward = legalLine.FirstOrDefault();
-                    usedContinuityFallback = ward != null;
-                }
 
                 if (!IsUnderageWard(ward, clan))
                     return false;
@@ -247,7 +241,7 @@ namespace BellumCivile.Behaviors
             {
                 DiscardUnusedGeneratedRegent(ResolveHero(_pendingPlayerSuccession?.GeneratedCandidateHeroId), true);
                 _pendingPlayerSuccession = null;
-                if (hasActiveRegency) EndRegencyWithoutReplacement(clan, activeRegency);
+                // Keep the lawful household root through the heir picker; close the regency on death.
                 return false;
             }
             if (mode == PlayerSuccessionMode.WardSucceeds)
@@ -540,12 +534,18 @@ namespace BellumCivile.Behaviors
 
             if (clan == Clan.PlayerClan)
             {
-                if (victim != Hero.MainHero
-                    && TryGetRegency(clan, out RegencyRecord playerRegency)
-                    && playerRegency.WardHeroId == victim.StringId)
+                if (TryGetRegency(clan, out RegencyRecord playerRegency))
                 {
-                    _wardDeathsInProgress.Add(victim.StringId);
-                    ReplaceDyingWard(clan, playerRegency, victim);
+                    if (victim != Hero.MainHero && playerRegency.WardHeroId == victim.StringId)
+                    {
+                        _wardDeathsInProgress.Add(victim.StringId);
+                        ReplaceDyingWard(clan, playerRegency, victim);
+                    }
+                    else if (victim == Hero.MainHero && playerRegency.RegentHeroId == victim.StringId
+                        && !BellumCivileOptions.AllowNewRegencies)
+                    {
+                        EndRegencyWithoutReplacement(clan, playerRegency);
+                    }
                 }
                 return;
             }
@@ -672,20 +672,20 @@ namespace BellumCivile.Behaviors
             Hero excludedHero,
             IEnumerable<Hero> legalLine)
         {
-            IEnumerable<Hero> orderedCandidates = (legalLine ?? Enumerable.Empty<Hero>())
-                .Concat(new[] { ward?.Mother, ward?.Father })
+            IEnumerable<Hero> orderedCandidates = new[] { ward?.Mother, ward?.Father, excludedHero?.Spouse }
+                .Concat(legalLine ?? Enumerable.Empty<Hero>())
                 .Concat(GetHouseContinuityLine(clan, ward))
-                .Concat(clan?.Heroes?
+                .Concat(HouseholdMembership.Members(clan)
                     .Where(hero => IsSuitablePlayerRegentCandidate(hero, clan, ward, excludedHero))
                     .OrderByDescending(hero => hero.GetSkillValue(DefaultSkills.Steward))
                     .ThenByDescending(hero => hero.GetSkillValue(DefaultSkills.Leadership))
                     .ThenByDescending(hero => hero.GetSkillValue(DefaultSkills.Charm))
-                    .ThenByDescending(hero => hero.Age)
-                    ?? Enumerable.Empty<Hero>());
+                    .ThenByDescending(hero => hero.Age));
 
             return orderedCandidates
                 .Where(hero => IsSuitablePlayerRegentCandidate(hero, clan, ward, excludedHero))
                 .Distinct()
+                .OrderByDescending(HouseholdMembership.IsFamily)
                 .ToList();
         }
 
@@ -1237,7 +1237,7 @@ namespace BellumCivile.Behaviors
                 return regent;
             }
 
-            regent = new[] { ward?.Mother, ward?.Father }
+            regent = new[] { ward?.Mother, ward?.Father, excludedHero?.Spouse }
                 .FirstOrDefault(hero => IsSuitableRegent(hero, clan, ward, excludedHero));
             if (regent != null)
             {
@@ -1253,7 +1253,7 @@ namespace BellumCivile.Behaviors
                 return regent;
             }
 
-            regent = clan.Heroes
+            regent = HouseholdMembership.Members(clan)
                 .Where(hero => IsSuitableRegent(hero, clan, ward, excludedHero))
                 .OrderByDescending(hero => hero.GetSkillValue(DefaultSkills.Steward))
                 .ThenByDescending(hero => hero.GetSkillValue(DefaultSkills.Leadership))
@@ -1392,7 +1392,7 @@ namespace BellumCivile.Behaviors
                 && hero.Clan == clan
                 && hero.IsAlive
                 && hero.DeathMark == KillCharacterAction.KillCharacterActionDetail.None
-                && hero.IsLord
+                && HasRegentOccupation(hero, clan, ward, excludedHero, allowRetainers: false)
                 && hero.IsActive
                 && !hero.IsDisabled
                 && !hero.IsPrisoner
@@ -1427,14 +1427,20 @@ namespace BellumCivile.Behaviors
                 && hero.Clan == clan
                 && hero.IsAlive
                 && hero.DeathMark == KillCharacterAction.KillCharacterActionDetail.None
-                && hero.IsLord
+                && HasRegentOccupation(hero, clan, ward, excludedHero, allowRetainers: true)
                 && !hero.IsNotSpawned
                 && !hero.IsDisabled
-                && !hero.IsWanderer
                 && !hero.IsNotable
                 && !hero.IsPrisoner
                 && !hero.IsTraveling
                 && hero.Age >= SuccessionLawHelper.GetAgeOfMajority();
+        }
+
+        private static bool HasRegentOccupation(Hero hero, Clan clan, Hero ward, Hero predecessor, bool allowRetainers)
+        {
+            return hero.IsLord || hero.IsWanderer && hero.CompanionOf == clan
+                && (allowRetainers || hero == ward?.Mother || hero == ward?.Father
+                    || hero == predecessor?.Spouse || HouseholdMembership.IsFamily(hero));
         }
 
         private static bool CanUseRegency(Clan clan)

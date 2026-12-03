@@ -15,14 +15,19 @@ namespace BellumCivile.Patches
     [HarmonyPatch]
     public static class PlayerRegencyDeathPreparationPatch
     {
+        [ThreadStatic] private static int _deathSelectionDepth;
+        internal static bool IsOpeningDeathSelection => _deathSelectionDepth != 0;
+
         public static System.Reflection.MethodBase TargetMethod()
         {
             return AccessTools.Method(
                 "SandBox.CampaignBehaviors.HeirSelectionCampaignBehavior:OnBeforeMainCharacterDied");
         }
 
-        public static void Prefix(Hero victim)
+        public static void Prefix(Hero victim, out bool __state)
         {
+            __state = victim != null && victim == Hero.MainHero;
+            if (!__state) return;
             try
             {
                 RegencyBehavior.Instance?.TryPreparePlayerSuccession(victim);
@@ -32,6 +37,12 @@ namespace BellumCivile.Patches
                 BellumCivileLogger.Log(
                     $"Player regency preparation failed; victim={victim?.StringId ?? "none"}; error={ex.GetType().Name}:{ex.Message}.");
             }
+            _deathSelectionDepth++;
+        }
+
+        public static void Finalizer(bool __state)
+        {
+            if (__state) _deathSelectionDepth--;
         }
     }
 
@@ -42,13 +53,26 @@ namespace BellumCivile.Patches
         {
             try
             {
-                if (RegencyBehavior.Instance?.TryInjectPlayerSuccessionCandidates(
-                        __instance,
-                        out Dictionary<Hero, int> candidates) == true)
+                if (PlayerRegencyDeathPreparationPatch.IsOpeningDeathSelection && __instance == Clan.PlayerClan)
                 {
-                    __result = candidates;
+                    if (RegencyBehavior.Instance?.TryInjectPlayerSuccessionCandidates(
+                            __instance, out Dictionary<Hero, int> candidates) == true)
+                    {
+                        __result = candidates;
+                        return;
+                    }
+
+                    if (BellumCivileOptions.EnforcePlayerSuccessionLaw)
+                    {
+                        var lawful = new Dictionary<Hero, int>();
+                        foreach (Hero heir in SuccessionLawHelper.GetPlayablePlayerHeirs(__instance, Hero.MainHero))
+                            lawful.Add(heir, 1000000 - lawful.Count);
+                        __result = lawful;
+                        return;
+                    }
                 }
-                else if (__result != null)
+
+                if (__result != null)
                 {
                     foreach (Hero hero in __result.Keys.Where(BellumIntegrationBehavior.IsBarred).ToList())
                         __result.Remove(hero);
@@ -85,19 +109,11 @@ namespace BellumCivile.Patches
             if (deadHero == null || selectedHeir == null || Clan.PlayerClan == null)
                 return;
 
-            IEnumerable<Hero> candidates = Clan.PlayerClan.GetHeirApparents().Keys;
-            if (!SuccessionLawHelper.TryResolveLegalPlayerHeir(
-                    deadHero,
-                    candidates,
-                    out Hero legalHeir,
-                    out int successionType,
-                    out bool usedFallbackCandidatePool))
-            {
-                return;
-            }
+            Hero legalHeir = SuccessionLawHelper.GetPlayablePlayerHeirs(Clan.PlayerClan, deadHero).FirstOrDefault();
+            if (legalHeir == null) return;
 
             TracePlayerSuccession(
-                $"selection finalizing; selected={selectedHeir.StringId}; legal={legalHeir.StringId}; succession_type={successionType}; fallback_pool={usedFallbackCandidatePool}.");
+                $"selection finalizing; selected={selectedHeir.StringId}; legal={legalHeir.StringId}.");
 
             if (selectedHeir == legalHeir)
                 return;
@@ -157,15 +173,8 @@ namespace BellumCivile.Patches
                 || __instance == null || heirApparents == null || Hero.MainHero == null)
                 return;
 
-            if (!SuccessionLawHelper.TryResolveLegalPlayerHeir(
-                    Hero.MainHero,
-                    heirApparents.Keys,
-                    out Hero legalHeir,
-                    out int successionType,
-                    out bool usedFallbackCandidatePool))
-            {
-                return;
-            }
+            Hero legalHeir = SuccessionLawHelper.GetPlayablePlayerHeirs(Clan.PlayerClan, Hero.MainHero).FirstOrDefault();
+            if (legalHeir == null) return;
 
             HeirSelectionPopupHeroVM legalVm = __instance.HeirApparents?.FirstOrDefault(vm => vm?.Hero == legalHeir);
             if (legalVm == null)
@@ -180,7 +189,7 @@ namespace BellumCivile.Patches
             __instance.CurrentSelectedHero = legalVm;
             HeirSelectionPopupLegalHeirMixinRegistry.Refresh(__instance);
             PlayerHeirSelectionLawPatch.TracePlayerSuccession(
-                $"popup defaulted to legal heir; legal={legalHeir.StringId}; succession_type={successionType}; fallback_pool={usedFallbackCandidatePool}.");
+                $"popup defaulted to legal heir; legal={legalHeir.StringId}.");
         }
     }
 
@@ -243,25 +252,17 @@ namespace BellumCivile.Patches
             if (__instance == null || selectedHeir == null || FinalizeMethod == null)
                 return true;
 
-            if (!SuccessionLawHelper.TryResolveLegalPlayerHeir(
-                    Hero.MainHero,
-                    Clan.PlayerClan?.GetHeirApparents()?.Keys,
-                    out Hero legalHeir,
-                    out int successionType,
-                    out bool usedFallbackCandidatePool)
-                || legalHeir == null
-                || successionType == 0)
-            {
-                return true;
-            }
+            Hero legalHeir = SuccessionLawHelper.GetPlayablePlayerHeirs(Clan.PlayerClan, Hero.MainHero).FirstOrDefault();
+            if (legalHeir == null) return false;
 
-            SuccessionLawHelper.GetSuccessionTypeForClan(Clan.PlayerClan, out SuccessionConfig.SuccessionRuleScope scope);
+            int successionType = SuccessionLawHelper.GetSuccessionTypeForClan(Clan.PlayerClan, out SuccessionConfig.SuccessionRuleScope scope);
+            if (successionType == 0) return true;
             Hero heirToFinalize = legalHeir;
             TextObject title = new TextObject("{=BC_PlayerSuccession_ConfirmTitle}Succession");
             TextObject description = SuccessionLawHelper.BuildLegalPlayerHeirConfirmation(legalHeir, successionType, scope);
 
             PlayerHeirSelectionLawPatch.TracePlayerSuccession(
-                $"showing legal heir confirmation; selected={selectedHeir.StringId}; legal={legalHeir.StringId}; succession_type={successionType}; fallback_pool={usedFallbackCandidatePool}.");
+                $"showing legal heir confirmation; selected={selectedHeir.StringId}; legal={legalHeir.StringId}; succession_type={successionType}.");
 
             InquiryData inquiry = new InquiryData(
                 title.ToString(),

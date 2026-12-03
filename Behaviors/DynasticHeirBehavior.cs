@@ -822,23 +822,9 @@ namespace BellumCivile.Behaviors
             if (candidate == null || Clan.PlayerClan == null)
                 return false;
 
-            IEnumerable<Hero> candidates = Clan.PlayerClan.GetHeirApparents()?.Keys
-                .Where(h => h != null && h != excludedDynasticHeir)
-                .ToList();
-            if (candidates == null)
-                return false;
-
             Hero deadHero = Clan.PlayerClan.Leader ?? Hero.MainHero;
-            if (deadHero == null)
-                return false;
-
-            return SuccessionLawHelper.TryResolveLegalPlayerHeir(
-                    deadHero,
-                    candidates,
-                    out Hero legalHeir,
-                    out _,
-                    out _)
-                && legalHeir == candidate;
+            return SuccessionLawHelper.GetPlayablePlayerHeirs(Clan.PlayerClan, deadHero)
+                .FirstOrDefault(hero => hero != excludedDynasticHeir) == candidate;
         }
 
         private static bool AreSiblings(Hero a, Hero b)

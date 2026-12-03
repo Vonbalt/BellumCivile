@@ -59,13 +59,11 @@ namespace BellumCivile
             Hero selectedHeir,
             out Hero legalHeir,
             out int successionType,
-            out SuccessionConfig.SuccessionRuleScope scope,
-            out bool usedFallbackCandidatePool)
+            out SuccessionConfig.SuccessionRuleScope scope)
         {
             SuccessionLawSet laws = GetLawsForClan(Clan.PlayerClan, out scope);
             successionType = SuccessionConfig.ToLegacyType(laws);
             legalHeir = null;
-            usedFallbackCandidatePool = false;
 
             if (BellumIntegrationBehavior.IsBarred(selectedHeir)) return false;
             if (!BellumCivileOptions.EnforcePlayerSuccessionLaw)
@@ -74,17 +72,7 @@ namespace BellumCivile
             if (selectedHeir == null)
                 return true;
 
-            IEnumerable<Hero> candidates = Clan.PlayerClan?.GetHeirApparents()?.Keys;
-            if (!TryResolveLegalPlayerHeir(
-                    Hero.MainHero,
-                    candidates,
-                    out legalHeir,
-                    out _,
-                    out usedFallbackCandidatePool))
-            {
-                return true;
-            }
-
+            legalHeir = GetPlayablePlayerHeirs(Clan.PlayerClan, Hero.MainHero).FirstOrDefault();
             return selectedHeir == legalHeir;
         }
 
@@ -96,8 +84,7 @@ namespace BellumCivile
                     selectedHeir,
                     out Hero legalHeir,
                     out _,
-                    out SuccessionConfig.SuccessionRuleScope scope,
-                    out _)
+                    out SuccessionConfig.SuccessionRuleScope scope)
                 || legalHeir == null)
             {
                 return new TextObject("");
@@ -208,8 +195,12 @@ namespace BellumCivile
 
         public static List<Hero> GetVisibleSuccessionLine(Clan clan)
         {
-            List<Hero> line = GetLegalSuccessionLine(clan);
             Hero ward = RegencyBehavior.Instance?.GetWard(clan);
+            bool playerHouse = clan != null && clan == Clan.PlayerClan;
+            List<Hero> line = playerHouse
+                ? GetPlayerSuccessionLine(clan, ward?.IsAlive == true && ward.Clan == clan ? ward : clan.Leader,
+                    GetLawsForClan(clan), out _)
+                : GetLegalSuccessionLine(clan);
             if (ward != null && ward.IsAlive && ward.Clan == clan)
             {
                 line.Remove(ward);
@@ -334,30 +325,41 @@ namespace BellumCivile
                 + "\n\n" + heirText;
         }
 
-        public static bool TryResolveLegalPlayerHeir(
-            Hero deadHero,
-            IEnumerable<Hero> candidates,
-            out Hero legalHeir,
-            out int successionType,
-            out bool usedFallbackCandidatePool)
+        internal static List<Hero> GetPlayerSuccessionLine(
+            Clan clan, Hero predecessor, SuccessionLawSet laws, out bool continuityFallback)
         {
-            legalHeir = null;
-            SuccessionLawSet laws = GetLawsForClan(Clan.PlayerClan);
-            successionType = SuccessionConfig.ToLegacyType(laws);
-            usedFallbackCandidatePool = false;
-            if (deadHero == null || Clan.PlayerClan == null || candidates == null)
-                return false;
+            continuityFallback = false;
+            if (clan == null || clan != Clan.PlayerClan || predecessor == null)
+                return new List<Hero>();
 
-            List<Hero> validCandidates = candidates
-                .Where(IsValidPlayerHeirCandidate)
-                .Distinct()
-                .ToList();
-            if (validCandidates.Count == 0)
-                return false;
+            bool allowMinor = BellumCivileOptions.AllowNewRegencies;
+            var family = HouseholdMembership.Members(clan)
+                .Where(hero => IsValidClanSuccessionCandidate(hero, clan, predecessor, allowMinor)
+                    && HouseholdMembership.IsFamily(hero)).ToList();
+            List<Hero> line = OrderSuccessionCandidates(family, predecessor, laws, includeUnderage: allowMinor);
+            if (line.Count != 0 || !allowMinor)
+                return line;
 
-            usedFallbackCandidatePool = !validCandidates.Any(hero => IsBloodRelative(hero, deadHero));
-            legalHeir = OrderSuccessionCandidates(validCandidates, deadHero, laws).FirstOrDefault();
-            return legalHeir != null;
+            // A minor can continue the house without inheriting its estates if the law leaves no heir.
+            var continuity = OrderSuccessionCandidates(family, predecessor,
+                new SuccessionLawSet(GenderSuccessionLaw.Equal, HouseSuccessionLaw.Primogeniture), includeUnderage: true);
+            if (continuity.FirstOrDefault() is Hero ward && ward.Age < GetAgeOfMajority())
+            {
+                continuityFallback = true;
+                line.Add(ward);
+            }
+            return line;
+        }
+
+        internal static List<Hero> GetPlayablePlayerHeirs(Clan clan, Hero predecessor)
+        {
+            Hero ward = !BellumCivileOptions.AllowNewRegencies ? RegencyBehavior.Instance?.GetWard(clan) : null;
+            Hero root = ward?.IsAlive == true && ward.Clan == clan ? ward : predecessor;
+            var line = GetPlayerSuccessionLine(clan, root, GetLawsForClan(clan), out _);
+            int majority = GetAgeOfMajority();
+            // The regency selection is prepared first. If no caretaker could be installed,
+            // offer eligible adult heirs rather than ending an otherwise playable campaign.
+            return line.Where(hero => hero != predecessor && hero.Age >= majority).ToList();
         }
 
         public static List<Hero> OrderSuccessionCandidates(
@@ -799,15 +801,6 @@ namespace BellumCivile
         {
             text.SetTextVariable("GENDER_LAW", GetGenderLawName(laws.GenderLaw));
             text.SetTextVariable("SUCCESSION_LAW", GetSuccessionLawName(laws.SuccessionLaw));
-        }
-
-        private static bool IsValidPlayerHeirCandidate(Hero hero)
-        {
-            return hero != null && hero.Clan == Clan.PlayerClan && hero != Hero.MainHero
-                && !BellumIntegrationBehavior.IsBarred(hero)
-                && hero.IsAlive && !hero.IsNotSpawned && !hero.IsDisabled
-                && !hero.IsWanderer && !hero.IsNotable
-                && hero.Age >= Campaign.Current.Models.AgeModel.HeroComesOfAge;
         }
 
         private static bool IsValidClanSuccessionCandidate(

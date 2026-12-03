@@ -908,3 +908,4 @@ Fixed stalled kingdom restorations so affected saves can retire empty rebel real
 Fixed a diplomacy crash caused by selecting an empty, leaderless rebel realm awaiting cleanup.
 Fixed a settlement uprising crash when vanilla tried to assign relations to a missing ruler.
 Fixed married-away companions remaining recruitable as wanderers and newborns inheriting wanderer nicknames.
+Fixed spouses sometimes being bypassed in a minor heir regency improving the logic.

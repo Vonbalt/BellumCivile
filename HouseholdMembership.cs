@@ -88,6 +88,7 @@ namespace BellumCivile
         }
 
         internal static bool IsRetainer(Hero hero) => hero != null && Supports(hero.Clan)
-            && hero != hero.Clan.Leader && !hero.IsNotable && !IsFamily(hero);
+            && (hero != hero.Clan.Leader || RegencyBehavior.Instance?.IsActingRegent(hero) == true)
+            && !hero.IsNotable && !IsFamily(hero);
     }
 }

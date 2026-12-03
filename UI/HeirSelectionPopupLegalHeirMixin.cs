@@ -42,7 +42,6 @@ namespace BellumCivile.ViewModelMixin
                 selectedHeir,
                 out _,
                 out _,
-                out _,
                 out _);
 
             BellumCanConfirmLegalHeir = canConfirm;
