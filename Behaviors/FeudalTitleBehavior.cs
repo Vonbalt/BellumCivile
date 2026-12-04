@@ -81,6 +81,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, StartIndependenceRulerRepair);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ProcessIndependenceRulerRepair);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, OnHourlyTick);
+            CampaignEvents.TickEvent.AddNonSerializedListener(this, _ => TryShowTitleVacancyNotice());
             CampaignEvents.WeeklyTickEvent.AddNonSerializedListener(this, OnWeeklyTick);
             CampaignEvents.OnSettlementOwnerChangedEvent.AddNonSerializedListener(this, OnSettlementOwnerChanged);
             CampaignEvents.OnClanChangedKingdomEvent.AddNonSerializedListener(this, OnClanChangedKingdom);
@@ -106,6 +107,7 @@ namespace BellumCivile.Behaviors
                 foreach (string key in _upperTitleFootingLosses.Keys)
                     _upperTitleFootingOrder.Enqueue(key);
             }
+            SyncTitleVacancyNotices(dataStore);
             dataStore.SyncData("BellumCivile_AllocationCustodians", ref _allocationCustodianByTitle);
             if (_allocationCustodianByTitle == null)
                 _allocationCustodianByTitle = new Dictionary<string, string>();

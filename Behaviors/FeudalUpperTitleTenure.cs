@@ -160,6 +160,8 @@ namespace BellumCivile.Behaviors
 
         private void ProcessUpperTitleFootingLosses()
         {
+            // Wait through a quiet pass so a county and any duchy it supported can be announced together.
+            _playerTitleVacanciesReady = _playerTitleVacancies.Count != 0;
             if (_upperTitleFootingLosses.Count == 0)
                 return;
             if (_upperTitleFootingOrder.Count == 0)
@@ -204,11 +206,7 @@ namespace BellumCivile.Behaviors
                 }
 
                 // Other fiefs below the same title may still be under occupation or awaiting votes.
-                bool otherTransferPending = _upperTitleFootingLosses.Any(entry =>
-                    entry.Key != key && entry.Key.StartsWith(title.TitleId + "|", StringComparison.Ordinal)
-                    && entry.Value == holderId
-                    && IsUpperTitleFootingTransferPending(entry.Key.Split('|')));
-                if (otherTransferPending)
+                if (HasOtherPendingUpperTitleTransfer(title.TitleId, holderId, key))
                 {
                     _upperTitleFootingOrder.Enqueue(key);
                     continue;
@@ -225,8 +223,17 @@ namespace BellumCivile.Behaviors
                     RegisterFormerUpperTitleHolderClaim(title, holder, holder.Leader, "title_lost_footing");
                 RebuildRuntimeIndexes();
                 QueueServiceReviewForTitleAndChildren(title, "upper title vacated after loss of footing");
+                QueueTitleVacancyNotice(holder, title, wasLegalHolder);
                 BellumCivileLogger.Log($"Upper title vacated after permanent loss of land; title={title.TitleId}; former_holder={holderId}; trigger={receipt[1]}.");
             }
+
+            if (_playerTitleVacanciesReady && HasQueuedPlayerTitleVacancyCascade())
+                _playerTitleVacanciesReady = false;
         }
+
+        private bool HasOtherPendingUpperTitleTransfer(string titleId, string holderId, string currentKey)
+            => _upperTitleFootingLosses.Any(entry => entry.Key != currentKey && entry.Value == holderId
+                && entry.Key.StartsWith(titleId + "|", StringComparison.Ordinal)
+                && IsUpperTitleFootingTransferPending(entry.Key.Split('|')));
     }
 }

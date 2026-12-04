@@ -4736,6 +4736,11 @@
     <string id="BC_Result_Rivals" text="{RIVALS} still stand against the Crown. Their wars continue." />
     <string id="BC_Result_ForeignWars" text="The war against {ENEMIES} continues." />
     <string id="BC_Result_Continue" text="Continue" />
+    <string id="BC_TitleVacancy_Heading" text="A Title Falls Vacant" />
+    <string id="BC_TitleVacancy_HeadingPlural" text="Titles Fall Vacant" />
+    <string id="BC_TitleVacancy_Actual" text="The last lands that upheld your hold on the {TITLE} have passed out of your hands. The title now stands vacant." />
+    <string id="BC_TitleVacancy_Legal" text="The last lands that upheld your house's right to the {TITLE} have passed out of your hands. The title now stands vacant." />
+    <string id="BC_TitleVacancy_Claim" text="Your house retains a strong claim to it." />
     <string id="BC_Result_VictoryTitle" text="The Rebels Prevail" />
     <string id="BC_Result_VictoryChat" text="{FACTION} has prevailed over the Crown's forces in {REALM}." />
     <string id="BC_Result_VictoryBody" text="The fighting between these houses has ended." />

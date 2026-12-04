@@ -87,6 +87,7 @@ internal static class ClaimFeudCooldownTests
     private static int _titleSettlementTransfers, _civilTrackers, _tribunals;
     private static bool _forceTitleCollapse;
     private static InquiryData _inquiry;
+    private static bool _canShowVacancyNotice;
     private static float _playerInfluenceSpent;
     private static int _truceYears;
     private static bool CaptureInquiry(InquiryData data) { _inquiry = data; return false; }
@@ -124,7 +125,9 @@ internal static class ClaimFeudCooldownTests
     private static bool Day(ref float __result) { __result = _day; return false; }
     private static bool Year(ref int __result) { __result = 84; return false; }
     private static bool Influence(ref float __result) { __result = _influence; return false; }
-    private static bool TitleName(ref string __result) { __result = "Test county"; return false; }
+    private static bool TitleName(FeudalTitleRecord __0, ref string __result)
+    { __result = __0?.TitleType == FeudalTitleType.Duchy ? "Test duchy" : "Test county"; return false; }
+    private static bool CanShowVacancyNotice(ref bool __result) { __result = _canShowVacancyNotice; return false; }
     private static bool Defiance(ref float __5, ref float __6, ref bool __result)
     { __5 = __6 = 100; __result = false; return false; }
     private static bool Spend(ref bool __result) { _spends++; __result = _allowSpend; return false; }
@@ -333,6 +336,7 @@ internal static class ClaimFeudCooldownTests
             Patch(AccessTools.Method(mod.GetType("BellumCivile.RelationMemoryService"), "ApplyChange"), nameof(Skip));
             Patch(AccessTools.Method(mod.GetType("BellumCivile.BellumCivileNotifications"), "Show",
                 new[] { typeof(TextObject), typeof(Color), typeof(Kingdom), typeof(Kingdom), typeof(Clan), typeof(Clan), typeof(bool), typeof(bool) }), nameof(Skip));
+            Patch(AccessTools.Method(typeof(FeudalTitleBehavior), "CanShowTitleVacancyNotice"), nameof(CanShowVacancyNotice));
             RunUpperTitleTenureCases(check);
             h.Unpatch(AccessTools.Method(typeof(FeudalTitleBehavior), "GetRealmSovereignTitle",
                 new[] { typeof(Kingdom), typeof(FeudalHierarchyMode) }), HarmonyPatchType.Prefix, h.Id);
@@ -483,6 +487,75 @@ internal static class ClaimFeudCooldownTests
         ProcessLosses();
         check(_title.DeJureHolderClanId == _other.StringId && _title.DeFactoHolderClanId == _holder.StringId,
             "A settled child transfer cannot erase split third-party rights");
+
+        Dictionary<string, string> PlayerVacancies() => Field<Dictionary<string, string>>(_titles, "_playerTitleVacancies");
+        void ShowVacancies() => Call(_titles, "TryShowTitleVacancyNotice");
+
+        SetupTenure();
+        StartLoss(first, _other);
+        ProcessLosses();
+        check(PlayerVacancies().Count == 0, "An NPC title loss never enters the player's popup queue");
+
+        SetupTenure();
+        _player = _holder;
+        duchy.SetDeJureHolder(string.Empty);
+        duchy.SetDeFactoHolder(_holder.StringId);
+        first.SetDeFactoParentTitle(duchy.TitleId);
+        Call(_titles, "RebuildRuntimeIndexes", true, false);
+        WarEnemies.Add(_tenureEnemy);
+        StartLoss(first, _other, _realm, _tenureEnemy);
+        _inquiry = null;
+        _canShowVacancyNotice = true;
+        ProcessLosses(); ShowVacancies();
+        check(PlayerVacancies().Count == 0 && _inquiry == null, "Occupation does not show a title-loss popup");
+        WarEnemies.Clear();
+        var queue = Field<Queue<string>>(_titles, "_upperTitleFootingOrder");
+        var duchyFirst = queue.OrderBy(key => key.StartsWith(duchy.TitleId + "|", StringComparison.Ordinal) ? 0 : 1).ToList();
+        queue.Clear();
+        foreach (string key in duchyFirst) queue.Enqueue(key);
+        ProcessLosses(); ShowVacancies();
+        check(PlayerVacancies().Count == 1 && _inquiry == null, "A vacancy waits for any cascade before opening a popup");
+        var cascade = queue.ToList();
+        queue.Clear();
+        for (int i = 0; i < 8; i++) queue.Enqueue("stale receipt " + i);
+        foreach (string key in cascade) queue.Enqueue(key);
+        ProcessLosses(); ShowVacancies();
+        check(PlayerVacancies().Count == 1 && _inquiry == null, "An hourly backlog does not split a pending cascade into two popups");
+        ProcessLosses();
+        check(PlayerVacancies().Count == 2, "A lower and upper vacancy from the same loss enter the same batch");
+        var noticeStore = new Store();
+        _titles.SyncData(noticeStore);
+        PlayerVacancies().Clear();
+        noticeStore.IsLoading = true;
+        _titles.SyncData(noticeStore);
+        _canShowVacancyNotice = false;
+        ProcessLosses(); ShowVacancies();
+        check(PlayerVacancies().Count == 2 && _inquiry == null,
+            "Undelivered vacancy notices survive save/load and wait until the map can show them");
+        _canShowVacancyNotice = true;
+        ShowVacancies();
+        check(_inquiry != null && _inquiry.TitleText == "Titles Fall Vacant"
+            && _inquiry.Text.Contains("your hold on the Test duchy")
+            && _inquiry.Text.Contains("your house's right to the Test county")
+            && _inquiry.Text.Split(new[] { "strong claim" }, StringSplitOptions.None).Length == 2,
+            "One notice names both lost titles and only promises the legal holder's strong claim");
+        var shown = _inquiry;
+        ShowVacancies();
+        check(ReferenceEquals(shown, _inquiry), "The active popup is not shown twice");
+        shown.AffirmativeAction();
+        _inquiry = null;
+        ProcessLosses(); ShowVacancies();
+        check(PlayerVacancies().Count == 0 && _inquiry == null, "Acknowledging the popup removes its batch");
+
+        SetupTenure();
+        _player = _holder;
+        StartLoss(first, _other);
+        ProcessLosses(); ProcessLosses(); ShowVacancies();
+        check(_inquiry != null && _inquiry.TitleText == "A Title Falls Vacant"
+            && _inquiry.AffirmativeText == "Continue", "A single lost title uses the singular heading and Continue button");
+        _inquiry.AffirmativeAction();
+        _inquiry = null;
+        _canShowVacancyNotice = false;
     }
 
     private static void RunImperialTitleTenureCases(Action<bool, string> check)
