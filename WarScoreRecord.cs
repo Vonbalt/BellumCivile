@@ -124,6 +124,19 @@ namespace BellumCivile
                 }
         }
 
+        internal void CarryRestitutionBaseline(WarScoreFiefSnapshotRecord baseline, string occupierId, float? siegeDay,
+            bool openingRestitutionWar)
+        {
+            if (!_isActive || _conflictType != WarScoreConflictType.ForeignWar || baseline == null
+                || string.IsNullOrEmpty(baseline.SettlementId) || occupierId == baseline.OwnerKingdomId
+                || PairKey(baseline.OwnerKingdomId, occupierId) != _warKey) return;
+            var existing = GetSnapshot(baseline.SettlementId);
+            if (existing == null) _fiefSnapshots.Add(baseline);
+            else if (existing.OwnerKingdomId == occupierId && existing.OriginalOwnerKingdomId == occupierId
+                && (openingRestitutionWar || (siegeDay.HasValue && siegeDay.Value < _startedDay)))
+                _fiefSnapshots[_fiefSnapshots.IndexOf(existing)] = baseline;
+        }
+
         internal bool CanRetargetCivilWarDefender(string previous, string successor) =>
             _isActive && _conflictType == WarScoreConflictType.CivilWar
             && !string.IsNullOrWhiteSpace(previous) && !string.IsNullOrWhiteSpace(successor)

@@ -46,6 +46,9 @@ namespace BellumCivile.Behaviors
         internal bool HasPactBetween(Kingdom first, Kingdom second) => first != null && second != null && first != second
             && _pacts.Any(p => p != null && p.Phase != HostagePactPhase.Ended
                 && ((p.FirstRealm == first && p.SecondRealm == second) || (p.FirstRealm == second && p.SecondRealm == first)));
+        internal bool IsPreparingPactBetween(Kingdom first, Kingdom second)
+            => _pacts.Any(p => p?.Phase == HostagePactPhase.Preparing
+                && ((p.FirstRealm == first && p.SecondRealm == second) || (p.FirstRealm == second && p.SecondRealm == first)));
         internal HostagePactRecord GetProtectedPact(Hero hero)
             => hero == null ? null : _pacts.FirstOrDefault(p => p?.Protects(hero) == true);
         internal IEnumerable<HostagePactRecord> GetHistory(Hero hero)

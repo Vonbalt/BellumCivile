@@ -2025,6 +2025,7 @@ namespace BellumCivile.Behaviors
             }
 
             proposal.SetState(TreatyProposalState.Accepted, whitePeace ? "mutual exhaustion" : "terms ratified");
+            Campaign.Current?.GetCampaignBehavior<CivilWarResolutionBehavior>()?.RecognizeRatifiedRestitutionHoldings(rallyDelivered);
             _councilSnapshots.Remove(proposal.ProposalId);
             war.EndParley();
             Campaign.Current?.GetCampaignBehavior<RetainedTreatyPrisonerBehavior>()?.RetainForeignPrisoners(winner, loser);

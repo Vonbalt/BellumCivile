@@ -22,7 +22,7 @@ internal static class IntegrationSaveDefinitionTests
         typeof(BellumIntegration).Assembly.GetType("BellumCivile.DefensivePactJoinDecision+JoinOutcome"),
         typeof(BellumIntegration).Assembly.GetType("BellumCivile.CouncilAppointmentResultRecord"), typeof(CivilWarGraceRecord),
         typeof(TreatyTermRecord), typeof(TreatyHostageRecord), typeof(RestoredRealmCreationRecord), typeof(CivilWarCollapseRecord), typeof(RegencyRecord), typeof(CourtTitleGrantRecord),
-        typeof(TitleAcquiredMapNotification), typeof(CourtTermPreparationRecord), typeof(InternalPeaceCourierNotice) };
+        typeof(TitleAcquiredMapNotification), typeof(CourtTermPreparationRecord), typeof(InternalPeaceCourierNotice), typeof(CivilWarRestitutionDemand) };
     private static bool OnlyRecords(Type type) => Records.Contains(type);
     private static Type ContainerOf(Type record) => record == typeof(CourtTermPreparationRecord) || record == typeof(InternalPeaceCourierNotice)
         ? typeof(Dictionary<,>).MakeGenericType(typeof(string), record) : typeof(List<>).MakeGenericType(record);

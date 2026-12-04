@@ -69,7 +69,8 @@ namespace BellumCivile.Behaviors
             try
             {
                 var titles = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
-                var justification = DefensivePactWarJustification.Capture(attacker, defender, titles);
+                var justification = RestitutionWarContext.For(attacker, defender) != null
+                    ? DefensivePactLegalBasis.Established : DefensivePactWarJustification.Capture(attacker, defender, titles);
                 double warStart = attacker.GetStanceWith(defender).WarStartDate.ToDays;
                 RecordUnjustifiedWar(attacker, defender, CampaignTime.Now.ToDays, warStart, justification);
             }

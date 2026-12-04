@@ -111,7 +111,7 @@ namespace BellumCivile.Behaviors
                 Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.RemoveFaction(faction);
                 if (record.WarShell?.IsEliminated == false)
                 {
-                    if (!DrainAndDestroyRebelKingdom(record.WarShell, realm)) return;
+                    if (!DrainAndDestroyRebelKingdom(record.WarShell, realm, reunification: realm == record.Realm)) return;
                 }
                 var participants = faction.Members.Concat(record.OutcomeLosers);
                 faction.RestoreCivilWarInfluenceSnapshots(record.RestoredRealmReady ? participants.Where(c => c?.Kingdom == realm) : participants);

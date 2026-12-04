@@ -467,6 +467,7 @@ internal static class Program
             }
             else if (args.Contains("--civil-war-settlement"))
             {
+                CivilWarRestitutionTests.Run(Check);
                 CivilWarMercenarySettlementTests.Run(Check);
                 MercenarySettlementCompatibilityTests.Run(Check, null);
                 InternalPeaceTests.Run(Check);
@@ -1333,6 +1334,7 @@ internal static class Program
         TestElectiveContestFoundation();
         TestElectiveContestPledges();
         TestCivilWarContinuation();
+        CivilWarRestitutionTests.Run(Check);
         CivilWarRealmIdentityTests.Run(Check);
         CivilWarMercenarySettlementTests.Run(Check);
         MercenarySettlementCompatibilityTests.Run(Check, null);

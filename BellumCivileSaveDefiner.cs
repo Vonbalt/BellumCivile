@@ -27,6 +27,7 @@ namespace BellumCivile
             AddClassDefinition(typeof(InternalPeaceCourierNotice), 158);
             AddClassDefinition(typeof(BetrothalRecord), 159);
             AddClassDefinition(typeof(BetrothalOfferNotice), 160);
+            AddClassDefinition(typeof(CivilWarRestitutionDemand), 161);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);
             AddClassDefinition(typeof(VoluntaryPactDecision.PactOutcome), 149);
             AddClassDefinition(typeof(CourtTermPreparationRecord), 145);
@@ -219,6 +220,7 @@ namespace BellumCivile
             ConstructContainerDefinition(typeof(List<CourtMandatePledge>));
             ConstructContainerDefinition(typeof(List<CourtActivityTarget>));
             ConstructContainerDefinition(typeof(List<ConflictOutcomeNotice>));
+            ConstructContainerDefinition(typeof(List<CivilWarRestitutionDemand>));
             ConstructContainerDefinition(typeof(List<CivilWarConflictRecord>));
             ConstructContainerDefinition(typeof(List<CivilWarSideRecord>));
             ConstructContainerDefinition(typeof(List<CivilWarPairRecord>));

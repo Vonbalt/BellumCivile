@@ -19,7 +19,7 @@ Check ($record.Contains('!Ready') -and $record.Contains('!MovesComplete') -and
 Check ($resolution.Contains('ResumePendingRestoredCreations();') -and $resolution.Contains('_resumingRestoredCreations.Contains(restoration)') -and
     $resolution.Contains('kvp.Key == restoration?.Owner')) 'Hourly continuation preserves its original owner rather than selecting a new victor.'
 Check ($resolution.Contains('if (!TransferCivilWarClan(preferredRuler') -and
-    $resolution.Contains('if (!rebelKingdom.IsEliminated)') -and $resolution.Contains('QueuePendingRebelCleanup(rebelKingdom, resolvedFallback)')) 'Failed founder movement and no-op destruction cannot report successful completion.'
+    $resolution.Contains('if (!rebelKingdom.IsEliminated)') -and $resolution.Contains('QueuePendingRebelCleanup(rebelKingdom, resolvedFallback, reunification)')) 'Failed founder movement and no-op destruction cannot report successful completion.'
 Check ($recovery.IndexOf('source retirement pending') -lt $recovery.IndexOf('OnKingdomCreated(realm)') -and
     $recovery.IndexOf('successor crown transfer pending') -lt $recovery.IndexOf('OnKingdomCreated(realm)') -and
     $recovery.IndexOf('record.CreatedNotified = true') -lt $recovery.IndexOf('OnKingdomCreated(realm)')) 'Publication follows verified transfer, retirement and crown delivery with a pre-callback receipt.'

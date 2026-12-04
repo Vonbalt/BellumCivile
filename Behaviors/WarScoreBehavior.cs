@@ -487,7 +487,10 @@ namespace BellumCivile.Behaviors
             if (!ShouldTrackForeignWar(attacker, defender))
                 return;
 
-            RegisterConflict(WarScoreConflictType.ForeignWar, attacker, defender, string.Empty, "war declared");
+            var restitution = RestitutionWarContext.For(attacker, defender);
+            if (restitution != null && !attacker.IsAtWarWith(defender)) return;
+            RegisterConflictWithOpeningOccupations(WarScoreConflictType.ForeignWar, attacker, defender, string.Empty,
+                restitution == null ? "war declared" : "reunification restitution refused", restitution?.Holdings);
         }
 
         internal bool EnsureProtectionInterventionTracked(Kingdom protector, Kingdom threat, bool declarationAttempted)
@@ -911,7 +914,10 @@ namespace BellumCivile.Behaviors
             AddEvent(war, eventType, war.Score - previousScore, actor, target, settlementId, debugText);
         }
 
-        private float CalculateOccupationScore(WarScoreRecord war)
+        private float CalculateOccupationScore(WarScoreRecord war) => CalculateOccupationScoreFromOwners(war,
+            id => ResolveSettlement(id)?.OwnerClan?.Kingdom?.StringId);
+
+        internal static float CalculateOccupationScoreFromOwners(WarScoreRecord war, Func<string, string> ownerOf)
         {
             if (war?.FiefSnapshots == null)
                 return 0f;
@@ -923,8 +929,7 @@ namespace BellumCivile.Behaviors
                 if (snapshot == null || string.IsNullOrWhiteSpace(snapshot.SettlementId))
                     continue;
 
-                Settlement settlement = ResolveSettlement(snapshot.SettlementId);
-                Kingdom currentKingdom = settlement?.OwnerClan?.Kingdom;
+                string currentKingdom = ownerOf(snapshot.SettlementId);
                 if (currentKingdom == null)
                     continue;
 
@@ -932,9 +937,9 @@ namespace BellumCivile.Behaviors
                 if (value <= 0f)
                     continue;
 
-                if (territory.Side(snapshot.OwnerKingdomId) == 1 && territory.Side(currentKingdom.StringId) == -1)
+                if (territory.Side(snapshot.OwnerKingdomId) == 1 && territory.Side(currentKingdom) == -1)
                     total -= value;
-                else if (territory.Side(snapshot.OwnerKingdomId) == -1 && territory.Side(currentKingdom.StringId) == 1)
+                else if (territory.Side(snapshot.OwnerKingdomId) == -1 && territory.Side(currentKingdom) == 1)
                     total += value;
             }
 
@@ -1637,11 +1642,16 @@ namespace BellumCivile.Behaviors
         }
 
         private WarScoreRecord RegisterConflict(
+            WarScoreConflictType conflictType, Kingdom primary, Kingdom opposing, string contextId, string debugText)
+            => RegisterConflictWithOpeningOccupations(conflictType, primary, opposing, contextId, debugText, null);
+
+        private WarScoreRecord RegisterConflictWithOpeningOccupations(
             WarScoreConflictType conflictType,
             Kingdom primary,
             Kingdom opposing,
             string contextId,
-            string debugText)
+            string debugText,
+            IReadOnlyList<WarScoreFiefSnapshotRecord> openingOccupations)
         {
             if (!CanRegisterConflict(conflictType, primary, opposing))
                 return null;
@@ -1652,12 +1662,18 @@ namespace BellumCivile.Behaviors
             if (existing != null)
                 return existing;
 
+            var snapshot = BuildFiefSnapshot(primary, opposing);
+            if (openingOccupations?.Count > 0)
+            {
+                var disputed = new HashSet<string>(openingOccupations.Select(f => f.SettlementId));
+                snapshot = snapshot.Where(f => !disputed.Contains(f.SettlementId)).Concat(openingOccupations);
+            }
             WarScoreRecord record = new WarScoreRecord(
                 key,
                 primary.StringId,
                 opposing.StringId,
                 CurrentDay,
-                BuildFiefSnapshot(primary, opposing),
+                snapshot,
                 conflictType,
                 contextId);
             _wars.Add(record);
@@ -1665,6 +1681,37 @@ namespace BellumCivile.Behaviors
             UpdateOccupationScore(record, WarScoreEventType.OccupationUpdated, primary, opposing, debugText: "initial occupation state");
             BellumCivileLogger.Log($"War Score tracking started; kind={conflictType}; war={key}; primary={primary.StringId}; opposing={opposing.StringId}; fiefs={record.FiefSnapshots.Count}; context={contextId ?? "none"}.");
             return record;
+        }
+
+        internal bool EnsureRestitutionWarTracked(CivilWarRestitutionDemand demand, IReadOnlyList<WarScoreFiefSnapshotRecord> holdings)
+        {
+            if (!demand.Crown.IsAtWarWith(demand.Occupier)) return false;
+            var war = RegisterConflictWithOpeningOccupations(WarScoreConflictType.ForeignWar, demand.Crown, demand.Occupier, string.Empty,
+                "reunification restitution refused", holdings);
+            return ApplyRestitutionBaselines(war, demand, holdings);
+        }
+
+        internal bool CarryRestitutionIntoExistingWar(CivilWarRestitutionDemand demand)
+        {
+            if (!demand.Crown.IsAtWarWith(demand.Occupier) || !IsForeignWarPair(demand.Crown, demand.Occupier)) return false;
+            var holdings = demand.Holdings.Select(f => CivilWarResolutionBehavior.RestitutionBaselineForCurrentHouse(demand, f)).ToList();
+            if (demand.RestitutionWarDeclared) return EnsureRestitutionWarTracked(demand, holdings);
+            // Keep native direction and history when the Crown was already an opponent.
+            return ApplyRestitutionBaselines(GetActiveWar(demand.Crown, demand.Occupier), demand, holdings);
+        }
+
+        private bool ApplyRestitutionBaselines(WarScoreRecord war, CivilWarRestitutionDemand demand,
+            IReadOnlyList<WarScoreFiefSnapshotRecord> holdings)
+        {
+            if (war?.IsActive != true || war.ConflictType != WarScoreConflictType.ForeignWar || war.ResolutionPending) return false;
+            foreach (var holding in holdings)
+            {
+                float? siegeDay = demand.SiegeDays != null && demand.SiegeDays.TryGetValue(holding.SettlementId, out var day) ? (float?)day : null;
+                war.CarryRestitutionBaseline(holding, demand.Occupier.StringId, siegeDay, demand.RestitutionWarDeclared);
+            }
+            UpdateOccupationScore(war, WarScoreEventType.OccupationUpdated, demand.Occupier, demand.Crown,
+                debugText: "unratified rebel occupations carried into war after reunification");
+            return true;
         }
 
         private static bool CanRegisterConflict(WarScoreConflictType conflictType, Kingdom primary, Kingdom opposing)

@@ -84,6 +84,8 @@ namespace BellumCivile.Behaviors
         {
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, OnHourlyTick);
+            CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ProcessForeignRestitution);
+            CampaignEvents.OnSettlementOwnerChangedEvent.AddNonSerializedListener(this, OnRestitutionFiefOwnerChanged);
             CampaignEvents.HeroKilledEvent.AddNonSerializedListener(this, OnHeroKilled);
             CampaignEvents.OnPlayerCharacterChangedEvent.AddNonSerializedListener(this, OnPlayerCharacterChanged);
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, _ => RecoverCoalitionBallots());
@@ -93,6 +95,7 @@ namespace BellumCivile.Behaviors
         }
         public override void SyncData(IDataStore dataStore)
         {
+            SyncForeignRestitution(dataStore);
             dataStore.SyncData("BC_RestoredRealmCreations", ref _restoredCreations);
             _restoredCreations = _restoredCreations ?? new List<RestoredRealmCreationRecord>();
             dataStore.SyncData("BC_PendingMercenarySettlements", ref _pendingMercenarySettlements);
@@ -916,7 +919,7 @@ namespace BellumCivile.Behaviors
                 ?.CompleteCivilWar(faction, rebelKingdom, reason);
         }
 
-        private void QueuePendingRebelCleanup(Kingdom rebelKingdom, Kingdom fallbackKingdom)
+        private void QueuePendingRebelCleanup(Kingdom rebelKingdom, Kingdom fallbackKingdom, bool reunification = false)
         {
             EnsureCollectionsInitialized();
             if (rebelKingdom == null || rebelKingdom.IsEliminated) return;
@@ -927,6 +930,8 @@ namespace BellumCivile.Behaviors
 
             if (!_pendingRebelCleanupOrder.Contains(rebelKingdomId))
                 _pendingRebelCleanupOrder.Add(rebelKingdomId);
+            if (reunification && !_pendingReunifications.Contains(rebelKingdomId))
+                _pendingReunifications.Add(rebelKingdomId);
         }
 
         private void RemovePendingRebelCleanup(string rebelKingdomId)
@@ -935,6 +940,7 @@ namespace BellumCivile.Behaviors
 
             _pendingRebelCleanupOrder.Remove(rebelKingdomId);
             _pendingRebelCleanupFallbackIds.Remove(rebelKingdomId);
+            _pendingReunifications.Remove(rebelKingdomId);
         }
 
         private void ProcessPendingRebelCleanups()
@@ -958,7 +964,8 @@ namespace BellumCivile.Behaviors
                 if (_pendingRebelCleanupFallbackIds.TryGetValue(rebelKingdomId, out string fallbackKingdomId))
                     fallbackKingdom = ResolveKingdomById(fallbackKingdomId);
 
-                if (DrainAndDestroyRebelKingdom(rebelKingdom, fallbackKingdom, allowDeferred: false))
+                if (DrainAndDestroyRebelKingdom(rebelKingdom, fallbackKingdom, allowDeferred: false,
+                    reunification: _pendingReunifications.Contains(rebelKingdomId)))
                     RemovePendingRebelCleanup(rebelKingdomId);
             }
         }
@@ -3848,13 +3855,13 @@ namespace BellumCivile.Behaviors
             if ((CivilWarConflictBehavior.IsRealmTransferPending(rebelKingdom) && !IsRestoredDrainAuthorized(rebelKingdom))
                 || CivilWarConflictBehavior.IsRealmTransferPending(fallbackKingdom))
             {
-                if (allowDeferred) QueuePendingRebelCleanup(rebelKingdom, fallbackKingdom);
+                if (allowDeferred) QueuePendingRebelCleanup(rebelKingdom, fallbackKingdom, reunification);
                 return false;
             }
             if (rebelKingdom == null) return true;
             if (!ReleaseMercenariesFromKingdom(rebelKingdom))
             {
-                if (allowDeferred) QueuePendingRebelCleanup(rebelKingdom, fallbackKingdom);
+                if (allowDeferred) QueuePendingRebelCleanup(rebelKingdom, fallbackKingdom, reunification);
                 return false;
             }
             if (reunification) CloseReunifiedRebelForeignWars(rebelKingdom, fallbackKingdom);
@@ -3878,7 +3885,7 @@ namespace BellumCivile.Behaviors
 
                     if (allowDeferred)
                     {
-                        QueuePendingRebelCleanup(rebelKingdom, fallbackKingdom);
+                        QueuePendingRebelCleanup(rebelKingdom, fallbackKingdom, reunification);
                         ActivateCompatibilityRepairWindow();
                         BellumCivileLogger.Log($"Delaying rebel kingdom drain for {rebelKingdom.StringId} until a safe fallback kingdom is available.");
                     }
@@ -3903,7 +3910,7 @@ namespace BellumCivile.Behaviors
 
                     if (allowDeferred)
                     {
-                        QueuePendingRebelCleanup(rebelKingdom, resolvedFallback);
+                        QueuePendingRebelCleanup(rebelKingdom, resolvedFallback, reunification);
                         ActivateCompatibilityRepairWindow();
                         BellumCivileLogger.Log($"Rebel kingdom {rebelKingdom.StringId} still has lingering clans after cleanup and will be retried on a later tick.");
                     }
@@ -3914,13 +3921,13 @@ namespace BellumCivile.Behaviors
                 bool restoredPredecessor = _preparingRestoredCreations.Any(r => r.Source == rebelKingdom || r.Parent == rebelKingdom);
                 if (restoredPredecessor ? !IsRestorationRealmEmpty(rebelKingdom) : CountStrongholds(rebelKingdom) > 0)
                 {
-                    if (allowDeferred) QueuePendingRebelCleanup(rebelKingdom, resolvedFallback);
+                    if (allowDeferred) QueuePendingRebelCleanup(rebelKingdom, resolvedFallback, reunification);
                     return false;
                 }
                 DestroyKingdomAction.Apply(rebelKingdom);
                 if (!rebelKingdom.IsEliminated)
                 {
-                    if (allowDeferred) QueuePendingRebelCleanup(rebelKingdom, resolvedFallback);
+                    if (allowDeferred) QueuePendingRebelCleanup(rebelKingdom, resolvedFallback, reunification);
                     return false;
                 }
                 ClearTemporaryKingdomRepair(rebelKingdom);

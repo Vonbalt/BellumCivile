@@ -31,6 +31,7 @@ namespace BellumCivile.Behaviors
                 var war = scores?.GetActiveWar(rebel, enemy);
                 if (war != null && war.ConflictType != WarScoreConflictType.ForeignWar) continue;
                 if (BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(enemy) && war == null) continue;
+                CaptureRestitutionDemand(rebel, destination, enemy, war);
                 scores?.CompleteReunifiedForeignWar(rebel, enemy);
                 ApplyCivilWarPeaceIfNeeded(rebel, enemy);
                 var text = new TextObject("{=BC_RebelForeignWar_Reunited}With {REALM} reunited, {ENEMY}'s war against {HOST} has ended.");

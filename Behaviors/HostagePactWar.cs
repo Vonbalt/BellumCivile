@@ -21,18 +21,33 @@ namespace BellumCivile.Behaviors
 
         private void OnPactWarDeclared(IFaction first, IFaction second, DeclareWarAction.DeclareWarDetail detail)
         {
+            var restitution = RestitutionWarContext.For(first as Kingdom, second as Kingdom);
+            if (restitution != null && !((Kingdom)first).IsAtWarWith(second)) return;
             foreach (var pact in _pacts.Where(p => p?.Phase == HostagePactPhase.Active
                 && ((p.FirstRealm == first && p.SecondRealm == second) || (p.FirstRealm == second && p.SecondRealm == first))).ToList())
             {
-                if (pact.FirstRealm.RulingClan != pact.FirstHouse || pact.SecondRealm.RulingClan != pact.SecondHouse)
-                    pact.TryBeginResolution(HostagePactEndReason.HouseReplaced);
-                else if (pact.IsDue(CampaignTime.Now.ToDays)) pact.TryBeginResolution(HostagePactEndReason.Expired);
-                else if (pact.TryBeginResolution(HostagePactEndReason.War, IsVoluntaryDeclaration(detail) ? first as Kingdom : null)
-                    && pact.VoluntaryAggressor != null)
-                    Campaign.Current?.GetCampaignBehavior<DefensivePactThreatBehavior>()?.RecordPactBreach(pact, pact.VoluntaryAggressor);
+                Kingdom breaker = restitution?.PactBreaker(pact);
+                ApplyWarToHostagePact(pact, breaker ?? (IsVoluntaryDeclaration(detail) ? first as Kingdom : null));
                 BellumCivileLogger.Log($"Hostage pact war observed; pact={pact.Id}; detail={detail}; aggressor={pact.VoluntaryAggressor?.StringId ?? "unknown"}.");
             }
             // Execute on the hourly pass, after every war listener has registered the conflict.
+        }
+
+        internal void ResolveRestitutionPactBreach(HostagePactRecord pact, Kingdom crown, Kingdom occupier)
+        {
+            if (pact?.Phase != HostagePactPhase.Active || !_pacts.Contains(pact) || !crown.IsAtWarWith(occupier)
+                || !((pact.FirstRealm == crown && pact.SecondRealm == occupier)
+                    || (pact.FirstRealm == occupier && pact.SecondRealm == crown))) return;
+            ApplyWarToHostagePact(pact, occupier);
+        }
+
+        private static void ApplyWarToHostagePact(HostagePactRecord pact, Kingdom breaker)
+        {
+            if (pact.FirstRealm.RulingClan != pact.FirstHouse || pact.SecondRealm.RulingClan != pact.SecondHouse)
+                pact.TryBeginResolution(HostagePactEndReason.HouseReplaced);
+            else if (pact.IsDue(CampaignTime.Now.ToDays)) pact.TryBeginResolution(HostagePactEndReason.Expired);
+            else if (pact.TryBeginResolution(HostagePactEndReason.War, breaker) && breaker != null)
+                Campaign.Current?.GetCampaignBehavior<DefensivePactThreatBehavior>()?.RecordPactBreach(pact, breaker);
         }
 
         private static bool InTreatyCustody(TreatyHostageRecord record)
