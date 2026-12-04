@@ -25,13 +25,13 @@ internal static class FeudObjectiveTickingTests
         Update(true, 15.75f);
         check(war.ObjectiveScore == 5f, "Skipped ticks count completed days without losing the fractional remainder");
         Update(true, 100f);
-        check(war.ObjectiveScore == 50f, "Claimant objective pressure caps at fifty");
+        check(war.ObjectiveScore == 89f, "Claimant objective pressure continues past the former fifty cap");
         Update(false, 100.25f);
         check(war.ObjectiveScore == 0f, "Control change removes all prior objective pressure immediately");
         Update(false, 101.25f);
         check(war.ObjectiveScore == -1f, "Holder earns negative objective pressure after a completed day");
         Update(false, 200f);
-        check(war.ObjectiveScore == -50f, "Holder objective pressure caps at negative fifty");
+        check(war.ObjectiveScore == -99f, "Holder objective pressure is still growing just before the hundredth day");
         Update(true, 200.25f);
         Update(false, 200.5f);
         Update(false, 201.25f);
@@ -44,6 +44,28 @@ internal static class FeudObjectiveTickingTests
         check(war.ObjectiveScore == -3f, "Defender claimant earns correctly signed pressure");
         Update(false, 3f, "b"); Update(false, 5f, "b");
         check(war.ObjectiveScore == 2f, "Attacker holder earns correctly signed pressure");
+
+        foreach (bool claimant in new[] { true, false })
+        {
+            float sign = claimant ? 1f : -1f;
+            war = New();
+            war.AddBattleScore(-sign * 20f, 40f);
+            Update(claimant, 0.25f); Update(claimant, 100f);
+            check(war.ObjectiveScore == sign * 99f && war.Score == sign * 79f,
+                "Other components still offset the controller before 100 completed days");
+            Update(claimant, 100.25f); Update(claimant, 125f);
+            check(war.ObjectiveScore == sign * 100f && war.Score == sign * 100f,
+                "At 100 uninterrupted days, either side wins despite an opposing battle score and objective pressure caps");
+            war.QueueTerminalResolution("objective held for 100 days");
+            Update(null, 125.25f);
+            check(war.ObjectiveScore == 0f && war.Score == -sign * 20f && !war.TerminalResolutionQueued,
+                "Losing verified control before settlement clears a victory that depended on it");
+            war = New();
+            war.AddBattleScore(sign * 20f, 40f);
+            Update(claimant, 0f); Update(claimant, 80f);
+            check(war.ObjectiveScore == sign * 80f && war.Score == sign * 100f,
+                "Other campaign gains can still secure total victory before the objective deadline");
+        }
 
         war = New();
         war.AddBattleScore(20f, 40f);

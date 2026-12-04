@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.SaveSystem;
+using C = BellumCivile.BellumCivileConstants;
 
 namespace BellumCivile
 {
@@ -472,7 +473,10 @@ namespace BellumCivile
 
         private void RecalculateScore()
         {
-            _score = Clamp(_occupationScore + _battleScore + _raidScore + _prisonerScore + _tickingScore + _objectiveScore + _landlessPressureScore);
+            // Sustained control wins a feud even when other components would offset the objective score.
+            _score = HasDecisiveFeudObjectiveControl
+                ? (_objectiveScore > 0f ? C.WarScoreForcePeaceThreshold : -C.WarScoreForcePeaceThreshold)
+                : Clamp(_occupationScore + _battleScore + _raidScore + _prisonerScore + _tickingScore + _objectiveScore + _landlessPressureScore);
         }
     }
 }

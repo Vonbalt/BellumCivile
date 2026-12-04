@@ -9,6 +9,9 @@ namespace BellumCivile
         [SaveableField(35)] private int _feudObjectiveVerifiedController;
         [SaveableField(36)] private float _feudObjectiveControlSinceDay;
 
+        internal bool HasDecisiveFeudObjectiveControl => _conflictType == WarScoreConflictType.ClaimFeud
+            && Math.Abs(_feudObjectiveVerifiedController) == 1 && Math.Abs(_objectiveScore) >= C.WarScoreFeudObjectiveCap;
+
         internal bool UpdateFeudObjectiveControl(string claimantKingdomId, bool? claimantControls, float day)
         {
             if (!_isActive || _conflictType != WarScoreConflictType.ClaimFeud

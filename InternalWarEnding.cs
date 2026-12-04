@@ -8,6 +8,7 @@ namespace BellumCivile
         internal const string Exhaustion = "losing side exhausted under decisive war score pressure";
         internal const string MutualExhaustion = "both sides exhausted without decisive leverage";
         internal const string CouncilTerms = "negotiated internal settlement";
+        internal const string FeudObjectiveHeld = "feud objective held for the decisive period";
 
         internal static TextObject Explain(string reason, Kingdom winner = null, Kingdom loser = null,
             WarScoreRecord score = null, float? losingWill = null)
@@ -34,6 +35,10 @@ namespace BellumCivile
                 case "defender fully occupied":
                 case "attacker fully occupied":
                     text = new TextObject("{=BC_Result_InternalOccupation}{WINNER} occupied the enemy strongholds and forced {LOSER} to yield.");
+                    break;
+                case FeudObjectiveHeld:
+                    text = new TextObject("{=BC_Result_FeudObjectiveHeld}{WINNER} held the disputed lands for {DAYS} days without interruption. {LOSER} was forced to yield.")
+                        .SetTextVariable("DAYS", BellumCivileConstants.WarScoreFeudObjectiveVictoryDays);
                     break;
                 case "landless realm pressure reached total surrender":
                     text = new TextObject("{=BC_Result_InternalLandlessSurrender}Without a stronghold to sustain the war, {LOSER} was forced to yield.");

@@ -248,9 +248,11 @@ namespace BellumCivile
         public const float WarScoreLandlessPressureCap = 100f;
         public const float WarScoreLandlessPressureDailyGain = 1f;
         public const float WarScoreFeudObjectiveDailyGain = 1f;
-        public const float WarScoreFeudObjectiveCap = 50f;
+        public const int WarScoreFeudObjectiveVictoryDays = 100;
+        public const float WarScoreFeudObjectiveCap = WarScoreFeudObjectiveVictoryDays * WarScoreFeudObjectiveDailyGain;
         public const float WarScoreForcePeaceThreshold = 100f;
-        public const float WarScoreExhaustedVictoryThreshold = 50f;
+        public const float WarScoreExhaustedVictoryThreshold = 80f;
+        public const float WarScoreProlongedExhaustedVictoryThreshold = 40f;
         public const float WarScoreWhitePeaceMaximumScore = 10f;
         public const int WarScoreInternalWhitePeaceCheckDays = 7;
         public const int WarScorePlayerWhitePeaceDeclineCooldownDays = 30;

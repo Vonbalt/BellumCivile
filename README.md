@@ -550,10 +550,10 @@ StoryMode's protected conspiracy wars are excluded from passive fatigue, extra-f
 | Battle | Severity-scaled, with major-battle weighting; component capped at 40 |
 | Captive noble / heir / ruler | 2 / 8 / 15; component capped at 25 |
 | Ordinary ticking leverage | 0.1 per day to the advantaged side, capped at 25 |
-| Feud objective | Replaces ordinary ticking: 1 per completed uninterrupted day of control, capped at 50 |
+| Feud objective | Replaces ordinary ticking: 1 per completed uninterrupted day of verified control, capped at 100 |
 | Landless-war pressure | Separate pressure for realms starting without fiefs; prevents immunity through an empty occupation denominator |
 
-Prisoner leverage reflects **current qualifying custody**. Release, escape, rescue, or death removes it. Feud control loss clears the former holder's objective accumulation; the next controller starts at zero. Repeated capture/raid cycles cannot repeatedly award the same objective shock. Collapse and conflict objectives have additional terminal handling.
+Prisoner leverage reflects **current qualifying custody**. Release, escape, rescue, or death removes it. Feud control loss clears the former holder's objective accumulation; the next controller starts at zero. Either side wins the feud after 100 uninterrupted days of verified objective control, even if other score components offset that advantage. A combined score of 100 can still decide the feud sooner. Repeated capture/raid cycles cannot repeatedly award the same objective shock. Collapse and conflict objectives have additional terminal handling.
 
 ### Peace Readiness
 
@@ -572,7 +572,7 @@ Readiness            = sum of these four components
 
 The early penalty fades with age and is softened below 10 enthusiasm. Prolonged exhaustion is a **one-off utility contribution**, not an accumulating daily bonus. Individual evaluation adds terms and politics; readiness alone is not a yes vote.
 
-Automatic mutual white peace requires absolute score **<=10**, both strength-weighted effective enthusiasm values **<=10**, and readiness **>=11** on both sides. Ordinary internal concession requires winner-relative score **>=50**, loser enthusiasm **<10**, and readiness **>=11**. After the reluctance period, score **>10** and zero loser enthusiasm can permit concession, avoiding an indefinite 11-49 stalemate. Decisive 100-score outcomes, enforcement, invalidation, and scripted protections retain their own paths.
+Automatic mutual white peace requires absolute score **<=10**, both strength-weighted effective enthusiasm values **<=10**, and readiness **>=11** on both sides. In civil wars and private feuds, ordinary exhausted surrender requires winner-relative score **>=80**, loser enthusiasm **<10**, and readiness **>=11**. After the reluctance period, prolonged exhaustion permits surrender at **>=40** if the loser has zero enthusiasm and readiness **>=11**. These are not minimums for voluntary concessions. Decisive 100-score outcomes, enforcement, invalidation, and scripted protections retain their own paths.
 
 ### Peace Parley and Ratification
 

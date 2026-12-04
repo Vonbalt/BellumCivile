@@ -909,3 +909,4 @@ Fixed a diplomacy crash caused by selecting an empty, leaderless rebel realm awa
 Fixed a settlement uprising crash when vanilla tried to assign relations to a missing ruler.
 Fixed married-away companions remaining recruitable as wanderers and newborns inheriting wanderer nicknames.
 Fixed spouses sometimes being bypassed in a minor heir regency improving the logic.
+Rebalanced civil wars and private feuds to require +80 War Score for exhausted surrender or +40 for prolonged exhausted surrender. Either side now wins a private feud after 100 uninterrupted days of controlling the disputed objective.

@@ -90,12 +90,21 @@ internal static class InternalPeaceTests
             _secondWill = 10.1f; check(!Accept(""), "Both sides must meet the exhaustion ceiling"); _secondWill = 0;
             Score(10); check(Accept(""), "White peace includes exactly ten leverage");
             Score(10.01f); check(!Accept(""), "White peace excludes leverage above ten");
-            _day = period - 1; Score(49.99f); check(!Accept("first"), "Pre-fallback surrender requires fifty leverage");
-            Score(50); check(!Accept("") && Accept("first"), "Fifty leverage permits exhausted defeat, not white peace");
-            _secondWill = 10; check(!Accept("first"), "Ordinary concession requires enthusiasm strictly below ten");
+            foreach (var conflictType in new[] { WarScoreConflictType.CivilWar, WarScoreConflictType.ClaimFeud })
+            {
+                AccessTools.Field(typeof(WarScoreRecord), "_conflictType").SetValue(war, conflictType);
+                _secondWill = 0;
+                _day = period - 1;
+                Score(79.99f); check(!Accept("first"), conflictType + " needs eighty leverage before the fallback period");
+                Score(80); check(!Accept("") && Accept("first"), conflictType + " allows exhausted surrender at exactly eighty");
+                _secondWill = 10; check(!Accept("first"), conflictType + " still requires enthusiasm below ten at eighty");
+                _secondWill = 0;
+                _day = period;
+                Score(39.99f); check(!Accept("first"), conflictType + " cannot surrender through prolonged exhaustion below forty");
+                Score(40); check(Accept("first"), conflictType + " allows total exhaustion at exactly forty after the configured period");
+                _secondWill = .01f; check(!Accept("first"), conflictType + " requires zero enthusiasm for the prolonged route");
+            }
             _secondWill = 0;
-            _day = period; Score(20); check(Accept("first"), "Configured-period fallback closes the exhausted middle-score gap");
-            _secondWill = .01f; check(!Accept("first"), "Low-score fallback requires complete exhaustion"); _secondWill = 0;
             check(!Accept("second"), "The losing side cannot demand submission with reversed leverage");
             _secondWill = 100; check(!Accept("first"), "Nonterminal leverage does not force an unexhausted loser to submit");
             Score(100); check(Accept("first"), "Terminal leverage allows submission without exhaustion");
@@ -110,6 +119,24 @@ internal static class InternalPeaceTests
                 (string)AccessTools.Field(typeof(CivilWarPairRecord), "RivalryPrefix").GetRawConstantValue() + "test");
             Score(0); _firstWill = _secondWill = 0;
             check(!Accept(""), "Rival claimants cannot negotiate a separate white peace");
+
+            var feud = new WarScoreRecord("first|second", "first", "second", 0f, null, WarScoreConflictType.ClaimFeud, "feud");
+            ((List<WarScoreRecord>)AccessTools.Field(typeof(WarScoreBehavior), "_wars").GetValue(scores)).Add(feud);
+            feud.AddBattleScore(20f, 40f);
+            _day = 0.25f;
+            bool Control(bool? claimant) => scores.SetFeudObjectiveControl(_first, _second, claimant,
+                WarScoreEventType.TickingLeverage, "test_title", "test objective");
+            Control(false);
+            _day = 100f; Control(false);
+            check(feud.Score == -79f && !feud.TerminalResolutionQueued,
+                "The defender has not won by holding the objective before the hundredth completed day");
+            _day = 100.25f; Control(false);
+            check(feud.Score == -100f && feud.TerminalResolutionQueued
+                && feud.TerminalResolutionReason == "feud objective held for the decisive period",
+                "Holding the objective queues the normal feud victory with its own reason and the correct winner");
+            Control(null);
+            check(feud.Score == 20f && !feud.TerminalResolutionQueued,
+                "The terminal queue is reversible while an objective is no longer verified and the settlement has not run");
 
             Patch(AccessTools.PropertyGetter(type, "Current"), nameof(Current));
             Patch(AccessTools.Method(type, "TryIdentify"), nameof(Identify));

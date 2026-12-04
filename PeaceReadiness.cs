@@ -43,7 +43,7 @@ namespace BellumCivile
             bool ordinary = relativeWinnerScore >= C.WarScoreExhaustedVictoryThreshold
                 && losingEnthusiasm < C.WarPeaceRevampPeaceProposalThreshold;
             bool prolonged = days >= Math.Max(1, reluctanceDays)
-                && relativeWinnerScore > C.WarScoreWhitePeaceMaximumScore && losingEnthusiasm <= 0f;
+                && relativeWinnerScore >= C.WarScoreProlongedExhaustedVictoryThreshold && losingEnthusiasm <= 0f;
             return (ordinary || prolonged)
                 && Evaluate(days, relativeWinnerScore, losingEnthusiasm, reluctanceDays).Total >= C.WarPeaceReadinessSupportThreshold;
         }

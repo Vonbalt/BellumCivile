@@ -88,7 +88,7 @@ namespace BellumCivile
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public bool EnableClientStateMapWidget { get; set; } = true;
 
-        [SettingPropertyInteger("{=BC_MCM_WarDurationReluctance}Early-War Reluctance (Strength and Days)", 1, 500, Order = 5, RequireRestart = false, HintText = "{=BC_MCM_WarDurationReluctance_Hint}Sets both the initial peace-utility penalty and its duration: 50 starts at -50 and decays by one point daily to zero on day 50. Increasing makes resistance stronger and longer; decreasing makes it weaker and shorter. Enthusiasm below 10 proportionally softens the penalty. After this period, enthusiasm below 10 grants +30 peace support, and zero enthusiasm permits an exhausted internal opponent to consider conceding above 10 War Score. This never blocks peace proposals. Bellum default: 50 strength/days.")]
+        [SettingPropertyInteger("{=BC_MCM_WarDurationReluctance}Early-War Reluctance (Strength and Days)", 1, 500, Order = 5, RequireRestart = false, HintText = "{=BC_MCM_WarDurationReluctance_Hint}Sets both the initial peace-utility penalty and its duration: 50 starts at -50 and decays by one point daily to zero on day 50. Increasing makes resistance stronger and longer; decreasing makes it weaker and shorter. Enthusiasm below 10 proportionally softens the penalty. After this period, enthusiasm below 10 grants +30 peace support. In civil wars and private feuds, a side at zero enthusiasm can then concede to an opponent with at least 40 War Score. This never blocks peace proposals. Bellum default: 50 strength/days.")]
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public int WarDurationReluctanceDays { get; set; } = C.WarPeaceDurationReluctanceDays;
 

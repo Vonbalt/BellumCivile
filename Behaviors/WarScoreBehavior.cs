@@ -297,7 +297,7 @@ namespace BellumCivile.Behaviors
             }
 
             float readiness = PeaceReadiness.Evaluate(elapsedDays, war.Score, losingWill, BellumCivileOptions.WarDurationReluctanceDays).Total;
-            return $"internal_resolution: continued fighting; leverage={leverage:0.0}/{C.WarScoreExhaustedVictoryThreshold:0.0}; primary_will={primaryWill:0.0}; opposing_will={opposingWill:0.0}; losing_readiness={readiness:0.0}; age_days={elapsedDays:0.0}";
+            return $"internal_resolution: continued fighting; leverage={leverage:0.0}; ordinary_threshold={C.WarScoreExhaustedVictoryThreshold:0.0}; prolonged_threshold={C.WarScoreProlongedExhaustedVictoryThreshold:0.0}; primary_will={primaryWill:0.0}; opposing_will={opposingWill:0.0}; losing_readiness={readiness:0.0}; age_days={elapsedDays:0.0}";
         }
 
         public bool IsOrdinaryTrackedWar(Kingdom first, Kingdom second)
@@ -1145,6 +1145,9 @@ namespace BellumCivile.Behaviors
             if (war.ConflictType == WarScoreConflictType.ForeignWar && IsStorylineProtectedForeignWar(war))
                 return false;
 
+            if (war.HasDecisiveFeudObjectiveControl)
+                reason = InternalWarEnding.FeudObjectiveHeld;
+
             if (!war.QueueTerminalResolution(reason))
                 return false;
 
@@ -1411,8 +1414,8 @@ namespace BellumCivile.Behaviors
 
             Kingdom winner = primaryVictory ? primary : opposing;
             BellumCivileLogger.Log($"Internal exhausted surrender requested; war={war.WarKey}; winner={winner.StringId}; loser={losingSide.StringId}; "
-                + $"score={war.Score:0.000}; losing_will={losingWill:0.000}; will_threshold={BellumCivileOptions.WarWillMutualWhitePeaceThreshold:0.000}; "
-                + $"leverage_threshold={C.WarScoreExhaustedVictoryThreshold:0.000}; age_days={CurrentDay - war.StartedDay:0.000}; reluctance_days={BellumCivileOptions.WarDurationReluctanceDays}.");
+                + $"score={war.Score:0.000}; losing_will={losingWill:0.000}; ordinary_will_threshold={BellumCivileOptions.WarWillPeaceThreshold:0.000}; "
+                + $"ordinary_threshold={C.WarScoreExhaustedVictoryThreshold:0}; prolonged_threshold={C.WarScoreProlongedExhaustedVictoryThreshold:0}; age_days={CurrentDay - war.StartedDay:0.000}; reluctance_days={BellumCivileOptions.WarDurationReluctanceDays}.");
             AddEvent(
                 war,
                 WarScoreEventType.ForcedPeace,

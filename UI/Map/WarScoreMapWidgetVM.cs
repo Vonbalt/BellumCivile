@@ -400,6 +400,14 @@ namespace BellumCivile.UI.Map
                     false,
                     TooltipProperty.TooltipPropertyFlags.MultiLine));
             }
+            else if (war.HasDecisiveFeudObjectiveControl)
+            {
+                AddSeparator(properties);
+                var objectiveOutcome = new TextObject("{=BC_MapWarScore_FeudObjectiveVictory}Holding the disputed lands for {DAYS} days without interruption has decided the feud.")
+                    .SetTextVariable("DAYS", C.WarScoreFeudObjectiveVictoryDays);
+                properties.Add(new TooltipProperty(string.Empty, objectiveOutcome.ToString(), 0, false,
+                    TooltipProperty.TooltipPropertyFlags.MultiLine));
+            }
             else if (Math.Abs(score) >= C.WarScoreForcePeaceThreshold - 0.01f
                 && Math.Abs(relativeComponentTotal) < C.WarScoreForcePeaceThreshold - 0.01f)
             {

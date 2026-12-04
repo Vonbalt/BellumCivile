@@ -121,7 +121,7 @@
     <string id="BC_MCM_EnableClientStateMapWidget" text="Enable Campaign Map Client State Widget" />
     <string id="BC_MCM_EnableClientStateMapWidget_Hint" text="When the player rules a suzerain realm, shows its client kingdoms at the top-left of the campaign map with their current Liberty Desire. Requires the War &amp; Peace Logic Revamp. Default: On." />
     <string id="BC_MCM_WarDurationReluctance" text="Early-War Reluctance (Strength and Days)" />
-    <string id="BC_MCM_WarDurationReluctance_Hint" text="Sets both the initial peace-utility penalty and its duration: 50 starts at -50 and decays by one point daily to zero on day 50. Increasing makes resistance stronger and longer; decreasing makes it weaker and shorter. Enthusiasm below 10 proportionally softens the penalty. After this period, enthusiasm below 10 grants +30 peace support, and zero enthusiasm permits an exhausted internal opponent to consider conceding above 10 War Score. This never blocks peace proposals. Bellum default: 50 strength/days." />
+    <string id="BC_MCM_WarDurationReluctance_Hint" text="Sets both the initial peace-utility penalty and its duration: 50 starts at -50 and decays by one point daily to zero on day 50. Increasing makes resistance stronger and longer; decreasing makes it weaker and shorter. Enthusiasm below 10 proportionally softens the penalty. After this period, enthusiasm below 10 grants +30 peace support. In civil wars and private feuds, a side at zero enthusiasm can then concede to an opponent with at least 40 War Score. This never blocks peace proposals. Bellum default: 50 strength/days." />
     <string id="BC_MCM_HostageMinimumDuration" text="Minimum Hostage Pact Duration (Days)" />
     <string id="BC_MCM_HostageMinimumDuration_Hint" text="Minimum and starting duration for new hostage pacts, rounded up to the next ten days. Increasing makes new pacts start longer; decreasing makes them start shorter. NPC rulers negotiate from this baseline. Each extra ten days costs 1 War Score; council duration penalties and recovery benefits count only time beyond the saved baseline. Existing pacts and pending negotiations retain their recorded rules, prices and durations. Bellum default: 50 days." />
     <string id="BC_MCM_MinimumPeaceBeforeRenewedWar" text="Minimum Peace Before Renewed War" />
@@ -3154,6 +3154,7 @@
     <string id="BC_MapWarScore_ClaimObjective" text="Claim objective" />
     <string id="BC_MapWarScore_NoAdvantage" text="No side currently holds a measurable advantage." />
     <string id="BC_MapWarScore_FullOccupationVictory" text="Full occupation has forced total victory." />
+    <string id="BC_MapWarScore_FeudObjectiveVictory" text="Holding the disputed lands for {DAYS} days without interruption has decided the feud." />
     <string id="BC_MapWarScore_FullOccupationDefeat" text="Full occupation has forced total defeat." />
     <string id="BC_MapWarScore_LandlessVictory" text="The enemy's failure to secure a seat of power has forced its surrender." />
     <string id="BC_MapWarScore_LandlessDefeat" text="The realm's failure to secure a seat of power has forced its surrender." />
@@ -4719,6 +4720,7 @@
     <string id="BC_Result_InternalFeudSurrender" text="The claimant chose to lay down arms and yield the dispute." />
     <string id="BC_Result_InternalSideGone" text="{LOSER} could no longer muster a host. The contest could not continue." />
     <string id="BC_Result_InternalOccupation" text="{WINNER} occupied the enemy strongholds and forced {LOSER} to yield." />
+    <string id="BC_Result_FeudObjectiveHeld" text="{WINNER} held the disputed lands for {DAYS} days without interruption. {LOSER} was forced to yield." />
     <string id="BC_Result_InternalLandlessSurrender" text="Without a stronghold to sustain the war, {LOSER} was forced to yield." />
     <string id="BC_Result_InternalDecisive" text="{WINNER} gained a decisive advantage. {LOSER} could no longer resist its terms." />
     <string id="BC_Result_InternalEndingWithWill" text="{ENDING} (War Score for {WINNER}: {SCORE}; {LOSER} War Enthusiasm: {WILL}.)" />

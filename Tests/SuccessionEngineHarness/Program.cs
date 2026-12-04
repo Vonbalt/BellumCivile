@@ -706,6 +706,7 @@ internal static class Program
             else if (args.Contains("--internal-peace"))
             {
                 InternalPeaceTests.Run(Check);
+                FeudObjectiveTickingTests.Run(Check);
                 TestConflictOutcomes();
                 Console.WriteLine($"{_checks} internal peace checks passed.");
             }
