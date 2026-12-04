@@ -1804,13 +1804,16 @@ namespace BellumCivile.Behaviors
         }
 
         public IReadOnlyCollection<FeudalTitleRecord> GetTitlesHeldByClan(Clan clan, bool deJure = true, FeudalTitleType? titleType = null)
+            => GetTitlesHeldByClanId(clan?.StringId, deJure, titleType);
+
+        internal IReadOnlyCollection<FeudalTitleRecord> GetTitlesHeldByClanId(string clanId, bool deJure, FeudalTitleType? titleType = null)
         {
             EnsureCollectionsInitialized();
-            if (clan == null || string.IsNullOrWhiteSpace(clan.StringId))
+            if (string.IsNullOrWhiteSpace(clanId))
                 return Array.Empty<FeudalTitleRecord>();
 
             Dictionary<string, List<string>> index = deJure ? _titlesByDeJureHolder : _titlesByDeFactoHolder;
-            if (!index.TryGetValue(clan.StringId, out List<string> titleIds))
+            if (!index.TryGetValue(clanId, out List<string> titleIds))
                 return Array.Empty<FeudalTitleRecord>();
 
             List<FeudalTitleRecord> titles = new List<FeudalTitleRecord>(titleIds.Count);
@@ -2685,6 +2688,10 @@ namespace BellumCivile.Behaviors
         }
 
         public bool TryUsurpTitle(Clan usurperClan, FeudalTitleRecord title, string reason, out string failureReason)
+            => TryUsurpTitleWithExpectedTenure(usurperClan, title, reason, null, out failureReason);
+
+        internal bool TryUsurpTitleWithExpectedTenure(Clan usurperClan, FeudalTitleRecord title, string reason,
+            bool? expectVacantControl, out string failureReason)
         {
             failureReason = null;
             EnsureCollectionsInitialized();
@@ -2699,6 +2706,11 @@ namespace BellumCivile.Behaviors
                 failureReason = assessment.Reason;
                 return false;
             }
+            if (expectVacantControl.HasValue && expectVacantControl.Value != assessment.IsVacantControlAssumption)
+            {
+                failureReason = "title tenure changed; review the action again";
+                return false;
+            }
 
             Clan oldHolder = ResolveClan(title.DeJureHolderClanId);
             Hero usurperLeader = usurperClan.Leader;
@@ -2710,8 +2722,10 @@ namespace BellumCivile.Behaviors
 
             string oldDeJure = title.DeJureHolderClanId;
             string oldDeFacto = title.DeFactoHolderClanId;
-            RecordUpperTitleFootingLoss(title, oldDeFacto, null, null);
-            title.SetDeJureHolder(usurperClan.StringId);
+            if (oldDeFacto != usurperClan.StringId)
+                RecordUpperTitleFootingLoss(title, oldDeFacto, null, null);
+            if (!assessment.IsVacantControlAssumption)
+                title.SetDeJureHolder(usurperClan.StringId);
             title.SetDeFactoHolder(usurperClan.StringId);
             if (oldHolder?.Leader != null && !oldHolder.Leader.IsDead && oldHolder != usurperClan)
             {
@@ -2727,7 +2741,8 @@ namespace BellumCivile.Behaviors
             }
 
             title.MarkSynced(CurrentDay);
-            RemoveRedundantClaimsForHolder(usurperClan, title);
+            if (!assessment.IsVacantControlAssumption)
+                RemoveRedundantClaimsForHolder(usurperClan, title);
             RebuildRuntimeIndexes();
             int hierarchyRepairs = ReconcileAllDeFactoParents($"title usurpation {title.TitleId}");
             if (hierarchyRepairs > 0)
@@ -2735,7 +2750,7 @@ namespace BellumCivile.Behaviors
             QueueServiceReviewForTitleAndChildren(title, reason);
 
             BellumCivileLogger.Log(
-                $"Feudal title usurped; title={title.TitleId}; type={title.TitleType}; usurper={usurperClan.StringId}; old_de_jure={oldDeJure}; old_de_facto={oldDeFacto}; reason={reason ?? "unknown"}.");
+                $"Feudal title {(assessment.IsVacantControlAssumption ? "assumed de facto" : "usurped")}; title={title.TitleId}; type={title.TitleType}; usurper={usurperClan.StringId}; old_de_jure={oldDeJure}; old_de_facto={oldDeFacto}; reason={reason ?? "unknown"}.");
             ReconcileCurrentRealmTitles();
             return true;
         }

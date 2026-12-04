@@ -67,6 +67,8 @@ namespace BellumCivile
                 RestrictionReason = assessment.RestrictionReason,
                 HasClaim = assessment.HasClaim,
                 IsLawfulAssumption = assessment.IsLawfulAssumption,
+                IsVacantControlAssumption = assessment.IsVacantControlAssumption,
+                IsLegalRecognition = assessment.IsLegalRecognition,
                 GoldCost = assessment.GoldCost,
                 InfluenceCost = assessment.InfluenceCost,
                 TotalTitles = assessment.TotalTitles,
@@ -74,7 +76,7 @@ namespace BellumCivile
                 RequiredTitles = assessment.RequiredTitles,
                 ControlShare = assessment.ControlShare
             };
-            if (assessment.CanUsurp && titleBehavior != null)
+            if (assessment.CanUsurp && !assessment.IsVacantControlAssumption && titleBehavior != null)
                 preview.SovereignElevation = titleBehavior.GetSovereignElevationPreview(clan, title);
             return preview;
         }
@@ -412,12 +414,21 @@ namespace BellumCivile
             FeudalTitleRecord title,
             FeudalSovereignElevationChoice elevationChoice,
             out string reason)
+            => TryExecuteUsurpationWithExpectedTenure(clan, title, elevationChoice, null, out reason);
+
+        internal static bool TryExecuteUsurpationWithExpectedTenure(Clan clan, FeudalTitleRecord title,
+            FeudalSovereignElevationChoice elevationChoice, bool? expectVacantControl, out string reason)
         {
             reason = null;
             FeudalUsurpationPreview preview = GetUsurpationPreview(clan, title);
             if (!preview.CanUsurp)
             {
                 reason = preview.Reason;
+                return false;
+            }
+            if (expectVacantControl.HasValue && expectVacantControl.Value != preview.IsVacantControlAssumption)
+            {
+                reason = "title tenure changed; review the action again";
                 return false;
             }
 
@@ -464,7 +475,8 @@ namespace BellumCivile
                 return false;
             }
 
-            if (!titleBehavior.TryUsurpTitle(clan, title, "player_hierarchy_action", out reason))
+            if (!titleBehavior.TryUsurpTitleWithExpectedTenure(clan, title, "player_hierarchy_action",
+                    preview.IsVacantControlAssumption, out reason))
             {
                 if (preview.GoldCost > 0)
                     GiveGoldAction.ApplyBetweenCharacters(null, clan.Leader, preview.GoldCost, true);

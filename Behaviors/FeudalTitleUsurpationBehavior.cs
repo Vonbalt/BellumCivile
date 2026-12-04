@@ -87,7 +87,8 @@ namespace BellumCivile.Behaviors
                 Hero claimantLeader = claimant.Leader;
                 Clan oldHolder = ResolveClan(title.DeJureHolderClanId);
 
-                if (!titleBehavior.TryUsurpTitle(claimant, title, "automatic_npc_usurpation", out string failureReason))
+                if (!titleBehavior.TryUsurpTitleWithExpectedTenure(claimant, title, "automatic_npc_usurpation",
+                    assessment.IsVacantControlAssumption, out string failureReason))
                 {
                     BellumCivileLogger.Log($"Feudal title usurpation failed after payment guard; claimant={claimant.StringId}; title={title.TitleId}; reason={failureReason}.");
                     continue;
@@ -105,7 +106,7 @@ namespace BellumCivile.Behaviors
                     BellumCivileLogger.Log($"Feudal title usurpation completed without influence payment after a successful reserve guard; claimant={claimant.StringId}; title={title.TitleId}.");
                 }
 
-                ResolveNpcSovereignElevation(titleBehavior, claimant, title);
+                if (!assessment.IsVacantControlAssumption) ResolveNpcSovereignElevation(titleBehavior, claimant, title);
                 ApplyUsurpationRelations(claimant, oldHolder, title);
                 NotificationHelper.ShowFeudalTitleUsurped(claimant, oldHolder, title);
                 EnqueueClaimantsForTitleChain(titleBehavior, title);
@@ -131,6 +132,7 @@ namespace BellumCivile.Behaviors
 
             List<FeudalTitleRecord> candidates = titleBehavior.GetActiveClaimsByClan(claimant)
                 .Select(claim => titleBehavior.GetTitle(claim.TargetTitleId))
+                .Concat(GetVacantUpperTitlesNearHoldings(titleBehavior, claimant))
                 .Where(title => title != null && title.IsActive)
                 .GroupBy(title => title.TitleId)
                 .Select(group => group.First())
@@ -149,7 +151,8 @@ namespace BellumCivile.Behaviors
                 Hero claimantLeader = claimant.Leader;
                 Clan oldHolder = ResolveClan(title.DeJureHolderClanId);
 
-                if (!titleBehavior.TryUsurpTitle(claimant, title, "automatic_npc_usurpation", out string failureReason))
+                if (!titleBehavior.TryUsurpTitleWithExpectedTenure(claimant, title, "automatic_npc_usurpation",
+                    assessment.IsVacantControlAssumption, out string failureReason))
                 {
                     report = failureReason ?? "title behavior rejected usurpation";
                     BellumCivileLogger.Log($"Feudal title usurpation failed after payment guard; claimant={claimant.StringId}; title={title.TitleId}; reason={report}.");
@@ -168,11 +171,11 @@ namespace BellumCivile.Behaviors
                     BellumCivileLogger.Log($"Feudal title usurpation completed without influence payment after a successful reserve guard; claimant={claimant.StringId}; title={title.TitleId}.");
                 }
 
-                ResolveNpcSovereignElevation(titleBehavior, claimant, title);
+                if (!assessment.IsVacantControlAssumption) ResolveNpcSovereignElevation(titleBehavior, claimant, title);
                 ApplyUsurpationRelations(claimant, oldHolder, title);
                 NotificationHelper.ShowFeudalTitleUsurped(claimant, oldHolder, title);
                 EnqueueClaimantsForTitleChain(titleBehavior, title);
-                report = $"usurped {title.TitleId}; control={assessment.ControlShare:0.00}; cost={assessment.GoldCost}g/{assessment.InfluenceCost:0}inf";
+                report = $"{(assessment.IsVacantControlAssumption ? "assumed de facto control of" : "usurped")} {title.TitleId}; control={assessment.ControlShare:0.00}; cost={assessment.GoldCost}g/{assessment.InfluenceCost:0}inf";
                 BellumCivileDebug.Trace(
                     "titles",
                     $"AI usurped feudal title from political options pass; claimant={claimant.Name} ({claimant.StringId}); title={FeudalTitleDisplayHelper.FormatTitleName(title, claimant)}; old_holder={oldHolder?.Name}; control={assessment.ControlShare:0.00}; cost={assessment.GoldCost}g/{assessment.InfluenceCost:0}inf.",
@@ -181,8 +184,37 @@ namespace BellumCivile.Behaviors
             }
 
             if (string.IsNullOrWhiteSpace(report))
-                report = "no active claim candidates";
+                report = "no active claim or vacant title candidates";
             return false;
+        }
+
+        private static IEnumerable<FeudalTitleRecord> GetVacantUpperTitlesNearHoldings(FeudalTitleBehavior titles, Clan clan)
+        {
+            var branches = new Queue<FeudalTitleRecord>(titles.GetTitlesHeldByClan(clan, deJure: false));
+            var visitedBranches = new HashSet<string>(StringComparer.Ordinal);
+            var visitedAncestors = new HashSet<string>(StringComparer.Ordinal);
+            var visitedHouses = new HashSet<string>(StringComparer.Ordinal) { clan.StringId };
+            IEnumerable<FeudalTitleRecord> VacantParents(FeudalTitleRecord branch)
+            {
+                for (var parent = titles.GetTitle(branch.ParentTitleId);
+                    parent?.IsActive == true && visitedAncestors.Add(parent.TitleId);
+                    parent = titles.GetTitle(parent.ParentTitleId))
+                {
+                    if (FeudalTitleUsurpationAssessmentService.IsVacantUpperTitle(parent)) yield return parent;
+                }
+            }
+            while (branches.Count > 0)
+            {
+                FeudalTitleRecord branch = branches.Dequeue();
+                if (!visitedBranches.Add(branch.TitleId)) continue;
+                foreach (FeudalTitleRecord child in titles.GetChildTitles(branch, FeudalHierarchyMode.DeFacto))
+                    branches.Enqueue(child);
+                foreach (var parent in VacantParents(branch)) yield return parent;
+                // A subordinate house can owe allegiance through a different title than the one at issue.
+                if (!string.IsNullOrEmpty(branch.DeFactoHolderClanId) && visitedHouses.Add(branch.DeFactoHolderClanId))
+                    foreach (var holding in titles.GetTitlesHeldByClanId(branch.DeFactoHolderClanId, deJure: false))
+                        foreach (var parent in VacantParents(holding)) yield return parent;
+            }
         }
 
         private bool CanNpcUsurpTitle(

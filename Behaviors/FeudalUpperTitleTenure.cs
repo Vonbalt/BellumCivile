@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.Localization;
 
 namespace BellumCivile.Behaviors
 {
@@ -12,13 +13,27 @@ namespace BellumCivile.Behaviors
         private Dictionary<string, string> _upperTitleFootingLosses = new Dictionary<string, string>();
         private readonly Queue<string> _upperTitleFootingOrder = new Queue<string>();
 
-        private static bool IsOrdinaryUpperRank(FeudalTitleRecord title)
+        internal static bool IsOrdinaryUpperRank(FeudalTitleRecord title)
             => title?.IsActive == true && title.TitleType > FeudalTitleType.Barony && title.TitleType < FeudalTitleType.Empire;
 
         private bool IsUpperTitleSuccessionProtected(FeudalTitleRecord title)
             => CrownAccessionBehavior.Instance?.IsRealmUnionTitleProtected(title.TitleId) == true
                 || Campaign.Current?.GetCampaignBehavior<PartitionSuccessionBehavior>()
                     ?.IsCrownPromotionTitleProtected(title.TitleId) == true;
+
+        internal TextObject GetVacantTitleAssumptionBlock(Clan clan, FeudalTitleRecord title)
+        {
+            if (_historicalRealmSovereignTitleByKingdomId.ContainsValue(title.TitleId) || IsSovereignTitle(title, clan.Kingdom))
+                return new TextObject("{=BC_Hierarchy_AssumeCrownBlocked}a sovereign title cannot be assumed without a claim");
+            var realm = clan.Kingdom;
+            var crown = IsValidPermanentKingdom(realm)
+                ? GetRealmSovereignTitle(realm, FeudalHierarchyMode.DeFacto) ?? GetKingdomPoliticalTitle(realm) : null;
+            if (crown != null && title.TitleType >= crown.TitleType)
+                return new TextObject("{=BC_Hierarchy_AssumeSovereignRankBlocked}assuming this title would equal or outrank your realm's crown");
+            if (IsUpperTitleSuccessionProtected(title) || IsFeudTarget(title))
+                return new TextObject("{=BC_Hierarchy_AssumeDisputedBlocked}the title is still subject to an unresolved settlement or feud");
+            return null;
+        }
 
         internal FeudalTitleRecord FindTribunalUpperTitle(Kingdom realm, Clan defeated)
         {

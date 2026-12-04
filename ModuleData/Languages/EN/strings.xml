@@ -864,9 +864,20 @@
     <string id="BC_Hierarchy_UsurpHintBlockedWithControl" text="You cannot usurp the {TITLE_NAME}: {REASON}.{CONTROL}{COST}" />
     <string id="BC_Hierarchy_AssumeHintWithControl" text="Assume the vacant {TITLE_NAME}. Your lawful ownership replaces the claim requirement. Cost: {GOLD_COST} denars and {INFLUENCE_COST} influence.{CONTROL}" />
     <string id="BC_Hierarchy_AssumeHintBlockedWithControl" text="You cannot assume the vacant {TITLE_NAME}: {REASON}.{CONTROL}{COST}" />
+    <string id="BC_Hierarchy_AssumeVacantControlHint" text="Take de facto control of the vacant {TITLE_NAME}. A claim is still needed for legal ownership. Cost: {GOLD_COST} denars and {INFLUENCE_COST} influence.{CONTROL}" />
+    <string id="BC_Hierarchy_AssumeVacantControlBlocked" text="You cannot assume control of the {TITLE_NAME}: {REASON}.{CONTROL}{COST}" />
+    <string id="BC_Hierarchy_AssumeVacantControlConfirm" text="Taking control of the vacant {TITLE_NAME} will cost {GOLD_COST} denars and {INFLUENCE_COST} influence. You will hold the title de facto. A claim is still needed to make it yours by right. Proceed?" />
+    <string id="BC_Hierarchy_UsurpVacantWithClaimConfirm" text="Pressing your claim to the vacant {TITLE_NAME} will cost {GOLD_COST} denars and {INFLUENCE_COST} influence. Your house will hold the title both in practice and by right. Proceed?" />
+    <string id="BC_Hierarchy_RecognizeControlConfirm" text="Establishing your legal right to the {TITLE_NAME} will cost {GOLD_COST} denars and {INFLUENCE_COST} influence. Your house already controls it in practice. Proceed?" />
+    <string id="BC_Hierarchy_RecognizeControlHint" text="Use your claim to establish legal ownership of the {TITLE_NAME}, which you already control. Cost: {GOLD_COST} denars and {INFLUENCE_COST} influence.{CONTROL}" />
+    <string id="BC_Hierarchy_AssumeCrownBlocked" text="a sovereign title cannot be assumed without a claim" />
+    <string id="BC_Hierarchy_AssumeSovereignRankBlocked" text="assuming this title would equal or outrank your realm's crown" />
+    <string id="BC_Hierarchy_AssumeDisputedBlocked" text="the title is still subject to an unresolved settlement or feud" />
+    <string id="BC_Hierarchy_ActionReasonTenureChanged" text="the title's tenure has changed; review the action again" />
     <string id="BC_Hierarchy_UsurpCostLine" text="&#xA;Cost: {GOLD_COST} denars and {INFLUENCE_COST} influence." />
     <string id="BC_Hierarchy_UsurpBranchCount" text="&#xA;De jure branches controlled: {CONTROLLED}. Required: {REQUIRED} of {TOTAL}." />
     <string id="BC_Hierarchy_UsurpIndependentBranchCount" text="&#xA;De jure branches independently controlled: {CONTROLLED}. Required: {REQUIRED} of {TOTAL}." />
+    <string id="BC_Hierarchy_UsurpVacantBranchCount" text="&#xA;Subordinate titles independently controlled: {CONTROLLED}/{TOTAL}. Majority required: {REQUIRED}." />
     <string id="BC_Hierarchy_ActionReasonContestCrown" text="the realm's sovereign title must be contested through succession or rebellion" />
     <string id="BC_Hierarchy_ActionReasonCrownHeldTitle" text="the Crown holds this title. Press a claim against the Crown from the Factions tab instead" />
     <string id="BC_Hierarchy_ActionReasonActiveFeud" text="an active claim feud already concerns this title" />
@@ -4370,6 +4381,7 @@
     <string id="BC_RealmRoot_Calradia" text="Calradia" />
     <string id="BC_Hierarchy_NoPossessor" text="No de facto holder" />
     <string id="BC_Notification_TitleAssumed" text="After consolidating control of its lands, {USURPER_NAME} of the {USURPER_CLAN} has assumed the vacant {TITLE_NAME}, exercising the house's lawful rights." />
+    <string id="BC_Notification_TitleVacantControl" text="{USURPER_NAME} of the {USURPER_CLAN} has taken control of the vacant {TITLE_NAME}, but holds no legal right to it." />
     <string id="BC_Hierarchy_AssumeConfirmDesc" text="Assuming the vacant {TITLE_NAME} will cost {GOLD_COST} denars and {INFLUENCE_COST} influence. Your house already owns the lawful title and will now exercise its authority. Proceed?" />
     <string id="BC_Hierarchy_AssumeHintEnabled" text="Assume the vacant {TITLE_NAME}. Your lawful ownership replaces the claim requirement. Cost: {GOLD_COST} denars and {INFLUENCE_COST} influence. Controlled subordinate titles: {CONTROLLED}/{TOTAL}." />
     <string id="BC_Hierarchy_AssumeHintDisabled" text="You cannot assume the vacant {TITLE_NAME}: {REASON}&#xA;&#xA;Your house already owns the lawful title. You must control more than half of its immediate subordinate titles and pay {GOLD_COST} denars and {INFLUENCE_COST} influence. Controlled: {CONTROLLED}/{TOTAL}." />

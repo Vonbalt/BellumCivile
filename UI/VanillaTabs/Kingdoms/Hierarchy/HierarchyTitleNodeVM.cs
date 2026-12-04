@@ -278,8 +278,14 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 return;
             }
 
-            TextObject description = preview.IsLawfulAssumption
+            TextObject description = preview.IsVacantControlAssumption
+                ? new TextObject("{=BC_Hierarchy_AssumeVacantControlConfirm}Taking control of the vacant {TITLE_NAME} will cost {GOLD_COST} denars and {INFLUENCE_COST} influence. You will hold the title de facto. A claim is still needed to make it yours by right. Proceed?")
+                : preview.IsLegalRecognition
+                ? new TextObject("{=BC_Hierarchy_RecognizeControlConfirm}Establishing your legal right to the {TITLE_NAME} will cost {GOLD_COST} denars and {INFLUENCE_COST} influence. Your house already controls it in practice. Proceed?")
+                : preview.IsLawfulAssumption
                 ? new TextObject("{=BC_Hierarchy_AssumeConfirmDesc}Assuming the vacant {TITLE_NAME} will cost {GOLD_COST} denars and {INFLUENCE_COST} influence. Your house already owns the lawful title and will now exercise its authority. Proceed?")
+                : FeudalTitleUsurpationAssessmentService.IsVacantUpperTitle(Title)
+                ? new TextObject("{=BC_Hierarchy_UsurpVacantWithClaimConfirm}Pressing your claim to the vacant {TITLE_NAME} will cost {GOLD_COST} denars and {INFLUENCE_COST} influence. Your house will hold the title both in practice and by right. Proceed?")
                 : new TextObject("{=BC_Hierarchy_UsurpConfirmDesc}Usurping the {TITLE_NAME} will cost {GOLD_COST} denars and {INFLUENCE_COST} influence, replacing its current legal holder with your clan. Proceed?");
             description.SetTextVariable("TITLE_NAME", new TextObject("{=!}" + FormatTitleName(Title)));
             description.SetTextVariable("GOLD_COST", preview.GoldCost);
@@ -320,7 +326,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                     selected =>
                     {
                         if (selected?.FirstOrDefault()?.Identifier is FeudalSovereignElevationChoice choice)
-                            CompletePlayerUsurpation(choice);
+                            CompletePlayerUsurpation(choice, preview.IsVacantControlAssumption);
                     },
                     null);
                 MBInformationManager.ShowMultiSelectionInquiry(inquiry, true);
@@ -340,11 +346,11 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 description.ToString(),
                 true,
                 true,
-                new TextObject("{=BC_Hierarchy_ActionUsurp}Usurp").ToString(),
+                UsurpText,
                 new TextObject("{=BC_UI_Cancel}Cancel").ToString(),
                 () => CompletePlayerUsurpation(elevation?.IsRequired == true
                     ? FeudalSovereignElevationChoice.PeacefulSeparation
-                    : FeudalSovereignElevationChoice.NotApplicable),
+                    : FeudalSovereignElevationChoice.NotApplicable, preview.IsVacantControlAssumption),
                 null), true);
         }
 
@@ -727,9 +733,10 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             RefreshPlayerActions();
         }
 
-        private void CompletePlayerUsurpation(FeudalSovereignElevationChoice elevationChoice)
+        private void CompletePlayerUsurpation(FeudalSovereignElevationChoice elevationChoice, bool expectVacantControl)
         {
-            if (!FeudalTitlePlayerActionService.TryExecuteUsurpation(Clan.PlayerClan, Title, elevationChoice, out string reason))
+            if (!FeudalTitlePlayerActionService.TryExecuteUsurpationWithExpectedTenure(
+                Clan.PlayerClan, Title, elevationChoice, expectVacantControl, out string reason))
             {
                 ShowActionFailure(reason);
                 RefreshPlayerActions();
@@ -1221,11 +1228,19 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 text = preview.CanUsurp
                     ? new TextObject("{=BC_Hierarchy_AssumeHintWithControl}Assume the vacant {TITLE_NAME}. Your lawful ownership replaces the claim requirement. Cost: {GOLD_COST} denars and {INFLUENCE_COST} influence.{CONTROL}")
                     : new TextObject("{=BC_Hierarchy_AssumeHintBlockedWithControl}You cannot assume the vacant {TITLE_NAME}: {REASON}.{CONTROL}{COST}");
+            if (preview.IsVacantControlAssumption)
+                text = preview.CanUsurp
+                    ? new TextObject("{=BC_Hierarchy_AssumeVacantControlHint}Take de facto control of the vacant {TITLE_NAME}. A claim is still needed for legal ownership. Cost: {GOLD_COST} denars and {INFLUENCE_COST} influence.{CONTROL}")
+                    : new TextObject("{=BC_Hierarchy_AssumeVacantControlBlocked}You cannot assume control of the {TITLE_NAME}: {REASON}.{CONTROL}{COST}");
+            else if (preview.IsLegalRecognition && preview.CanUsurp)
+                text = new TextObject("{=BC_Hierarchy_RecognizeControlHint}Use your claim to establish legal ownership of the {TITLE_NAME}, which you already control. Cost: {GOLD_COST} denars and {INFLUENCE_COST} influence.{CONTROL}");
             text.SetTextVariable("TITLE_NAME", new TextObject("{=!}" + FormatTitleName(Title)));
             text.SetTextVariable("GOLD_COST", preview.GoldCost);
             text.SetTextVariable("INFLUENCE_COST", (int)Math.Ceiling(preview.InfluenceCost));
             text.SetTextVariable("CONTROL", Title?.TitleType > FeudalTitleType.Barony && preview.TotalTitles > 0
-                ? new TextObject("{=BC_Hierarchy_UsurpIndependentBranchCount}\nDe jure branches independently controlled: {CONTROLLED}. Required: {REQUIRED} of {TOTAL}.")
+                ? new TextObject(preview.IsVacantControlAssumption
+                    ? "{=BC_Hierarchy_UsurpVacantBranchCount}\nSubordinate titles independently controlled: {CONTROLLED}/{TOTAL}. Majority required: {REQUIRED}."
+                    : "{=BC_Hierarchy_UsurpIndependentBranchCount}\nDe jure branches independently controlled: {CONTROLLED}. Required: {REQUIRED} of {TOTAL}.")
                     .SetTextVariable("CONTROLLED", preview.ControlledTitles)
                     .SetTextVariable("REQUIRED", preview.RequiredTitles).SetTextVariable("TOTAL", preview.TotalTitles)
                 : new TextObject(""));
@@ -1660,6 +1675,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 case "already de jure holder": return new TextObject("{=BC_Hierarchy_ActionReasonDeJureHolder}your clan is already the de jure holder");
                 case "clan already has an active claim": return new TextObject("{=BC_Hierarchy_ActionReasonHasClaim}your clan already has a valid claim");
                 case "no weak or strong claim": return new TextObject("{=BC_Hierarchy_ActionReasonNoClaim}your clan has no weak or strong claim");
+                case "title tenure changed; review the action again": return new TextObject("{=BC_Hierarchy_ActionReasonTenureChanged}the title's tenure has changed; review the action again");
                 case "barony claimant is not de facto holder":
                 case "barony claimant is not the de facto holder":
                     return new TextObject("{=BC_Hierarchy_ActionReasonNotDeFacto}your clan is not the de facto holder");

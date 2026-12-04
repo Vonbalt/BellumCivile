@@ -14,6 +14,8 @@ namespace BellumCivile
         public TextObject RestrictionReason { get; set; }
         public bool HasClaim { get; set; }
         public bool IsLawfulAssumption { get; set; }
+        public bool IsVacantControlAssumption { get; set; }
+        public bool IsLegalRecognition { get; set; }
         public float ControlShare { get; set; }
         public int ControlledTitles { get; set; }
         public int RequiredTitles { get; set; }
@@ -95,7 +97,8 @@ namespace BellumCivile
             }
 
             result.HasClaim = titleBehavior.HasActiveClaim(claimant, title);
-            if (!result.HasClaim && !result.IsLawfulAssumption)
+            result.IsVacantControlAssumption = !result.HasClaim && IsVacantUpperTitle(title);
+            if (!result.HasClaim && !result.IsLawfulAssumption && !result.IsVacantControlAssumption)
             {
                 result.Reason = "no weak or strong claim";
                 return result;
@@ -123,6 +126,35 @@ namespace BellumCivile
                     result.Reason = "insufficient control of subordinate titles";
                     return result;
                 }
+            }
+
+            if (result.IsVacantControlAssumption)
+            {
+                result.RestrictionReason = titleBehavior.GetVacantTitleAssumptionBlock(claimant, title);
+                if (result.RestrictionReason != null)
+                {
+                    result.Reason = result.RestrictionReason.ToString();
+                    return result;
+                }
+            }
+            else if (result.HasClaim && FeudalTitleBehavior.IsOrdinaryUpperRank(title)
+                && string.IsNullOrEmpty(title.DeJureHolderClanId) && title.DeFactoHolderClanId == claimant.StringId
+                && titleBehavior.GetVacantTitleAssumptionBlock(claimant, title) == null)
+            {
+                result.IsLegalRecognition = true;
+            }
+
+            // Taking both rights outright still costs the normal amount. Splitting the
+            // transaction into possession and recognition should not charge it twice.
+            if (result.IsVacantControlAssumption)
+            {
+                result.GoldCost -= result.GoldCost / 2;
+                result.InfluenceCost = (float)Math.Ceiling(result.InfluenceCost / 2f);
+            }
+            else if (result.IsLegalRecognition)
+            {
+                result.GoldCost /= 2;
+                result.InfluenceCost -= (float)Math.Ceiling(result.InfluenceCost / 2f);
             }
 
             if (checkResources)
@@ -187,5 +219,9 @@ namespace BellumCivile
         {
             return totalTitles > 0 ? (totalTitles / 2) + 1 : 0;
         }
+
+        internal static bool IsVacantUpperTitle(FeudalTitleRecord title)
+            => FeudalTitleBehavior.IsOrdinaryUpperRank(title) && !title.IsDeliberatelyDissolved
+                && string.IsNullOrEmpty(title.DeJureHolderClanId) && string.IsNullOrEmpty(title.DeFactoHolderClanId);
     }
 }

@@ -35,6 +35,8 @@ namespace BellumCivile
     public sealed class FeudalUsurpationPreview
     {
         public bool IsLawfulAssumption { get; set; }
+        public bool IsVacantControlAssumption { get; set; }
+        public bool IsLegalRecognition { get; set; }
         public bool CanUsurp { get; set; }
         public string Reason { get; set; }
         public TextObject RestrictionReason { get; set; }

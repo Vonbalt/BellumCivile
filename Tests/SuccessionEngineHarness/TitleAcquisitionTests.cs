@@ -232,7 +232,7 @@ internal static class TitleAcquisitionTests
             check(hooked, "Committed acquisition path queues the shared notification: " + method);
         }
         foreach (var source in new[] { Tuple.Create(typeof(LordshipBehavior), "TryGrantVassal", "Granted"),
-            Tuple.Create(typeof(FeudalTitlePlayerActionService), "TryExecuteUsurpation", "Acquired"),
+            Tuple.Create(typeof(FeudalTitlePlayerActionService), "TryExecuteUsurpationWithExpectedTenure", "Acquired"),
             Tuple.Create(typeof(CrownAccessionBehavior), "Finish", "Acceded") })
             check(source.Item1.GetMethods(BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                 .Where(m => m.Name == source.Item2).Any(m => PatchProcessor.GetOriginalInstructions(m).Any(i =>

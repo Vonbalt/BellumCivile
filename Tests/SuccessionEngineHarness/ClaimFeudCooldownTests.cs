@@ -338,11 +338,125 @@ internal static class ClaimFeudCooldownTests
                 new[] { typeof(TextObject), typeof(Color), typeof(Kingdom), typeof(Kingdom), typeof(Clan), typeof(Clan), typeof(bool), typeof(bool) }), nameof(Skip));
             Patch(AccessTools.Method(typeof(FeudalTitleBehavior), "CanShowTitleVacancyNotice"), nameof(CanShowVacancyNotice));
             RunUpperTitleTenureCases(check);
+            Getter(typeof(Clan), "IsClanTypeMercenary", nameof(No));
+            Getter(typeof(Clan), "IsBanditFaction", nameof(No));
+            Patch(AccessTools.Method(typeof(GiveGoldAction), "ApplyBetweenCharacters"), nameof(Skip));
+            Patch(AccessTools.Method(mod.GetType("BellumCivile.NpcInfluenceBudgetService"), "CanAfford"), nameof(Yes));
+            Patch(AccessTools.Method(typeof(NotificationHelper), "ShowFeudalTitleUsurped"), nameof(Skip));
+            RunVacantTitleAssumptionCases(check);
             h.Unpatch(AccessTools.Method(typeof(FeudalTitleBehavior), "GetRealmSovereignTitle",
                 new[] { typeof(Kingdom), typeof(FeudalHierarchyMode) }), HarmonyPatchType.Prefix, h.Id);
             RunImperialTitleTenureCases(check);
         }
         finally { h.UnpatchAll(h.Id); _campaign = null; _allowSpend = false; RealmOverrides.Clear(); Owners.Clear(); }
+    }
+
+    private static void RunVacantTitleAssumptionCases(Action<bool, string> check)
+    {
+        void Setup(int count, int controlled)
+        {
+            Reset();
+            _sovereign = null;
+            _allowSpend = true;
+            foreach (Hero leader in Heads.Values) AccessTools.Field(typeof(Hero), "_gold").SetValue(leader, 1_000_000);
+            _title.SetDeJureHolder(string.Empty);
+            _title.SetDeFactoHolder(string.Empty);
+            Field<Dictionary<string, FeudalTitleRecord>>(_titles, "_titlesById").Remove(_title.ParentTitleId);
+            var registry = Field<Dictionary<string, FeudalTitleRecord>>(_titles, "_titlesById");
+            for (int i = 0; i < count; i++)
+            {
+                var owner = i < controlled ? _other : _holder;
+                var child = new FeudalTitleRecord("barony_" + i, "Seat " + i, FeudalTitleType.Barony,
+                    owner.StringId, owner.StringId, _title.TitleId, "", _realm.StringId, 0, 0);
+                registry.Add(child.TitleId, child);
+            }
+            Call(_titles, "RebuildRuntimeIndexes", true, false);
+            _titles.RegisterClaim(_holder, _title, FeudalClaimStrength.Strong, "former_holder");
+        }
+        FeudalTitleUsurpationAssessment Assess() => FeudalTitleUsurpationAssessmentService.Evaluate(_titles, _other, _title, false);
+
+        Setup(4, 2);
+        check(Assess().IsVacantControlAssumption && !Assess().CanUsurp && Assess().RequiredTitles == 3,
+            "Claimless assumption cannot break a tie of two out of four subordinate titles");
+        Setup(5, 3);
+        var assumption = Assess();
+        check(assumption.CanUsurp && assumption.IsVacantControlAssumption && !assumption.HasClaim
+            && assumption.ControlledTitles == 3 && assumption.RequiredTitles == 3,
+            "Three out of five branches qualifies for claimless control under the shared strict majority");
+        _title.SetDeJureHolder(_holder.StringId);
+        check(!Assess().CanUsurp, "A legal holder alone prevents claimless assumption");
+        _title.SetDeJureHolder(string.Empty);
+        _title.SetDeFactoHolder(_holder.StringId);
+        check(!Assess().CanUsurp, "An actual holder alone also prevents claimless assumption");
+        _title.SetDeFactoHolder(string.Empty);
+        _sovereign = _title;
+        check(!Assess().CanUsurp, "Vacancy cannot bypass a sovereign title's protection");
+        _sovereign = _titles.GetTitle("barony_0");
+        check(!Assess().CanUsurp && Assess().RestrictionReason?.ToString().Contains("outrank") == true,
+            "Assumption cannot give a vassal a title at or above the rank of the Crown");
+        _sovereign = null;
+        var historicCrowns = Field<Dictionary<string, string>>(_titles, "_historicalRealmSovereignTitleByKingdomId");
+        historicCrowns["historic_realm"] = _title.TitleId;
+        check(!Assess().CanUsurp, "A historical sovereign title cannot be occupied through the vacancy shortcut");
+        historicCrowns.Clear();
+
+        _player = _other;
+        var preview = FeudalTitlePlayerActionService.GetUsurpationPreview(_player, _title);
+        check(preview.CanUsurp && preview.IsVacantControlAssumption && preview.SovereignElevation == null,
+            "The player preview offers de facto control without a sovereign elevation prompt");
+        var vmType = typeof(ClaimFeudBehavior).Assembly.GetType("BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy.HierarchyTitleNodeVM", true);
+        var vm = FormatterServices.GetUninitializedObject(vmType);
+        AccessTools.Field(vmType, "<Title>k__BackingField").SetValue(vm, _title);
+        var hint = ((TextObject)Call(vm, "BuildUsurpHint", preview)).ToString();
+        check((string)AccessTools.Property(vmType, "UsurpText").GetValue(vm) == "Usurp"
+            && hint.Contains("vacant") && hint.Contains("de facto") && hint.Contains("claim is still needed")
+            && hint.Contains("3/5") && hint.Contains("Majority required: 3"),
+            "The same Usurp button explains vacant tenure and the exact majority in its tooltip");
+        check(FeudalTitlePlayerActionService.TryExecuteUsurpation(_player, _title, out _)
+            && _title.DeFactoHolderClanId == _player.StringId && string.IsNullOrEmpty(_title.DeJureHolderClanId)
+            && _titles.GetStrongestActiveClaim(_holder, _title)?.Strength == FeudalClaimStrength.Strong,
+            "Player assumption changes possession alone and preserves the former holder's claim");
+        check(!Assess().CanUsurp, "A de facto holder still needs a claim to establish legal ownership");
+        _titles.RegisterClaim(_player, _title, FeudalClaimStrength.Weak, "fixture");
+        var recognition = Assess();
+        check(recognition.CanUsurp && recognition.IsLegalRecognition
+            && recognition.GoldCost + assumption.GoldCost == _titles.GetTitleFormationGoldCost(_title.TitleType)
+            && recognition.InfluenceCost + assumption.InfluenceCost == _titles.GetTitleFormationInfluenceCost(_title.TitleType),
+            "Recognition checks the same independent majority and the two stages split the normal cost");
+        check(FeudalTitlePlayerActionService.TryExecuteUsurpation(_player, _title, out _)
+            && _title.DeFactoHolderClanId == _player.StringId && _title.DeJureHolderClanId == _player.StringId,
+            "Pressing the new claim completes tenure without transferring possession again");
+
+        Setup(5, 3);
+        _player = _other;
+        _titles.RegisterClaim(_player, _title, FeudalClaimStrength.Weak, "fixture");
+        var expected = new object[] { _player, _title, FeudalSovereignElevationChoice.NotApplicable, true, null };
+        int spends = _spends;
+        check(!(bool)AccessTools.Method(typeof(FeudalTitlePlayerActionService), "TryExecuteUsurpationWithExpectedTenure").Invoke(null, expected)
+            && _spends == spends && string.IsNullOrEmpty(_title.DeFactoHolderClanId),
+            "A confirmation for claimless control cannot silently commit or charge for a changed action");
+        check(FeudalTitlePlayerActionService.TryExecuteUsurpation(_player, _title, out _)
+            && _title.DeJureHolderClanId == _player.StringId, "A valid claim to a vacant title still grants full tenure in one step");
+
+        Setup(5, 3);
+        var npc = new FeudalTitleUsurpationBehavior();
+        check(npc.TryRunAutonomousUsurpationEvaluationForClan(_titles, _other, out string report)
+            && report.Contains("assumed de facto") && _title.DeFactoHolderClanId == _other.StringId
+            && string.IsNullOrEmpty(_title.DeJureHolderClanId),
+            "The NPC political scheduler discovers the claimless vacancy above its holdings and assumes control");
+
+        Setup(3, 0);
+        var registry = Field<Dictionary<string, FeudalTitleRecord>>(_titles, "_titlesById");
+        var unrelated = new FeudalTitleRecord("unrelated_liege", "Liege", FeudalTitleType.Duchy,
+            _other.StringId, _other.StringId, "", "", _realm.StringId, 0, 0);
+        var vassalSeat = new FeudalTitleRecord("vassal_seat", "Vassal seat", FeudalTitleType.Barony,
+            _holder.StringId, _holder.StringId, unrelated.TitleId, "", _realm.StringId, 0, 0);
+        registry.Add(unrelated.TitleId, unrelated);
+        registry.Add(vassalSeat.TitleId, vassalSeat);
+        Call(_titles, "RebuildRuntimeIndexes", true, false);
+        check(Assess().CanUsurp && npc.TryRunAutonomousUsurpationEvaluationForClan(_titles, _other, out _)
+            && _title.DeFactoHolderClanId == _other.StringId && string.IsNullOrEmpty(_title.DeJureHolderClanId),
+            "NPC discovery counts independently tied vassal holdings even outside the line of actual descent");
     }
 
     private static void RunUpperTitleTenureCases(Action<bool, string> check)

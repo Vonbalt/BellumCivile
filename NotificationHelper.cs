@@ -196,7 +196,9 @@ namespace BellumCivile
                 return;
             if (!BellumCivileNotifications.ShouldPrepare(primaryKingdom: usurperClan.Kingdom, secondaryKingdom: oldHolderClan?.Kingdom, primaryClan: usurperClan, secondaryClan: oldHolderClan)) return;
 
-            TextObject text = oldHolderClan == usurperClan
+            TextObject text = string.IsNullOrEmpty(title.DeJureHolderClanId) && title.DeFactoHolderClanId == usurperClan.StringId
+                ? new TextObject("{=BC_Notification_TitleVacantControl}{USURPER_NAME} of the {USURPER_CLAN} has taken control of the vacant {TITLE_NAME}, but holds no legal right to it.")
+                : oldHolderClan == usurperClan
                 ? new TextObject("{=BC_Notification_TitleAssumed}After consolidating control of its lands, {USURPER_NAME} of the {USURPER_CLAN} has assumed the vacant {TITLE_NAME}, exercising the house's lawful rights.")
                 : oldHolderClan != null
                 ? new TextObject("{=BC_Notification_TitleUsurped}After consolidating control of its lands, {USURPER_NAME} of the {USURPER_CLAN} has usurped the {TITLE_NAME}, displacing the claim of the {OLD_CLAN}.")
