@@ -8371,15 +8371,13 @@
     <string id="BC_FeudConfirm_Started" text="You have begun pressing your claim to {TITLE} against {HOLDER}." />
     <string id="BC_WorldProfileUnavailable" text="Bellum Civile was not enabled: {REASON}" />
     <string id="BC_RestitutionTitle" text="A Demand for Restitution" />
-    <string id="BC_RestitutionDemandBody" text="A messenger from {RULER} brings word that {REALM} is once more united. The Crown demands the return of {FIEFS}, taken while its lords were at war among themselves. If you refuse, the Crown will take up arms to reclaim them." />
+    <string id="BC_RestitutionDemandBody" text="A messenger from {RULER} brings word that {REALM} is once more united. They demand the return of {FIEFS}, taken while its lords fought among themselves. If you refuse, {RULER} threatens war to reclaim their lands." />
     <string id="BC_RestitutionDemandProtected" text="A messenger from {RULER} brings word that {REALM} is once more united. The Crown demands the return of {FIEFS}. Your realm's obligations leave you no choice but to return the holdings." />
-    <string id="BC_RestitutionDemandPact" text="{DEMAND}&#10;&#10;The Crown reminds you of your pledge of peace and the hostages given to uphold it." />
-    <string id="BC_RestitutionBreachWarning" text="You have pledged peace to {REALM}. If you keep these holdings, the Crown will declare war and your pledge will be broken. Any hostages you gave may be kept prisoner or put to death. Do you still refuse to return the land?" />
-    <string id="BC_RestitutionRefusalWarning" text="If you keep {FIEFS}, the Crown of {REALM} will take up arms to reclaim them. Do you still refuse to return the land?" />
-    <string id="BC_RestitutionBreakPact" text="Break the pact" />
-    <string id="BC_RestitutionKeep" text="Keep the holdings" />
-    <string id="BC_RestitutionBack" text="Go back" />
+    <string id="BC_RestitutionDemandPact" text="{DEMAND}&#10;&#10;If you refuse, your pledge of peace will be broken. Any hostages you gave may be kept prisoner or put to death." />
+    <string id="BC_RestitutionMessengerWaits" text="{DEMAND}&#10;&#10;The messenger holds his ground. 'I cannot return to my sovereign without your answer.'" />
     <string id="BC_RestitutionRefuse" text="Refuse the demand" />
+    <string id="BC_RestitutionAnswer" text="Give your answer" />
+    <string id="BC_RestitutionBack" text="Go back" />
     <string id="BC_RestitutionReturn" text="Return the holdings" />
     <string id="BC_RestitutionWarBlocked" text="War could not be declared. The Crown's demand still stands." />
     <string id="BC_RestitutionWarBegins" text="{CROWN} is at war with {OCCUPIER} over the holdings seized during the civil war." />

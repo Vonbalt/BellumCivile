@@ -465,6 +465,11 @@ internal static class Program
                     args.FirstOrDefault(a => a.StartsWith("--mercenary-mod="))?.Substring("--mercenary-mod=".Length));
                 Console.WriteLine($"{_checks} civil-war mercenary checks passed.");
             }
+            else if (args.Contains("--restitution-inquiry"))
+            {
+                CivilWarRestitutionTests.RunPlayerInquiry(Check);
+                Console.WriteLine($"{_checks} restitution inquiry checks passed.");
+            }
             else if (args.Contains("--civil-war-settlement"))
             {
                 CivilWarRestitutionTests.Run(Check);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BellumCivile.Patches;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
@@ -18,6 +19,7 @@ namespace BellumCivile.Behaviors
         private List<string> _pendingReunifications = new List<string>();
         private List<CivilWarRestitutionDemand> _restitutionDemands = new List<CivilWarRestitutionDemand>();
         private CivilWarRestitutionDemand _activeRestitutionInquiry;
+        private enum RestitutionReply { Return, Keep }
 
         private void SyncForeignRestitution(IDataStore store)
         {
@@ -142,44 +144,59 @@ namespace BellumCivile.Behaviors
             => Campaign.Current?.GetCampaignBehavior<HostagePactBehavior>()?.GetActivePacts(demand.Crown)
                 .FirstOrDefault(p => p.FirstRealm == demand.Occupier || p.SecondRealm == demand.Occupier);
 
-        private void ShowRestitutionDemand(CivilWarRestitutionDemand demand, HostagePactRecord pact, bool confirmRefusal = false)
+        private void ShowRestitutionDemand(CivilWarRestitutionDemand demand, HostagePactRecord pact, bool reminder = false)
         {
-            _activeRestitutionInquiry = demand;
             var emittedHoldings = demand.Holdings.Select(f => f.SettlementId).ToList();
             bool canRefuse = CanRefuseRestitution(demand);
             var body = !canRefuse
                 ? new TextObject("{=BC_RestitutionDemandProtected}A messenger from {RULER} brings word that {REALM} is once more united. The Crown demands the return of {FIEFS}. Your realm's obligations leave you no choice but to return the holdings.")
-                : confirmRefusal && pact != null
-                ? new TextObject("{=BC_RestitutionBreachWarning}You have pledged peace to {REALM}. If you keep these holdings, the Crown will declare war and your pledge will be broken. Any hostages you gave may be kept prisoner or put to death. Do you still refuse to return the land?")
-                : confirmRefusal
-                ? new TextObject("{=BC_RestitutionRefusalWarning}If you keep {FIEFS}, the Crown of {REALM} will take up arms to reclaim them. Do you still refuse to return the land?")
-                : new TextObject("{=BC_RestitutionDemandBody}A messenger from {RULER} brings word that {REALM} is once more united. The Crown demands the return of {FIEFS}, taken while its lords were at war among themselves. If you refuse, the Crown will take up arms to reclaim them.");
+                : new TextObject("{=BC_RestitutionDemandBody}A messenger from {RULER} brings word that {REALM} is once more united. They demand the return of {FIEFS}, taken while its lords fought among themselves. If you refuse, {RULER} threatens war to reclaim their lands.");
             body.SetTextVariable("REALM", demand.Crown.Name).SetTextVariable("RULER", demand.Crown.Leader.Name)
                 .SetTextVariable("FIEFS", string.Join(", ", emittedHoldings.Select(id => FindRestitutionFief(id)?.Name?.ToString() ?? id)));
-            if (canRefuse && pact != null && !confirmRefusal)
-                body = new TextObject("{=BC_RestitutionDemandPact}{DEMAND}\n\nThe Crown reminds you of your pledge of peace and the hostages given to uphold it.").SetTextVariable("DEMAND", body);
-            bool confirming = confirmRefusal && canRefuse;
-            var affirmative = confirming
-                ? pact != null ? new TextObject("{=BC_RestitutionBreakPact}Break the pact") : new TextObject("{=BC_RestitutionKeep}Keep the holdings")
-                : new TextObject("{=BC_RestitutionReturn}Return the holdings");
-            var negative = confirming ? new TextObject("{=BC_RestitutionBack}Go back") : new TextObject("{=BC_RestitutionRefuse}Refuse the demand");
+            if (canRefuse && pact != null)
+                body = new TextObject("{=BC_RestitutionDemandPact}{DEMAND}\n\nIf you refuse, your pledge of peace will be broken. Any hostages you gave may be kept prisoner or put to death.").SetTextVariable("DEMAND", body);
+            if (reminder)
+                body = new TextObject("{=BC_RestitutionMessengerWaits}{DEMAND}\n\nThe messenger holds his ground. 'I cannot return to my sovereign without your answer.'").SetTextVariable("DEMAND", body);
+
+            string title = new TextObject("{=BC_RestitutionTitle}A Demand for Restitution").ToString();
+            string returnText = new TextObject("{=BC_RestitutionReturn}Return the holdings").ToString();
+            string refuseText = new TextObject("{=BC_RestitutionRefuse}Refuse the demand").ToString();
+            void Answer(RestitutionReply reply)
+            {
+                if (!TryCloseRestitutionInquiry(demand)
+                    || !emittedHoldings.SequenceEqual(demand.Holdings.Select(f => f.SettlementId))) return;
+                RespondToRestitution(demand, reply, pact);
+            }
+            void RequestAnswer()
+            {
+                if (TryCloseRestitutionInquiry(demand))
+                    ShowRestitutionDemand(demand, GetRestitutionPact(demand), reminder: true);
+            }
+
+            _activeRestitutionInquiry = demand;
             try
             {
-                // Escape invokes the negative action. Only the affirmative action of a confirmation can start a war.
-                InformationManager.ShowInquiry(new InquiryData(new TextObject("{=BC_RestitutionTitle}A Demand for Restitution").ToString(),
-                    body.ToString(), true, canRefuse, affirmative.ToString(), negative.ToString(),
-                    () => RespondToRestitution(demand, emittedHoldings, confirming, pact, confirming),
-                    () =>
+                if (RestitutionInquiryExitPatch.IsAvailable)
+                {
+                    InformationManager.ShowInquiry(new RestitutionInquiryData(title, body.ToString(), returnText, refuseText,
+                        () => Answer(RestitutionReply.Return), canRefuse ? (Action)(() => Answer(RestitutionReply.Keep)) : null,
+                        !reminder ? (Action)RequestAnswer : null), true);
+                    return;
+                }
+
+                // On an unsupported UI build the choice list keeps Escape separate from both answers.
+                var choices = new List<InquiryElement> { new InquiryElement(RestitutionReply.Return, returnText, null) };
+                if (canRefuse) choices.Add(new InquiryElement(RestitutionReply.Keep, refuseText, null));
+                MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(title, body.ToString(), choices,
+                    !reminder, 1, 1, new TextObject("{=BC_RestitutionAnswer}Give your answer").ToString(),
+                    new TextObject("{=BC_RestitutionBack}Go back").ToString(),
+                    selected =>
                     {
-                        if (!confirming) RespondToRestitution(demand, emittedHoldings, true, pact, false);
-                        else if (_activeRestitutionInquiry == demand)
-                        {
-                            _activeRestitutionInquiry = null;
-                            if (_restitutionDemands.Contains(demand) && RefreshRestitutionDemand(demand)
-                                && IsPlayerRestitutionRuler(demand) && !demand.Crown.IsAtWarWith(demand.Occupier))
-                                ShowRestitutionDemand(demand, GetRestitutionPact(demand));
-                        }
-                    }), true);
+                        if (selected?.Count == 1 && choices.Contains(selected[0]) && selected[0].Identifier is RestitutionReply reply)
+                            Answer(reply);
+                        else TryCloseRestitutionInquiry(demand);
+                    },
+                    _ => RequestAnswer()), true);
             }
             catch
             {
@@ -188,27 +205,24 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private void RespondToRestitution(CivilWarRestitutionDemand demand, List<string> shownHoldings, bool refuse,
-            HostagePactRecord shownPact, bool confirmRefusal)
+        private bool TryCloseRestitutionInquiry(CivilWarRestitutionDemand demand)
         {
-            if (_activeRestitutionInquiry != demand) return;
+            if (_activeRestitutionInquiry != demand) return false;
             _activeRestitutionInquiry = null;
-            if (!WarPeaceRevampBehavior.IsRevampEnabled() || !_restitutionDemands.Contains(demand) || !RefreshRestitutionDemand(demand)
-                || !IsPlayerRestitutionRuler(demand) || demand.Crown.IsAtWarWith(demand.Occupier)
-                || !shownHoldings.SequenceEqual(demand.Holdings.Select(f => f.SettlementId))) return;
-            if (!refuse)
+            return WarPeaceRevampBehavior.IsRevampEnabled() && _restitutionDemands.Contains(demand) && RefreshRestitutionDemand(demand)
+                && IsPlayerRestitutionRuler(demand) && !demand.Crown.IsAtWarWith(demand.Occupier);
+        }
+
+        private void RespondToRestitution(CivilWarRestitutionDemand demand, RestitutionReply reply, HostagePactRecord shownPact)
+        {
+            if (reply == RestitutionReply.Return)
             {
                 ReturnRestitutionFiefs(demand);
                 return;
             }
-            if (!CanRefuseRestitution(demand)) return;
+            if (reply != RestitutionReply.Keep || !CanRefuseRestitution(demand)) return;
             var pact = GetRestitutionPact(demand);
             if (pact != shownPact) return;
-            if (!confirmRefusal)
-            {
-                ShowRestitutionDemand(demand, pact, confirmRefusal: true);
-                return;
-            }
             var scores = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>();
             if (scores != null && OpenRestitutionWar(demand, scores, pact)) return;
             BellumCivileNotifications.Show(new TextObject("{=BC_RestitutionWarBlocked}War could not be declared. The Crown's demand still stands."),

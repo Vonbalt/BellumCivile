@@ -90,6 +90,7 @@ namespace BellumCivile
             Patches.FamilyTreeRefreshCompatibility.TryApply(_harmony);
             Patches.PocBannerCompatibility.TryApply(_harmony);
             Patches.BannerPersistenceCompatibility.Initialize();
+            Patches.RestitutionInquiryExitPatch.Initialize();
         }
 
         private void TryRegisterBundledNavalDlcPatch()
