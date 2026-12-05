@@ -160,7 +160,7 @@
     <string id="BC_MCM_TreatyTributePerWarScore" text="Daily Tribute per War Score" />
     <string id="BC_MCM_TreatyTributePerWarScore_Hint" text="Denars paid each day for 100 days for every War Score spent on the treaty term. A value of 0 disables tribute. Default: 250 denars per day per War Score." />
     <string id="BC_MCM_WarWillInitial" text="Initial War Will" />
-    <string id="BC_MCM_WarWillInitial_Hint" text="Starting War Will assigned to clans when Bellum first evaluates them. Default: 45." />
+    <string id="BC_MCM_WarWillInitial_Hint" text="Starting War Will assigned to clans when Bellum first evaluates them. Default: 85." />
     <string id="BC_MCM_WarWillClanInterval" text="Clan Evaluation Interval" />
     <string id="BC_MCM_WarWillClanInterval_Hint" text="Days between each clan refreshing its preferred foreign targets. War Will itself continues to change daily. Higher values reduce target-scoring work and slow political reaction. Default: 7." />
     <string id="BC_MCM_WarWillMemoryDays" text="War Will Event Memory" />

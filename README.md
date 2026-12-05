@@ -534,7 +534,7 @@ Do not assume that the journaled Crown batch's recovery guarantees cover this ol
 
 The **War and Peace Revamp** is enabled by default. War Will expresses a clan's enthusiasm; targeting chooses whom it wants to fight. War Score measures leverage; treaty utility evaluates a particular settlement.
 
-War Will starts around **45**, recovers in peace, and responds to ideology, losses, captures, events, and simultaneous fronts. All ideologies can eventually reach 100. Ordinary war proposals require 75; an additional foreign front raises the effective requirement to 90 and adds combined-danger checks. The target sanity floor is 10.
+Clans without stored War Will start at **85** before any opening-war effects. War Will recovers in peace and responds to ideology, losses, captures, events, and simultaneous fronts. All ideologies can eventually reach 100. Ordinary war proposals require 75; an additional foreign front raises the effective requirement to 90 and adds combined-danger checks. The target sanity floor is 10.
 
 Motives include claims, cultural territory, frontier/maritime access, relations, treaties, marriage, prosperity, vulnerability, and all existing fronts. Military opportunity/danger can reach +/-35; a formal alliance contributes -50. The strongest aggregated motive supplies declaration/vote argument text. Temporary feud realms are not normal foreign targets.
 

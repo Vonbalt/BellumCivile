@@ -143,6 +143,12 @@ internal static class WarReconciliationTests
             var feud = Realm("bc_feud_fixture"); var rebel = Realm("rebel_fixture"); var rival = Realm("rival_fixture");
             var savedOnly = Realm("saved_without_cache"); var synthetic = Realm("custom_stance");
             while (Realms.Count < 55) Realm("quiet_" + Realms.Count);
+            var startingWill = new WarPeaceRevampBehavior();
+            var storedWill = (Dictionary<string, float>)AccessTools.Field(will, "_warWillByClanId").GetValue(startingWill);
+            storedWill[a.RulingClan.StringId] = 37f;
+            check(startingWill.GetWarWill(quiet.RulingClan) == 85f && storedWill[quiet.RulingClan.StringId] == 85f
+                && startingWill.GetWarWill(a.RulingClan) == 37f,
+                "A first evaluation starts at 85 without changing a clan's stored enthusiasm");
             _storyRealmId = story.StringId;
             // Native stance changes without WarDeclared or MakePeace notifications.
             FactionManager.DeclareWar(a, b);

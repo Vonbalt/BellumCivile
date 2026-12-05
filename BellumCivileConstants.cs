@@ -134,7 +134,7 @@ namespace BellumCivile
         public const float ForeignPolicyVotePrisonerReadiness = 20f;
         public const float ForeignPolicyVotePoorClanReadiness = 5f;
 
-        public const float WarPeaceRevampInitialWarWill = 45f;
+        public const float WarPeaceRevampInitialWarWill = 85f;
         public const float WarPeaceRevampMinimumTargetScore = 10f;
         public const float WarPeaceRevampWarProposalThreshold = 75f;
         public const float WarPeaceRevampPeaceProposalThreshold = 10f;
