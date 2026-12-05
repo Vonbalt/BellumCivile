@@ -2419,7 +2419,6 @@
 
     <!-- Court Foreign Policy -->
     <string id="BC_UI_WarProposalDisabled" text="Only the ruler or a court faction leader with an active war mandate may bring a declaration of war before the council." />
-    <string id="BC_UI_SecondFrontWarDisabled" text="The realm cannot sustain another offensive. Its strength against the combined enemy fronts is {RATIO}; at least {REQUIRED} is required." />
     <string id="BC_UI_ThirdFrontWarDisabled" text="The realm is already committed to {WAR_COUNT} foreign wars and cannot open another front." />
     <string id="BC_UI_ClientWarDisabled" text="A client kingdom cannot declare an independent war. Only a war of liberation against its suzerain is lawful." />
     <string id="BC_UI_ClientPeaceDisabled" text="A client kingdom cannot negotiate peace independently. Its suzerain controls foreign diplomacy." />

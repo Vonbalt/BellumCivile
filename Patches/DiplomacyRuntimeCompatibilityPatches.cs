@@ -256,10 +256,10 @@ namespace BellumCivile.Patches
                 return true;
 
             WarFrontReadinessAssessment readiness = WarFrontReadinessService.Assess(playerKingdom, opponent);
-            if (readiness.IsAdditionalFront && !readiness.CanDeclare)
+            if (!readiness.CanPropose(Clan.PlayerClan))
             {
                 DiplomacyRuntimeCompatibilityHelper.ShowUnavailable(
-                    ForeignPolicyDiplomacyButtonPatch.GetSecondFrontDisabledReason(readiness));
+                    ForeignPolicyDiplomacyButtonPatch.GetThirdFrontDisabledReason(readiness.ExistingForeignWarCount));
                 return false;
             }
 

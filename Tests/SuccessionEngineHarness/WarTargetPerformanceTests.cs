@@ -10,6 +10,8 @@ using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.Election;
+using TaleWorlds.CampaignSystem.ViewModelCollection.KingdomManagement.Diplomacy;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
@@ -27,6 +29,13 @@ internal static class WarTargetPerformanceTests
         public void RegisterEvents() { }
     }
 
+    private sealed class WarActionFixture
+    {
+        private readonly Kingdom _faction1, _faction2;
+        public Kingdom Faction2 => _faction2;
+        internal WarActionFixture(Kingdom home, Kingdom target) { _faction1 = home; _faction2 = target; }
+    }
+
     private static readonly List<Kingdom> Realms = new List<Kingdom>();
     private static readonly Dictionary<Clan, Kingdom> Homes = new Dictionary<Clan, Kingdom>();
     private static readonly Dictionary<Kingdom, Clan> Rulers = new Dictionary<Kingdom, Clan>();
@@ -42,6 +51,9 @@ internal static class WarTargetPerformanceTests
     private static float _day;
     private static int _registryRequests, _claimRequests, _heldTitleRequests, _legacyVisits;
     private static int _targetVisits;
+    private static MBReadOnlyList<IFaction> _fronts;
+    private static KingdomDecision _queuedWar;
+    private static TextObject _blockedWar;
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static bool AllClans(ref MBReadOnlyList<Clan> __result) { __result = new MBReadOnlyList<Clan>(Homes.Keys.ToList()); return false; }
     private static bool AllRealms(ref MBReadOnlyList<Kingdom> __result) { __result = new MBReadOnlyList<Kingdom>(Realms.AsEnumerable().Reverse().ToList()); return false; }
@@ -52,7 +64,10 @@ internal static class WarTargetPerformanceTests
     private static bool NoStance(ref StanceLink __result) { __result = null; return false; }
     private static bool Leader(ref Hero __result) { __result = _leader; return false; }
     private static bool Name(Kingdom __instance, ref TextObject __result) { __result = new TextObject(__instance.StringId); return false; }
-    private static bool Enemies(ref MBReadOnlyList<IFaction> __result) { __result = new MBReadOnlyList<IFaction>(new List<IFaction>()); return false; }
+    private static bool Enemies(ref MBReadOnlyList<IFaction> __result) { __result = _fronts ?? new MBReadOnlyList<IFaction>(new List<IFaction>()); return false; }
+    private static bool Influence(ref float __result) { __result = 1000f; return false; }
+    private static bool QueueWar(KingdomDecision __0) { _queuedWar = __0; return false; }
+    private static bool BlockWar(TextObject __0) { _blockedWar = __0; return false; }
     private static bool No(ref bool __result) { __result = false; return false; }
     private static bool Yes(ref bool __result) { __result = true; return false; }
     private static bool IsAtWar(IFaction __0, ref bool __result) { __result = __0?.StringId == "realm_09"; return false; }
@@ -346,6 +361,61 @@ internal static class WarTargetPerformanceTests
             object legacyPreview = preview.Invoke(service, new object[] { _source, assessment });
             check(Flag(indexedPreview, "IsLiberationTarget") && Flag(indexedPreview, "IsClaimTarget")
                 && Signature(indexedPreview) == Signature(legacyPreview), "The single-target liberation preview preserves its claims and other motives");
+
+            setClients.Invoke(null, new object[] { null });
+            _legacy = false;
+            AccessTools.Property(typeof(Campaign), "PlayerDefaultFaction").SetValue(campaign, _source);
+            Getter(typeof(Clan), "IsUnderMercenaryService", nameof(No));
+            Patch(AccessTools.Method(typeof(CampaignTime), "HoursFromNow"), nameof(Time));
+            var action = new WarActionFixture(Realms[0], target);
+            var playerDecision = new DeclareWarDecision(_source, target);
+            var npcDecision = new DeclareWarDecision(royalist, target);
+            Type PatchType(string name) => mod.GetType("BellumCivile.Patches." + name, throwOnError: true);
+            var ui = AccessTools.Method(PatchType("ForeignPolicyDiplomacyButtonPatch"), "Postfix");
+            var nativeUi = AccessTools.Method(typeof(KingdomDiplomacyVM), "GetIsProposingWarEnabledWithReason");
+            var decisionAvailability = AccessTools.Method(PatchType("ClientLiberationDecisionAvailabilityPatch"), "Postfix");
+            bool ButtonAllows(bool nativeAllows = true)
+            {
+                object[] args = { nativeUi, action, nativeAllows, new TextObject("Native rule") };
+                ui.Invoke(null, args);
+                return (bool)args[2];
+            }
+            bool DecisionAllows(DeclareWarDecision decision, bool nativeAllows = true)
+            {
+                object[] args = { decision, nativeAllows };
+                decisionAvailability.Invoke(null, args);
+                return (bool)args[1];
+            }
+            float Support(DeclareWarDecision decision)
+            {
+                object[] args = { decision, _source, true, 0f };
+                if (!(bool)WarCall(declaration, "TryEvaluateWarSupport", args)) throw new InvalidOperationException("Missing war vote evaluation");
+                return (float)args[3];
+            }
+            float firstFront = Support(playerDecision);
+            _fronts = new MBReadOnlyList<IFaction>(new IFaction[] { Realms[9] });
+            check(ButtonAllows() && DecisionAllows(playerDecision) && !DecisionAllows(npcDecision),
+                "An outmatched player can propose a second front, but an AI clan in the same realm cannot");
+            check(!ButtonAllows(nativeAllows: false) && !DecisionAllows(playerDecision, nativeAllows: false),
+                "A player-sponsored second war still respects native diplomacy restrictions");
+            check(Near(firstFront - 30f - 15f * .35f, Support(playerDecision)) && Support(npcDecision) <= -100f,
+                "A risky player proposal gets the council and target penalties instead of the AI veto");
+
+            Getter(typeof(Clan), "Influence", nameof(Influence));
+            Patch(AccessTools.Method(typeof(KingdomDecision), "CanMakeDecision"), nameof(Yes));
+            Patch(AccessTools.Method(typeof(Kingdom), "AddDecision"), nameof(QueueWar));
+            Patch(AccessTools.Method(PatchType("DiplomacyRuntimeCompatibilityHelper"), "ShowUnavailable"), nameof(BlockWar));
+            var external = AccessTools.Method(PatchType("DiplomacyDirectWarCompatibilityPatch"), "Prefix");
+            _queuedWar = null; _blockedWar = null;
+            bool ranExternalAction = (bool)external.Invoke(null, new object[] { action });
+            check(!ranExternalAction && _queuedWar is DeclareWarDecision queued && queued.ProposerClan == _source && _blockedWar == null,
+                "The Diplomacy compatibility route files an outmatched player proposal as a council decision");
+
+            _fronts = new MBReadOnlyList<IFaction>(new IFaction[] { Realms[9], Realms[10] });
+            _queuedWar = null;
+            check(!ButtonAllows() && !DecisionAllows(playerDecision) && Support(playerDecision) <= -100f
+                && !(bool)external.Invoke(null, new object[] { action }) && _queuedWar == null && _blockedWar != null,
+                "A third offensive front is still blocked in both entry points and in council support");
         }
         finally
         {
@@ -355,6 +425,7 @@ internal static class WarTargetPerformanceTests
             setCampaign.Invoke(null, new object[] { previousCampaign });
             Realms.Clear(); Homes.Clear(); Rulers.Clear(); Houses.Clear();
             _titles = null; _allTitles = null; _source = null; _leader = null; _legacy = false;
+            _fronts = null; _queuedWar = null; _blockedWar = null;
         }
     }
 }

@@ -917,3 +917,4 @@ Players and AI clans can now usurp vacant higher titles without a claim if they 
 Reunited realms after a civil war now no longer get back occupied lands by a third party automatically but issue an ultimatum for their return, refusal can start a war.
 Internal tweaks to hierarchy logic to support different starting scenarios like DADG war of the roses.
 Raised initial war enthusiasm on new saves from 45 to 85 which should make starting wars last longer in average.
+Removed a hardblock on the player proposing a second war while his realm is outmatched, leaving the decision to a vote.

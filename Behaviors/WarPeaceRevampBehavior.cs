@@ -541,7 +541,7 @@ namespace BellumCivile.Behaviors
                 WarFrontReadinessAssessment frontReadiness = WarFrontReadinessService.Assess(source, target);
                 if (frontReadiness.IsAdditionalFront)
                 {
-                    raw = frontReadiness.CanDeclare
+                    raw = frontReadiness.CanPropose(decision.ProposerClan)
                         ? raw - frontReadiness.CouncilSupportPenalty
                         : Math.Min(raw, -100f);
                 }

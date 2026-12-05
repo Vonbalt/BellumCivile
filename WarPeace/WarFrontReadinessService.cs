@@ -23,6 +23,9 @@ namespace BellumCivile.WarPeace
         public bool MeetsMinimumPowerRatio => !IsAdditionalFront
             || PowerRatio >= C.WarPeaceRevampSecondFrontMinimumPowerRatio;
         public bool CanDeclare => !IsThirdOrLaterFront && MeetsMinimumPowerRatio;
+
+        public bool CanPropose(Clan proposer) => CanDeclare
+            || (!IsThirdOrLaterFront && proposer != null && proposer == Clan.PlayerClan);
     }
 
     internal static class WarFrontReadinessService

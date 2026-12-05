@@ -65,10 +65,10 @@ namespace BellumCivile.Patches
                 return;
 
             WarFrontReadinessAssessment readiness = WarFrontReadinessService.Assess(playerKingdom, target);
-            if (readiness.IsAdditionalFront && !readiness.CanDeclare)
+            if (!readiness.CanPropose(Clan.PlayerClan))
             {
                 __result = false;
-                disabledReason = GetSecondFrontDisabledReason(readiness);
+                disabledReason = GetThirdFrontDisabledReason(readiness.ExistingForeignWarCount);
             }
         }
 
@@ -89,19 +89,9 @@ namespace BellumCivile.Patches
                 : new TextObject("{=BC_UI_PeaceProposalDisabled}Only the ruler or a court faction leader with an active peace mandate may bring a peace proposal before the council.");
         }
 
-        internal static TextObject GetSecondFrontDisabledReason(WarFrontReadinessAssessment readiness)
-        {
-            if (readiness?.IsThirdOrLaterFront == true)
-            {
-                return new TextObject("{=BC_UI_ThirdFrontWarDisabled}The realm is already committed to {WAR_COUNT} foreign wars and cannot open another front.")
-                    .SetTextVariable("WAR_COUNT", readiness.ExistingForeignWarCount);
-            }
-
-            TextObject reason = new TextObject("{=BC_UI_SecondFrontWarDisabled}The realm cannot sustain another offensive. Its strength against the combined enemy fronts is {RATIO}; at least {REQUIRED} is required.");
-            reason.SetTextVariable("RATIO", readiness?.PowerRatio.ToString("0.00") ?? "0.00");
-            reason.SetTextVariable("REQUIRED", BellumCivileConstants.WarPeaceRevampSecondFrontMinimumPowerRatio.ToString("0.00"));
-            return reason;
-        }
+        internal static TextObject GetThirdFrontDisabledReason(int warCount) =>
+            new TextObject("{=BC_UI_ThirdFrontWarDisabled}The realm is already committed to {WAR_COUNT} foreign wars and cannot open another front.")
+                .SetTextVariable("WAR_COUNT", warCount);
     }
 
     [HarmonyPatch]
@@ -192,7 +182,7 @@ namespace BellumCivile.Patches
                 return;
 
             WarFrontReadinessAssessment readiness = WarFrontReadinessService.Assess(client, target);
-            if (readiness.IsAdditionalFront && !readiness.CanDeclare)
+            if (!readiness.CanPropose(__instance.ProposerClan))
                 __result = false;
         }
     }
