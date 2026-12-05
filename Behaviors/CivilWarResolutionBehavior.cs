@@ -1670,6 +1670,7 @@ namespace BellumCivile.Behaviors
 
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.LoyalistVictory);
 
+            CaptureReunificationRestitution(rebelKingdom, faction.ParentKingdom);
             CompleteCivilWarTracker(faction, rebelKingdom, "loyalist victory");
 
             ApplyCivilWarPeaceIfNeeded(faction.ParentKingdom, rebelKingdom);
@@ -1808,6 +1809,8 @@ namespace BellumCivile.Behaviors
             if (SuccessionChallengeBehavior.Instance?.PrepareWarOutcome(faction, SuccessionChallengeOutcome.Victory, faction.ParentKingdom) == false) return;
 
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.RebelVictory);
+            if (faction.Type != FactionType.Independence)
+                CaptureReunificationRestitution(rebelKingdom, faction.ParentKingdom);
             CompleteCivilWarTracker(faction, rebelKingdom, "rebel victory");
             ApplyCivilWarPeaceIfNeeded(faction.ParentKingdom, rebelKingdom);
 
@@ -3529,6 +3532,7 @@ namespace BellumCivile.Behaviors
             ConflictOutcomeBehavior.Capture(resultNotice, "CAUSE", cause);
             if (SuccessionChallengeBehavior.Instance?.PrepareWarOutcome(faction, SuccessionChallengeOutcome.WhitePeace, faction.ParentKingdom) == false) return;
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.WhitePeace);
+            CaptureReunificationRestitution(rebelKingdom, faction.ParentKingdom);
             CompleteCivilWarTracker(faction, rebelKingdom, "white peace");
 
             ApplyCivilWarPeaceIfNeeded(faction.ParentKingdom, rebelKingdom);

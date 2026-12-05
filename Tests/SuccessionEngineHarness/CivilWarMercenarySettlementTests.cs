@@ -9,6 +9,7 @@ using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Election;
+using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
@@ -35,6 +36,10 @@ internal static class CivilWarMercenarySettlementTests
     private static readonly List<string> Events = new List<string>();
     private static Clan _player, _failJoin, _failDismiss, _throwDismiss;
     private static Action<Clan> _afterJoin, _afterDismiss;
+    private static Action _afterTribunal;
+    private static Kingdom _foreignRebel, _foreignOccupier, _eliminatedRealm;
+    private static Settlement _occupiedHolding;
+    private static Clan _occupyingHouse;
     private static int _captures, _restores;
     private static int _settlementWrites;
     private static List<FactionObject> _activeFactions;
@@ -76,6 +81,21 @@ internal static class CivilWarMercenarySettlementTests
     private static bool Write() { _settlementWrites++; return false; }
     private static bool Remove(FactionObject faction) { _settlementWrites++; _activeFactions.Remove(faction); return false; }
     private static bool Drain(ref bool __result) { _settlementWrites++; __result = true; return false; }
+    private static bool AllRealms(ref MBReadOnlyList<Kingdom> __result)
+    { __result = new MBReadOnlyList<Kingdom>(Rulers.Keys.ToList()); return false; }
+    private static bool OnlyRebelWar(Kingdom __instance, IFaction __0, ref bool __result)
+    {
+        __result = _eliminatedRealm == null && ((__instance == _foreignRebel && __0 == _foreignOccupier)
+            || (__instance == _foreignOccupier && __0 == _foreignRebel));
+        return false;
+    }
+    private static bool Eliminated(Kingdom __instance, ref bool __result) { __result = __instance == _eliminatedRealm; return false; }
+    private static bool AllSettlements(ref MBReadOnlyList<Settlement> __result)
+    { __result = new MBReadOnlyList<Settlement>(new[] { _occupiedHolding }); return false; }
+    private static bool Owner(ref Clan __result) { __result = _occupyingHouse; return false; }
+    private static bool HeroHouse(Hero __instance, ref Clan __result)
+    { __result = Heads.FirstOrDefault(pair => pair.Value == __instance).Key; return false; }
+    private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Zero; return false; }
     private static bool Decisions(ref MBReadOnlyList<KingdomDecision> __result)
     { __result = new MBReadOnlyList<KingdomDecision>(new List<KingdomDecision>()); return false; }
     private static bool Tribunal(List<Clan> losingClans, out bool anyExecuted, out bool anyForgiven, out bool anyExiled, out bool oldKingExecuted)
@@ -83,6 +103,7 @@ internal static class CivilWarMercenarySettlementTests
         _tribunalClans = losingClans.ToList();
         _settlementWrites++;
         anyExecuted = anyForgiven = anyExiled = oldKingExecuted = false;
+        _afterTribunal?.Invoke();
         return false;
     }
 
@@ -145,6 +166,9 @@ internal static class CivilWarMercenarySettlementTests
         {
             Realms.Clear(); Rulers.Clear(); Heads.Clear(); Mercenaries.Clear(); MinorClans.Clear(); Events.Clear();
             _player = _failJoin = _failDismiss = _throwDismiss = null; _afterJoin = _afterDismiss = null; _captures = _restores = 0;
+            _afterTribunal = null;
+            _foreignRebel = _foreignOccupier = _eliminatedRealm = null;
+            _occupiedHolding = null; _occupyingHouse = null;
         }
         SuccessionChallengeRecord Challenge(Kingdom shell, Kingdom crown, Clan prince, Clan monarch) =>
             new SuccessionChallengeRecord
@@ -356,6 +380,58 @@ internal static class CivilWarMercenarySettlementTests
                 count = _settlementWrites;
                 Call(loaded, "ResumePendingMercenarySettlements");
                 check(count == _settlementWrites, "Completed pending settlement does not replay rewards or bookkeeping: " + outcome);
+            }
+
+            var scoreBehavior = new WarScoreBehavior();
+            behaviors.AddBehavior(scoreBehavior);
+            var trackedWars = (List<WarScoreRecord>)AccessTools.Field(typeof(WarScoreBehavior), "_wars").GetValue(scoreBehavior);
+            Patch(AccessTools.Method(typeof(WarPeaceRevampBehavior), "IsRevampEnabled"), nameof(Yes));
+            harmony.Unpatch(AccessTools.PropertyGetter(typeof(Kingdom), "IsEliminated"), HarmonyPatchType.Prefix, harmony.Id);
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "IsEliminated"), nameof(Eliminated));
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"), nameof(AllRealms));
+            Patch(AccessTools.Method(typeof(Kingdom), "IsAtWarWith"), nameof(OnlyRebelWar));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "All"), nameof(AllSettlements));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "OwnerClan"), nameof(Owner));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(HeroHouse));
+            Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "Now"), nameof(Now));
+            foreach (int outcome in new[] { 1, 2, 3 })
+            {
+                Reset(); _activeFactions.Clear(); trackedWars.Clear();
+                resolver = new CivilWarResolutionBehavior();
+                _foreignRebel = source; _foreignOccupier = other;
+                prince = House("prince", source); monarch = House("queen", target);
+                _occupyingHouse = House("occupier_house", other);
+                Rulers[source] = prince; Rulers[target] = monarch; Rulers[other] = _occupyingHouse;
+                _occupiedHolding = Blank<Settlement>(); _occupiedHolding.StringId = "castle_A9";
+                faction = Faction(prince, target);
+                AccessTools.Field(typeof(FactionObject), "_type").SetValue(faction, FactionType.Glory);
+                _activeFactions.Add(faction);
+                var foreignWar = new WarScoreRecord("other|rebel",
+                    other.StringId, source.StringId, 0,
+                    new[] { new WarScoreFiefSnapshotRecord(_occupiedHolding.StringId, source.StringId, prince.StringId, false, true) });
+                foreignWar.AddEvent(new WarScoreEventRecord(WarScoreEventType.CastleCaptured, 5, 10, 10,
+                    other.StringId, source.StringId, _occupiedHolding.StringId));
+                trackedWars.Add(foreignWar);
+                var demands = (List<CivilWarRestitutionDemand>)AccessTools.Field(typeof(CivilWarResolutionBehavior), "_restitutionDemands").GetValue(resolver);
+                void DiscontinueRebels()
+                {
+                    check(demands.Count == 1 && !(bool)Call(resolver, "RefreshRestitutionDemand", demands[0]),
+                        "A recorded restitution demand waits for the rebel realm to retire: " + outcome);
+                    _eliminatedRealm = source;
+                    AccessTools.Method(typeof(WarScoreBehavior), "OnKingdomDestroyed").Invoke(scoreBehavior, new object[] { source });
+                }
+                _afterTribunal = DiscontinueRebels;
+                _afterJoin = clan => { if (clan == prince) DiscontinueRebels(); };
+                if (outcome == 1) resolver.ResolveRebelVictory(faction, source);
+                else if (outcome == 2) resolver.ResolveLiegeVictory(faction, source);
+                else Call(resolver, "ResolveWhitePeace", faction, source, false, null);
+                Call(resolver, "CloseReunifiedRebelForeignWars", source, target);
+                check(!foreignWar.IsActive && _eliminatedRealm == source && demands.Count == 1
+                    && demands[0].Crown == target && demands[0].Occupier == other
+                    && demands[0].Holdings.Single().SettlementId == _occupiedHolding.StringId
+                    && demands[0].Holdings[0].OwnerClanId == prince.StringId && demands[0].SiegeDays[_occupiedHolding.StringId] == 5
+                    && (bool)Call(resolver, "RefreshRestitutionDemand", demands[0]),
+                    "A single demand becomes ready after native destruction closes the rebel war: " + outcome);
             }
 
             Reset();

@@ -76,6 +76,7 @@ namespace BellumCivile.Behaviors
             List<Clan> winners = rebel.Clans.Where(c => c != null && !c.IsUnderMercenaryService).ToList();
             CaptureCurrentCivilWarFiefSnapshot(faction, rebel);
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.RebelVictory);
+            CaptureReunificationRestitution(rebel, realm);
             CompleteCivilWarTracker(faction, rebel, "Crown title claim enforced");
             ApplyCivilWarPeaceIfNeeded(realm, rebel);
             Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.RemoveFaction(faction);

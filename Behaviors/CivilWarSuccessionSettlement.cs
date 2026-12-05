@@ -90,6 +90,8 @@ namespace BellumCivile.Behaviors
                     if (realm.RulingClan != victor && realm.Leader != record.Sovereign) return;
                     if (!ReleaseMercenariesFromKingdom(record.WarShell))
                     { record.Failure = "Mercenary dismissal pending"; return; }
+                    if (realm == record.Realm)
+                        CaptureReunificationRestitution(record.WarShell, realm);
                     foreach (Clan clan in record.WarShell?.Clans.ToList() ?? new List<Clan>())
                         TransferCivilWarClan(clan, record.WarShell, realm, faction);
                     if (victor.Kingdom != realm) return;
