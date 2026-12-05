@@ -59,12 +59,25 @@ internal static class WorldProfileTests
             File.WriteAllText(profile, Module(opening + "<IndependentRealmNaming nameFormat=\"Missing clan\" rulerTitle=\"Lord\"/>"));
             check(((string)Get(Select(target, provider), "Error")).Contains("IndependentRealmNaming"), "Independent naming requires the clan-name token");
 
+            const string independent = "<StartingIndependentRealm kingdom=\"test_isles\" title=\"test_duchy\"/>";
+            const string duchy = "<Title id=\"test_duchy\" type=\"Duchy\" name=\"Isles\" kingdom=\"test_crown\" deJureClan=\"test_isles_house\"><Child id=\"test_county\"/></Title>";
+            const string crown = "<Title id=\"bc_title_kingdom_test_crown\" type=\"Kingdom\" name=\"Westreach\" kingdom=\"test_crown\"><Child id=\"test_duchy\"/></Title>";
+            const string county = "<Title id=\"test_county\" type=\"County\" name=\"Islay\" kingdom=\"test_crown\" deJureClan=\"test_isles_house\"><Child settlement=\"test_island\"/></Title>";
+            File.WriteAllText(profile, Module(independent + duchy + "<Title id=\"extra\" type=\"Kingdom\" kingdom=\"test_isles\"/>"));
+            check(((string)Get(Select(target, provider), "Error")).Contains("StartingIndependentRealm"), "An opening independent duchy cannot also define a Crown");
+            File.WriteAllText(profile, Module(opening + independent.Replace("test_isles", "test_rebels") + duchy));
+            check(((string)Get(Select(target, provider), "Error")).Contains("StartingIndependentRealm"), "An opening rebel shell cannot also be a permanent breakaway realm");
+            File.WriteAllText(profile, Module(independent + crown + duchy + county));
+            _profile = Select(target, provider);
+            check(Get(_profile, "Error") == null, "A declared breakaway duchy can keep a foreign legal parent");
+            harmony.Patch(AccessTools.PropertyGetter(ProfileType, "Current"), prefix: new HarmonyMethod(typeof(WorldProfileTests), nameof(GetSelected)));
+            StartingIndependentRealmTests.Run(check);
+
             File.WriteAllText(profile, Module(opening
                 + "<Title id=\"bc_title_kingdom_test_crown\" type=\"Kingdom\" name=\"Westreach\" kingdom=\"test_crown\"/>"
                 + "<StartingClaim clan=\"test_county_claimant\" title=\"bc_title_county_test_border\" strength=\"Weak\"/>"));
             _profile = Select(target, addon, provider);
             check((string)Get(_profile, "Id") == "test-overhaul", "An exclusive profile loads without third-party files");
-            harmony.Patch(AccessTools.PropertyGetter(ProfileType, "Current"), prefix: new HarmonyMethod(typeof(WorldProfileTests), nameof(GetSelected)));
             var config = ProfileType.Assembly.GetType("BellumCivile.FeudalTitleConfig", true);
             object titles = AccessTools.Method(config, "Load").Invoke(null, null);
             var configured = ((IEnumerable)Get(titles, "Titles")).Cast<object>().Single();

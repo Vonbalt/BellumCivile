@@ -23,6 +23,8 @@ namespace BellumCivile
         private readonly Dictionary<string, (string Original, string Name)> _heroNames =
             new Dictionary<string, (string, string)>(StringComparer.Ordinal);
         private readonly List<OpeningCivilWar> _openingCivilWars = new List<OpeningCivilWar>();
+        private readonly List<(string Kingdom, string Title, string Ruler, string LegalKingdom)> _startingIndependentRealms =
+            new List<(string, string, string, string)>();
         private readonly List<(string Clan, string Title, FeudalClaimStrength Strength)> _startingClaims =
             new List<(string, string, FeudalClaimStrength)>();
         internal IReadOnlyList<(string Clan, string Title, FeudalClaimStrength Strength)> StartingClaims => _startingClaims;
@@ -50,6 +52,8 @@ namespace BellumCivile
         internal bool IsActive => Id != null;
         internal bool IsExclusive => IsActive || Error != null;
         internal IReadOnlyList<OpeningCivilWar> OpeningCivilWars => _openingCivilWars;
+        internal IReadOnlyList<(string Kingdom, string Title, string Ruler, string LegalKingdom)> StartingIndependentRealms =>
+            _startingIndependentRealms;
         internal bool IsConfiguredOpeningSide(string id) =>
             _openingCivilWars.Count != 0 && _openingCivilWars.Any(war => war.RebelId == id);
 
@@ -125,6 +129,7 @@ namespace BellumCivile
             try
             {
                 profile.ReadOpeningCivilWars(root);
+                profile.ReadStartingIndependentRealms(root);
                 profile.ReadStartingClaims(root);
                 profile.ReadIndependentRealmNaming(root);
                 profile.AddDocument(candidate.Data, RealmNamesFile, "RealmNames");
@@ -187,6 +192,35 @@ namespace BellumCivile
                 }
 
                 _openingCivilWars.Add(new OpeningCivilWar(crown, rebels, leader, type));
+            }
+        }
+
+        private void ReadStartingIndependentRealms(XmlElement root)
+        {
+            var realms = new HashSet<string>(StringComparer.Ordinal);
+            var sources = new HashSet<string>(StringComparer.Ordinal);
+            foreach (XmlElement node in root.SelectNodes("StartingIndependentRealm"))
+            {
+                string kingdom = node.GetAttribute("kingdom").Trim();
+                string sourceId = node.GetAttribute("title").Trim();
+                var titles = root.SelectNodes("Title").Cast<XmlElement>();
+                var matches = titles.Where(title => title.GetAttribute("id").Trim() == sourceId).ToArray();
+                var source = matches.Length == 1 ? matches[0] : null;
+                string legalKingdom = source?.GetAttribute("kingdom").Trim() ?? string.Empty;
+                string ruler = source?.GetAttribute("deJureClan").Trim() ?? string.Empty;
+                string possessor = source?.GetAttribute("deFactoClan").Trim() ?? string.Empty;
+                string tier = source?.GetAttribute("type").Trim();
+                if (kingdom.Length == 0 || sourceId.Length == 0 || legalKingdom.Length == 0 || legalKingdom == kingdom
+                    || (tier != "County" && tier != "Duchy") || ruler.Length == 0 || (possessor.Length > 0 && possessor != ruler)
+                    || !realms.Add(kingdom) || !sources.Add(sourceId) || IsConfiguredOpeningSide(kingdom)
+                    || titles.Any(title => title.GetAttribute("id").Trim() == "bc_title_kingdom_" + kingdom
+                        || (title.GetAttribute("kingdom").Trim() == kingdom
+                            && Enum.TryParse(title.GetAttribute("type"), true, out FeudalTitleType rank) && rank >= FeudalTitleType.Kingdom)))
+                {
+                    throw new XmlException("StartingIndependentRealm requires a unique realm without its own Crown or opening rebel side, and a unique county or duchy held by its ruler and legally under another realm.");
+                }
+
+                _startingIndependentRealms.Add((kingdom, sourceId, ruler, legalKingdom));
             }
         }
 

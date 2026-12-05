@@ -17,6 +17,7 @@ namespace BellumCivile.Behaviors
         private bool _useUnitedEmpireHierarchy;
         private string _savedWorldProfileId;
         private bool _startingProfileClaimsPending;
+        private HashSet<Kingdom> _deferredStartingCrowns;
         private bool _checkUnitedEmpireOnLaunch;
         private UnitedEmpireTitleHierarchy _unitedEmpireHierarchy;
         private bool _advancedTitleStartPending;
@@ -82,6 +83,80 @@ namespace BellumCivile.Behaviors
                 }
                 RegisterClaim(clan, title, claim.Strength, "scenario_opening", originClan: clan);
             }
+        }
+
+        private void BootstrapTitleHierarchy(string reason, bool initializeConfiguredHierarchy, ref bool changed)
+        {
+            var sources = new List<(Kingdom Realm, string TitleId, string LegalKingdomId)>();
+            if (initializeConfiguredHierarchy && HasCurrentWorldProfile)
+            {
+                foreach (var entry in BellumWorldProfile.Current.StartingIndependentRealms)
+                {
+                    Kingdom realm = ResolveKingdomReference(entry.Kingdom);
+                    Kingdom legalRealm = ResolveKingdomReference(entry.LegalKingdom);
+                    if (IsValidPermanentKingdom(realm) && IsValidPermanentKingdom(legalRealm) && realm != legalRealm
+                        && realm.RulingClan?.StringId == entry.Ruler && realm.RulingClan.Kingdom == realm)
+                    {
+                        sources.Add((realm, entry.Title, legalRealm.StringId));
+                    }
+                    else
+                    {
+                        BellumCivileLogger.Log($"Skipped opening independence: realm={entry.Kingdom}; title={entry.Title}; expected ruler or legal realm unavailable.");
+                    }
+                }
+            }
+
+            // Keep the default Crown out of the registry while the legal tree and its origins are seeded.
+            _deferredStartingCrowns = sources.Count == 0 ? null : new HashSet<Kingdom>(sources.Select(entry => entry.Realm));
+            try
+            {
+                foreach (Kingdom kingdom in Kingdom.All.Where(IsValidPermanentKingdom))
+                {
+                    if (IsIndependentRealmShell(kingdom)) continue;
+                    EnsureKingdomTitle(kingdom, reason, out bool kingdomChanged);
+                    changed |= kingdomChanged;
+                }
+
+                foreach (Settlement settlement in Settlement.All.Where(IsLandedSettlement))
+                {
+                    EnsureBaronyTitle(settlement, reason, out bool baronyChanged);
+                    changed |= baronyChanged;
+                }
+
+                changed |= ApplyConfiguredTitles(reason, initializeConfiguredHierarchy) > 0;
+            }
+            finally
+            {
+                _deferredStartingCrowns = null;
+            }
+
+            foreach (var entry in sources)
+            {
+                FeudalTitleRecord source = GetTitle(entry.TitleId);
+                if (TryRegisterStartingIndependentRealm(entry.Realm, source, entry.LegalKingdomId))
+                {
+                    changed = true;
+                }
+                else
+                {
+                    BellumCivileLogger.Log($"Skipped opening independence: realm={entry.Realm.StringId}; title={entry.TitleId}; configured source or legal parent unavailable. Generating a fallback Crown.");
+                    EnsureKingdomTitle(entry.Realm, reason, out bool kingdomChanged);
+                    changed |= kingdomChanged;
+                }
+            }
+        }
+
+        private bool TryRegisterStartingIndependentRealm(Kingdom realm, FeudalTitleRecord source, string legalKingdomId)
+        {
+            FeudalTitleRecord parent = GetTitle(source?.ParentTitleId);
+            if (source?.IsActive != true || parent?.IsActive != true || parent.TitleType <= source.TitleType
+                || source.AssociatedKingdomId != legalKingdomId || parent.AssociatedKingdomId != legalKingdomId
+                || source.DeJureHolderClanId != realm.RulingClan.StringId || source.DeFactoHolderClanId != realm.RulingClan.StringId)
+                return false;
+
+            // Register only the sovereign. Children keep the legal origin set by the hierarchy.
+            RegisterIndependentRealmShell(realm, source, "world profile opening independence");
+            return true;
         }
 
         private void PrepareUnitedEmpireHierarchy()

@@ -4135,23 +4135,7 @@ namespace BellumCivile.Behaviors
             int beforeCount = _titlesById.Count;
             changed = false;
             RebuildReferenceLookupCaches();
-
-            foreach (Kingdom kingdom in Kingdom.All.Where(IsValidPermanentKingdom))
-            {
-                if (IsIndependentRealmShell(kingdom))
-                    continue;
-
-                EnsureKingdomTitle(kingdom, reason, out bool kingdomChanged);
-                changed |= kingdomChanged;
-            }
-
-            foreach (Settlement settlement in Settlement.All.Where(IsLandedSettlement))
-            {
-                EnsureBaronyTitle(settlement, reason, out bool baronyChanged);
-                changed |= baronyChanged;
-            }
-
-            changed |= ApplyConfiguredTitles(reason, initializeConfiguredHierarchy) > 0;
+            BootstrapTitleHierarchy(reason, initializeConfiguredHierarchy, ref changed);
 
             // Newly created records must be addressable by settlement/title aliases while the
             // remainder of this repair batch runs, but dependent caches should see one revision.
@@ -4601,7 +4585,7 @@ namespace BellumCivile.Behaviors
         private FeudalTitleRecord EnsureKingdomTitle(Kingdom kingdom, string reason, out bool changed)
         {
             changed = false;
-            if (!IsValidPermanentKingdom(kingdom))
+            if (!IsValidPermanentKingdom(kingdom) || _deferredStartingCrowns?.Contains(kingdom) == true)
                 return null;
             if (IsIndependentRealmShell(kingdom))
                 return GetIndependentRealmSovereignTitle(kingdom);
@@ -7466,10 +7450,15 @@ namespace BellumCivile.Behaviors
                 : string.Empty;
         }
 
-        private static string BuildConfiguredFallbackTitleRoot(FeudalTitleType type, Settlement settlement, Settlement capital, string titleId)
+        private string BuildConfiguredFallbackTitleRoot(FeudalTitleType type, Settlement settlement, Settlement capital, string titleId)
         {
             if (type == FeudalTitleType.Barony && settlement != null)
-                return CleanTitlePlaceName(settlement.Name?.ToString() ?? settlement.StringId);
+            {
+                string name = settlement.Name?.ToString().Trim() ?? settlement.StringId;
+                if (HasCurrentWorldProfile && name.Length > 2 && name[0] == '\u00b7' && name[name.Length - 1] == '\u00b7')
+                    name = name.Substring(1, name.Length - 2);
+                return CleanTitlePlaceName(name);
+            }
 
             string placeName = CleanTitlePlaceName(capital?.Name?.ToString());
             if (string.IsNullOrWhiteSpace(placeName))
