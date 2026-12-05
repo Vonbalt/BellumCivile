@@ -915,3 +915,4 @@ Rebalanced civil wars and private feuds to require +80 War Score for exhausted s
 
 Players and AI clans can now usurp vacant higher titles without a claim if they control a majority of their direct subordinate titles, gaining de facto control.
 Reunited realms after a civil war now no longer get back occupied lands by a third party automatically but issue an ultimatum for their return, refusal can start a war.
+Internal tweaks to hierarchy logic to support different starting scenarios like DADG war of the roses.
