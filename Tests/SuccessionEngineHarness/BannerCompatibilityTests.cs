@@ -151,11 +151,83 @@ internal static class BannerCompatibilityTests
             string bcpPath = Environment.GetEnvironmentVariable("BellumTestBannerPersistenceModule");
             if (!string.IsNullOrWhiteSpace(bcpPath)) RunPersistence(check, harmony, realm, bcpPath);
             else Console.WriteLine("SKIP: optional standalone Banner Color Persistence integration (set BellumTestBannerPersistenceModule).");
+            string dadg = Environment.GetEnvironmentVariable("BellumTestDadgModule");
+            if (!string.IsNullOrWhiteSpace(dadg)) RunBundledPoc(check, nativeSync, dadg);
+            else Console.WriteLine("SKIP: optional bundled POC integration (set BellumTestDadgModule to the DADG module folder).");
             string modulePath = Environment.GetEnvironmentVariable("BellumTestPocModule");
             if (!string.IsNullOrWhiteSpace(modulePath)) RunPoc(check, harmony, realm, modulePath);
             else Console.WriteLine("SKIP: optional installed POC integration (set BellumTestPocModule to its DLL).");
         }
         finally { _playerHero = null; _playerCharacter = null; harmony.UnpatchAll(harmony.Id); }
+    }
+
+    private static void RunBundledPoc(Action<bool, string> check, MethodInfo sync, string dadg)
+    {
+        string bin = Path.Combine(dadg, "bin", "Win64_Shipping_Client");
+        Assembly Load(string name) => Assembly.LoadFrom(Path.Combine(bin, name + ".dll"));
+        var integration = Load("PocColor.Integration");
+        var domain = Load("PocColor.Domain");
+        var infrastructure = Load("PocColor.Infrastructure");
+        var json = Load("Newtonsoft.Json");
+        Type Infra(string name) => infrastructure.GetType("PocColor.Infrastructure.LegacyConfig." + name, true);
+        Type Game(string name) => integration.GetType("PocColor.Integration.Bannerlord." + name, true);
+
+        string configText = File.ReadAllText(Path.Combine(dadg, "config", "poc.config.json"));
+        var deserialize = json.GetType("Newtonsoft.Json.JsonConvert", true).GetMethod("DeserializeObject", new[] { typeof(string), typeof(Type) });
+        object config = deserialize.Invoke(null, new[] { configText, (object)Infra("Model.PocColorModConfig") });
+        Type compiler = Infra("LegacyConfigCompiler");
+        object rules = Property<object>(compiler.GetMethod("Compile").Invoke(Activator.CreateInstance(compiler), new[] { config }), "Rules");
+        Type synchronizer = Game("CampaignAppearanceSynchronizer");
+        var registry = Activator.CreateInstance(Game("CampaignBannerRegistry"));
+        object syncer = Activator.CreateInstance(synchronizer, rules,
+            Activator.CreateInstance(Game("ReflectionCampaignStateWriter")), Activator.CreateInstance(Game("BannerSerializer")),
+            registry, Activator.CreateInstance(domain.GetType("PocColor.Domain.Appearance.PlanCampaignBannerUseCase", true)));
+        MethodInfo applyRealm = AccessTools.Method(synchronizer, "ApplyKingdom");
+        MethodInfo applyClan = AccessTools.Method(synchronizer, "ApplyClan");
+
+        var realm = Blank<Kingdom>();
+        var ruler = House(new Banner(Artwork), realm);
+        var vassal = House(new Banner(Simple), realm);
+        AccessTools.Property(typeof(Clan), "Name").SetValue(ruler, new TextObject("Lancaster"));
+        AccessTools.Property(typeof(Clan), "Name").SetValue(vassal, new TextObject("Bourchier"));
+        AccessTools.Property(typeof(Kingdom), "PrimaryBannerColor").SetValue(realm, BannerManager.GetColor(1));
+        AccessTools.Property(typeof(Kingdom), "SecondaryBannerColor").SetValue(realm, BannerManager.GetColor(2));
+        var native = new TextObject("House of Lancaster");
+        Call("DynamicKingdomTitleNameHelper", "RecordNativeInitialization", realm, native, native, native);
+        AccessTools.Property(typeof(Kingdom), "Name").SetValue(realm, new TextObject("Kingdom of England"));
+        realm.RulingClan = ruler;
+        realm.Banner = new Banner(Simple);
+        var harmony = new Harmony("bellum.test.bundled_poc");
+        try
+        {
+            string unconfigured = realm.Banner.Serialize();
+            applyRealm.Invoke(syncer, new[] { realm });
+            check(realm.Banner.Serialize() == unconfigured, "Bundled POC without the adapter misses Lancaster's artwork under the displayed name");
+
+            Call("Patches.BundledPocBannerCompatibility", "TryApply", harmony);
+            applyRealm.Invoke(syncer, new[] { realm });
+            check(realm.Banner.BannerDataList.Count > 32 && realm.Name.ToString() == "Kingdom of England",
+                "Bundled POC loads Lancaster's configured artwork without changing England's displayed name");
+            string authored = realm.Banner.Serialize();
+            string house = ruler.ClanOriginalBanner.Serialize();
+            sync.Invoke(ruler, null);
+            sync.Invoke(ruler, null);
+            check(realm.Banner.Serialize() == authored && ruler.ClanOriginalBanner.Serialize() == house,
+                "Repeated native ruling-clan refreshes preserve both the POC realm artwork and separate clan artwork");
+
+            applyClan.Invoke(syncer, new object[] { realm, vassal });
+            check(vassal.ClanOriginalBanner.BannerDataList.Count > 2 && realm.Banner.Serialize() == authored,
+                "Bundled POC still sets scoped vassal artwork without touching the ruling banner");
+
+            realm.Banner = new Banner(Artwork);
+            sync.Invoke(ruler, null);
+            check(realm.Banner.Serialize() != authored && realm.Banner.GetFirstIconColor() == realm.SecondaryBannerColor,
+                "A replacement not assigned by bundled POC is not reverted by the adapter");
+            applyRealm.Invoke(syncer, new[] { realm });
+            sync.Invoke(ruler, null);
+            check(realm.Banner.Serialize() == authored, "POC can reapply protection when campaign appearance synchronizes again");
+        }
+        finally { harmony.UnpatchAll(harmony.Id); }
     }
 
     private static void RunVanilla(Action<bool, string> check, Kingdom realm, MethodInfo sync, string game)

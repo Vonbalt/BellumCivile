@@ -1001,10 +1001,7 @@ namespace BellumCivile.Behaviors
             if (record.State == ClaimFeudState.Agitating)
                 HandleFeudMilestones(titleBehavior, record, claimant, holder, title, oldPressure, record.Pressure);
 
-            if (record.Pressure >= 100f && record.State == ClaimFeudState.Agitating)
-            {
-                record.SetState(ClaimFeudState.PetitionReady);
-            }
+            ProcessFullFeudPressure(titleBehavior, record, claimant, holder, title, CurrentDay);
 
             report = $"Advanced claim feud: claimant={claimant?.Name}; holder={holder?.Name}; title={FeudalTitleDisplayHelper.FormatTitleName(title, claimant ?? holder)}; pressure={record.Pressure:0.0}; state={record.State}; judgment={record.Judgment}; responses={record.ClaimantResponse}/{record.HolderResponse}.";
             return true;
@@ -1105,6 +1102,12 @@ namespace BellumCivile.Behaviors
                 if (record.State != ClaimFeudState.Agitating)
                     continue;
 
+                if (record.Pressure >= 100f)
+                {
+                    ProcessFullFeudPressure(titleBehavior, record, claimant, holder, title, currentDay);
+                    continue;
+                }
+
                 float elapsedDays = Math.Max(1f, currentDay - record.LastTickDay);
                 float dailyPressure = CalculateDailyPressure(record, claimant, holder);
                 float oldPressure = record.Pressure;
@@ -1112,22 +1115,67 @@ namespace BellumCivile.Behaviors
                 record.SetLastTickDay(currentDay);
 
                 HandleFeudMilestones(titleBehavior, record, claimant, holder, title, oldPressure, record.Pressure);
-                if (record.State != ClaimFeudState.Agitating)
-                    continue;
-
-                if (record.Pressure >= 100f)
-                {
-                    record.SetState(ClaimFeudState.PetitionReady);
-                    record.SetLastTickDay(currentDay);
-                    _yearlyPetitionsQueued++;
-                    BellumCivileDebug.Trace(
-                        "claim feud",
-                        $"Claim feud petition queued for next daily tick; claimant={claimant.Name} ({claimant.StringId}); holder={holder.Name} ({holder.StringId}); title={title.Name} ({title.TitleId}); strength={record.ClaimStrength}.",
-                        requestInGameDisplay: true);
-                }
+                ProcessFullFeudPressure(titleBehavior, record, claimant, holder, title, currentDay);
             }
 
             _feuds.RemoveAll(record => record == null || record.State == ClaimFeudState.Resolved);
+        }
+
+        private void ProcessFullFeudPressure(FeudalTitleBehavior titleBehavior, ClaimFeudRecord record,
+            Clan claimant, Clan holder, FeudalTitleRecord title, float day)
+        {
+            if (record.State != ClaimFeudState.Agitating || record.Pressure < 100f) return;
+
+            record.SetLastTickDay(day);
+            if (claimant == Clan.PlayerClan)
+            {
+                // An agitating feud at full pressure is an unanswered decision, including after a save reload.
+                TryShowPlayerFeudEscalation(titleBehavior, record, claimant, holder, title);
+                return;
+            }
+
+            record.SetState(ClaimFeudState.PetitionReady);
+            _yearlyPetitionsQueued++;
+            BellumCivileDebug.Trace(
+                "claim feud",
+                $"Claim feud petition queued for next daily tick; claimant={claimant.Name} ({claimant.StringId}); holder={holder.Name} ({holder.StringId}); title={title.Name} ({title.TitleId}); strength={record.ClaimStrength}.",
+                requestInGameDisplay: true);
+        }
+
+        private void TryShowPlayerFeudEscalation(FeudalTitleBehavior titleBehavior, ClaimFeudRecord record,
+            Clan claimant, Clan holder, FeudalTitleRecord title)
+        {
+            Kingdom kingdom = claimant.Kingdom;
+            Hero ruler = kingdom?.RulingClan?.Leader;
+            if (ruler?.IsAlive != true || !PlayerEscalationInquiry.CanShow()) return;
+
+            var body = new TextObject("{=BC_FeudEscalation_Body}The quarrel over {TITLE} can no longer be left to fester. Will you ask {RULER} to hear your claim, or set the feud aside?")
+                .SetTextVariable("TITLE", FeudalTitleDisplayHelper.FormatTitleName(title, claimant))
+                .SetTextVariable("RULER", ruler.Name);
+            if (ClaimFeudWarBehavior.HasForeignWar(kingdom))
+                body = new TextObject("{=BC_FeudEscalation_ForeignWar}{PETITION}\n\nThe ruler may still hear your claim, but no private banners may be raised while the realm is at war abroad.")
+                    .SetTextVariable("PETITION", body);
+
+            PlayerEscalationInquiry.Show(new TextObject("{=BC_FeudEscalation_Title}A Feud Comes to a Head"), body,
+                new TextObject("{=BC_FeudEscalation_Petition}Petition the ruler"),
+                new TextObject("{=BC_FeudEscalation_Abandon}Set the feud aside"), proceed =>
+                {
+                    if (!_feuds.Contains(record) || claimant != Clan.PlayerClan || record.State != ClaimFeudState.Agitating
+                        || record.Pressure < 100f || ResolveClan(record.HolderClanId) != holder
+                        || !IsRecordStillValid(titleBehavior, record, claimant, holder, titleBehavior.GetTitle(record.TargetTitleId), out _))
+                        return;
+                    if (!proceed)
+                    {
+                        if (TryAbandonPlayerFeud(record.RecordId, claimant, out _))
+                            BellumCivileNotifications.ShowPersonal(new TextObject("{=BC_FeudEscalation_Abandoned}You have set the feud aside. Your claim remains."),
+                                BellumNotificationColors.Warning);
+                        return;
+                    }
+
+                    if (claimant.Kingdom != kingdom || kingdom.RulingClan?.Leader != ruler || !ruler.IsAlive
+                        || TryGetTemporaryPauseReason(record, claimant, holder, out _)) return;
+                    TryPetitionFeud(record.RecordId, claimant, out _);
+                });
         }
 
         private void HandleFeudMilestones(

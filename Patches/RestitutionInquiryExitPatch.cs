@@ -9,13 +9,13 @@ using TaleWorlds.MountAndBlade.ViewModelCollection.Inquiries;
 
 namespace BellumCivile.Patches
 {
-    internal sealed class RestitutionInquiryData : InquiryData
+    internal sealed class ExplicitChoiceInquiryData : InquiryData
     {
         internal readonly Action OnExit;
 
-        internal RestitutionInquiryData(string title, string body, string accept, string refuse,
-            Action returnHoldings, Action refuseDemand, Action onExit)
-            : base(title, body, true, refuseDemand != null, accept, refuse, returnHoldings, refuseDemand)
+        internal ExplicitChoiceInquiryData(string title, string body, string accept, string refuse,
+            Action onAccept, Action onRefuse, Action onExit = null)
+            : base(title, body, true, onRefuse != null, accept, refuse, onAccept, onRefuse)
         {
             OnExit = onExit;
         }
@@ -72,19 +72,19 @@ namespace BellumCivile.Patches
             return patched;
         }
 
-        private static bool CanExit(PopUpBaseVM popup, object activeData) => activeData is RestitutionInquiryData demand
-            ? demand.OnExit != null : popup.IsButtonCancelShown;
+        private static bool CanExit(PopUpBaseVM popup, object activeData) => activeData is ExplicitChoiceInquiryData choice
+            ? choice.OnExit != null : popup.IsButtonCancelShown;
 
         private static void HandleExit(PopUpBaseVM popup, object activeData)
         {
-            if (!(activeData is RestitutionInquiryData demand))
+            if (!(activeData is ExplicitChoiceInquiryData choice))
             {
                 popup.ExecuteNegativeAction();
                 return;
             }
 
-            if (demand.OnExit == null) return;
-            try { demand.OnExit(); }
+            if (choice.OnExit == null) return;
+            try { choice.OnExit(); }
             finally { InformationManager.HideInquiry(); }
         }
     }

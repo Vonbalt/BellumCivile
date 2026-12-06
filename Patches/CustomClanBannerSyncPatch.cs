@@ -12,6 +12,7 @@ namespace BellumCivile.Patches
             public Banner House;
             public Kingdom Realm;
             public Banner RealmBanner;
+            public Banner BundledPocBanner;
         }
 
         // Capture before native synchronization and other mods' recoloring prefixes.
@@ -19,11 +20,25 @@ namespace BellumCivile.Patches
         private static void Prefix(Clan __instance, out Snapshot __state)
         {
             __state = null;
+            Kingdom realm = __instance.Kingdom;
+            bool rulingHouse = realm?.RulingClan == __instance;
+            Banner configured = rulingHouse ? BundledPocBannerCompatibility.GetConfiguredBanner(realm) : null;
+            if (configured != null)
+            {
+                // Bundled POC restores ordinary clans itself but skips the ruling clan's native refresh.
+                Banner house = __instance.ClanOriginalBanner;
+                __state = new Snapshot
+                {
+                    House = house == null ? null : new Banner(house),
+                    Realm = realm,
+                    RealmBanner = new Banner(configured),
+                    BundledPocBanner = configured
+                };
+                return;
+            }
             if (!KingdomVisualHelper.ShouldPreserveClanBanner(__instance)
                 || (PocBannerCompatibility.TryGetPolicy(__instance, out _, out bool controlsColors) && controlsColors))
                 return;
-            Kingdom realm = __instance.Kingdom;
-            bool rulingHouse = realm?.RulingClan == __instance;
             __state = new Snapshot
             {
                 House = new Banner(__instance.ClanOriginalBanner ?? __instance.Banner),
@@ -36,10 +51,15 @@ namespace BellumCivile.Patches
         private static void Postfix(Clan __instance, Snapshot __state)
         {
             if (__state == null) return;
-            __instance.Banner = __state.House;
+            if (__state.House != null) __instance.Banner = __state.House;
             // A ruling clan's Banner getter proxies the kingdom banner; these are separate artworks.
             if (__state.RealmBanner != null && __instance.Kingdom == __state.Realm && __state.Realm.RulingClan == __instance)
-                __state.Realm.Banner = __state.RealmBanner;
+            {
+                if (__state.BundledPocBanner != null)
+                    BundledPocBannerCompatibility.RestoreConfiguredBanner(__state.Realm, __state.BundledPocBanner, __state.RealmBanner);
+                else
+                    __state.Realm.Banner = __state.RealmBanner;
+            }
         }
     }
 }

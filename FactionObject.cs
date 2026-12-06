@@ -125,6 +125,9 @@ namespace BellumCivile
         internal string TrackedRebelKingdomId => _rebelKingdom?.StringId ?? _rebelKingdomStringId;
         public bool IsUltimatumPending => _ultimatumPending && !_ultimatumResolved;
         public bool IsGrandCoalition => _isGrandCoalition || IsLegacyGrandCoalitionName(Name);
+        internal bool AwaitingPlayerEscalation => Discontent >= C.DiscontentTrigger
+            && Leader != null && Leader == Clan.PlayerClan && !IsIdeology && !IsGrandCoalition
+            && !IsJudgmentResistance && !IsCommittedCrownChallenge && !HasTrackedRebelKingdom;
 
         public bool IsIdeology => Type == FactionType.Glory || Type == FactionType.Nobility || Type == FactionType.Liberty;
         internal float UnderlyingMood { get => _mood; set => _mood = value; }
@@ -730,7 +733,15 @@ namespace BellumCivile
                 Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.RemoveFaction(this);
                 return;
             }
-            if (Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.IsCivilWarGraceBlocked(this) == true) return;
+            var manager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
+            if (manager?.IsCivilWarGraceBlocked(this) == true) return;
+
+            // The saved discontent is the pending decision; do not decay it while the player is waiting to answer.
+            if (AwaitingPlayerEscalation)
+            {
+                manager?.TryShowPlayerUltimatumChoice(this);
+                return;
+            }
 
             Hero factionLeader = Leader?.Leader;
             if (factionLeader == null) return;
@@ -754,7 +765,10 @@ namespace BellumCivile
                 {
                     Discontent = C.DiscontentTrigger;
                     _peakDiscontent = TaleWorlds.Library.MathF.Max(_peakDiscontent, Discontent);
-                    ResolveUltimatum(null, false, null, null, null, timing: null, dailyProjection: projection);
+                    if (AwaitingPlayerEscalation)
+                        manager?.TryShowPlayerUltimatumChoice(this);
+                    else
+                        ResolveUltimatum(null, false, null, null, null, timing: null, dailyProjection: projection);
                 }
             }
             else

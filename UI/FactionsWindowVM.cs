@@ -84,7 +84,7 @@ namespace BellumCivile.UI
             CreateDestroyHint = new HintViewModel();
             UltimatumHint = new HintViewModel();
             MoodHint = CreateEmptyTooltip();
-            TextObject discontentHint = new TextObject("{=BC_UI_Hint_Discontent}Discontent rises daily while faction power meets or exceeds the required threshold. The greater the power advantage, the faster it rises. At {THRESHOLD}% discontent, the faction attempts to issue an ultimatum to the ruler.");
+            TextObject discontentHint = new TextObject("{=BC_UI_Hint_DiscontentEscalation}Discontent rises while the faction is strong enough to challenge the Crown. At {THRESHOLD}%, other leaders attempt an ultimatum. If you lead the faction, you must issue the ultimatum or abandon the plot.");
             discontentHint.SetTextVariable("THRESHOLD", C.DiscontentTrigger.ToString("0"));
             DiscontentHint = new HintViewModel(discontentHint);
             BalanceOfPowerHint = CreateTextTooltip(
@@ -691,10 +691,13 @@ namespace BellumCivile.UI
 
                 if (selectedBackendFaction == playerRebelFaction)
                 {
-                    IsCreateDestroyEnabled = true;
+                    IsCreateDestroyEnabled = playerRebellionIsActiveCivilWar
+                        || factionManager?.CanDisbandPlayerConspiracy(playerRebelFaction) == true;
                     CreateDestroyHint = playerRebellionIsActiveCivilWar
                         ? new HintViewModel(new TextObject("{=BC_UI_Hint_Surrender}Surrender your rebellion to the crown and resolve the civil war as a loyalist victory."))
-                        : new HintViewModel(new TextObject("{=BC_UI_Hint_Disband}Disband your active rebellion."));
+                        : IsCreateDestroyEnabled
+                            ? new HintViewModel(new TextObject("{=BC_UI_Hint_Disband}Disband your active rebellion."))
+                            : new HintViewModel(new TextObject("{=BC_UI_Hint_DisbandCommitted}This plot has already progressed too far to disband."));
                 }
                 else if (isIdeology)
                 {
@@ -1286,25 +1289,10 @@ namespace BellumCivile.UI
                         return;
                     }
 
-                    foreach (var memberClan in playerFaction.Members)
-                    {
-                        if (memberClan != Clan.PlayerClan && memberClan.Leader != null)
-                        {
-                            RelationMemoryService.ApplyChange(Hero.MainHero, memberClan.Leader, -10, true,
-                                RelationMemorySources.AbandonedMyCause, 10f, RelationMemoryScope.House,
-                                GetDynamicFactionName(playerFaction));
-                        }
-                    }
-
-                    factionManager.RemoveFaction(playerFaction);
-                    Factions.Remove(SelectedFaction);
-
-                    TextObject disbandMsg = new TextObject("{=BC_UI_Msg_Disbanded}You have disbanded the {FACTION_NAME}.");
-                    disbandMsg.SetTextVariable("FACTION_NAME", GetDynamicFactionName(playerFaction));
-                    BellumCivileNotifications.ShowPersonal(disbandMsg, BellumNotificationColors.Danger);
-
-                    if (Factions.Count > 0) OnFactionSelected(Factions[0]);
-                    else OnFactionSelected(null);
+                    if (factionManager.TryDisbandPlayerConspiracy(playerFaction))
+                        RefreshFactionList(false);
+                    else
+                        RefreshButtonStates();
                 }
             }
             else

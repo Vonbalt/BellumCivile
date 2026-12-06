@@ -918,3 +918,9 @@ Reunited realms after a civil war now no longer get back occupied lands by a thi
 Internal tweaks to hierarchy logic to support different starting scenarios like DADG war of the roses.
 Raised initial war enthusiasm on new saves from 45 to 85 which should make starting wars last longer in average.
 Removed a hardblock on the player proposing a second war while his realm is outmatched, leaving the decision to a vote.
+Added patch in the optional files for compatibility between Bellum 1.5.4 and DADG 0.2.1, first version, suggestions are welcome.
+
+1.5.5 CHANGELOG
+
+Fixed a startup compatibility issue that could wash out custom banners when using Dell’Arte Della Guerra with Bellum Civile.
+Added confirmation popups before player-led rebellions and private feuds escalate at 100%.

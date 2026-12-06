@@ -25,6 +25,7 @@ namespace BellumCivile.Patches
 
         internal static void TryApply(Harmony harmony)
         {
+            BundledPocBannerCompatibility.TryApply(harmony);
             if (_attempted || harmony == null) return;
             Type module = AccessTools.TypeByName("PocColor.PocColorMod");
             if (module == null) return;

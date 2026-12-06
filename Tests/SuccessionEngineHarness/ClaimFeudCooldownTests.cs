@@ -90,7 +90,20 @@ internal static class ClaimFeudCooldownTests
     private static bool _canShowVacancyNotice;
     private static float _playerInfluenceSpent;
     private static int _truceYears;
+    private static int _escalationPetitions, _escalationUltimatums, _automaticUltimatums, _abandonRelation;
     private static bool CaptureInquiry(InquiryData data) { _inquiry = data; return false; }
+    private static bool CanShowEscalation(ref bool __result) { __result = _inquiry == null; return false; }
+    private static bool CapturePetition() { _escalationPetitions++; return false; }
+    private static bool CaptureUltimatum(ref bool __result) { _escalationUltimatums++; __result = true; return false; }
+    private static bool CaptureAutomaticUltimatum(ref UltimatumResolution __result)
+    { _automaticUltimatums++; __result = UltimatumResolution.DemandsAccepted; return false; }
+    private static bool CaptureAbandonRelation(int relationChange) { _abandonRelation += relationChange; return false; }
+    private static bool StablePower(FactionObject __instance, ref object __result)
+    {
+        __result = Activator.CreateInstance(typeof(FactionObject).Assembly.GetType("BellumCivile.RebellionPowerProjection", true),
+            __instance.ParentKingdom, __instance.Members, null, null, 100f);
+        return false;
+    }
     private static bool CapturePlayerInfluence(float amount) { _playerInfluenceSpent -= amount; return false; }
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static T Field<T>(object o, string name) => (T)AccessTools.Field(o.GetType(), name).GetValue(o);
@@ -114,6 +127,7 @@ internal static class ClaimFeudCooldownTests
     private static bool Current(ref Campaign __result) { __result = _campaign; return false; }
     private static bool Player(ref Clan __result) { __result = _player; return false; }
     private static bool Head(Clan __instance, ref Hero __result) { Heads.TryGetValue(__instance, out __result); return false; }
+    private static bool MainHero(ref Hero __result) { Heads.TryGetValue(_player, out __result); return false; }
     private static bool Realm(Clan __instance, ref Kingdom __result)
     { __result = RealmOverrides.TryGetValue(__instance, out Kingdom realm) ? realm : _realm; return false; }
     private static bool Ruler(ref Clan __result) { __result = _crown; return false; }
@@ -347,8 +361,133 @@ internal static class ClaimFeudCooldownTests
             h.Unpatch(AccessTools.Method(typeof(FeudalTitleBehavior), "GetRealmSovereignTitle",
                 new[] { typeof(Kingdom), typeof(FeudalHierarchyMode) }), HarmonyPatchType.Prefix, h.Id);
             RunImperialTitleTenureCases(check);
+
+            Patch(AccessTools.Method(mod.GetType("BellumCivile.Behaviors.PlayerEscalationInquiry", true), "CanShow"), nameof(CanShowEscalation));
+            Patch(AccessTools.Method(typeof(ClaimFeudBehavior), "ResolvePetition"), nameof(CapturePetition));
+            Patch(AccessTools.Method(typeof(FactionObject), "TriggerUltimatum", Type.EmptyTypes), nameof(CaptureUltimatum));
+            Patch(AccessTools.Method(typeof(FactionObject), "ResolveUltimatum"), nameof(CaptureAutomaticUltimatum));
+            Patch(AccessTools.Method(typeof(FactionObject), "CanTriggerUltimatum"), nameof(Yes));
+            Patch(AccessTools.Method(typeof(FactionObject), "CalculatePowerProjection"), nameof(StablePower));
+            Patch(AccessTools.Method(mod.GetType("BellumCivile.RebellionPowerHelper"), "CalculateRebellionPowerThreshold"), nameof(ZeroFloat));
+            Getter(typeof(Hero), "MainHero", nameof(MainHero));
+            var relations = AccessTools.Method(mod.GetType("BellumCivile.RelationMemoryService"), "ApplyChange");
+            h.Unpatch(relations, HarmonyPatchType.Prefix, h.Id);
+            Patch(relations, nameof(CaptureAbandonRelation));
+            RunPlayerEscalationCases(check);
         }
         finally { h.UnpatchAll(h.Id); _campaign = null; _allowSpend = false; RealmOverrides.Clear(); Owners.Clear(); }
+    }
+
+    private static void RunPlayerEscalationCases(Action<bool, string> check)
+    {
+        Assembly.Load("TaleWorlds.MountAndBlade.GauntletUI");
+        var patch = typeof(FactionObject).Assembly.GetType("BellumCivile.Patches.RestitutionInquiryExitPatch", true);
+        AccessTools.Method(patch, "Initialize").Invoke(null, null);
+        check((bool)AccessTools.Property(patch, "IsAvailable").GetValue(null), "The compact popup supports explicit choices on the installed game build");
+        bool CanExit(InquiryData inquiry) =>
+            (bool)AccessTools.Method(patch, "CanExit").Invoke(null, new object[] { null, inquiry });
+        void TickFeuds() => Call(_feuds, "TickActiveFeudPressure", _titles);
+        ClaimFeudRecord FullFeud()
+        {
+            var pending = Record();
+            pending.SetState(ClaimFeudState.Agitating);
+            return pending;
+        }
+
+        Reset();
+        _inquiry = null;
+        _escalationPetitions = 0;
+        FullFeud();
+        var store = new Store();
+        _feuds.SyncData(store);
+        var loaded = new ClaimFeudBehavior();
+        store.IsLoading = true;
+        loaded.SyncData(store);
+        _manager.Items.Remove(_feuds);
+        _manager.Items.Add(loaded);
+        _feuds = loaded;
+        var feud = Records.Single();
+        var foreign = Blank<Kingdom>();
+        foreign.StringId = "foreign";
+        WarEnemies.Add(foreign);
+        TickFeuds();
+        var prompt = _inquiry;
+        check(prompt != null && feud.State == ClaimFeudState.Agitating && _escalationPetitions == 0,
+            $"A saved full-pressure feud reopens without petitioning (state={feud.State}, reason={feud.DebugReason})");
+        check(prompt.AffirmativeText == "Petition the ruler" && prompt.NegativeText == "Set the feud aside" && !CanExit(prompt),
+            "The feud uses a compact choice that cannot be abandoned with Escape");
+        check(prompt.Text.Contains("at war abroad"), "The petition remains available and explains the foreign-war restriction");
+        TickFeuds();
+        check(ReferenceEquals(_inquiry, prompt), "An open feud choice is not duplicated on a later tick");
+        prompt.AffirmativeAction();
+        prompt.AffirmativeAction();
+        check(feud.State == ClaimFeudState.PetitionReady && _escalationPetitions == 1,
+            "The player explicitly hands the feud to the existing court petition path once");
+
+        Reset();
+        _inquiry = null;
+        feud = FullFeud();
+        TickFeuds();
+        _inquiry.NegativeAction();
+        check(feud.State == ClaimFeudState.Cooldown && feud.CooldownUntilDay > _day
+            && _titles.GetStrongestActiveClaim(_claimant, _title) != null,
+            "Backing down starts the existing feud cooldown without surrendering the title claim");
+        Reset();
+        _inquiry = null;
+        feud = FullFeud();
+        TickFeuds();
+        _title.SetActive(false);
+        _inquiry.AffirmativeAction();
+        check(feud.State == ClaimFeudState.Agitating && _escalationPetitions == 1,
+            "A stale feud choice cannot petition for a title that is no longer valid");
+        Reset();
+        feud = FullFeud();
+        _player = _other;
+        _inquiry = null;
+        TickFeuds();
+        check(_inquiry == null && feud.State == ClaimFeudState.PetitionReady && _escalationPetitions == 1,
+            "An NPC claimant automatically queues a full-pressure feud for the next tick");
+        TickFeuds();
+        check(_escalationPetitions == 2, "The queued NPC petition proceeds without player input");
+
+        Reset();
+        _inquiry = null;
+        _escalationUltimatums = _automaticUltimatums = _abandonRelation = 0;
+        var factions = new FactionManagerBehavior();
+        _manager.Items.Add(factions);
+        FactionObject Rebel(Clan leader, float discontent)
+        {
+            var faction = new FactionObject("Test plot", _realm, leader, FactionType.Independence);
+            AccessTools.Field(typeof(FactionObject), "_discontent").SetValue(faction, discontent);
+            factions.RegisterNewFaction(faction);
+            return faction;
+        }
+        var plot = Rebel(_player, 99f);
+        plot.Members.Add(_holder);
+        plot.DailyTick();
+        prompt = _inquiry;
+        check(prompt?.AffirmativeText == "Issue the ultimatum" && prompt.NegativeText == "Abandon the plot"
+            && !CanExit(prompt) && _automaticUltimatums == 0 && plot.Discontent == 100f,
+            "A player-led faction crossing 100% pauses for an explicit compact choice rather than issuing demands");
+        plot.DailyTick();
+        check(ReferenceEquals(_inquiry, prompt), "The same open ultimatum choice is not duplicated");
+        prompt.NegativeAction();
+        prompt.NegativeAction();
+        check(factions.GetRebelFaction(_player) == null && _abandonRelation == -10 && _escalationUltimatums == 0,
+            "Abandoning the plot uses the regular disband penalty once without issuing an ultimatum");
+
+        _inquiry = null;
+        plot = Rebel(_player, 100f);
+        plot.DailyTick();
+        _inquiry.AffirmativeAction();
+        check(_escalationUltimatums == 1, "Issuing the ultimatum uses the existing command");
+        factions.RemoveFaction(plot);
+        _inquiry = null;
+        plot = Rebel(_other, 99f);
+        plot.Members.Add(_player);
+        plot.DailyTick();
+        check(_inquiry == null && _automaticUltimatums == 1,
+            "An NPC-led faction with the player as a member still escalates automatically");
     }
 
     private static void RunVacantTitleAssumptionCases(Action<bool, string> check)

@@ -101,8 +101,9 @@ namespace BellumCivile
         {
             if (string.IsNullOrEmpty(kingdom?.StringId)) return false;
             if (kingdom.StringId.Contains("_rebels_")) return true;
+            // Native clan banner initialization can read realm names before behaviors are attached.
             return BellumWorldProfile.Current.IsConfiguredOpeningSide(kingdom.StringId)
-                && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()
+                && Campaign.Current?.CampaignBehaviorManager?.GetBehavior<FactionManagerBehavior>()
                     ?.IsAdoptedOpeningCivilWarShell(kingdom.StringId) == true;
         }
 

@@ -178,7 +178,7 @@ namespace BellumCivile.Behaviors
             {
                 if (RestitutionInquiryExitPatch.IsAvailable)
                 {
-                    InformationManager.ShowInquiry(new RestitutionInquiryData(title, body.ToString(), returnText, refuseText,
+                    InformationManager.ShowInquiry(new ExplicitChoiceInquiryData(title, body.ToString(), returnText, refuseText,
                         () => Answer(RestitutionReply.Return), canRefuse ? (Action)(() => Answer(RestitutionReply.Keep)) : null,
                         !reminder ? (Action)RequestAnswer : null), true);
                     return;

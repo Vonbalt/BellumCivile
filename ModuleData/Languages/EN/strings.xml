@@ -664,7 +664,7 @@
     <string id="BC_Item_Rivals" text="Rivals: {FACTION_NAME}" />
     <string id="BC_Item_Discontent" text="Discontent: {DISCONTENT}%" />
     <string id="BC_Heir_None" text="None" />
-    <string id="BC_UI_Hint_Discontent" text="Discontent rises daily while faction power meets or exceeds the required threshold. The greater the power advantage, the faster it rises. At {THRESHOLD}% discontent, the faction attempts to issue an ultimatum to the ruler." />
+    <string id="BC_UI_Hint_DiscontentEscalation" text="Discontent rises while the faction is strong enough to challenge the Crown. At {THRESHOLD}%, other leaders attempt an ultimatum. If you lead the faction, you must issue the ultimatum or abandon the plot." />
     <string id="BC_UI_Hint_BoP" text="Combined clan strength + influence of every clan supporting their faction measured against each other." />
     <string id="BC_UI_Err_Mercenary" text="Mercenaries cannot found political factions." />
     <string id="BC_UI_Err_Tier4" text="You need an active weak or strong claim to the realm title to press a claim for the throne." />
@@ -1047,6 +1047,7 @@
     <string id="BC_UI_Hint_SelectJoin" text="Select a faction to join." />
     <string id="BC_UI_Hint_Join" text="Join this faction." />
     <string id="BC_UI_Hint_Disband" text="Disband your active rebellion." />
+    <string id="BC_UI_Hint_DisbandCommitted" text="This plot has already progressed too far to disband." />
     <string id="BC_UI_Hint_Surrender" text="Surrender your rebellion to the crown and resolve the civil war as a loyalist victory." />
     <string id="BC_UI_Hint_LoyalistSurrender" text="Yield to the selected rebellion and enforce its demands as a rebel victory." />
     <string id="BC_UI_Err_LoyalistSurrenderUnavailable" text="The crown cannot surrender because the active rebel realm could not be found." />
@@ -1275,6 +1276,10 @@
     <string id="BC_UI_Msg_DefectedToRebels" text="You have defected to the {FACTION_NAME}." />
     <string id="BC_UI_Msg_RejoinedCrown" text="You have abandoned the {FACTION_NAME} and returned to the crown." />
     <string id="BC_UI_Msg_Disbanded" text="You have disbanded the {FACTION_NAME}." />
+    <string id="BC_RebelEscalation_Title" text="The Lords Demand an Answer" />
+    <string id="BC_RebelEscalation_Body" text="The lords who pledged themselves to {FACTION} will wait no longer. Lay your demands before the Crown, or send them home and risk their resentment." />
+    <string id="BC_RebelEscalation_Issue" text="Issue the ultimatum" />
+    <string id="BC_RebelEscalation_Abandon" text="Abandon the plot" />
     <string id="BC_UI_Msg_Surrendered" text="{FACTION_NAME} has surrendered to the crown." />
     <string id="BC_UI_Msg_LoyalistSurrendered" text="The crown has surrendered to the {FACTION_NAME}. Its demands will now be enforced." />
     <string id="BC_UI_Msg_Formed" text="You formed the {FACTION_NAME}!" />
@@ -2818,6 +2823,12 @@
     <string id="BC_ClaimFeud_ReportWarPending" text="The feud is awaiting private war and cannot be petitioned again." />
     <string id="BC_ClaimFeud_ReportPetitionPending" text="The dispute is already awaiting judgment or a response." />
     <string id="BC_ClaimFeud_ReportLowIntensity" text="Feud intensity is not high enough to petition the ruler." />
+    <string id="BC_FeudEscalation_Title" text="A Feud Comes to a Head" />
+    <string id="BC_FeudEscalation_Body" text="The quarrel over {TITLE} can no longer be left to fester. Will you ask {RULER} to hear your claim, or set the feud aside?" />
+    <string id="BC_FeudEscalation_ForeignWar" text="{PETITION}&#xA;&#xA;The ruler may still hear your claim, but no private banners may be raised while the realm is at war abroad." />
+    <string id="BC_FeudEscalation_Petition" text="Petition the ruler" />
+    <string id="BC_FeudEscalation_Abandon" text="Set the feud aside" />
+    <string id="BC_FeudEscalation_Abandoned" text="You have set the feud aside. Your claim remains." />
     <string id="BC_ClaimFeud_ReportInvalid" text="The feud is no longer legally valid." />
     <string id="BC_ClaimFeud_ReportPetitionSent" text="Petition sent." />
     <string id="BC_ClaimFeud_ReportMissingFeud" text="The feud is missing." />

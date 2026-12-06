@@ -103,11 +103,14 @@ internal static class OpeningCivilWarTests
         try
         {
             var campaign = Blank<Campaign>();
+            setCampaign.Invoke(null, new object[] { campaign });
+            var initializingShell = Blank<Kingdom>();
+            initializingShell.StringId = "test_rebels";
+            check(!Temporary(initializingShell), "Opening-side lookup is safe during native clan initialization before campaign behaviors exist");
             var behaviors = new Behaviors();
             var manager = new FactionManagerBehavior();
             behaviors.Items.Add(manager);
             campaign.AddCampaignBehaviorManager(behaviors);
-            setCampaign.Invoke(null, new object[] { campaign });
             _crown = Realm("test_crown", "test_loyal_house"); _shell = Realm("test_rebels", "test_claimant_house");
             _neighbor = Realm("test_neighbor", "test_neighbor_house"); _rival = Realm("test_rival", "test_rival_house");
             var follower = House("test_rebel_follower", _shell);
