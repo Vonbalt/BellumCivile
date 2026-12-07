@@ -924,3 +924,7 @@ Added patch in the optional files for compatibility between Bellum 1.5.4 and DAD
 
 Fixed a startup compatibility issue that could wash out custom banners when using Dell’Arte Della Guerra with Bellum Civile.
 Added confirmation popups before player-led rebellions and private feuds escalate at 100%.
+
+1.5.6 CHANGELOG
+
+Fixed custom banners losing their colors when houses lead rebel, feud, or breakaway realms, and restored identifiable banners in affected saves.

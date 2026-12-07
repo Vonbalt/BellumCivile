@@ -18,6 +18,40 @@ using TaleWorlds.Localization;
 
 internal static class BannerCompatibilityTests
 {
+    private sealed class CampaignBehaviors : ICampaignBehaviorManager
+    {
+        internal CampaignBehaviorBase Heraldry;
+        public T GetBehavior<T>() => Heraldry is T behavior ? behavior : default;
+        public IEnumerable<T> GetBehaviors<T>() => Enumerable.Empty<T>();
+        public void LoadBehaviorData() { }
+        public void RegisterEvents() { }
+        public void AddBehavior(CampaignBehaviorBase behavior) => throw new NotSupportedException();
+        public void ClearBehaviors() => throw new NotSupportedException();
+        public void InitializeCampaignBehaviors(IEnumerable<CampaignBehaviorBase> behaviors) => throw new NotSupportedException();
+        public void RemoveBehavior<T>() where T : CampaignBehaviorBase => throw new NotSupportedException();
+    }
+
+    private sealed class BannerStore : IDataStore
+    {
+        private readonly Dictionary<string, Dictionary<string, string>> _saved = new Dictionary<string, Dictionary<string, string>>();
+        public bool IsLoading { get; set; }
+        public bool IsSaving => !IsLoading;
+        public bool SyncData<T>(string key, ref T value)
+        {
+            if (IsLoading) value = (T)(object)new Dictionary<string, string>(_saved[key]);
+            else _saved[key] = new Dictionary<string, string>((Dictionary<string, string>)(object)value);
+            return true;
+        }
+    }
+
+    private static MBReadOnlyList<Kingdom> _heraldryRealms;
+    private static bool HeraldryRealms(ref MBReadOnlyList<Kingdom> __result) { __result = _heraldryRealms; return false; }
+    private static object _bundledSynchronizer;
+    private static MethodInfo _pocCapture, _pocRestore;
+    private static void CaptureBundledBanner(Clan __instance, out string __state)
+        => __state = (string)_pocCapture.Invoke(_bundledSynchronizer, new object[] { __instance });
+    private static void RestoreBundledBanner(Clan __instance, string __state)
+        => _pocRestore.Invoke(_bundledSynchronizer, new object[] { __instance, __state });
     private static readonly Assembly Bellum = typeof(FeudalTitleRecord).Assembly;
     private static Type Type(string name) => Bellum.GetType("BellumCivile." + name, true);
     private static object Call(string type, string method, params object[] args) => AccessTools.Method(Type(type), method).Invoke(null, args);
@@ -175,6 +209,9 @@ internal static class BannerCompatibilityTests
         string configText = File.ReadAllText(Path.Combine(dadg, "config", "poc.config.json"));
         var deserialize = json.GetType("Newtonsoft.Json.JsonConvert", true).GetMethod("DeserializeObject", new[] { typeof(string), typeof(Type) });
         object config = deserialize.Invoke(null, new[] { configText, (object)Infra("Model.PocColorModConfig") });
+        var colorRealm = Activator.CreateInstance(Infra("Model.PocColorModConfigKingdom"));
+        colorRealm.GetType().GetProperty("FollowKingdomColors").SetValue(colorRealm, "true");
+        ((IDictionary)Property<object>(config, "kingdoms"))["Test Recolor Realm"] = colorRealm;
         Type compiler = Infra("LegacyConfigCompiler");
         object rules = Property<object>(compiler.GetMethod("Compile").Invoke(Activator.CreateInstance(compiler), new[] { config }), "Rules");
         Type synchronizer = Game("CampaignAppearanceSynchronizer");
@@ -226,8 +263,158 @@ internal static class BannerCompatibilityTests
             applyRealm.Invoke(syncer, new[] { realm });
             sync.Invoke(ruler, null);
             check(realm.Banner.Serialize() == authored, "POC can reapply protection when campaign appearance synchronizes again");
+            RunBundledLifecycle(check, harmony, sync, applyRealm, applyClan, syncer, realm);
         }
         finally { harmony.UnpatchAll(harmony.Id); }
+    }
+
+    private static void RunBundledLifecycle(Action<bool, string> check, Harmony harmony, MethodInfo sync,
+        MethodInfo applyRealm, MethodInfo applyClan, object syncer, Kingdom england)
+    {
+        Type heraldryType = Type("Behaviors.BundledHeraldryBehavior");
+        CampaignBehaviorBase NewHeraldry() => (CampaignBehaviorBase)Activator.CreateInstance(heraldryType, true);
+        var manager = new CampaignBehaviors { Heraldry = NewHeraldry() };
+        var campaign = Blank<Campaign>();
+        campaign.AddCampaignBehaviorManager(manager);
+        var setCampaign = AccessTools.PropertySetter(typeof(Campaign), "Current");
+        Campaign previous = Campaign.Current;
+        setCampaign.Invoke(null, new[] { campaign });
+        harmony.Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"), prefix: new HarmonyMethod(typeof(BannerCompatibilityTests), nameof(HeraldryRealms)));
+        harmony.Patch(AccessTools.Method(Type("KingdomVisualHelper"), "MarkKingdomVisualsDirty"),
+            prefix: new HarmonyMethod(typeof(BannerCompatibilityTests), nameof(NoVisuals)));
+        var fields = AccessTools.Field(typeof(Clan), "_kingdom");
+        _bundledSynchronizer = syncer;
+        _pocCapture = AccessTools.Method(syncer.GetType(), "CaptureClanBannerBeforeKingdomUpdate");
+        _pocRestore = AccessTools.Method(syncer.GetType(), "RestoreClanBannerAfterKingdomUpdate");
+        harmony.Patch(sync,
+            prefix: new HarmonyMethod(typeof(BannerCompatibilityTests), nameof(CaptureBundledBanner)),
+            postfix: new HarmonyMethod(typeof(BannerCompatibilityTests), nameof(RestoreBundledBanner)));
+
+        Kingdom Realm(string id, string name, Banner banner = null)
+        {
+            var target = Blank<Kingdom>();
+            target.StringId = id;
+            AccessTools.Property(typeof(Kingdom), "Name").SetValue(target, new TextObject(name));
+            AccessTools.Property(typeof(Kingdom), "PrimaryBannerColor").SetValue(target, BannerManager.GetColor(3));
+            AccessTools.Property(typeof(Kingdom), "SecondaryBannerColor").SetValue(target, BannerManager.GetColor(4));
+            target.Banner = banner ?? new Banner(Simple);
+            return target;
+        }
+        void ApplyPalette(Kingdom target, object visuals) =>
+            AccessTools.Method(Type("KingdomVisualHelper"), "ApplyKingdomPalette", new[] { typeof(Kingdom), visuals.GetType() })
+                .Invoke(null, new[] { target, visuals });
+        void Lead(Clan clan, Kingdom target)
+        {
+            target.RulingClan = clan;
+            fields.SetValue(clan, target);
+            sync.Invoke(clan, null);
+        }
+
+        try
+        {
+            england.StringId = "sturgia";
+            var clifford = House(new Banner(Simple), england);
+            clifford.StringId = "clan_clifford";
+            AccessTools.Property(typeof(Clan), "Name").SetValue(clifford, new TextObject("Clifford"));
+            applyClan.Invoke(syncer, new object[] { england, clifford });
+            Banner original = new Banner(clifford.ClanOriginalBanner);
+            string code = original.Serialize();
+            check(original.BannerDataList.Count > 32, "The test uses the shipped Clifford house artwork");
+            var branch = Call("KingdomVisualHelper", "ResolveCadetBranchVisuals", clifford, "cadet_clifford");
+            check(Property<bool>(branch, "CopiedParentArtwork") && Property<Banner>(branch, "Banner").Serialize() == code,
+                "Cadet branches can inherit explicitly configured bundled artwork");
+            var cadet = House(Property<Banner>(branch, "Banner"));
+            cadet.StringId = "clan_cadet_clifford";
+            Call("KingdomVisualHelper", "AssignCadetKingdom", cadet, england, branch);
+            sync.Invoke(cadet, null);
+            check(cadet.ClanOriginalBanner.Serialize() == code && !ReferenceEquals(cadet.Banner, clifford.Banner),
+                "A cadet house retains its own protected copy after assignment and refresh");
+
+            foreach (var scenario in new[]
+            {
+                ("sturgia_rebels_clan_clifford", "Clifford Coalition", "ResolveBreakawayKingdomVisuals"),
+                ("bc_feud_england_clifford", "Clifford Feud", "ResolveBreakawayKingdomVisuals"),
+                ("sturgia_indep_clifford", "Independent Clifford", "ResolveIndependentSuccessorKingdomVisuals"),
+                ("bc_treaty_release_clifford", "Released Clifford", "ResolveIndependentSuccessorKingdomVisuals")
+            })
+            {
+                fields.SetValue(clifford, england);
+                var visuals = Call("KingdomVisualHelper", scenario.Item3, england, clifford, scenario.Item1);
+                Banner copied = Property<Banner>(visuals, "Banner");
+                check(copied.Serialize() == code && !Property<bool>(visuals, "RecolorMemberClans")
+                    && !ReferenceEquals(copied, clifford.ClanOriginalBanner), scenario.Item2 + " copies the house art without recoloring or aliasing");
+                var target = Realm(scenario.Item1, scenario.Item2, copied);
+                ApplyPalette(target, visuals);
+                Lead(clifford, target);
+                check(target.Banner.Serialize() == code && clifford.ClanOriginalBanner.Serialize() == code
+                    && ReferenceEquals(clifford.Banner, target.Banner), scenario.Item2 + " keeps realm and house artwork through native ruling-clan synchronization");
+
+                var store = new BannerStore();
+                manager.Heraldry.SyncData(store);
+                store.IsLoading = true;
+                manager.Heraldry = NewHeraldry();
+                manager.Heraldry.SyncData(store);
+                target.Banner = new Banner(target.Banner.Serialize());
+                clifford.Banner = new Banner(clifford.ClanOriginalBanner.Serialize());
+                sync.Invoke(clifford, null);
+                applyRealm.Invoke(syncer, new[] { target });
+                applyClan.Invoke(syncer, new object[] { target, clifford });
+                check(target.Banner.Serialize() == code && clifford.ClanOriginalBanner.Serialize() == code,
+                    scenario.Item2 + " retains artwork across saved receipts, native load refresh, and bundled POC synchronization");
+
+                fields.SetValue(clifford, england);
+                sync.Invoke(clifford, null);
+                check(clifford.ClanOriginalBanner.Serialize() == code, scenario.Item2 + " restores the separate authored house banner on return");
+            }
+
+            var restored = Call("KingdomVisualHelper", "ResolveInheritedKingdomVisuals", england, clifford, "sturgia_restored");
+            var successor = Realm("sturgia_restored", "Restored England", Property<Banner>(restored, "Banner"));
+            string crown = england.Banner.Serialize();
+            ApplyPalette(successor, restored);
+            Lead(clifford, successor);
+            check(successor.Banner.Serialize() == crown && crown != code && clifford.ClanOriginalBanner.Serialize() == code,
+                "A restored crown copies its own arms rather than those of the incoming ruler");
+            var replacement = House(new Banner(Simple), successor);
+            replacement.StringId = "clan_other";
+            Lead(replacement, successor);
+            check(successor.Banner.Serialize() == crown, "Changing the ruler does not repaint the restored crown");
+
+            var explicitRealm = Realm("explicit", "Test Recolor Realm");
+            fields.SetValue(clifford, explicitRealm);
+            sync.Invoke(clifford, null);
+            check(clifford.ClanOriginalBanner.GetFirstIconColor() == explicitRealm.SecondaryBannerColor,
+                "A bundled POC destination that asks for realm colors can still apply them");
+            fields.SetValue(clifford, england);
+            sync.Invoke(clifford, null);
+            check(clifford.ClanOriginalBanner.Serialize() == code, "Returning to Lancaster reselects its authored policy after a destination recolor");
+
+            var flat = new Banner(original);
+            flat.ChangePrimaryColor(BannerManager.GetColor(3));
+            flat.ChangeIconColors(BannerManager.GetColor(4));
+            var legacy = Realm("sturgia_rebels_legacy_clifford", "Old Clifford Coalition", flat);
+            var unrelated = Realm("sturgia_rebels_unrelated_clifford", "Unrelated Coalition", new Banner(flat));
+            unrelated.Banner.GetBannerDataAtIndex(3).MeshId += 1;
+            unrelated.RulingClan = clifford;
+            var flatHouse = new Banner(flat);
+            clifford.Banner = flatHouse;
+            legacy.RulingClan = clifford;
+            fields.SetValue(clifford, legacy);
+            _heraldryRealms = new MBReadOnlyList<Kingdom>(new List<Kingdom> { england, legacy, unrelated });
+            string unrelatedCode = unrelated.Banner.Serialize();
+            AccessTools.Method(heraldryType, "RepairLegacyRealmBanners").Invoke(manager.Heraldry, null);
+            check(legacy.Banner.Serialize() == code && clifford.ClanOriginalBanner.Serialize() == code,
+                "Legacy repair can recover a flattened saved coalition and ruling house from unique matching configured artwork");
+            check(unrelated.Banner.Serialize() == unrelatedCode, "Legacy repair does not guess when the layer geometry differs");
+        }
+        finally
+        {
+            harmony.Unpatch(sync, AccessTools.Method(typeof(BannerCompatibilityTests), nameof(CaptureBundledBanner)));
+            harmony.Unpatch(sync, AccessTools.Method(typeof(BannerCompatibilityTests), nameof(RestoreBundledBanner)));
+            _bundledSynchronizer = null;
+            _pocCapture = _pocRestore = null;
+            _heraldryRealms = null;
+            setCampaign.Invoke(null, new[] { previous });
+        }
     }
 
     private static void RunVanilla(Action<bool, string> check, Kingdom realm, MethodInfo sync, string game)

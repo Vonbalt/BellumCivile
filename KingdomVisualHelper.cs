@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using BellumCivile.Behaviors;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Party;
@@ -73,38 +74,48 @@ namespace BellumCivile
         internal readonly struct KingdomFoundingVisuals
         {
             public KingdomFoundingVisuals(Banner banner, uint primaryColor, uint secondaryColor, bool recolorMemberClans)
+                : this(banner, primaryColor, secondaryColor, recolorMemberClans, protectArtwork: false) { }
+
+            public KingdomFoundingVisuals(Banner banner, uint primaryColor, uint secondaryColor, bool recolorMemberClans,
+                bool protectArtwork)
             {
                 Banner = banner;
                 PrimaryColor = primaryColor;
                 SecondaryColor = secondaryColor;
                 RecolorMemberClans = recolorMemberClans;
+                ProtectArtwork = protectArtwork;
             }
 
             public Banner Banner { get; }
             public uint PrimaryColor { get; }
             public uint SecondaryColor { get; }
             public bool RecolorMemberClans { get; }
+            internal bool ProtectArtwork { get; }
         }
 
         internal readonly struct CadetBranchVisuals
         {
-            public CadetBranchVisuals(Banner banner, uint primaryColor, uint secondaryColor, bool copiedParentArtwork)
+            public CadetBranchVisuals(Banner banner, uint primaryColor, uint secondaryColor, bool copiedParentArtwork,
+                bool protectArtwork = false)
             {
                 Banner = banner;
                 PrimaryColor = primaryColor;
                 SecondaryColor = secondaryColor;
                 CopiedParentArtwork = copiedParentArtwork;
+                ProtectArtwork = protectArtwork;
             }
 
             public Banner Banner { get; }
             public uint PrimaryColor { get; }
             public uint SecondaryColor { get; }
             public bool CopiedParentArtwork { get; }
+            internal bool ProtectArtwork { get; }
         }
 
         public static KingdomFoundingVisuals ResolveBreakawayKingdomVisuals(Kingdom sourceKingdom, Clan foundingClan, string seedKey)
         {
-            Banner foundingSourceBanner = foundingClan?.ClanOriginalBanner ?? foundingClan?.Banner;
+            Banner authored = BundledHeraldryBehavior.Current?.GetHouseArtwork(foundingClan);
+            Banner foundingSourceBanner = authored ?? foundingClan?.ClanOriginalBanner ?? foundingClan?.Banner;
             Banner foundingBanner = CloneBanner(foundingSourceBanner)
                 ?? CloneBanner(sourceKingdom?.Banner)
                 ?? Banner.CreateRandomClanBanner(GetStableHash(seedKey));
@@ -121,8 +132,9 @@ namespace BellumCivile
                 ?? foundingClan?.Color2
                 ?? sourceBannerSecondary;
 
-            if (sourceKingdom == null)
-                return new KingdomFoundingVisuals(foundingBanner, foundingPrimary, foundingSecondary, recolorMemberClans: false);
+            if (sourceKingdom == null || authored != null)
+                return new KingdomFoundingVisuals(foundingBanner, foundingPrimary, foundingSecondary,
+                    recolorMemberClans: false, protectArtwork: authored != null);
 
             if (ShouldPreserveClanBanner(foundingClan))
                 return new KingdomFoundingVisuals(foundingBanner, foundingPrimary, foundingSecondary, recolorMemberClans: false);
@@ -134,7 +146,13 @@ namespace BellumCivile
 
         public static KingdomFoundingVisuals ResolveInheritedKingdomVisuals(Kingdom sourceKingdom, Clan fallbackClan, string seedKey)
         {
+            var heraldry = BundledHeraldryBehavior.Current;
+            Banner authoredFallback = sourceKingdom?.Banner == null ? heraldry?.GetHouseArtwork(fallbackClan) : null;
+            bool protectArtwork = sourceKingdom?.Banner != null
+                ? heraldry?.ProtectsRealm(sourceKingdom) == true || Patches.BundledPocBannerCompatibility.GetConfiguredBanner(sourceKingdom) != null
+                : authoredFallback != null;
             Banner inheritedBanner = CloneBanner(sourceKingdom?.Banner)
+                ?? CloneBanner(authoredFallback)
                 ?? CloneBanner(fallbackClan?.Banner)
                 ?? CloneBanner(fallbackClan?.ClanOriginalBanner)
                 ?? Banner.CreateRandomClanBanner(GetStableHash(seedKey));
@@ -152,12 +170,14 @@ namespace BellumCivile
                 ?? fallbackClan?.ClanOriginalBanner?.GetFirstIconColor()
                 ?? GetPaletteFallbackSecondary();
 
-            return new KingdomFoundingVisuals(inheritedBanner, inheritedPrimary, inheritedSecondary, recolorMemberClans: false);
+            return new KingdomFoundingVisuals(inheritedBanner, inheritedPrimary, inheritedSecondary,
+                recolorMemberClans: false, protectArtwork: protectArtwork);
         }
 
         public static KingdomFoundingVisuals ResolveIndependentSuccessorKingdomVisuals(Kingdom parentKingdom, Clan foundingClan, string seedKey)
         {
-            Banner sourceBanner = foundingClan?.ClanOriginalBanner ?? foundingClan?.Banner;
+            Banner authored = BundledHeraldryBehavior.Current?.GetHouseArtwork(foundingClan);
+            Banner sourceBanner = authored ?? foundingClan?.ClanOriginalBanner ?? foundingClan?.Banner;
             Banner successorBanner = CloneBanner(sourceBanner)
                 ?? CloneBanner(parentKingdom?.Banner)
                 ?? Banner.CreateRandomClanBanner(GetStableHash(seedKey));
@@ -173,8 +193,9 @@ namespace BellumCivile
                 ?? parentKingdom?.Color2
                 ?? GetPaletteFallbackSecondary();
 
-            if (ShouldPreserveClanBanner(foundingClan))
-                return new KingdomFoundingVisuals(successorBanner, foundingPrimary, foundingSecondary, recolorMemberClans: false);
+            if (authored != null || ShouldPreserveClanBanner(foundingClan))
+                return new KingdomFoundingVisuals(successorBanner, foundingPrimary, foundingSecondary,
+                    recolorMemberClans: false, protectArtwork: authored != null);
 
             uint sourcePrimary = GetKingdomPrimaryBannerColor(parentKingdom)
                 ?? parentKingdom?.Color
@@ -194,12 +215,13 @@ namespace BellumCivile
 
         public static CadetBranchVisuals ResolveCadetBranchVisuals(Clan parentClan, string seedKey)
         {
-            Banner parentBanner = parentClan?.ClanOriginalBanner ?? parentClan?.Banner;
-            if (ShouldPreserveClanBanner(parentClan))
+            Banner authored = BundledHeraldryBehavior.Current?.GetHouseArtwork(parentClan);
+            Banner parentBanner = authored ?? parentClan?.ClanOriginalBanner ?? parentClan?.Banner;
+            if (authored != null || ShouldPreserveClanBanner(parentClan))
             {
                 Banner inheritedBanner = CloneBanner(parentBanner);
                 return new CadetBranchVisuals(inheritedBanner, inheritedBanner.GetPrimaryColor(),
-                    inheritedBanner.GetFirstIconColor(), copiedParentArtwork: true);
+                    inheritedBanner.GetFirstIconColor(), copiedParentArtwork: true, protectArtwork: authored != null);
             }
 
             Kingdom kingdom = parentClan?.Kingdom;
@@ -231,6 +253,8 @@ namespace BellumCivile
             if (kingdom == null)
                 return;
 
+            if (visuals.ProtectArtwork && ReferenceEquals(kingdom.Banner, visuals.Banner))
+                BundledHeraldryBehavior.Current?.RememberRealm(kingdom, kingdom.Banner);
             SetKingdomBannerColors(kingdom, visuals.PrimaryColor, visuals.SecondaryColor);
             if (visuals.RecolorMemberClans)
                 InvokeKingdomClanBannerSync(kingdom);
@@ -348,6 +372,9 @@ namespace BellumCivile
 
         private static Banner CaptureClanBannerToPreserve(Clan clan)
         {
+            // Authored bundles reconcile against the destination policy at the native banner update.
+            if (BundledHeraldryBehavior.Current?.TracksHouse(clan) == true)
+                return null;
             if (!ShouldPreserveClanBanner(clan))
                 return null;
 
@@ -415,6 +442,8 @@ namespace BellumCivile
                 || (Patches.PocBannerCompatibility.TryGetPolicy(cadet, out _, out bool controlsColors) && controlsColors))
                 return;
             cadet.Banner = inherited;
+            if (visuals.ProtectArtwork)
+                BundledHeraldryBehavior.Current?.RememberHouse(cadet, inherited);
             cadet.UpdateBannerColor(visuals.PrimaryColor, visuals.SecondaryColor);
             cadet.Color = visuals.PrimaryColor;
             cadet.Color2 = visuals.SecondaryColor;
@@ -797,7 +826,7 @@ namespace BellumCivile
             return party?.ActualClan ?? party?.Party?.Owner?.Clan;
         }
 
-        private static void MarkKingdomVisualsDirty(Kingdom kingdom)
+        internal static void MarkKingdomVisualsDirty(Kingdom kingdom)
         {
             if (kingdom == null)
                 return;

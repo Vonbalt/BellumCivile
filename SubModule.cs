@@ -258,6 +258,7 @@ namespace BellumCivile
             if (game.GameType is Campaign)
             {
                 DynamicKingdomTitleNameHelper.BeginCampaign();
+                Patches.BundledPocBannerCompatibility.BeginCampaign();
 
                 if (!_diplomacyKingdomFactionsButtonHijackPatched || !_diplomacyKingdomListFilterPatched)
                     InitializeDiplomacyIntegration(finalAttempt: true);
@@ -294,6 +295,7 @@ namespace BellumCivile
 
                 campaignStarter.AddBehavior(new BellumIntegrationBehavior());
                 campaignStarter.AddBehavior(new FactionManagerBehavior());
+                campaignStarter.AddBehavior(new BundledHeraldryBehavior());
                 campaignStarter.AddBehavior(new InfluenceBudgetTelemetryBehavior());
                 campaignStarter.AddBehavior(new CivilWarInterventionBehavior());
                 campaignStarter.AddBehavior(new CivilWarResolutionBehavior());
