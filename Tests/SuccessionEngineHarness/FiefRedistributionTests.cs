@@ -56,6 +56,7 @@ internal static class FiefRedistributionTests
     private static Settlement _settlement;
     private static FeudalTitleRecord _barony, _county;
     private static bool _throwAward, _nativeVoluntary;
+    private static FactionObject _rebelFaction;
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static void Set(object o, string field, object value) => AccessTools.Field(o.GetType(), field).SetValue(o, value);
     private static T Field<T>(object o, string field) => (T)AccessTools.Field(o.GetType(), field).GetValue(o);
@@ -73,6 +74,10 @@ internal static class FiefRedistributionTests
     private static bool Ruler(Kingdom __instance, ref Clan __result) { Crowns.TryGetValue(__instance, out __result); return false; }
     private static bool Clans(ref MBReadOnlyList<Clan> __result) { __result = new MBReadOnlyList<Clan>(Realms.Keys.ToList()); return false; }
     private static bool Kingdoms(ref MBReadOnlyList<Kingdom> __result) { __result = new MBReadOnlyList<Kingdom>(Crowns.Keys.ToList()); return false; }
+    private static bool RealmClans(Kingdom __instance, ref MBReadOnlyList<Clan> __result)
+    { __result = new MBReadOnlyList<Clan>(Realms.Where(pair => pair.Value == __instance).Select(pair => pair.Key).ToList()); return false; }
+    private static bool RebelFaction(Kingdom rebelKingdom, ref FactionObject __result)
+    { __result = rebelKingdom == _south ? _rebelFaction : null; return false; }
     private static bool Decisions(ref MBReadOnlyList<KingdomDecision> __result) { __result = new MBReadOnlyList<KingdomDecision>(new KingdomDecision[0]); return false; }
     private static bool Owner(ref Clan __result) { __result = _owner; return false; }
     private static bool MapFaction(ref IFaction __result) { __result = Realms[_owner]; return false; }
@@ -88,7 +93,7 @@ internal static class FiefRedistributionTests
     private static bool NativeAward(DecisionOutcome chosenOutcome)
     {
         if (_throwAward) throw new InvalidOperationException("injected award failure");
-        _votes.ClearFiefVoteStateForSettlement(_settlement, "earlier ownership listener");
+        if (_rebelFaction == null) _votes.ClearFiefVoteStateForSettlement(_settlement, "earlier ownership listener");
         _nativeVoluntary = Voluntary();
         Award(((SettlementClaimantDecision.ClanAsDecisionOutcome)chosenOutcome).Clan);
         return false;
@@ -114,6 +119,7 @@ internal static class FiefRedistributionTests
     {
         Realms.Clear(); Heads.Clear(); Crowns.Clear(); _manager.Items.Clear();
         _throwAward = _nativeVoluntary = false;
+        _rebelFaction = null;
         _north = Blank<Kingdom>(); _north.StringId = "empire";
         _south = Blank<Kingdom>(); _south.StringId = "empire_s";
         _giver = House("player_faction", _south); _ira = House("ira_house", _south);
@@ -140,7 +146,11 @@ internal static class FiefRedistributionTests
     private static void Award(Clan recipient, ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail detail = ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.ByKingDecision)
     {
         var previous = _owner; _owner = recipient;
-        Call(_titles, "OnSettlementOwnerChanged", _settlement, false, Heads[recipient], Heads[previous], null, detail);
+        bool siege = detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege;
+        _settlement.Town.IsOwnerUnassigned = false;
+        Call(_titles, "OnSettlementOwnerChanged", _settlement, siege, Heads[recipient], Heads[previous], null, detail);
+        if (_rebelFaction != null)
+            Call(_votes, "OnSettlementOwnerChanged", _settlement, siege, Heads[recipient], Heads[previous], null, detail);
     }
     private static bool Voluntary(string giver = null, Clan recipient = null, Settlement settlement = null)
         => (bool)AccessTools.Method(typeof(FiefVoteResolutionPatch), "IsVoluntaryRelinquishment").Invoke(null,
@@ -180,6 +190,7 @@ internal static class FiefRedistributionTests
             Getter(typeof(Hero), "Clan", nameof(HeroHouse)); Getter(typeof(Hero), "IsDead", nameof(No));
             Getter(typeof(Clan), "IsEliminated", nameof(No));
             Getter(typeof(Kingdom), "RulingClan", nameof(Ruler)); Getter(typeof(Kingdom), "All", nameof(Kingdoms));
+            Getter(typeof(Kingdom), "Clans", nameof(RealmClans));
             Getter(typeof(Kingdom), "UnresolvedDecisions", nameof(Decisions));
             foreach (string flag in new[] { "IsEliminated", "IsMinorFaction", "IsBanditFaction" }) Getter(typeof(Kingdom), flag, nameof(No));
             Getter(typeof(Settlement), "OwnerClan", nameof(Owner)); Getter(typeof(Settlement), "MapFaction", nameof(MapFaction));
@@ -193,17 +204,142 @@ internal static class FiefRedistributionTests
             Patch(AccessTools.Method(type, "EnsureKingdomTitle", new[] { typeof(Kingdom), typeof(string), typeof(bool).MakeByRefType() }), nameof(EnsureCrown));
             Patch(AccessTools.Method(type, "QueueServiceReview"), nameof(Skip));
             Patch(AccessTools.Method(typeof(FiefDeliberationBehavior), "BuildPreliminaryNominations"), nameof(Skip));
+            Patch(AccessTools.Method(typeof(FactionManagerBehavior), "GetFactionByRebelKingdom"), nameof(RebelFaction));
+            Patch(AccessTools.Method(typeof(FactionObject), "IsCivilWarActive"), nameof(Yes));
             Patch(AccessTools.Method(typeof(BellumCivileLogger), "Log", new[] { typeof(string) }), nameof(Skip));
             foreach (var method in mod.GetType("BellumCivile.BellumCivileNotifications").GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
                 .Where(m => m.Name == "Show")) Patch(method, nameof(Skip));
             check(h.CreateClassProcessor(typeof(FiefVoteResolutionPatch)).Patch().Count == 1, "Native fief-award scope patch binds to the selected game");
+            check(h.CreateClassProcessor(mod.GetType("BellumCivile.Patches.RebelFiefCandidatesPatch")).Patch().Count == 1,
+                "Rebel candidate filter binds to the native ballot");
             h.Patch(AccessTools.Method(typeof(SettlementClaimantDecision), "ApplyChosenOutcome"),
                 prefix: new HarmonyMethod(typeof(FiefRedistributionTests), nameof(NativeAward)) { priority = Priority.Last });
             Patch(AccessTools.Method(typeof(ChangeOwnerOfSettlementAction), "ApplyByDefault"), nameof(NativeClientGift));
             RunCases(check);
             CourtPoliticalReactionTests.Run(check);
+            RunRebelAwards(check);
         }
         finally { h.UnpatchAll(h.Id); ticks.SetValue(null, previousTicks); _campaign = null; }
+    }
+
+    private static void ResetRebellion(FactionType type)
+    {
+        Reset();
+        _south.StringId = "empire_rebels_york";
+        Realms[_giver] = _north;
+        _rebelFaction = Blank<FactionObject>();
+        Set(_rebelFaction, "_type", type);
+        Set(_rebelFaction, "_parentKingdom", _north);
+        _manager.Items.Add(Blank<FactionManagerBehavior>());
+    }
+
+    private static SettlementClaimantDecision RebelBallot()
+    {
+        var ballot = Decision(_crown);
+        Set(ballot, "ClanToExclude", null);
+        var adding = AccessTools.Field(typeof(IdeologyBehavior), "IsModAddingDecision");
+        adding.SetValue(null, true);
+        try
+        {
+            if (!BlockVanillaFiefVotePatch.Prefix(ballot, true))
+                throw new InvalidOperationException("Test rebel ballot was denied");
+        }
+        finally { adding.SetValue(null, false); }
+        return ballot;
+    }
+
+    private static void RunRebelAwards(Action<bool, string> check)
+    {
+        const ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail Siege =
+            ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege;
+
+        foreach (FactionType type in new[] { FactionType.InstallRuler, FactionType.Abdication, FactionType.Independence,
+                                             FactionType.CrownTitleClaim })
+        {
+            ResetRebellion(type);
+            Award(_crown, Siege);
+            check(_votes.HasPendingFiefVoteForSettlement(_south, _settlement) == (type != FactionType.CrownTitleClaim),
+                "Only eligible rebellion types open conquest ballots: " + type);
+        }
+
+        ResetRebellion(FactionType.InstallRuler);
+        _south.StringId = "bc_feud_york";
+        Award(_crown, Siege);
+        check(!_votes.HasPendingFiefVoteForSettlement(_south, _settlement), "Private feuds do not open conquest ballots");
+
+        ResetRebellion(FactionType.InstallRuler);
+        Award(_crown, Siege);
+        var stale = RebelBallot();
+        check(new HashSet<Clan>(stale.DetermineInitialCandidates().Cast<SettlementClaimantDecision.ClanAsDecisionOutcome>()
+            .Select(candidate => candidate.Clan)).SetEquals(new[] { _crown, _ira, _other }),
+            "The rebel ballot only nominates noble houses on its own side");
+        Award(_giver, Siege);
+        stale.ApplyChosenOutcome(new SettlementClaimantDecision.ClanAsDecisionOutcome(_ira));
+        check(_owner == _giver && !_votes.HasPendingFiefVoteForSettlement(_south, _settlement),
+            "Recapture cancels the old vote and prevents a stale award from transferring the fief");
+        Award(_crown, Siege);
+        stale.ApplyChosenOutcome(new SettlementClaimantDecision.ClanAsDecisionOutcome(_ira));
+        check(_owner == _crown && _votes.HasPendingFiefVoteForSettlement(_south, _settlement),
+            "A later siege does not authorize the old ballot");
+
+        ResetRebellion(FactionType.Abdication);
+        Award(_crown, Siege);
+        Call(_votes, "PrepareRebelFiefSettlement", _south, _north, false);
+        check(_owner == _giver && !_votes.HasPendingFiefVoteForSettlement(_south, _settlement),
+            "Peace restores a conquest even when the rebels never finished its ballot");
+
+        ResetRebellion(FactionType.InstallRuler);
+        var foreignRealm = Blank<Kingdom>(); foreignRealm.StringId = "foreign_realm";
+        Crowns[foreignRealm] = _foreign; Realms[_foreign] = foreignRealm;
+        Title("bc_title_kingdom_foreign_realm", FeudalTitleType.Kingdom, _foreign, "", foreignRealm);
+        Award(_foreign, ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.ByGift);
+        Award(_crown, Siege);
+        check(!_votes.HasPendingFiefVoteForSettlement(_south, _settlement),
+            "Captures from a concurrent foreign war are not civil-war conquest ballots");
+        Award(_giver, Siege);
+        Award(_crown, Siege);
+        RebelBallot().ApplyChosenOutcome(new SettlementClaimantDecision.ClanAsDecisionOutcome(_ira));
+        Award(_foreign, Siege);
+        Call(_votes, "PrepareRebelFiefSettlement", _south, _north, false);
+        check(_owner == _foreign, "Civil-war peace cannot restore a fief now held by a third party");
+
+        foreach (bool victory in new[] { false, true })
+        foreach (bool hasClaim in new[] { false, true })
+        {
+            ResetRebellion(FactionType.InstallRuler);
+            if (hasClaim) _titles.RegisterClaim(_ira, _barony, FeudalClaimStrength.Weak, "fixture");
+            Award(_crown, Siege);
+            RebelBallot().ApplyChosenOutcome(new SettlementClaimantDecision.ClanAsDecisionOutcome(_ira));
+            check(_owner == _ira && _barony.DeJureHolderClanId == _giver.StringId,
+                "A rebel election awards possession only, including when the winner has a claim");
+
+            var save = new Store(); _votes.SyncData(save); _manager.Items.Remove(_votes);
+            _votes = new FiefDeliberationBehavior(); _manager.Items.Add(_votes); save.IsLoading = true; _votes.SyncData(save);
+            Call(_votes, "PrepareRebelFiefSettlement", _south, _north, victory);
+            if (victory)
+            {
+                Realms[_ira] = _north;
+                Call(_votes, "CompleteRebelFiefVictory", _south, new[] { _north });
+            }
+            check(_owner == (victory ? _ira : _giver) && _barony.DeJureHolderClanId ==
+                (victory && hasClaim ? _ira.StringId : _giver.StringId),
+                "Reloaded award settles correctly: victory=" + victory + "; claim=" + hasClaim);
+            check(_barony.ParentTitleId == _county.TitleId, "Settlement leaves the legal hierarchy intact");
+            check(!_votes.HasPendingFiefVoteForSettlement(_south, _settlement)
+                && !_votes.HasPendingFiefVoteForSettlement(_north, _settlement),
+                "A completed or returned award does not get a second vote");
+        }
+
+        ResetRebellion(FactionType.Independence);
+        Award(_crown, Siege);
+        Call(_votes, "PrepareRebelFiefSettlement", _south, null, true);
+        var successor = Blank<Kingdom>(); successor.StringId = "england_indep_york";
+        Realms[_ira] = Realms[_crown] = successor;
+        Crowns[successor] = _crown;
+        Call(_votes, "CompleteRebelFiefVictory", _south, new[] { successor });
+        check(_owner == _crown && !_votes.HasPendingFiefVoteForSettlement(_south, _settlement)
+            && _votes.HasPendingFiefVoteForSettlement(successor, _settlement),
+            "An unfinished rebel ballot reopens in the correct permanent realm after partition");
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

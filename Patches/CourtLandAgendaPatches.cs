@@ -69,6 +69,7 @@ namespace BellumCivile.Patches
         [HarmonyPriority(Priority.Last)]
         private static void Postfix(SettlementClaimantDecision __instance, DecisionOutcome chosenOutcome)
         {
+            if (BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(__instance.Kingdom)) return;
             var winner = FiefVoteAIPatch.GetCandidateClan(chosenOutcome);
             if (winner != null && winner != __instance.ClanToExclude && __instance.Settlement.OwnerClan == winner)
                 CourtAgendaBehavior.Current?.OnCourtClaimAllocationResolved(__instance.Settlement, winner);

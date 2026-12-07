@@ -111,6 +111,7 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_PendingFiefRetryCount", ref _pendingFiefRetryCount);
             dataStore.SyncData("BellumCivile_FiefStaleRepairCount", ref _fiefStaleRepairCount);
             SyncAllocationRecovery(dataStore);
+            SyncRebelFiefAllocations(dataStore);
             dataStore.SyncData("BellumCivile_PendingFirstRightCapturer", ref _pendingFirstRightCapturer);
             dataStore.SyncData("BellumCivile_PendingFirstRightDate", ref _pendingFirstRightDate);
             dataStore.SyncData("BellumCivile_FiefBribedVotes",     ref _fiefBribedVotes);
@@ -712,7 +713,7 @@ namespace BellumCivile.Behaviors
             bool isReliabilityRecovery = false,
             Clan announcementClan = null, CampaignTime? scheduledDate = null)
         {
-            if (!CanDeliberateFiefs(kingdom) || settlement == null)
+            if (settlement == null || !CanDeliberateOnFief(kingdom, settlement))
                 return false;
 
             if (settlement.Town == null)
@@ -837,6 +838,8 @@ namespace BellumCivile.Behaviors
         {
             if (settlement == null) return;
 
+            if (ObserveRebelFiefOwnership(settlement, openToClaim, oldOwner?.Clan, newOwner?.Clan, capturerHero, detail))
+                return;
             Kingdom newKingdom = newOwner?.Clan?.Kingdom;
             if (detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege)
                 ClearOpenedAllocations(settlement);
@@ -956,6 +959,7 @@ namespace BellumCivile.Behaviors
 
         private void OnDailyTick()
         {
+            ReconcileRebelFiefSettlements();
             CleanupOrphanedFiefDecisionsForAllKingdoms();
             ReconcileOpenedAllocations();
             RecoverMissingUnassignedFiefVotes(Clan.PlayerClan?.Kingdom);
@@ -972,7 +976,7 @@ namespace BellumCivile.Behaviors
                 Kingdom    kingdom    = Kingdom.All.FirstOrDefault(k => k.StringId == kingdomId);
                 Settlement settlement = Settlement.All.FirstOrDefault(s => s.StringId == settlementId);
 
-                bool invalid = !CanDeliberateFiefs(kingdom)
+                bool invalid = !CanDeliberateOnFief(kingdom, settlement)
                             || settlement == null
                             || settlement.MapFaction != kingdom;
 
@@ -997,7 +1001,8 @@ namespace BellumCivile.Behaviors
                     ? Hero.FindFirst(h => h.StringId == storedCapturerHeroId)
                     : null;
 
-                if (siegeCapturePending && ModIntegrationHelper.ShouldBypassFiefDeliberation(settlement, kingdom, storedCapturer))
+                if (siegeCapturePending && !CanVoteOnRebelFief(kingdom, settlement)
+                    && ModIntegrationHelper.ShouldBypassFiefDeliberation(settlement, kingdom, storedCapturer))
                 {
                     ClearBribedVotesForPendingKey(pendingKey);
                     BellumCivileLogger.Log($"Removing delayed fief vote {pendingKey} because diplomacy first refusal bypassed claimant deliberation.");
@@ -1263,10 +1268,13 @@ namespace BellumCivile.Behaviors
 
             if (!CanDeliberateFiefs(kingdom))
             {
-                foreach (var decision in kingdom.UnresolvedDecisions.Where(d => d is SettlementClaimantDecision
+                foreach (var decision in kingdom.UnresolvedDecisions.Where(d =>
+                    d is SettlementClaimantDecision ballot && !MayResolveRebelConquestBallot(ballot)
                     || d is SettlementClaimantPreliminaryDecision).ToList())
+                {
+                    ForgetRebelConquestBallot(decision);
                     kingdom.RemoveDecision(decision);
-                return;
+                }
             }
 
             if (!HasPotentiallyRepairableFiefDecisions(kingdom))
@@ -1336,6 +1344,7 @@ namespace BellumCivile.Behaviors
 
             foreach (KingdomDecision decision in decisionsToRemove.Distinct().ToList())
             {
+                ForgetRebelConquestBallot(decision);
                 kingdom.RemoveDecision(decision);
                 BellumCivileLogger.Log($"Removed orphaned, duplicate, or stale fief decision '{decision.GetType().Name}' from kingdom {kingdom.StringId}; age={DelayedVoteReliability.GetDecisionAgeDays(decision):0.0} days.");
             }

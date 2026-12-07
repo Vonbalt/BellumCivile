@@ -54,6 +54,7 @@ namespace BellumCivile.Behaviors
                 {
                     if (!ReleaseMercenariesFromKingdom(loser.Realm))
                     { record.Failure = "Mercenary dismissal pending"; return; }
+                    FiefDeliberationBehavior.Current?.PrepareRebelFiefSettlement(loser.Realm, record.Crown, victory: false);
                     foreach (var clan in record.LosingClans.Where(c => !c.IsEliminated && !c.IsUnderMercenaryService))
                     {
                         TransferCivilWarClan(clan, loser.Realm, winner.Realm, winner.Faction);

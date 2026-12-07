@@ -26,6 +26,7 @@ namespace BellumCivile.Patches
             internal SettlementClaimantDecision Decision;
             internal Clan VoluntaryGrantor;
             internal bool Transferred;
+            internal bool RebelConquest;
         }
         private static readonly List<AwardScope> ActiveAwards = new List<AwardScope>();
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SettlementClaimantDecision, object> Resolved =
@@ -33,6 +34,9 @@ namespace BellumCivile.Patches
 
         internal static bool OwnsAward(Settlement settlement) =>
             ActiveAwards.Any(scope => scope.Decision.Settlement == settlement);
+
+        internal static bool IsRebelConquestAward(Settlement settlement) =>
+            ActiveAwards.Any(scope => scope.RebelConquest && scope.Decision.Settlement == settlement);
 
         internal static bool DeferAward(Settlement settlement)
         {
@@ -51,8 +55,17 @@ namespace BellumCivile.Patches
                 && recipient.Kingdom == scope.Decision.Kingdom;
         }
 
-        public static void Prefix(SettlementClaimantDecision __instance)
+        public static bool Prefix(SettlementClaimantDecision __instance, DecisionOutcome chosenOutcome = null)
         {
+            var realm = __instance.ProposerClan == null ? null : __instance.Kingdom;
+            bool rebelConquest = BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(realm);
+            if (rebelConquest)
+            {
+                Clan candidate = chosenOutcome == null ? null : FiefVoteAIPatch.GetCandidateClan(chosenOutcome);
+                if (FiefDeliberationBehavior.Current?.MayResolveRebelConquestBallot(__instance) != true
+                    || candidate?.Kingdom != realm || !NobleClanEligibilityHelper.IsLiveNobleClan(candidate))
+                    return false;
+            }
             Clan excluded = __instance.ClanToExclude;
             // Both the delayed queue and native decision save this self-proposed surrender.
             // Capture it before ownership callbacks clear the completed allocation metadata.
@@ -60,7 +73,8 @@ namespace BellumCivile.Patches
                 && __instance.Settlement?.OwnerClan == excluded
                 && excluded.Kingdom != null && excluded.Kingdom == __instance.Kingdom
                     ? excluded : null;
-            ActiveAwards.Add(new AwardScope { Decision = __instance, VoluntaryGrantor = voluntaryGrantor });
+            ActiveAwards.Add(new AwardScope { Decision = __instance, VoluntaryGrantor = voluntaryGrantor, RebelConquest = rebelConquest });
+            return true;
         }
 
         public static Exception Finalizer(SettlementClaimantDecision __instance, Exception __exception)
@@ -101,6 +115,8 @@ namespace BellumCivile.Patches
             Settlement settlement = __instance.Settlement;
 
             if (kingdom == null || settlement == null) return;
+            bool temporary = BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom);
+            if (temporary && !IsRebelConquestAward(settlement)) return;
 
             Campaign.Current.GetCampaignBehavior<FiefDeliberationBehavior>()
                 ?.ClearBribedVotesForSettlement(kingdom, settlement);
@@ -108,7 +124,7 @@ namespace BellumCivile.Patches
                 ?.CleanupFiefDecisionsForSettlement(kingdom, settlement, __instance);
 
             var factionManager = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
-            if (factionManager == null) return;
+            if (!temporary && factionManager == null) return;
 
             Clan expectedWinner = FiefVoteAIPatch.GetCandidateClan(chosenOutcome);
             if (expectedWinner != null && settlement.OwnerClan != expectedWinner)
@@ -121,6 +137,11 @@ namespace BellumCivile.Patches
             if (winner == null || (expectedWinner != null && winner != expectedWinner)) return;
 
             FiefDeliberationBehavior.Current?.ClearOpenedAllocations(settlement);
+            if (temporary)
+            {
+                FiefDeliberationBehavior.Current?.RecordRebelFiefAward(settlement, kingdom, winner);
+                return;
+            }
 
             bool isPlayerKingdom = Clan.PlayerClan.Kingdom != null && Clan.PlayerClan.Kingdom == kingdom;
             Hero ruler = kingdom.RulingClan?.Leader;
@@ -311,6 +332,21 @@ namespace BellumCivile.Patches
                     }
                 }
             }
+        }
+    }
+
+    [HarmonyPatch(typeof(SettlementClaimantDecision), nameof(SettlementClaimantDecision.DetermineInitialCandidates))]
+    internal static class RebelFiefCandidatesPatch
+    {
+        private static bool Prefix(SettlementClaimantDecision __instance, ref IEnumerable<DecisionOutcome> __result)
+        {
+            var realm = __instance.Kingdom;
+            if (!BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(realm)) return true;
+            __result = FiefDeliberationBehavior.Current?.IsRebelConquestBallot(__instance) == true
+                ? realm.Clans.Where(clan => clan.Kingdom == realm && NobleClanEligibilityHelper.IsLiveNobleClan(clan))
+                    .Select(clan => (DecisionOutcome)new SettlementClaimantDecision.ClanAsDecisionOutcome(clan)).ToList()
+                : Enumerable.Empty<DecisionOutcome>();
+            return false;
         }
     }
 }

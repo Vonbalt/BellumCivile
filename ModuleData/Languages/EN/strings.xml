@@ -2282,6 +2282,7 @@
 
     <!-- Fief Capture Deliberation (FiefDeliberationBehavior) -->
     <string id="BC_Fief_Delib_Announcement" text="The fate of {SETTLEMENT_NAME} is to be decided by the lords of the realm. The court will deliberate and call for a vote within {DAYS} days." />
+    <string id="BC_RebelFiefVote_Announcement" text="The rebel houses will vote on who shall hold {SETTLEMENT_NAME} within {DAYS} days. The grant is subject to the outcome of the war." />
     <string id="BC_Fief_Delib_RevocationAnnouncement" text="The lords of the realm have agreed that {SETTLEMENT_NAME} must be taken from {CLAN_NAME}. The court will now deliberate on who should receive it and call for a vote within {DAYS} days." />
     <string id="BC_Fief_Delib_ConfiscationAnnouncement" text="Following the confiscation of {SETTLEMENT_NAME} from {CLAN_NAME}, the court will deliberate on its new holder and call for a vote within {DAYS} days." />
     <string id="BC_Fief_Delib_RightOfConquest" text="Invoking the ancient custom of First Refusal, {PLAYER_NAME} of the {CLAN_NAME} has taken direct ownership of {SETTLEMENT_NAME} after successfully capturing the fief." />

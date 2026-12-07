@@ -30,9 +30,10 @@ namespace BellumCivile.Behaviors
         {
             var realm = decision?.Kingdom;
             var settlement = decision?.Settlement;
-            if (!CanDeliberateFiefs(realm) || realm != Clan.PlayerClan?.Kingdom
-                || settlement?.Town?.IsOwnerUnassigned != true || settlement.MapFaction != realm) return;
+            if (realm == null || settlement?.Town?.IsOwnerUnassigned != true || settlement.MapFaction != realm
+                || !CanDeliberateOnFief(realm, settlement)) return;
             string key = PendingKey(realm, settlement);
+            if (realm != Clan.PlayerClan?.Kingdom && !_pendingFiefDate.ContainsKey(key)) return;
             if (_openedFiefVoteDates.ContainsKey(key)) return;
 
             // Older saves can contain an already-open ballot without a Bellum receipt.
@@ -59,7 +60,7 @@ namespace BellumCivile.Behaviors
         {
             string key = PendingKey(realm, settlement);
             if (!_openedFiefVoteDates.TryGetValue(key, out var due)) return false;
-            if (!CanDeliberateFiefs(realm) || settlement?.Town?.IsOwnerUnassigned != true || settlement.MapFaction != realm)
+            if (!CanDeliberateOnFief(realm, settlement) || settlement?.Town?.IsOwnerUnassigned != true || settlement.MapFaction != realm)
             {
                 ClearBribedVotesForPendingKey(key);
                 RemovePendingKey(key);
@@ -91,8 +92,8 @@ namespace BellumCivile.Behaviors
                 int separator = key.IndexOf('|');
                 var realm = separator < 0 ? null : Kingdom.All.FirstOrDefault(k => k.StringId == key.Substring(0, separator));
                 var settlement = separator < 0 ? null : Settlement.Find(key.Substring(separator + 1));
-                if (realm == null || settlement == null || realm != Clan.PlayerClan?.Kingdom
-                    || !CanDeliberateFiefs(realm) || settlement.MapFaction != realm || settlement.Town?.IsOwnerUnassigned != true)
+                if (realm == null || settlement == null || !CanDeliberateOnFief(realm, settlement)
+                    || settlement.MapFaction != realm || settlement.Town?.IsOwnerUnassigned != true)
                 {
                     ClearBribedVotesForPendingKey(key);
                     RemovePendingKey(key);

@@ -28,6 +28,7 @@ namespace BellumCivile
             AddClassDefinition(typeof(BetrothalRecord), 159);
             AddClassDefinition(typeof(BetrothalOfferNotice), 160);
             AddClassDefinition(typeof(CivilWarRestitutionDemand), 161);
+            AddClassDefinition(typeof(RebelFiefAllocationRecord), 162);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);
             AddClassDefinition(typeof(VoluntaryPactDecision.PactOutcome), 149);
             AddClassDefinition(typeof(CourtTermPreparationRecord), 145);
@@ -183,6 +184,7 @@ namespace BellumCivile
             AddEnumDefinition(typeof(HostagePactEndReason), 118);
             AddEnumDefinition(typeof(HostageCustodyOutcome), 119);
             AddEnumDefinition(typeof(VoluntaryPactProposalPhase), 147);
+            AddEnumDefinition(typeof(RebelFiefDisposition), 163);
         }
 
         protected override void DefineContainerDefinitions()
@@ -221,6 +223,7 @@ namespace BellumCivile
             ConstructContainerDefinition(typeof(List<CourtActivityTarget>));
             ConstructContainerDefinition(typeof(List<ConflictOutcomeNotice>));
             ConstructContainerDefinition(typeof(List<CivilWarRestitutionDemand>));
+            ConstructContainerDefinition(typeof(Dictionary<string, RebelFiefAllocationRecord>));
             ConstructContainerDefinition(typeof(List<CivilWarConflictRecord>));
             ConstructContainerDefinition(typeof(List<CivilWarSideRecord>));
             ConstructContainerDefinition(typeof(List<CivilWarPairRecord>));

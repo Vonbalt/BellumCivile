@@ -109,6 +109,8 @@ namespace BellumCivile.Behaviors
                     && !challenges.LegalizeChallengeVictory(faction, realm)) return;
                 TryQueueChallengeTribunal(faction, realm);
                 ApplyCivilWarPeaceIfNeeded(realm, record.WarShell);
+                FiefDeliberationBehavior.Current?.PrepareRebelFiefSettlement(record.WarShell, realm,
+                    victory: record.WarOutcome == SuccessionChallengeOutcome.Victory);
                 CompleteCivilWarTracker(faction, record.WarShell, "recover dynastic challenge outcome");
                 Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.RemoveFaction(faction);
                 if (record.WarShell?.IsEliminated == false)

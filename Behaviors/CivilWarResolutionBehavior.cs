@@ -911,8 +911,16 @@ namespace BellumCivile.Behaviors
                     () => MakePeaceAction.Apply(firstKingdom, secondKingdom)));
         }
 
-        private static void CompleteCivilWarTracker(FactionObject faction, Kingdom rebelKingdom, string reason, Kingdom outcome = null)
+        private static void CompleteCivilWarTracker(FactionObject faction, Kingdom rebelKingdom, string reason,
+            Kingdom outcome = null, bool ratifyRebelFiefs = false)
         {
+            if (faction != null && RebelFiefAllocationRecord.Supports(faction.Type))
+            {
+                var receivingRealm = ratifyRebelFiefs && faction.Type == FactionType.Independence
+                    ? outcome : outcome ?? faction.ParentKingdom;
+                FiefDeliberationBehavior.Current?.PrepareRebelFiefSettlement(
+                    rebelKingdom ?? faction.GetTrackedRebelKingdomIncludingEliminated(), receivingRealm, ratifyRebelFiefs);
+            }
             Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.QueueCivilWarGrace(faction, rebelKingdom, outcome);
             CivilWarConflictBehavior.Instance?.Complete(faction);
             Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>()
@@ -1811,7 +1819,7 @@ namespace BellumCivile.Behaviors
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.RebelVictory);
             if (faction.Type != FactionType.Independence)
                 CaptureReunificationRestitution(rebelKingdom, faction.ParentKingdom);
-            CompleteCivilWarTracker(faction, rebelKingdom, "rebel victory");
+            CompleteCivilWarTracker(faction, rebelKingdom, "rebel victory", ratifyRebelFiefs: true);
             ApplyCivilWarPeaceIfNeeded(faction.ParentKingdom, rebelKingdom);
 
             PacifyIdeologies(faction.ParentKingdom, victoriousLeader);
@@ -1862,6 +1870,7 @@ namespace BellumCivile.Behaviors
                         QueueDeferredSuccessionVote(faction.ParentKingdom, victoriousLeader, deposedRuler, canReplacePlayerRuler: true);
                         EnsureAbdicationElectionPostcondition(faction.ParentKingdom, victoriousLeader, deposedRuler);
                     }
+                    FiefDeliberationBehavior.Current?.CompleteRebelFiefVictory(rebelKingdom, new[] { faction.ParentKingdom });
                     QueueDeferredSuccessionTribunal(faction.ParentKingdom, faction.ParentKingdom, abdicationLoyalists,
                         rebelKingdom, GetLoyalistExileCause(faction.Type), civilWarStartFiefSnapshot,
                         faction.IsHereditaryAbdication ? faction.AbdicationCauseId : null, winningClanIds);
@@ -1884,6 +1893,7 @@ namespace BellumCivile.Behaviors
                     Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>()
                         ?.TrySetKingdomTitleRuler(faction.ParentKingdom, victoriousLeader, legalTransfer: true, reason: "install-ruler victory");
 
+                    FiefDeliberationBehavior.Current?.CompleteRebelFiefVictory(rebelKingdom, new[] { faction.ParentKingdom });
                     if (TryQueueChallengeTribunal(faction, faction.ParentKingdom, winningClanIds))
                         tribunalDeferredUntilSuccession = true;
                     else if (victoriousLeader == Clan.PlayerClan)
@@ -2161,7 +2171,8 @@ namespace BellumCivile.Behaviors
                 runImmediateRepair: false, challenge: challengeRecord, restorationOwner: strongestFaction, inheritedWars: inheritedWars);
             if (restoredSuccessorKingdom == null) return;
             if (SuccessionChallengeBehavior.Instance?.PrepareWarOutcome(strongestFaction, SuccessionChallengeOutcome.Victory, restoredSuccessorKingdom) == false) return;
-            CompleteCivilWarTracker(strongestFaction, successorKingdom, "parent realm collapsed into a civil-war successor", restoredSuccessorKingdom);
+            CompleteCivilWarTracker(strongestFaction, successorKingdom, "parent realm collapsed into a civil-war successor",
+                restoredSuccessorKingdom, ratifyRebelFiefs: true);
             successorWinnerClans.RemoveAll(c => c?.Kingdom != restoredSuccessorKingdom);
             collapsedParentLoyalists.RemoveAll(c => c.Kingdom != restoredSuccessorKingdom);
             strongestFaction.RestoreCivilWarInfluenceSnapshots(successorWinnerClans);
@@ -2174,6 +2185,7 @@ namespace BellumCivile.Behaviors
             {
                 Kingdom rivalKingdom = rivalFaction.Value;
                 if (SuccessionChallengeBehavior.Instance?.PrepareWarOutcome(rivalFaction.Key, SuccessionChallengeOutcome.WhitePeace, restoredSuccessorKingdom) == false) continue;
+                FiefDeliberationBehavior.Current?.PrepareRebelFiefSettlement(rivalKingdom, restoredSuccessorKingdom, victory: false);
                 if (rivalKingdom != null && rivalKingdom != successorKingdom && !rivalKingdom.IsEliminated)
                 {
                     ApplyPacifiedCooldowns(rivalKingdom.Clans, CivilWarPacifiedDays);
@@ -2822,6 +2834,7 @@ namespace BellumCivile.Behaviors
 
             Town mostProsperousFief = losingClan.Fiefs
                 .Where(f => f.IsTown || f.IsCastle)
+                .Where(f => FiefDeliberationBehavior.Current?.IsPendingRebelFiefReturn(f.Settlement) != true)
                 .OrderByDescending(f => f.Prosperity)
                 .FirstOrDefault();
 
@@ -3283,6 +3296,7 @@ namespace BellumCivile.Behaviors
                 TransferIndependenceGroupToKingdom(faction, rebelKingdom, promotedGroup.Item2, promotedGroup.Item1);
 
             List<Kingdom> permanentKingdoms = promotedGroups.Select(group => group.Item2).ToList();
+            FiefDeliberationBehavior.Current?.CompleteRebelFiefVictory(rebelKingdom, permanentKingdoms);
             Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.AddCivilWarGraceRealms(faction, permanentKingdoms.ToArray());
             foreach (Kingdom kingdom in permanentKingdoms)
             {
@@ -3582,7 +3596,7 @@ namespace BellumCivile.Behaviors
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.RecognizedIndependence);
             CompleteCivilWarTracker(faction, rebelKingdom, parentDestroyed
                 ? "independence recognized after parent realm destruction"
-                : "independence recognized");
+                : "independence recognized", ratifyRebelFiefs: true);
 
             if (!parentDestroyed)
                 ApplyCivilWarPeaceIfNeeded(faction.ParentKingdom, rebelKingdom);

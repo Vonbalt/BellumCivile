@@ -3676,6 +3676,23 @@ namespace BellumCivile.Behaviors
             finally { _deFactoOnlySettlementTransferTitleId = previousContext; }
         }
 
+        internal void RatifyRebelFiefClaim(Clan holder, Settlement holding, string previousLegalHolder)
+        {
+            if (holder == null || holding?.OwnerClan != holder || !IsValidPermanentKingdom(holder.Kingdom)
+                || !TryGetBarony(holding, out var title) || title.DeFactoHolderClanId != holder.StringId
+                || title.DeJureHolderClanId == holder.StringId
+                || (title.DeJureHolderClanId ?? string.Empty) != previousLegalHolder || !HasActiveClaim(holder, title)) return;
+
+            title.SetDeJureHolder(holder.StringId);
+            title.MarkSynced(CurrentDay);
+            RemoveRedundantClaimsForHolder(holder, title);
+            RegisterDisplacedLegalOwnerClaimIfNeeded(title, previousLegalHolder, holder,
+                ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.ByKingDecision);
+            RebuildRuntimeIndexes();
+            QueueServiceReview(title, "rebel conquest ratified");
+            BellumCivileLogger.Log($"Rebel conquest claim ratified; fief={holding.StringId}; house={holder.StringId}; former={previousLegalHolder}.");
+        }
+
         public int MoveCrownHeirClaims(Hero heir, Clan previousClan, Clan receivingClan)
         {
             if (heir == null || previousClan == null || receivingClan == null

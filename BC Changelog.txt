@@ -928,3 +928,4 @@ Added confirmation popups before player-led rebellions and private feuds escalat
 1.5.6 CHANGELOG
 
 Fixed custom banners losing their colors when houses lead rebel, feud, or breakaway realms, and restored identifiable banners in affected saves.
+Added fief votes for claimant, abdication, and independence rebels. Winners keep their awards if the rebellion succeeds; captured fiefs are returned on defeat or white peace.

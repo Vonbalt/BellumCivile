@@ -27,11 +27,11 @@ namespace BellumCivile.Patches
 
         public static bool Prefix(KingdomDecision kingdomDecision, bool ignoreInfluenceCost)
         {
-            // Temporary war realms leave captured holdings unassigned until settlement.
-            // Reject before every bypass, including the vanilla reliability fallback.
+            // Only Bellum's tracked conquest ballot may run in a rebel shell.
             if ((kingdomDecision is SettlementClaimantDecision || kingdomDecision is SettlementClaimantPreliminaryDecision)
                 && BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdomDecision.Kingdom))
-                return false;
+                return kingdomDecision is SettlementClaimantDecision conquest
+                    && FiefDeliberationBehavior.Current?.MayOpenRebelConquestBallot(conquest) == true;
 
             if (kingdomDecision is SettlementClaimantPreliminaryDecision)
                 return true;
