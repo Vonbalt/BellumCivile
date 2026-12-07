@@ -268,6 +268,11 @@ internal static class Program
                 CourtTitleGrantEngineTests.Run(Check);
                 Console.WriteLine($"{_checks} court title grant checks passed.");
             }
+            else if (args.Contains("--heir-loyalty"))
+            {
+                TestHereditaryLoyalty();
+                Console.WriteLine($"{_checks} hereditary loyalty checks passed.");
+            }
             else if (args.Contains("--crown-rebellion-safety"))
             {
                 CrownRebellionSafetyTests.Run(Check);
@@ -2145,7 +2150,49 @@ internal static class Program
         Check(fields.Select(f => f.GetCustomAttributesData().Single(a => a.AttributeType.Name == "SaveableFieldAttribute")
             .ConstructorArguments[0].Value).Distinct().Count() == fields.Length, "Loyalty memory save IDs are unique");
         Check(new HereditaryLoyaltyMemory().ShockSubjects.Count == 0, "No invented shock recipients in new memory");
+        TestLoyaltyShockCause(rules);
         TestLoyaltyMemoryDates();
+    }
+
+    private static void TestLoyaltyShockCause(Type rules)
+    {
+        var qualifies = AccessTools.Method(rules, "IsSameHouseDeathSuccession");
+        var realm = (Kingdom)FormatterServices.GetUninitializedObject(typeof(Kingdom));
+        var house = (Clan)FormatterServices.GetUninitializedObject(typeof(Clan));
+        var otherHouse = (Clan)FormatterServices.GetUninitializedObject(typeof(Clan));
+        var predecessor = (Hero)FormatterServices.GetUninitializedObject(typeof(Hero));
+        var successor = (Hero)FormatterServices.GetUninitializedObject(typeof(Hero));
+        var heroState = AccessTools.Field(typeof(Hero), "_heroState");
+        heroState.SetValue(predecessor, Hero.CharacterStates.Dead);
+        var record = new CrownAccessionRecord
+        {
+            Realm = realm, PreviousHouse = house, Predecessor = predecessor, Heir = successor,
+            Completed = true, TitleTransferred = true
+        };
+
+        bool Applies(CrownAccessionRecord evidence, Clan currentHouse, Hero currentRuler)
+            => (bool)qualifies.Invoke(null, new object[] { evidence, realm, currentHouse, currentRuler });
+
+        Check(Applies(record, house, successor), "Same-house inheritance after the sovereign dies triggers shock");
+        record.RequiresRegency = true;
+        Check(Applies(record, house, successor), "A minor inheriting from the same house still triggers shock");
+        record.RequiresRegency = false;
+        Check(!Applies(null, house, successor), "A claimant victory observed without a death accession starts a reign without shock");
+        Check(!Applies(record, otherHouse, successor), "Even succession after a death does not shock an incoming house");
+        Check(!Applies(record, house, predecessor), "Accession evidence for a different sovereign cannot trigger shock");
+        heroState.SetValue(predecessor, Hero.CharacterStates.Active);
+        Check(!Applies(record, house, successor), "A living predecessor never triggers succession shock");
+        heroState.SetValue(predecessor, Hero.CharacterStates.Dead);
+
+        foreach (string fieldName in new[] { "Completed", "TitleTransferred", "RegentReplacement", "ForcedAbdication",
+            "VoluntaryAbdication", "ChallengeConcession", "Emergency", "ElectiveElection", "MandateExpiry", "DepositionElection" })
+        {
+            var field = AccessTools.Field(typeof(CrownAccessionRecord), fieldName);
+            bool original = (bool)field.GetValue(record);
+            field.SetValue(record, !original);
+            Check(!Applies(record, house, successor), $"{fieldName} ineligible accession does not trigger shock");
+            field.SetValue(record, original);
+        }
     }
 
     private static void TestLoyaltyMemoryDates()

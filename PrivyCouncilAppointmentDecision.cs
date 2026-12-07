@@ -446,8 +446,8 @@ namespace BellumCivile
             }
             else if (winningFaction != null)
             {
-                message = new TextObject("{=BC_Council_AppointmentFactionMsg}The {FACTION_NAME} celebrate the appointment of {CANDIDATE_NAME} as {OFFICE}.");
-                message.SetTextVariable("FACTION_NAME", winningFaction.GetDisplayName());
+                message = new TextObject("{=BC_Council_AppointmentFactionMsg}The {FACTION_NAME} celebrates the appointment of {CANDIDATE_NAME} as {OFFICE}.");
+                message.SetTextVariable("FACTION_NAME", winningFaction.GetProseName());
             }
             else
             {
@@ -469,8 +469,8 @@ namespace BellumCivile
                 return;
 
             TextObject reaction = rulerOverride
-                ? new TextObject("{=BC_Council_AppointmentOverrideReaction}The {FACTION_NAMES} leave court angered that their preferred candidate was denied the office.")
-                : new TextObject("{=BC_Council_AppointmentPassedOverReaction}The {FACTION_NAMES} are displeased that their preferred candidates were passed over.");
+                ? new TextObject("{=BC_Council_AppointmentOverrideReaction}The ruler's decision has angered the {FACTION_NAMES}, whose preferred choice was denied the office.")
+                : new TextObject("{=BC_Council_AppointmentPassedOverReaction}The result has displeased the {FACTION_NAMES}, whose preferred choice was passed over.");
             reaction.SetTextVariable("FACTION_NAMES", new TextObject("{=!}" + JoinFactionNames(displeasedFactions)));
             BellumCivileNotifications.Show(
                 reaction,
@@ -483,7 +483,7 @@ namespace BellumCivile
         {
             List<string> names = factions
                 .Where(faction => faction != null)
-                .Select(faction => faction.GetDisplayName().ToString())
+                .Select(faction => faction.GetProseName().ToString())
                 .Distinct()
                 .ToList();
             if (names.Count <= 1)

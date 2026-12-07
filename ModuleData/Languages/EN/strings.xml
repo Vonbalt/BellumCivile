@@ -1949,11 +1949,12 @@
 
     <!-- Patches Strings -->
     <string id="BC_Expel_Grudge" text="{CLAN_NAME} resents the crown for questioning their loyalty!" />
-    <string id="BC_Fief_Dispossessed_Furious" text="The {FACTION_NAME} are furious, {CLAN_NAME} has been stripped of {SETTLEMENT_NAME}!" />
+    <string id="BC_CourtFactionReferenceFormat" text="{FACTION_NAME} faction" />
+    <string id="BC_Fief_Dispossessed_Furious" text="The {FACTION_NAME} is furious that {CLAN_NAME} was stripped of {SETTLEMENT_NAME}!" />
     <string id="BC_Fief_RulerClaimed" text="{RULER_NAME} has claimed {SETTLEMENT_NAME} for the crown. The realm's factions grow jealous!" />
     <string id="BC_Fief_FactionSecured" text="A member of the {FACTION_NAME} has secured {SETTLEMENT_NAME}!" />
-    <string id="BC_Fief_PragmaticAccept" text="Following their leader's pragmatic vote, the {FACTION_NAME} accepts the decision without complaint." />
-    <string id="BC_Fief_OutragedPassedOver" text="The {FACTION_NAME} are outraged that they were passed over!" />
+    <string id="BC_Fief_PragmaticAccept" text="On its leader's advice, the {FACTION_NAME} accepts the decision without complaint." />
+    <string id="BC_Fief_OutragedPassedOver" text="The {FACTION_NAME} is outraged at being passed over!" />
     <string id="BC_Fief_FriendGranted" text="You are pleased that the King granted land to your friend, {LORD_NAME}." />
     <string id="BC_Fief_RivalEmpowered" text="You are furious that the King empowered your rival, {LORD_NAME}!" />
     <string id="BC_UI_AnnexDisabled" text="Only the ruler or the leaders in court may move to revoke a vassal's lands." />
@@ -2299,13 +2300,9 @@
     <string id="BC_Fief_Delib_StanceNomineeSelf" text="I believe my own house should receive {SETTLEMENT_NAME}. {REASON_TEXT}" />
     <string id="BC_Fief_Delib_StanceRoyalist" text="A lord loyal to the crown should receive this fief. Strong bonds to the king are what make a realm stable." />
     <string id="BC_Fief_Delib_StanceMilitarist" text="Those walls should belong to a capable warrior. A lord who holds them by strength of arms, not politics." />
-    <string id="BC_Fief_Delib_StancePopulist" text="A landless lord deserves this opportunity. The Populists would see the wealth of this realm more evenly shared." />
+    <string id="BC_Fief_Delib_StanceLiberty" text="A landless lord deserves this chance. The {FIEF_COURT_FACTION} would see the wealth of the realm more evenly shared." />
     <string id="BC_Fief_Delib_StanceAristocrat" text="Only a lord of proper standing and lineage should administer those lands. Breeding and influence matter here." />
     <string id="BC_Fief_Delib_StanceNone" text="I am still weighing the candidates, if I am honest. There are several worthy options to consider." />
-    <string id="BC_Fief_Delib_PushRoyalist" text="I would be most grateful if you supported a Traditionalist candidate for this fief." />
-    <string id="BC_Fief_Delib_PushMilitarist" text="A Militarist lord deserves this fief. Perhaps your vote could be persuaded in that direction?" />
-    <string id="BC_Fief_Delib_PushPopulist" text="The Populists have waited long enough. I wonder if your support might be... flexible." />
-    <string id="BC_Fief_Delib_PushAristocrat" text="An Aristocrat lord would be the right choice here. Might your vote be open to some... persuasion?" />
     <string id="BC_Fief_Delib_PushCandidate0" text="I would prefer {FC0N} to receive this fief." />
     <string id="BC_Fief_Delib_PushCandidate1" text="I would prefer {FC1N} to receive this fief." />
     <string id="BC_Fief_Delib_PushCandidate2" text="I would prefer {FC2N} to receive this fief." />
@@ -3571,9 +3568,9 @@
     <string id="BC_Score_DismissedFromCouncil" text="Dismissed from Council: {SIGN}{SCORE}" />
     <string id="BC_Council_AppointmentOverrideMsg" text="{RULER_NAME} has overruled the council and appointed {CANDIDATE_NAME} as {OFFICE}." />
     <string id="BC_Council_AppointmentRetainedMsg" text="The council has retained {CANDIDATE_NAME} as {OFFICE}." />
-    <string id="BC_Council_AppointmentFactionMsg" text="The {FACTION_NAME} celebrate the appointment of {CANDIDATE_NAME} as {OFFICE}." />
-    <string id="BC_Council_AppointmentOverrideReaction" text="The {FACTION_NAMES} leave court angered that their preferred candidate was denied the office." />
-    <string id="BC_Council_AppointmentPassedOverReaction" text="The {FACTION_NAMES} are displeased that their preferred candidates were passed over." />
+    <string id="BC_Council_AppointmentFactionMsg" text="The {FACTION_NAME} celebrates the appointment of {CANDIDATE_NAME} as {OFFICE}." />
+    <string id="BC_Council_AppointmentOverrideReaction" text="The ruler's decision has angered the {FACTION_NAMES}, whose preferred choice was denied the office." />
+    <string id="BC_Council_AppointmentPassedOverReaction" text="The result has displeased the {FACTION_NAMES}, whose preferred choice was passed over." />
     <string id="BC_Ag_CouncilMemberAppointed" text="Faction Member Appointed to Council" />
     <string id="BC_Ag_CouncilMemberAppointedH" text="A member of this faction recently secured a seat on the {COUNCIL_NAME}." />
     <string id="BC_Ag_CouncilIncumbentRetained" text="Faction Councilor Retained" />

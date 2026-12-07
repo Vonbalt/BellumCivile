@@ -89,7 +89,7 @@ namespace BellumCivile.Patches
                     if (isPlayerKingdom)
                     {
                         TextObject text = new TextObject("{=BC_Policy_TurncoatFurious}The lords of the {FACTION_NAME} are furious that {CLAN_NAME} voted against their political agenda!");
-                        text.SetTextVariable("FACTION_NAME", voterFaction.GetDisplayName());
+                        text.SetTextVariable("FACTION_NAME", voterFaction.GetProseName());
                         text.SetTextVariable("CLAN_NAME", voter.Name);
                         BellumCivileNotifications.Show(text, BellumNotificationColors.Danger, primaryKingdom: kingdom, primaryClan: voter);
                     }

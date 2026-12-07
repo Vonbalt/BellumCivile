@@ -181,8 +181,8 @@ namespace BellumCivile.Patches
 
                     if (isPlayerKingdom)
                     {
-                        TextObject text = new TextObject("{=BC_Fief_Dispossessed_Furious}The {FACTION_NAME} are furious, {CLAN_NAME} has been stripped of {SETTLEMENT_NAME}!");
-                        text.SetTextVariable("FACTION_NAME", dispossessedFaction.GetDisplayName());
+                        TextObject text = new TextObject("{=BC_Fief_Dispossessed_Furious}The {FACTION_NAME} is furious that {CLAN_NAME} was stripped of {SETTLEMENT_NAME}!");
+                        text.SetTextVariable("FACTION_NAME", dispossessedFaction.GetProseName());
                         text.SetTextVariable("CLAN_NAME", dispossessed.Name);
                         text.SetTextVariable("SETTLEMENT_NAME", settlement.Name);
                         BellumCivileNotifications.Show(text, BellumNotificationColors.Danger, primaryKingdom: kingdom, primaryClan: dispossessed);
@@ -235,7 +235,7 @@ namespace BellumCivile.Patches
                 if (isPlayerKingdom)
                 {
                     TextObject text = new TextObject("{=BC_Fief_FactionSecured}A member of the {FACTION_NAME} has secured {SETTLEMENT_NAME}!");
-                    text.SetTextVariable("FACTION_NAME", winningFaction.GetDisplayName());
+                    text.SetTextVariable("FACTION_NAME", winningFaction.GetProseName());
                     text.SetTextVariable("SETTLEMENT_NAME", settlement.Name);
                     BellumCivileNotifications.Show(text, BellumNotificationColors.Land, primaryKingdom: kingdom, primaryClan: winner);
                 }
@@ -254,8 +254,8 @@ namespace BellumCivile.Patches
                     {
                         if (isPlayerKingdom)
                         {
-                            TextObject text = new TextObject("{=BC_Fief_PragmaticAccept}Following their leader's pragmatic vote, the {FACTION_NAME} accepts the decision without complaint.");
-                            text.SetTextVariable("FACTION_NAME", faction.GetDisplayName());
+                            TextObject text = new TextObject("{=BC_Fief_PragmaticAccept}On its leader's advice, the {FACTION_NAME} accepts the decision without complaint.");
+                            text.SetTextVariable("FACTION_NAME", faction.GetProseName());
                             BellumCivileNotifications.Show(text, BellumNotificationColors.Neutral, primaryKingdom: kingdom, primaryClan: faction.Leader);
                         }
                         continue; 
@@ -263,8 +263,8 @@ namespace BellumCivile.Patches
 
                     if (!isWinningFaction && isPlayerKingdom)
                     {
-                        TextObject text = new TextObject("{=BC_Fief_OutragedPassedOver}The {FACTION_NAME} are outraged that they were passed over!");
-                        text.SetTextVariable("FACTION_NAME", faction.GetDisplayName());
+                        TextObject text = new TextObject("{=BC_Fief_OutragedPassedOver}The {FACTION_NAME} is outraged at being passed over!");
+                        text.SetTextVariable("FACTION_NAME", faction.GetProseName());
                         BellumCivileNotifications.Show(text, BellumNotificationColors.Danger, primaryKingdom: kingdom, primaryClan: faction.Leader);
                     }
 

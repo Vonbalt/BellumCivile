@@ -44,6 +44,15 @@ namespace BellumCivile
 
     internal static class HereditaryLoyaltyRules
     {
+        internal static bool IsSameHouseDeathSuccession(CrownAccessionRecord accession, Kingdom realm,
+            Clan rulingHouse, Hero sovereign)
+            => accession != null && accession.Completed && accession.TitleTransferred
+                && realm != null && accession.Realm == realm && rulingHouse != null && accession.PreviousHouse == rulingHouse
+                && sovereign != null && accession.Heir == sovereign && accession.Predecessor != sovereign
+                && !accession.RegentReplacement && !accession.IsAbdication && !accession.ChallengeConcession
+                && !accession.Emergency && !accession.ElectiveElection && !accession.MandateExpiry && !accession.DepositionElection
+                && accession.Predecessor?.IsDead == true;
+
         internal static HereditaryLoyaltyAssessment Assess(int honor, int mercy, bool crownHeir,
             bool initialRuler, double reignYears, int shock, double controversy, bool minorityRegency,
             bool dependentAdult, bool hasLandedShare, double dependencyYears, int royalFiefs, int relation = 0)

@@ -245,6 +245,12 @@ namespace BellumCivile
             return localizedName;
         }
 
+        internal TextObject GetProseName()
+        {
+            TextObject name = GetDisplayName();
+            return IsIdeology && !IsGrandCoalition ? CourtInstitutionDisplayHelper.FormatCourtFactionReference(name) : name;
+        }
+
         internal static TextObject GetIdeologyDisplayName(FactionType type, Kingdom kingdom)
         {
             return CourtInstitutionDisplayHelper.GetCourtFactionName(type, kingdom);

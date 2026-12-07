@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using BellumCivile.Behaviors;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Localization;
@@ -9,6 +10,10 @@ namespace BellumCivile
 {
     internal static class CourtInstitutionDisplayHelper
     {
+        private static readonly Regex InstitutionLabel = new Regex(
+            @"\b(?:faction|party|bloc|league|coalition|caucus|council|movement)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
         public static TextObject GetCourtFactionName(FactionType type, Kingdom kingdom)
         {
             string configured = ResolveConfiguredName(
@@ -27,6 +32,23 @@ namespace BellumCivile
             return !string.IsNullOrWhiteSpace(configured)
                 ? new TextObject(configured)
                 : GetDefaultCouncilOfficeName(office);
+        }
+
+        public static TextObject FormatCourtFactionReference(TextObject name)
+        {
+            string rendered = name.ToString();
+            // The surrounding sentence supplies the article; leave its use in the UI name alone.
+            if (rendered.StartsWith("the ", StringComparison.OrdinalIgnoreCase))
+            {
+                rendered = rendered.Substring(4).TrimStart();
+                name = new TextObject("{=!}" + rendered);
+            }
+
+            if (InstitutionLabel.IsMatch(rendered))
+                return name;
+
+            return new TextObject("{=BC_CourtFactionReferenceFormat}{FACTION_NAME} faction")
+                .SetTextVariable("FACTION_NAME", name);
         }
 
         public static TextObject GetPrivyCouncilName(Kingdom kingdom)

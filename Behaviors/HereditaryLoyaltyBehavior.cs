@@ -88,7 +88,9 @@ namespace BellumCivile.Behaviors
             // Scores remain lazy; their cheap inputs are compared on the next read.
         }
 
-        public void Observe(Kingdom realm, bool initial)
+        public void Observe(Kingdom realm, bool initial) => Observe(realm, initial, null);
+
+        internal void Observe(Kingdom realm, bool initial, CrownAccessionRecord accession)
         {
             if (!Applies(realm)) return;
             Hero sovereign = Sovereign(realm);
@@ -98,15 +100,17 @@ namespace BellumCivile.Behaviors
             _testLoyalty.Remove(realm);
             bool first = memory == null;
             Invalidate();
-            var subjects = first && initial ? new List<Hero>() : GetLine(realm).ToList();
             if (first) { memory = new HereditaryLoyaltyMemory { Realm = realm }; _memories.Add(memory); }
             memory.Sovereign = sovereign;
             memory.InitialRuler = first && initial;
             memory.ReignStart = memory.InitialRuler ? Campaign.Current.Models.CampaignTimeModel.CampaignStartTime : CampaignTime.Now;
-            memory.YearDays = CampaignTime.Years(1).ToDays;
-            memory.ShockPoints = memory.InitialRuler ? 0 : sovereign.Age < SuccessionLawHelper.GetAgeOfMajority() ? 50 : 25;
-            memory.ShockUntil = memory.InitialRuler ? CampaignTime.Zero : CampaignTime.Now + CampaignTime.Years(1);
-            memory.ShockSubjects = subjects;
+            var year = CampaignTime.Years(1);
+            memory.YearDays = year.ToDays;
+            bool shock = !memory.InitialRuler
+                && HereditaryLoyaltyRules.IsSameHouseDeathSuccession(accession, realm, realm.RulingClan, sovereign);
+            memory.ShockPoints = shock ? (sovereign.Age < SuccessionLawHelper.GetAgeOfMajority() ? 50 : 25) : 0;
+            memory.ShockUntil = shock ? memory.ReignStart + year : CampaignTime.Zero;
+            memory.ShockSubjects = shock ? GetLine(realm).ToList() : new List<Hero>();
         }
 
         // One shallow population comparison per day also catches changes without native events.

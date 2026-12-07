@@ -54,7 +54,8 @@ internal static class RealmNameTests
             ["BC_Test_RealmRank"] = "Royaume", ["BC_Test_RealmFormat"] = "{TITLE_NAME} ({TITLE_NOUN})",
             ["BC_Test_Territory"] = "Morcombie",
             ["BC_Test_House"] = "Corenios traduits",
-            ["BC_Resolution_EmpireIndep"] = "{CLAN_NAME} : despotat"
+            ["BC_Resolution_EmpireIndep"] = "{CLAN_NAME} : despotat",
+            ["BC_CourtFactionReferenceFormat"] = "faction {FACTION_NAME}"
         };
 
     internal static void Run(Action<bool, string> check)
@@ -178,6 +179,9 @@ internal static class RealmNameTests
             xml.LoadXml("<TitleStyle kingdom='vlandia'><Rank tier='Kingdom' titleName='{=BC_Test_RealmRank}Kingdom' titleFormat='{=BC_Test_RealmFormat}{TITLE_NOUN} of {TITLE_NAME}' /><CourtFactions nobility='Nobility' glory='Glory' liberty='Liberty' /></TitleStyle>");
             var style = AccessTools.Method(Type("FeudalTitleConfig"), "ReadTitleStyle").Invoke(null, new object[] { xml.DocumentElement });
             ((IList)AccessTools.Field(config.GetType(), "_styles").GetValue(config)).Add(style);
+            xml.LoadXml("<TitleStyle kingdom='court_prose_test'><CourtFactions liberty='Commons League' glory='The Banner Party' nobility='Reform' /></TitleStyle>");
+            var customCourt = AccessTools.Method(Type("FeudalTitleConfig"), "ReadTitleStyle").Invoke(null, new object[] { xml.DocumentElement });
+            ((IList)AccessTools.Field(config.GetType(), "_styles").GetValue(config)).Add(customCourt);
             configField.SetValue(null, config);
             AccessTools.PropertySetter(typeof(FeudalTitleBehavior), "Instance").Invoke(null, new object[] { new FeudalTitleBehavior() });
             _realm = Blank<Kingdom>(); _realm.StringId = "vlandia";
@@ -186,6 +190,27 @@ internal static class RealmNameTests
             _title = new FeudalTitleRecord("crown", "{=BC_Test_Territory}Morcomb", FeudalTitleType.Kingdom,
                 _house.StringId, _house.StringId, "", "", _realm.StringId, 0, 0);
             _realm.ChangeKingdomName(new TextObject("{=BC_Test_NativeRealm}Vlandia"), new TextObject("Vlandian short"));
+            var customRealm = Blank<Kingdom>(); customRealm.StringId = "court_prose_test";
+            customRealm.ChangeKingdomName(new TextObject("Custom Court"), new TextObject("Custom Court"));
+            FactionObject CourtFaction(Kingdom realm, FactionType type)
+            {
+                var faction = Blank<FactionObject>();
+                AccessTools.Field(typeof(FactionObject), "_parentKingdom").SetValue(faction, realm);
+                AccessTools.Field(typeof(FactionObject), "_type").SetValue(faction, type);
+                return faction;
+            }
+            string Prose(FactionObject faction) =>
+                ((TextObject)AccessTools.Method(typeof(FactionObject), "GetProseName").Invoke(faction, null)).ToString();
+            var standardLiberty = CourtFaction(_realm, FactionType.Liberty);
+            check(Prose(standardLiberty) == "Liberty faction" && standardLiberty.GetDisplayName().ToString() == "Liberty",
+                "Court prose adds a faction label without changing the tab name");
+            check(Prose(CourtFaction(customRealm, FactionType.Nobility)) == "Reform faction",
+                "Court prose uses the configured realm-specific name");
+            check(Prose(CourtFaction(customRealm, FactionType.Liberty)) == "Commons League",
+                "Court prose does not stack a second label on a league");
+            var bannerParty = CourtFaction(customRealm, FactionType.Glory);
+            check(Prose(bannerParty) == "Banner Party" && bannerParty.GetDisplayName().ToString() == "The Banner Party",
+                "A configured party name avoids a duplicate label and article in prose");
             AccessTools.PropertySetter(typeof(Kingdom), "FormalName").Invoke(_realm, new object[] { new TextObject("Native encyclopedia") });
             AddRoot("vlandia", "{=BC_Test_NativeRealm}Vlandia", "{=BC_Test_RealmRoot}Vlandia");
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "RulingClan"), nameof(RulingHouse));
@@ -243,6 +268,8 @@ internal static class RealmNameTests
             foreach (var translation in Translations) languageTexts[translation.Key] = translation.Value;
             languageField.SetValue(null, "BellumTestLanguage"); languageIndex.SetValue(null, 42);
             AssertNames("Valandie (Royaume)", "Valandie", "Translated identity, rank and word order");
+            check(Prose(CourtFaction(customRealm, FactionType.Nobility)) == "faction Reform",
+                "Localized prose can place the faction label before the configured name");
             AssertCoalitionNames("Valandie", "Translated identity and suffix rank format");
             check(savedDisplay.ToString() == "Valandie (Royaume)", "Previously returned TextObject also follows language changes");
             Mode(settings, 2);

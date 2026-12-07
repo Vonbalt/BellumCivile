@@ -1720,7 +1720,7 @@ namespace BellumCivile.Behaviors
                 () => _queriedFaction == (int)FactionType.Glory, null, 100, null);
 
             starter.AddDialogLine("fief_query_stance_populist", "fief_query_stance_response", "fief_query_player_choice",
-                "{=BC_Fief_Delib_StancePopulist}A landless lord deserves this opportunity. The Populists would see the wealth of this realm more evenly shared.",
+                "{=BC_Fief_Delib_StanceLiberty}A landless lord deserves this chance. The {FIEF_COURT_FACTION} would see the wealth of the realm more evenly shared.",
                 () => _queriedFaction == (int)FactionType.Liberty, null, 90, null);
 
             starter.AddDialogLine("fief_query_stance_aristocrat", "fief_query_stance_response", "fief_query_player_choice",
@@ -1799,30 +1799,6 @@ namespace BellumCivile.Behaviors
                 FiefSelectedCandidateCondition,
                 null,
                 122, FiefBribeClickableCondition, null);
-
-            starter.AddPlayerLine("fief_query_push_royalist", "fief_query_player_choice", "fief_sway_response",
-                "{=BC_Fief_Delib_PushRoyalist}I would be most grateful if you supported a Traditionalist candidate for this fief.",
-                () => false,
-                null,
-                100, null, null);
-
-            starter.AddPlayerLine("fief_query_push_militarist", "fief_query_player_choice", "fief_sway_response",
-                "{=BC_Fief_Delib_PushMilitarist}A Militarist lord deserves this fief. Perhaps your vote could be persuaded in that direction?",
-                () => false,
-                null,
-                100, null, null);
-
-            starter.AddPlayerLine("fief_query_push_populist", "fief_query_player_choice", "fief_sway_response",
-                "{=BC_Fief_Delib_PushPopulist}The Populists have waited long enough. I wonder if your support might be... flexible.",
-                () => false,
-                null,
-                100, null, null);
-
-            starter.AddPlayerLine("fief_query_push_aristocrat", "fief_query_player_choice", "fief_sway_response",
-                "{=BC_Fief_Delib_PushAristocrat}An Aristocrat lord would be the right choice here. Might your vote be open to some... persuasion?",
-                () => false,
-                null,
-                100, null, null);
 
             starter.AddPlayerLine("fief_query_end", "fief_query_player_choice", "lord_pretalk",
                 "{=BC_Fief_Delib_EndQuery}I will leave the vote to play out. Thank you, my {ADDRESS}.",
@@ -2071,6 +2047,7 @@ namespace BellumCivile.Behaviors
 
             FactionObject voterFaction = factionManager?.GetIdeologicalFaction(npc.Clan);
             _queriedFaction = voterFaction != null ? (int)voterFaction.Type : -1;
+            MBTextManager.SetTextVariable("FIEF_COURT_FACTION", voterFaction?.GetProseName() ?? TextObject.GetEmpty());
 
             _currentQueryAlreadyBribed = kingdom != null
                 && (_fiefBribedVotes.ContainsKey(BribeKey(kingdom, settlement, npc.Clan))
