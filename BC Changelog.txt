@@ -929,3 +929,4 @@ Added confirmation popups before player-led rebellions and private feuds escalat
 
 Fixed custom banners losing their colors when houses lead rebel, feud, or breakaway realms, and restored identifiable banners in affected saves.
 Added fief votes for claimant, abdication, and independence rebels. Winners keep their awards if the rebellion succeeds; captured fiefs are returned on defeat or white peace.
+Fixed NPC lords prefering to found their own abdication faction instead of joining an existing one when they simply liked the current ruler more than the existing faction leader, bitter rivalry block still applies.

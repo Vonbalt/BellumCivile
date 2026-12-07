@@ -1562,7 +1562,7 @@ namespace BellumCivile.Behaviors
                             clan,
                             faction,
                             manager,
-                            allowSocialTieToIndependence: true,
+                            joiningActiveWar: true,
                             out float politicalScore))
                     {
                         continue;
@@ -1735,7 +1735,7 @@ namespace BellumCivile.Behaviors
                     clan,
                     faction,
                     manager,
-                    allowSocialTieToIndependence: false,
+                    joiningActiveWar: false,
                     out float politicalScore))
                 {
                     summary?.RecordJoinRejection("politically_misaligned");
@@ -1798,7 +1798,7 @@ namespace BellumCivile.Behaviors
             Clan clan,
             FactionObject faction,
             FactionManagerBehavior manager,
-            bool allowSocialTieToIndependence,
+            bool joiningActiveWar,
             out float score)
         {
             score = 0f;
@@ -1814,23 +1814,30 @@ namespace BellumCivile.Behaviors
             if (relationWithLeader < O.RebelFactionLeaderRivalryThreshold)
                 return false;
 
-            int relationWithRuler = clanLeader.GetRelation(ruler);
-            float relationComparison = MathF.Clamp(
-                (relationWithLeader - relationWithRuler) * C.RebelFactionRelationComparisonScale,
-                -C.RebelFactionMaxRelationComparison,
-                C.RebelFactionMaxRelationComparison);
-
             bool marriageAlliance = MarriageAllianceHelper.HasMarriageAlliance(clan, factionLeader);
             bool dynasticKin = CivilWarSolidarityHelper.AreCloseDynasticKin(clan, factionLeader);
             bool closeFriend = relationWithLeader >= C.TreasonSolidarityFriendRelationThreshold;
             float hierarchyPull = CalculateHierarchicalRebelLeaderPull(clan, factionLeader);
-            bool hierarchyTie = hierarchyPull >= C.RebelFactionHierarchicalLoyaltyJoinThreshold;
-            bool hasSocialTie = marriageAlliance || dynasticKin || closeFriend || hierarchyTie;
 
             float socialPull = hierarchyPull;
             if (marriageAlliance) socialPull += C.TreasonSolidarityMarriageSupport;
             if (dynasticKin) socialPull += C.CivilWarSolidarityDynasticKinSupport;
             if (closeFriend) socialPull += C.RebelFactionFriendshipJoinBonus;
+
+            // At this point the lord already intends to demand abdication. Compare allies, not loyalties to the Crown.
+            if (!joiningActiveWar && faction.Type == FactionType.Abdication)
+            {
+                score = relationWithLeader * C.RebelFactionRelationComparisonScale + socialPull;
+                return true;
+            }
+
+            int relationWithRuler = clanLeader.GetRelation(ruler);
+            float relationComparison = MathF.Clamp(
+                (relationWithLeader - relationWithRuler) * C.RebelFactionRelationComparisonScale,
+                -C.RebelFactionMaxRelationComparison,
+                C.RebelFactionMaxRelationComparison);
+            bool hasSocialTie = marriageAlliance || dynasticKin || closeFriend
+                || hierarchyPull >= C.RebelFactionHierarchicalLoyaltyJoinThreshold;
 
             switch (faction.Type)
             {
@@ -1862,7 +1869,7 @@ namespace BellumCivile.Behaviors
 
                 case FactionType.Independence:
                     bool independenceStake = HasIndependenceStake(clan, kingdom);
-                    if (!independenceStake && !(allowSocialTieToIndependence && hasSocialTie))
+                    if (!independenceStake && !(joiningActiveWar && hasSocialTie))
                         return false;
 
                     score = relationComparison

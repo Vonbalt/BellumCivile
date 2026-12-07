@@ -51,6 +51,7 @@ internal static class CrownRebellionSafetyTests
     private static readonly HashSet<Kingdom> Gone = new HashSet<Kingdom>();
     private static readonly List<Clan> Moves = new List<Clan>();
     private static readonly HashSet<(Hero, Hero)> Friendships = new HashSet<(Hero, Hero)>();
+    private static readonly Dictionary<(Hero, Hero), int> Relations = new Dictionary<(Hero, Hero), int>();
     private static readonly HashSet<(Clan, Clan)> Marriages = new HashSet<(Clan, Clan)>();
     private static IReadOnlyList<PrivyCouncilOfficeRecord> _offices;
     private static readonly Dictionary<Clan, int> MoodHoldings = new Dictionary<Clan, int>();
@@ -87,7 +88,11 @@ internal static class CrownRebellionSafetyTests
     private static bool Power(ref float __result) { __result = 100; return false; }
     private static bool StrongIntent(ref float __result) { __result = 100; return false; }
     private static bool Relation(Hero __instance, Hero __0, ref int __result)
-    { __result = Friendships.Contains((__instance, __0)) ? 80 : 0; return false; }
+    {
+        if (!Relations.TryGetValue((__instance, __0), out __result))
+            __result = Friendships.Contains((__instance, __0)) ? 80 : 0;
+        return false;
+    }
     private static bool Marriage(Clan clan, Clan alliedClan, ref bool __result)
     { __result = Marriages.Contains((clan, alliedClan)); return false; }
     private static bool MarriageSpouses(Clan clan, Clan alliedClan, ref (Hero, Hero) __result)
@@ -337,6 +342,35 @@ internal static class CrownRebellionSafetyTests
                 "An already-led rebellion keeps its demands instead of creating a second faction");
 
             TestPowerForecast(check, behaviors, Patch, House);
+
+            Factions().Clear();
+            var deVere = House("de_vere", realm);
+            var clinton = Faction(House("clinton", realm), FactionType.Abdication);
+            var beaumont = Faction(House("beaumont", realm), FactionType.Abdication);
+            Hero deVereHead = Heads[deVere], king = Heads[newHouse];
+            Hero clintonHead = Heads[clinton.Leader], beaumontHead = Heads[beaumont.Leader];
+            Relations[(deVereHead, king)] = 51;
+            Relations[(deVereHead, clintonHead)] = -51;
+            Relations[(deVereHead, beaumontHead)] = -19;
+            FactionObject BestAbdicationPlot() => (FactionObject)Call(ideology, "FindBestPreparationFaction",
+                deVere, realm, manager.GetFactionsInKingdom(realm), FactionType.Abdication, manager, null);
+            check(BestAbdicationPlot() == beaumont,
+                "De Vere can join Beaumont's abdication plot even though he likes the king more");
+
+            var scoring = AccessTools.Method(typeof(IdeologyBehavior), "TryCalculateRebelFactionPoliticalScore");
+            var activeArgs = new object[] { deVere, beaumont, manager, true, 0f };
+            check(!(bool)scoring.Invoke(null, activeArgs) && Math.Abs((float)activeArgs[4] - (-25f)) < 0.001f,
+                "Defection to an active abdication war still uses the relationship with the king");
+
+            Relations[(deVereHead, clintonHead)] = -50;
+            check(BestAbdicationPlot() == beaumont, "Of two compatible plots, the better-liked leader ranks higher");
+            Marriages.Add((deVere, clinton.Leader));
+            check(BestAbdicationPlot() == clinton, "A marriage tie can outweigh a colder personal relation");
+            Relations[(deVereHead, clintonHead)] = -51;
+            check(BestAbdicationPlot() == beaumont, "Bitter rivalry blocks recruitment even across a marriage tie");
+            Set(beaumont, "_ultimatumPending", true);
+            check(BestAbdicationPlot() == null, "A plot with an ultimatum pending remains unavailable");
+
             TestCourtMood(check, behaviors, Patch, House);
         }
         finally
@@ -344,7 +378,7 @@ internal static class CrownRebellionSafetyTests
             h.UnpatchAll(h.Id);
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { previous });
             Kingdoms.Clear(); Rulers.Clear(); Realms.Clear(); Heads.Clear(); Gone.Clear(); Moves.Clear();
-            Friendships.Clear(); Marriages.Clear();
+            Friendships.Clear(); Marriages.Clear(); Relations.Clear();
             MoodHoldings.Clear(); MoodHolders.Clear();
         }
     }
