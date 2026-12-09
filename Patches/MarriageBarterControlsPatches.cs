@@ -28,10 +28,10 @@ namespace BellumCivile.Patches
 
         private static bool Prefix(BarterVM __instance, BarterData ____barterData)
         {
-            if (BetrothalBehavior.TryGetPledgeAutoOffer(____barterData, out var deposit, out var goods, out int minimum, out int maximum))
+            if (BetrothalBehavior.TryGetPledgeAutoOffer(____barterData, out var deposit, out var goods, out int minimum))
             {
                 int available = deposit == null ? 0 : Math.Min(deposit.MaxAmount, deposit.OriginalOwner.Gold);
-                FillPayment(__instance, deposit, goods, minimum, available, maximum, allGoodsCountAgainstLimit: true);
+                FillPayment(__instance, deposit, goods, minimum, available, int.MaxValue, allGoodsCountAgainstLimit: true);
                 return false;
             }
             foreach (var item in ____barterData.GetBarterables())

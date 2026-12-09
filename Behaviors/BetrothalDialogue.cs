@@ -137,7 +137,6 @@ namespace BellumCivile.Behaviors
             private readonly Func<int, int, IReadOnlyList<MarriageValuableBarterable>, bool> _commit;
             internal readonly Action<DirectBetrothalOutcome> Finish;
             internal int Minimum => _terms.Deposit;
-            internal int Maximum => _terms.Dowry;
 
             internal PledgeBarterable(Hero speaker, BetrothalRecord terms, MarriageDowryBarterable gold,
                 Func<bool> ready, Func<int, int, IReadOnlyList<MarriageValuableBarterable>, bool> commit, Action<DirectBetrothalOutcome> finish)
@@ -152,31 +151,33 @@ namespace BellumCivile.Behaviors
                 // Offset valid payment so a larger deposit does not buy a native overpay bonus.
                 if (faction == _terms.Destination) return Gold?.IsOffered == true ? Gold.CurrentAmount : 0;
                 return faction != _terms.SendingHouse ? 0
-                    : TryPayment(out _, out int credit, out _) ? -credit : -1000000000;
+                    : TryPayment(out _, out _, out _, out int offeredValue) ? -offeredValue : -1000000000;
             }
 
-            internal bool TryPayment(out int cash, out int credit, out MarriageValuableBarterable[] goods)
+            internal bool TryPayment(out int cash, out int credit, out MarriageValuableBarterable[] goods, out int offeredValue)
             {
-                cash = Gold?.IsOffered == true ? Gold.CurrentAmount : 0;
-                credit = 0;
+                int offeredCash = Gold?.IsOffered == true ? Gold.CurrentAmount : 0;
+                cash = credit = offeredValue = 0;
                 goods = Valuables.Where(good => good.IsOffered).ToArray();
-                if (cash < 0 || cash > (Gold?.MaxAmount ?? 0) || !MarriagePayments.CanPay(_terms.Destination, cash)
-                    || cash > 0 && Gold.OriginalOwner != MarriagePayments.Wallet(_terms.Destination)) return false;
-                long total = cash;
+                if (offeredCash < 0 || offeredCash > (Gold?.MaxAmount ?? 0)) return false;
+                long goodsValue = 0;
                 foreach (var good in goods)
                 {
                     if (!good.HasStock() || good.Credit <= 0) return false;
-                    total += (long)good.Credit * good.CurrentAmount;
-                    if (total > Maximum) return false;
+                    goodsValue += (long)good.Credit * good.CurrentAmount;
+                    if (goodsValue > int.MaxValue - offeredCash) return false;
                 }
-                if (total < Minimum || total > Maximum) return false;
-                credit = (int)total;
-                return true;
+                offeredValue = (int)goodsValue + offeredCash;
+                // An indivisible item may be worth more than the full dowry. Do not charge cash for that excess.
+                cash = (int)Math.Min(offeredCash, Math.Max(0, _terms.Dowry - goodsValue));
+                credit = Math.Min(_terms.Dowry, offeredValue);
+                return credit >= Minimum && MarriagePayments.CanPay(_terms.Destination, cash)
+                    && (cash == 0 || Gold.OriginalOwner == MarriagePayments.Wallet(_terms.Destination));
             }
 
             internal bool CanCommit(IList<Barterable> offered)
             {
-                if (!IsOffered || CurrentAmount != 1 || !_ready() || !TryPayment(out _, out _, out var goods)) return false;
+                if (!IsOffered || CurrentAmount != 1 || !_ready() || !TryPayment(out _, out _, out var goods, out _)) return false;
                 bool hasGold = Gold?.IsOffered == true;
                 return offered.Count == 1 + (hasGold ? 1 : 0) + goods.Length
                     && (!hasGold || offered.Contains(Gold)) && goods.All(offered.Contains);
@@ -184,7 +185,7 @@ namespace BellumCivile.Behaviors
 
             public override void Apply()
             {
-                if (IsOffered && CurrentAmount == 1 && _ready() && TryPayment(out int cash, out int credit, out var goods))
+                if (IsOffered && CurrentAmount == 1 && _ready() && TryPayment(out int cash, out int credit, out var goods, out _))
                     Finish(_commit(cash, credit, goods) ? DirectBetrothalOutcome.Pledged : DirectBetrothalOutcome.Stale);
                 else Finish(DirectBetrothalOutcome.Stale);
             }
@@ -205,13 +206,12 @@ namespace BellumCivile.Behaviors
         }
 
         internal static bool TryGetPledgeAutoOffer(BarterData barter, out MarriageDowryBarterable gold,
-            out IReadOnlyList<MarriageValuableBarterable> goods, out int minimum, out int maximum)
+            out IReadOnlyList<MarriageValuableBarterable> goods, out int minimum)
         {
             var pledge = barter.GetBarterables().OfType<PledgeBarterable>().FirstOrDefault();
             gold = pledge?.Gold;
             goods = pledge?.Valuables;
             minimum = pledge?.Minimum ?? 0;
-            maximum = pledge?.Maximum ?? 0;
             return pledge != null;
         }
 
@@ -326,7 +326,7 @@ namespace BellumCivile.Behaviors
                 .SetTextVariable("DEPOSIT", p.Deposit).SetTextVariable("BALANCE", p.Dowry - p.Deposit);
 
         internal static TextObject PlayerBarterDepositText(BetrothalRecord p) =>
-            new TextObject("{=BC_Betrothal_PlayerDepositTerms}I ask {TOTAL} denars for the match, with at least {DEPOSIT} in gold or goods now and the rest due at the wedding. Should the deposit be returned, it will be paid back in denars.")
+            new TextObject("{=BC_Betrothal_PlayerDepositTerms}I ask {TOTAL} denars for the match, with at least {DEPOSIT} in gold or goods now and the rest due at the wedding.")
                 .SetTextVariable("TOTAL", p.Dowry).SetTextVariable("DEPOSIT", p.Deposit);
 
         private static string AppendFinancialTerms(TextObject intro, BetrothalRecord p, bool wedding = false)

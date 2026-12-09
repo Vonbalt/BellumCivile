@@ -57,7 +57,7 @@ namespace BellumCivile.Behaviors
                 "{=BC_Marriage_ListPrompt}Whom did you have in mind?", null, SetupPlayerCandidateList);
             starter.AddRepeatablePlayerLine(choosePlayer + "_relative", playerList, chooseOther + "_prompt",
                 "{=BC_Marriage_PlayerOfferLine}{BC_PLAYER_MARRIAGE_OFFER}",
-                "{=BC_Marriage_NextCandidates}Show me more names.", playerList + "_next",
+                "{=BC_Marriage_NextCandidates}I was thinking of someone else.", playerList + "_next",
                 PlayerCandidateRepeatCondition, SelectPlayerCandidate, 120, PlayerCandidateClickable);
 
             starter.AddDialogLine(chooseOther + "_prompt", chooseOther + "_prompt", chooseOther,
@@ -70,7 +70,7 @@ namespace BellumCivile.Behaviors
                 "{=BC_Marriage_ListPrompt}Whom did you have in mind?", null, SetupOtherCandidateList);
             starter.AddRepeatablePlayerLine(chooseOther + "_relative", otherList, household + "_prompt",
                 "{=BC_Marriage_OtherRelative}I seek the hand of {BC_OTHER_CANDIDATE.NAME}.",
-                "{=BC_Marriage_NextCandidates}Show me more names.", otherList + "_next",
+                "{=BC_Marriage_NextCandidates}I was thinking of someone else.", otherList + "_next",
                 OtherCandidateRepeatCondition, SelectOtherCandidate, 120, OtherCandidateClickable);
             foreach (bool family in new[] { true, false })
             {
@@ -134,7 +134,7 @@ namespace BellumCivile.Behaviors
                 "{=BC_Marriage_DiscussTerms}Very good. Let us discuss the terms.",
                 () => _agreement != null, StartSpecificMarriageBarter, 120);
             starter.AddPlayerLine(terms + "_pledge", terms, done,
-                "{=BC_Betrothal_OfferTerms}Let us settle the pledge.",
+                "{=BC_Betrothal_OfferTerms}Very good. Let us discuss the terms.",
                 () => _betrothal != null, StartBetrothalBarter, 120);
             starter.AddDialogLine(done + "_pledged", done, "lord_pretalk",
                 "{=BC_Betrothal_Agreed}Then our houses have given their word. May this pledge bring us closer.",

@@ -319,6 +319,37 @@ internal static partial class MarriageHouseholdTests
                     "A short cash offer can combine with goods and commits both exactly once");
                 AccessTools.Method(type, "End").Invoke(behavior, new[] { pledges[0], "fixture_refund_mixed", null });
 
+                // Reproduce adding one indivisible item after the full cash deposit is already offered.
+                AccessTools.Property(typeof(ItemObject), "Value").SetValue(jewel, 20000);
+                inventory.AddToCounts(equipment, 1);
+                playerHouse.Leader.Gold = 1500;
+                ReachHousehold(); SayLine(ours); SayLine(barter);
+                var expensiveDraft = MakeMarriageBarterVM(_betrothalBarter);
+                var expensiveRow = expensiveDraft.RightItemList.Single();
+                check(!expensiveDraft.IsOfferDisabled && expensiveRow.Barterable.GetUnitValueForFaction(foreignHouse) > 6000,
+                    "The opening cash deposit is valid and the item is worth more than the full dowry");
+                expensiveRow.ExecuteAction();
+                check(expensiveRow.Barterable.IsOffered && !expensiveDraft.IsOfferDisabled
+                    && campaign.BarterManager.GetOfferValue(_betrothalSpeaker, null, _betrothalMainParty,
+                        _betrothalBarter.GetOfferedBarterables()) == 0,
+                    "Adding an expensive item to the confirmed cash draft stays acceptable without a native overpay bonus");
+                expensiveDraft.ExecuteOffer();
+                check(nativeResult == "barter_result_pledged" && pledges.Count == 1 && playerHouse.Leader.Gold == 1500
+                    && inventory.GetItemNumber(jewel) == 0 && (int)heldField.GetValue(pledges[0]) == 6000,
+                    "The expensive item covers the full price with no redundant cash debit or excess escrow");
+                AccessTools.Method(type, "End").Invoke(behavior, new[] { pledges[0], "fixture_refund_expensive", null });
+                check(playerHouse.Leader.Gold == 7500, "An invalidated pledge cannot refund more than the agreed price");
+
+                inventory.AddToCounts(equipment, 1);
+                playerHouse.Leader.Gold = 0;
+                ReachHousehold(); SayLine(ours); SayLine(barter);
+                expensiveDraft = MakeMarriageBarterVM(_betrothalBarter);
+                expensiveDraft.ExecuteAutoBalance();
+                check(!expensiveDraft.IsOfferDisabled && expensiveDraft.RightOfferList.Any(row => row.Barterable is ItemBarterable),
+                    "Auto Offer also accepts a single indivisible item when the player has no cash");
+                expensiveDraft.ExecuteCancel();
+                inventory.AddToCounts(equipment, -1);
+
                 playerHouse.Leader.Gold = originalPlayerGold;
                 ReachHousehold(); SayLine(ours); SayLine(barter);
                 var playerDeposit = _betrothalBarter.GetOfferedBarterables().OfType<GoldBarterable>().Single();
