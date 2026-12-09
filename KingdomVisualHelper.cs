@@ -114,7 +114,7 @@ namespace BellumCivile
 
         public static KingdomFoundingVisuals ResolveBreakawayKingdomVisuals(Kingdom sourceKingdom, Clan foundingClan, string seedKey)
         {
-            Banner authored = BundledHeraldryBehavior.Current?.GetHouseArtwork(foundingClan);
+            Banner authored = BundledHeraldryBehavior.Current?.CaptureHouseArtworkForFounding(foundingClan);
             Banner foundingSourceBanner = authored ?? foundingClan?.ClanOriginalBanner ?? foundingClan?.Banner;
             Banner foundingBanner = CloneBanner(foundingSourceBanner)
                 ?? CloneBanner(sourceKingdom?.Banner)
@@ -176,7 +176,7 @@ namespace BellumCivile
 
         public static KingdomFoundingVisuals ResolveIndependentSuccessorKingdomVisuals(Kingdom parentKingdom, Clan foundingClan, string seedKey)
         {
-            Banner authored = BundledHeraldryBehavior.Current?.GetHouseArtwork(foundingClan);
+            Banner authored = BundledHeraldryBehavior.Current?.CaptureHouseArtworkForFounding(foundingClan);
             Banner sourceBanner = authored ?? foundingClan?.ClanOriginalBanner ?? foundingClan?.Banner;
             Banner successorBanner = CloneBanner(sourceBanner)
                 ?? CloneBanner(parentKingdom?.Banner)

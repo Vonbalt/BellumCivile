@@ -1689,6 +1689,25 @@
     <string id="BC_ClaimFeud_Founded" text="Founded: {DATE}" />
     <string id="BC_ClaimFeud_Demands" text="Demands: {CLAIMANT_CLAN} claim to {TITLE_NAME}" />
     <string id="BC_ClaimFeud_Intensity" text="Feud Intensity: {INTENSITY}%" />
+    <string id="BC_FeudHover_IntensityTitle" text="Feud Intensity" />
+    <string id="BC_FeudHover_IntensityRate" text="Rising by {RATE} points per day." />
+    <string id="BC_FeudHover_IntensityWar" text="The dispute has already become a private war." />
+    <string id="BC_FeudHover_IntensityRule" text="Strong claims, a claimant's desire for land, and ill will between the houses hasten a feud. A capable chancellor can slow it." />
+    <string id="BC_FeudHover_Intensity33" text="33%: Relations between the houses worsen." />
+    <string id="BC_FeudHover_Intensity66" text="66%: Both houses call on their allies." />
+    <string id="BC_FeudHover_Intensity80" text="80%: You may petition the ruler early if you lead the claim." />
+    <string id="BC_FeudHover_Intensity100" text="100%: The claimant brings the dispute before the ruler. If you lead the claim, you must petition or set the feud aside." />
+    <string id="BC_FeudHover_Balance" text="The claimant's power compared with the title holder's. At 100%, the two sides are evenly matched. Power combines military strength and influence from the leading houses and their pledged supporters. Expected support is not counted." />
+    <string id="BC_FeudHover_ClaimantPower" text="{HOUSE} - Claimant Power" />
+    <string id="BC_FeudHover_HolderPower" text="{HOUSE} - Holder Power" />
+    <string id="BC_FeudHover_PledgedSupport" text="Pledged support" />
+    <string id="BC_FeudHover_NoPledges" text="No houses have pledged support." />
+    <string id="BC_FeudHover_CurrentPower" text="Current power" />
+    <string id="BC_FeudHover_NoExpected" text="No other houses are expected to answer the call." />
+    <string id="BC_FeudHover_ExpectedValue" text="{POWER} ({CHANCE}% chance)" />
+    <string id="BC_FeudHover_MoreExpected" text="Other houses may answer the call ({COUNT})." />
+    <string id="BC_FeudHover_ExpectedNote" text="Expected support is not pledged and does not count toward current power." />
+    <string id="BC_FeudHover_ReasonUnknown" text="Reason not recorded" />
     <string id="BC_ClaimFeud_Status_WaitForeignWar" text="Private war pending: the realm is at war abroad" />
     <string id="BC_ClaimFeud_Status_WarPending" text="Private war pending" />
     <string id="BC_ClaimFeud_Hint_WaitForeignWar" text="Private war will begin automatically once the realm is at peace abroad and both houses are free to fight." />

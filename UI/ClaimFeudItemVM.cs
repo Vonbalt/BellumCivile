@@ -9,7 +9,7 @@ using TaleWorlds.Localization;
 
 namespace BellumCivile.UI
 {
-    public class ClaimFeudItemVM : ViewModel
+    public partial class ClaimFeudItemVM : ViewModel
     {
         private readonly ClaimFeudRecord _record;
         private readonly Action<ClaimFeudItemVM> _onSelection;
@@ -102,6 +102,7 @@ namespace BellumCivile.UI
                 .ToString();
 
             RefreshPetitionState(claimant);
+            RefreshFeudTooltips(claimant, holder, claimantSide, holderSide);
         }
 
         public void ExecuteSelect()

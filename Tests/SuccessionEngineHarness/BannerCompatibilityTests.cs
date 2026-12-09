@@ -56,10 +56,11 @@ internal static class BannerCompatibilityTests
     private static Type Type(string name) => Bellum.GetType("BellumCivile." + name, true);
     private static object Call(string type, string method, params object[] args) => AccessTools.Method(Type(type), method).Invoke(null, args);
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
-    private static T Property<T>(object value, string name) => (T)value.GetType().GetProperty(name).GetValue(value);
+    private static T Property<T>(object value, string name) => (T)AccessTools.Property(value.GetType(), name).GetValue(value);
     private const string Artwork = "11.1.2.1500.1500.764.764.1.0.0.505.2.1.300.400.700.600.1.1.45.506.1.2.200.250.800.900.0.0.90";
     private const string Simple = "11.1.1.1500.1500.764.764.0.0.0.505.2.2.300.400.764.764.0.0.0";
-    private static bool NoPlayer(ref Clan __result) { __result = null; return false; }
+    private static Clan _playerClan;
+    private static bool PlayerClan(ref Clan __result) { __result = _playerClan; return false; }
     private static bool PreserveCustomArtwork(ref bool __result) { __result = true; return false; }
     private static bool NoVisuals() => false;
     private static Hero _playerHero;
@@ -108,7 +109,7 @@ internal static class BannerCompatibilityTests
         var nativeSync = AccessTools.Method(typeof(Clan), "UpdateBannerColorsAccordingToKingdom");
         try
         {
-            harmony.Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), prefix: new HarmonyMethod(typeof(BannerCompatibilityTests), nameof(NoPlayer)));
+            harmony.Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), prefix: new HarmonyMethod(typeof(BannerCompatibilityTests), nameof(PlayerClan)));
             harmony.Patch(AccessTools.PropertyGetter(typeof(CharacterObject), "PlayerCharacter"), prefix: new HarmonyMethod(typeof(BannerCompatibilityTests), nameof(PlayerCharacter)));
             harmony.Patch(AccessTools.PropertyGetter(typeof(Hero), "IsHumanPlayerCharacter"), prefix: new HarmonyMethod(typeof(BannerCompatibilityTests), nameof(HumanPlayer)));
             harmony.Patch(AccessTools.Method(Type("KingdomVisualHelper"), "PickBackgroundMeshId"), prefix: new HarmonyMethod(typeof(BannerCompatibilityTests), nameof(Background)));
@@ -192,7 +193,7 @@ internal static class BannerCompatibilityTests
             if (!string.IsNullOrWhiteSpace(modulePath)) RunPoc(check, harmony, realm, modulePath);
             else Console.WriteLine("SKIP: optional installed POC integration (set BellumTestPocModule to its DLL).");
         }
-        finally { _playerHero = null; _playerCharacter = null; harmony.UnpatchAll(harmony.Id); }
+        finally { _playerClan = null; _playerHero = null; _playerCharacter = null; harmony.UnpatchAll(harmony.Id); }
     }
 
     private static void RunBundledPoc(Action<bool, string> check, MethodInfo sync, string dadg)
@@ -388,6 +389,63 @@ internal static class BannerCompatibilityTests
             sync.Invoke(clifford, null);
             check(clifford.ClanOriginalBanner.Serialize() == code, "Returning to Lancaster reselects its authored policy after a destination recolor");
 
+            var player = House(new Banner(Simple), explicitRealm);
+            player.StringId = "player_faction";
+            AccessTools.Property(typeof(Clan), "Name").SetValue(player, new TextObject("Gervaise"));
+            _playerClan = player;
+            var recolored = Call("KingdomVisualHelper", "ResolveBreakawayKingdomVisuals", explicitRealm, player, "explicit_rebels_player");
+            check(Property<bool>(recolored, "RecolorMemberClans") && !Property<bool>(recolored, "ProtectArtwork"),
+                "A player's explicit bundled recolor policy still takes precedence when seceding");
+
+            var unconfigured = House(new Banner(Simple), england);
+            unconfigured.StringId = "unconfigured_house";
+            var generated = Call("KingdomVisualHelper", "ResolveBreakawayKingdomVisuals", england, unconfigured, "sturgia_rebels_unconfigured");
+            check(Property<bool>(generated, "RecolorMemberClans") && !Property<bool>(generated, "ProtectArtwork"),
+                "An unconfigured NPC house still gets the usual generated breakaway palette");
+
+            foreach (var scenario in new[]
+            {
+                ("bc_feud_england_player_faction", "Barony of Caernarfon", "ResolveBreakawayKingdomVisuals", Simple),
+                ("sturgia_rebels_player_faction", "Gervaise Coalition", "ResolveBreakawayKingdomVisuals", Artwork),
+                ("sturgia_indep_player_faction", "Independent Gervaise", "ResolveIndependentSuccessorKingdomVisuals", Simple)
+            })
+            {
+                fields.SetValue(player, england);
+                // Each launch must take the current design, even after a previous founding was saved.
+                player.Banner = new Banner(scenario.Item4);
+                applyClan.Invoke(syncer, new object[] { england, player });
+                string personalCode = player.ClanOriginalBanner.Serialize();
+                var visuals = Call("KingdomVisualHelper", scenario.Item3, england, player, scenario.Item1);
+                Banner copied = Property<Banner>(visuals, "Banner");
+                check(copied.Serialize() == personalCode && !Property<bool>(visuals, "RecolorMemberClans")
+                    && Property<bool>(visuals, "ProtectArtwork") && !ReferenceEquals(copied, player.ClanOriginalBanner),
+                    scenario.Item2 + " copies the current player-designed banner without aliasing or recoloring");
+                var target = Realm(scenario.Item1, scenario.Item2, copied);
+                ApplyPalette(target, visuals);
+                Lead(player, target);
+                check(player.Banner.Serialize() == personalCode && player.ClanOriginalBanner.Serialize() == personalCode,
+                    scenario.Item2 + " keeps both visible and personal player banners during transfer");
+
+                var store = new BannerStore();
+                manager.Heraldry.SyncData(store);
+                store.IsLoading = true;
+                manager.Heraldry = NewHeraldry();
+                manager.Heraldry.SyncData(store);
+                target.Banner = new Banner(target.Banner.Serialize());
+                player.Banner = new Banner(player.ClanOriginalBanner.Serialize());
+                sync.Invoke(player, null);
+                applyRealm.Invoke(syncer, new[] { target });
+                applyClan.Invoke(syncer, new object[] { target, player });
+                check(player.Banner.Serialize() == personalCode && player.ClanOriginalBanner.Serialize() == personalCode,
+                    scenario.Item2 + " keeps the player artwork after loading and bundled POC refresh");
+
+                fields.SetValue(player, england);
+                sync.Invoke(player, null);
+                check(player.ClanOriginalBanner.Serialize() == personalCode && england.Banner.Serialize() == crown,
+                    scenario.Item2 + " returns the player without repainting their house or England");
+            }
+            _playerClan = null;
+
             var flat = new Banner(original);
             flat.ChangePrimaryColor(BannerManager.GetColor(3));
             flat.ChangeIconColors(BannerManager.GetColor(4));
@@ -408,6 +466,7 @@ internal static class BannerCompatibilityTests
         }
         finally
         {
+            _playerClan = null;
             harmony.Unpatch(sync, AccessTools.Method(typeof(BannerCompatibilityTests), nameof(CaptureBundledBanner)));
             harmony.Unpatch(sync, AccessTools.Method(typeof(BannerCompatibilityTests), nameof(RestoreBundledBanner)));
             _bundledSynchronizer = null;

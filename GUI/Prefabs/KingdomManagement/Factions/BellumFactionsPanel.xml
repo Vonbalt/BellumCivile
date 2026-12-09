@@ -819,7 +819,12 @@
 
                                 <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="2" Sprite="SPKingdom\Diplomacy\divider_left" MarginTop="15" MarginBottom="15" AlphaFactor="0.5" />
 
-                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30" HorizontalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="26" Text="@FeudIntensityText"/>
+                                <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30">
+                                  <Children>
+                                    <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" HorizontalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="26" Text="@FeudIntensityText"/>
+                                    <HintWidget DataSource="{FeudIntensityHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint"/>
+                                  </Children>
+                                </Widget>
                                 <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30" IsVisible="@HasPendingWarStatus">
                                   <Children>
                                     <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="22" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" Text="@PendingWarStatusText" />
@@ -837,6 +842,7 @@
                                             <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Left" MarginTop="2" Brush="Kingdom.Wars.Stat.Value.Text" Brush.FontSize="26" Brush.TextHorizontalAlignment="Left" IntText="@ClaimantStrength"/>
                                           </Children>
                                         </ListPanel>
+                                        <HintWidget DataSource="{ClaimantPowerHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint"/>
                                       </Children>
                                     </Widget>
 
@@ -853,6 +859,7 @@
                                           </Children>
                                         </FillBarHorizontalWidget>
                                         <Widget DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="35" HorizontalAlignment="Center" VerticalAlignment="Center" Sprite="SPKingdom\Diplomacy\bar_seperator"/>
+                                        <HintWidget DataSource="{BalanceOfPowerHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint"/>
                                       </Children>
                                     </Widget>
 
@@ -864,17 +871,23 @@
                                             <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Left" MarginTop="2" Brush="Kingdom.Wars.Stat.Value.Text" Brush.FontSize="26" Brush.TextHorizontalAlignment="Left" IntText="@HolderStrength"/>
                                           </Children>
                                         </ListPanel>
+                                        <HintWidget DataSource="{HolderPowerHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint"/>
                                       </Children>
                                     </Widget>
                                   </Children>
                                 </ListPanel>
 
-                                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="30" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight" MarginTop="4">
+                                <Widget WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="30" HorizontalAlignment="Center" MarginTop="4">
                                   <Children>
-                                    <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" VerticalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="26" Text="@BalanceOfPowerLabel"/>
-                                    <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" VerticalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="26" Brush.FontColor="@BalanceOfPowerColor" Text="@BalanceOfPowerText"/>
+                                    <ListPanel DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                      <Children>
+                                        <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" VerticalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="26" Text="@BalanceOfPowerLabel"/>
+                                        <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" VerticalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="26" Brush.FontColor="@BalanceOfPowerColor" Text="@BalanceOfPowerText"/>
+                                      </Children>
+                                    </ListPanel>
+                                    <HintWidget DataSource="{BalanceOfPowerHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint"/>
                                   </Children>
-                                </ListPanel>
+                                </Widget>
 
                                 <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="45" MarginTop="25" MarginBottom="15">
                                   <Children>

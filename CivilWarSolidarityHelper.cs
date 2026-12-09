@@ -31,12 +31,12 @@ namespace BellumCivile
 
     internal enum CivilWarSolidarityReason
     {
-        CrownLoyalty,
-        RebelliousIntent,
-        Friendship,
-        MarriageAlliance,
-        DynasticKin,
-        DirectVassal
+        CrownLoyalty = 0,
+        RebelliousIntent = 1,
+        Friendship = 2,
+        MarriageAlliance = 3,
+        DynasticKin = 4,
+        DirectVassal = 5
     }
 
     internal sealed class CivilWarSolidarityAssessment

@@ -2481,25 +2481,18 @@ namespace BellumCivile.Behaviors
             if (titleBehavior == null || record == null || claimant == null || holder == null || kingdom == null)
                 return;
 
+            record.ClearSupportReasons();
             foreach (Clan candidate in kingdom.Clans.ToList())
             {
-                if (candidate == null || candidate == claimant || candidate == holder
-                    || candidate == kingdom.RulingClan || candidate == Clan.PlayerClan
-                    || !IsValidFeudClan(candidate, out _)
-                    || IsClanCommittedToArmedClaimFeud(candidate, record.RecordId))
-                {
+                if (!CanAnswerNpcFeudCall(candidate, claimant, holder, kingdom, record))
                     continue;
-                }
 
                 FeudCallAssessment claimantCall = AssessFeudCall(titleBehavior, candidate, claimant, holder);
                 FeudCallAssessment holderCall = AssessFeudCall(titleBehavior, candidate, holder, claimant);
                 if (claimantCall == null && holderCall == null)
                     continue;
 
-                bool choseClaimant = holderCall == null
-                    || (claimantCall != null && (claimantCall.Score > holderCall.Score
-                        || (Math.Abs(claimantCall.Score - holderCall.Score) < 0.01f
-                            && candidate.Leader.GetRelation(claimant.Leader) >= candidate.Leader.GetRelation(holder.Leader))));
+                bool choseClaimant = ChoosesClaimant(candidate, claimant, holder, claimantCall, holderCall);
                 FeudCallAssessment chosen = choseClaimant ? claimantCall : holderCall;
                 Clan chosenLeader = choseClaimant ? claimant : holder;
                 Clan chosenOpponent = choseClaimant ? holder : claimant;
@@ -2508,6 +2501,7 @@ namespace BellumCivile.Behaviors
                 if (joined)
                 {
                     (choseClaimant ? claimantSide : holderSide).Add(candidate);
+                    record.RecordSupportReason(candidate.StringId, chosen.Reason);
                     RelationMemoryService.ApplyChange(candidate.Leader, chosenLeader.Leader, C.ClaimFeudAiSupportRelationBonus, false,
                         RelationMemorySources.HonoredCallToArms, 10f, RelationMemoryScope.House, title?.Name?.ToString());
                     ShowFeudCallOutcome(candidate, chosenLeader, kingdom, accepted: true);
@@ -2736,6 +2730,7 @@ namespace BellumCivile.Behaviors
             bool supportClaimant = ChoosePlayerInvitationSide(playerClan, claimant, holder, supportsClaimant, supportsHolder);
             Clan invitingClan = supportClaimant ? claimant : holder;
             Clan opposingClan = supportClaimant ? holder : claimant;
+            CivilWarSolidarityReason? reason = AssessFeudCall(titleBehavior, playerClan, invitingClan, opposingClan)?.Reason;
             string inquiryKey = $"{record.RecordId}:{invitingClan.StringId}";
             if (!_shownPlayerSupportInquiries.Add(inquiryKey))
                 return;
@@ -2764,8 +2759,8 @@ namespace BellumCivile.Behaviors
                 true,
                 new TextObject("{=BC_ClaimFeud_PlayerSupport_Accept}Pledge Support").ToString(),
                 new TextObject("{=BC_ClaimFeud_PlayerSupport_Refuse}Refuse").ToString(),
-                () => ResolvePlayerSupportInvitation(record.RecordId, supportClaimant, accepted: true),
-                () => ResolvePlayerSupportInvitation(record.RecordId, supportClaimant, accepted: false)), true);
+                () => ResolvePlayerSupportInvitation(record.RecordId, supportClaimant, accepted: true, reason: reason),
+                () => ResolvePlayerSupportInvitation(record.RecordId, supportClaimant, accepted: false, reason: reason)), true);
         }
 
         private static bool ChoosePlayerInvitationSide(Clan playerClan, Clan claimant, Clan holder, bool supportsClaimant, bool supportsHolder)
@@ -2784,7 +2779,7 @@ namespace BellumCivile.Behaviors
             return claimantRelation >= holderRelation;
         }
 
-        private void ResolvePlayerSupportInvitation(string recordId, bool supportClaimant, bool accepted)
+        private void ResolvePlayerSupportInvitation(string recordId, bool supportClaimant, bool accepted, CivilWarSolidarityReason? reason)
         {
             ClaimFeudRecord record = _feuds.FirstOrDefault(feud => feud != null && feud.RecordId == recordId);
             if (record == null || !CanAnswerPlayerSupportSummons(record.State))
@@ -2800,7 +2795,7 @@ namespace BellumCivile.Behaviors
 
             if (accepted)
             {
-                AddPlayerSupportToRecord(record, supportClaimant);
+                AddPlayerSupportToRecord(record, supportClaimant, reason);
                 RelationMemoryService.ApplyChange(playerClan.Leader, invitingClan.Leader, C.ClaimFeudPlayerSupportRelationBonus, false,
                     RelationMemorySources.HonoredCallToArms, 10f, RelationMemoryScope.House, title?.Name?.ToString());
                 BellumCivileDebug.Trace(
@@ -2819,7 +2814,7 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private void AddPlayerSupportToRecord(ClaimFeudRecord record, bool supportClaimant)
+        private void AddPlayerSupportToRecord(ClaimFeudRecord record, bool supportClaimant, CivilWarSolidarityReason? reason)
         {
             if (record == null || !CanPlayerSupportFeud(record, Clan.PlayerClan,
                 ResolveClan(record.ClaimantClanId), ResolveClan(record.HolderClanId)))
@@ -2838,6 +2833,7 @@ namespace BellumCivile.Behaviors
                 claimantIds.Add(Clan.PlayerClan.StringId);
             else
                 holderIds.Add(Clan.PlayerClan.StringId);
+            record.RecordSupportReason(Clan.PlayerClan.StringId, reason);
 
             List<Clan> claimantSide = claimantIds.Select(ResolveClan).Where(clan => clan != null).Distinct().ToList();
             List<Clan> holderSide = holderIds.Select(ResolveClan).Where(clan => clan != null).Distinct().ToList();
@@ -3577,7 +3573,7 @@ namespace BellumCivile.Behaviors
             return score;
         }
 
-        private float CalculateDailyPressure(ClaimFeudRecord record, Clan claimant, Clan holder)
+        internal float CalculateDailyPressure(ClaimFeudRecord record, Clan claimant, Clan holder)
         {
             float daily = record.ClaimStrength == FeudalClaimStrength.Strong
                 ? C.ClaimFeudStrongDailyPressure

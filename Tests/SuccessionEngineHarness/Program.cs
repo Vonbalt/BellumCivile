@@ -227,6 +227,11 @@ internal static class Program
                 ClaimFeudCooldownTests.Run(Check);
                 Console.WriteLine($"{_checks} claim-feud cooldown checks passed.");
             }
+            else if (args.Contains("--claim-feud-tooltips"))
+            {
+                ClaimFeudTooltipTests.Run(Check);
+                Console.WriteLine($"{_checks} claim-feud tooltip checks passed.");
+            }
             else if (args.Contains("--independence-ruler-repair"))
             {
                 IndependenceRulerRepairTests.Run(Check);

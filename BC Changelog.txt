@@ -929,6 +929,10 @@ Added confirmation popups before player-led rebellions and private feuds escalat
 
 Fixed custom banners losing their colors when houses lead rebel, feud, or breakaway realms, and restored identifiable banners in affected saves.
 Added fief votes for claimant, abdication, and independence rebels. Winners keep their awards if the rebellion succeeds; captured fiefs are returned on defeat or white peace.
-Fixed NPC lords prefering to found their own abdication faction instead of joining an existing one when they simply liked the current ruler more than the existing faction leader, bitter rivalry block still applies.
+Fixed NPC lords preferring to found their own abdication faction instead of joining an existing one when they simply liked the current ruler more than the existing faction leader, bitter rivalry block still applies.
 Fief-vote dialogue and voting reactions now use configured court faction names instead of outdated labels like “Populists.”
 Succession shock for the loyalty of heirs in hereditary realms now applies only when the Crown passes within the same house after the sovereign’s death.
+
+1.5.7 CHANGELOG
+
+Fixed player clan banners being recolored when founding feud, rebel, or independent realms in DADG.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.SaveSystem;
 
@@ -33,6 +34,24 @@ namespace BellumCivile
         [SaveableField(25)] private string _pauseReason;
         [SaveableField(26)] private float _pausedDay;
         [SaveableField(27)] private string _withdrawnClanIds;
+        [SaveableField(28)] private Dictionary<string, int> _supportReasons;
+
+        internal void ClearSupportReasons() => _supportReasons?.Clear();
+
+        internal void RecordSupportReason(string clanId, CivilWarSolidarityReason? reason)
+        {
+            if (!reason.HasValue)
+            {
+                _supportReasons?.Remove(clanId);
+                return;
+            }
+            if (_supportReasons == null) _supportReasons = new Dictionary<string, int>();
+            _supportReasons[clanId] = (int)reason.Value;
+        }
+
+        internal CivilWarSolidarityReason? GetSupportReason(string clanId) =>
+            _supportReasons != null && _supportReasons.TryGetValue(clanId, out int reason)
+                ? (CivilWarSolidarityReason?)reason : null;
 
         public bool HasWithdrawn(string clanId) => !string.IsNullOrEmpty(clanId)
             && (_withdrawnClanIds ?? "").Split(',').Contains(clanId);
@@ -44,6 +63,7 @@ namespace BellumCivile
                 .Where(id => !string.IsNullOrEmpty(id)).Concat(new[] { clanId }));
             _claimantSupporterIds = Without(_claimantSupporterIds, clanId);
             _holderSupporterIds = Without(_holderSupporterIds, clanId);
+            _supportReasons?.Remove(clanId);
         }
 
         internal static string Without(string ids, string clanId) => string.Join(",",
@@ -227,6 +247,7 @@ namespace BellumCivile
             _resumeState = ClaimFeudState.Agitating;
             _pauseReason = string.Empty;
             _pausedDay = -1f;
+            ClearSupportReasons();
         }
 
         public void RecordRuling(

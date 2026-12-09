@@ -53,6 +53,23 @@ namespace BellumCivile.Behaviors
             return clan.ClanOriginalBanner;
         }
 
+        internal Banner CaptureHouseArtworkForFounding(Clan clan)
+        {
+            Banner authored = GetHouseArtwork(clan);
+            if (authored != null || clan == null || clan != Clan.PlayerClan) return authored;
+
+            // The player's edited arms can be protected by policy without a POC-configured banner code.
+            Banner personal = clan.ClanOriginalBanner;
+            if (personal?.BannerDataList.Count > 0
+                && BundledPocBannerCompatibility.TryReadClanPolicy(clan, clan.Kingdom, out string configured, out bool recolor)
+                && !recolor && string.IsNullOrWhiteSpace(configured))
+            {
+                RememberHouse(clan, personal);
+                return personal;
+            }
+            return null;
+        }
+
         internal bool TryGetHouseRefresh(Clan clan, out Banner artwork)
         {
             artwork = null;

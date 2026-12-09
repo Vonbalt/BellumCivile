@@ -1500,7 +1500,7 @@ namespace BellumCivile.UI
             return new BasicTooltipViewModel(() => string.Empty);
         }
 
-        private static BasicTooltipViewModel CreateTextTooltip(TextObject title, TextObject message)
+        internal static BasicTooltipViewModel CreateTextTooltip(TextObject title, TextObject message)
         {
             return new BasicTooltipViewModel(() =>
             {
@@ -1572,7 +1572,7 @@ namespace BellumCivile.UI
             });
         }
 
-        private static void AddPowerTooltipOverflow(List<TooltipProperty> properties, int remaining, float power)
+        internal static void AddPowerTooltipOverflow(List<TooltipProperty> properties, int remaining, float power)
         {
             if (remaining <= 0)
                 return;
@@ -1649,7 +1649,7 @@ namespace BellumCivile.UI
             });
         }
 
-        private static string GetSolidarityReasonText(CivilWarSolidarityReason reason, TextObject sponsorName)
+        internal static string GetSolidarityReasonText(CivilWarSolidarityReason reason, TextObject sponsorName)
         {
             TextObject text;
             switch (reason)
@@ -1726,7 +1726,7 @@ namespace BellumCivile.UI
             return new TextObject("{=BC_MoodState_Rebellious}Rebellious");
         }
 
-        private static List<TooltipProperty> CreateTooltipWithTitle(TextObject title)
+        internal static List<TooltipProperty> CreateTooltipWithTitle(TextObject title)
         {
             List<TooltipProperty> properties = new List<TooltipProperty>
             {
@@ -1762,22 +1762,22 @@ namespace BellumCivile.UI
             properties.Add(new TooltipProperty(string.Empty, line, 0, false, TooltipProperty.TooltipPropertyFlags.MultiLine));
         }
 
-        private static void AddTooltipRow(List<TooltipProperty> properties, TextObject label, string value)
+        internal static void AddTooltipRow(List<TooltipProperty> properties, TextObject label, string value)
         {
             AddTooltipRow(properties, label.ToString(), value);
         }
 
-        private static void AddTooltipRow(List<TooltipProperty> properties, string label, string value)
+        internal static void AddTooltipRow(List<TooltipProperty> properties, string label, string value)
         {
             properties.Add(new TooltipProperty(label, value, 0));
         }
 
-        private static void AddTooltipMessage(List<TooltipProperty> properties, TextObject message)
+        internal static void AddTooltipMessage(List<TooltipProperty> properties, TextObject message)
         {
             properties.Add(new TooltipProperty(new TextObject("{=BC_UI_TooltipInfoLabel}Info").ToString(), message.ToString(), 0, false, TooltipProperty.TooltipPropertyFlags.MultiLine));
         }
 
-        private static void AddTooltipSeparator(List<TooltipProperty> properties)
+        internal static void AddTooltipSeparator(List<TooltipProperty> properties)
         {
             properties.Add(new TooltipProperty(string.Empty, string.Empty, 0, false, TooltipProperty.TooltipPropertyFlags.DefaultSeperator));
         }
