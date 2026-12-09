@@ -485,6 +485,7 @@ namespace BellumCivile.Behaviors
         internal static bool CanSupportCourtCampaign(Kingdom realm, Kingdom target)
         {
             if (!CourtCampaignObjectiveSource.ValidPair(realm, target) || realm.IsAtWarWith(target)) return false;
+            if (ClientKingdomBehavior.Instance?.BlocksWarAgainstClient(realm, target) == true) return false;
             var load = GetConflictLoad(realm);
             if (load.CivilWarCount > 0 || load.ClaimFeudWarCount > 0 || load.RealmFeudCount > 0
                 || load.ForeignWarCount >= 2 || !WarFrontReadinessService.Assess(realm, target).CanDeclare) return false;

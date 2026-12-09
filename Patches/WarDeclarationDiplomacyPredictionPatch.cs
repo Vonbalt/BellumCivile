@@ -26,6 +26,11 @@ namespace BellumCivile.Patches
                 return true;
 
             DeclareWarDecision decision = new DeclareWarDecision(Clan.PlayerClan, faction);
+            if (OwnClientWarBallot.IsBlocked(decision))
+            {
+                __result = new TextObject("{=BC_OwnClientWarUnavailable}Unavailable");
+                return false;
+            }
             ForeignPolicyCouncilEvaluation evaluation = WarDeclarationCouncilService.EvaluatePreliminary(decision);
             __result = WarDeclarationCouncilService.GetSupportLabel(evaluation.Tally);
             return false;

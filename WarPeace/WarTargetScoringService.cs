@@ -77,7 +77,8 @@ namespace BellumCivile.WarPeace
         {
             if (!IsValidKingdom(target) || target == context.SourceKingdom
                 || BellumKingdomVisibilityHelper.IsTemporaryFeudKingdom(target)
-                || (suzerain != null && target != suzerain)) return null;
+                || (suzerain != null && target != suzerain)
+                || context.ClientKingdoms?.BlocksWarAgainstClient(context.SourceKingdom, target) == true) return null;
 
             WarTargetScore score = ScoreTarget(context, BuildTargetContext(target));
             return score != null && score.Score >= BellumCivileOptions.WarTargetMinimumScore ? score : null;

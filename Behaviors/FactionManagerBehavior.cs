@@ -65,6 +65,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.MakePeace.AddNonSerializedListener(this, OnMakePeace);
             CampaignEvents.HeroKilledEvent.AddNonSerializedListener(this, OnHeroKilled);
             CampaignEvents.KingdomDestroyedEvent.AddNonSerializedListener(this, OnKingdomDestroyed);
+            CampaignEvents.CanKingdomBeDiscontinuedEvent.AddNonSerializedListener(this, OnCanDiscontinueKingdom);
         }
 
         public override void SyncData(IDataStore dataStore)
@@ -170,6 +171,8 @@ namespace BellumCivile.Behaviors
                 resolutionBehavior?.ResolveCollapsedCivilWarStalemate(stalematedFaction, rebelKingdom);
             }
 
+            var warScores = WarPeaceRevampBehavior.IsRevampEnabled()
+                ? Campaign.Current.GetCampaignBehavior<WarScoreBehavior>() : null;
             foreach (FactionObject collapsedRebelFaction in _activeFactions
                 .Where(f => !f.IsIdeology
                          && f.ParentKingdom != null
@@ -180,6 +183,8 @@ namespace BellumCivile.Behaviors
                 if (!TryGetLiveRebelKingdom(collapsedRebelFaction, out Kingdom rebelKingdom)) continue;
                 if (!rebelKingdom.IsAtWarWith(collapsedRebelFaction.ParentKingdom)) continue;
                 if (CountStrongholds(rebelKingdom) > 0) continue;
+                if (UsesLandlessCivilWarPressure(warScores, rebelKingdom, collapsedRebelFaction.ParentKingdom))
+                    continue;
 
                 ConflictOutcomeBehavior.RecordCivilEnding(collapsedRebelFaction, rebelKingdom,
                     new TextObject("{=BC_Result_InternalRebelLandless}The rebels were left without a stronghold and could no longer keep the field."));
@@ -1522,6 +1527,23 @@ namespace BellumCivile.Behaviors
             BellumCivileLogger.Log($"Corrected kingdom ruler from title mantle; kingdom={kingdom.StringId}; previous_ruler={previousRuler?.StringId ?? "null"}; title_ruler={titleRuler.StringId}; source={source ?? "unknown"}.");
             return true;
         }
+
+        private void OnCanDiscontinueKingdom(Kingdom kingdom, ref bool canDiscontinue)
+        {
+            if (!canDiscontinue || kingdom == null || !WarPeaceRevampBehavior.IsRevampEnabled()) return;
+
+            var faction = GetFactionByRebelKingdom(kingdom);
+            if (!TryGetLiveRebelKingdom(faction, out Kingdom rebels) || rebels != kingdom
+                || faction.ParentKingdom.IsEliminated || !rebels.IsAtWarWith(faction.ParentKingdom)) return;
+
+            var scores = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>();
+            if (UsesLandlessCivilWarPressure(scores, rebels, faction.ParentKingdom))
+                canDiscontinue = false;
+        }
+
+        private static bool UsesLandlessCivilWarPressure(WarScoreBehavior scores, Kingdom rebels, Kingdom crown)
+            => scores != null && rebels.RulingClan?.Kingdom == rebels && !rebels.RulingClan.IsEliminated
+                && WarScoreBehavior.IsLandlessAtCivilWarStart(scores.GetActiveWar(rebels, crown));
 
         private static bool TryGetLiveRebelKingdom(FactionObject faction, out Kingdom rebelKingdom)
         {

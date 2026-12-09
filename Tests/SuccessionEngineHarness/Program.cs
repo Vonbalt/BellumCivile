@@ -80,6 +80,11 @@ internal static class Program
                 WarTargetPerformanceTests.Run(Check);
                 Console.WriteLine($"{_checks} war target performance checks passed.");
             }
+            else if (args.Contains("--landless-civil-war"))
+            {
+                LandlessCivilWarTests.Run(Check);
+                Console.WriteLine($"{_checks} landless civil war checks passed.");
+            }
             else if (args.Contains("--war-reconciliation"))
             {
                 WarReconciliationTests.Run(Check);
@@ -1235,6 +1240,7 @@ internal static class Program
         CourtDynamicPolicyTests.Run(Check);
         TitleTenurePresentationTests.Run(Check);
         ReversibleWarScoreTests.Run(Check);
+        LandlessCivilWarTests.Run(Check);
         FeudObjectiveTickingTests.Run(Check);
         PeaceReadinessTests.Run(Check);
         PeaceCouncilReadinessTests.Run(Check);

@@ -69,6 +69,12 @@ internal static class WarTargetPerformanceTests
     private static bool QueueWar(KingdomDecision __0) { _queuedWar = __0; return false; }
     private static bool BlockWar(TextObject __0) { _blockedWar = __0; return false; }
     private static bool No(ref bool __result) { __result = false; return false; }
+    private static int _clientWarCancellations;
+    private static bool CancelledWar()
+    {
+        _clientWarCancellations++;
+        return false;
+    }
     private static bool Yes(ref bool __result) { __result = true; return false; }
     private static bool IsAtWar(IFaction __0, ref bool __result) { __result = __0?.StringId == "realm_09"; return false; }
     private static bool Neutral(ref float __result) { __result = 0f; return false; }
@@ -416,6 +422,43 @@ internal static class WarTargetPerformanceTests
             check(!ButtonAllows() && !DecisionAllows(playerDecision) && Support(playerDecision) <= -100f
                 && !(bool)external.Invoke(null, new object[] { action }) && _queuedWar == null && _blockedWar != null,
                 "A third offensive front is still blocked in both entry points and in council support");
+
+            _fronts = new MBReadOnlyList<IFaction>(Array.Empty<IFaction>());
+            records.Clear();
+            setClients.Invoke(null, new object[] { clients });
+            var addDecision = AccessTools.Method(PatchType("BlockVanillaForeignPolicyDecisionPatch"), "Prefix");
+            var applyBallot = AccessTools.Method(PatchType("OwnClientWarElectionPatch"), "Prefix");
+            var resultText = AccessTools.Method(PatchType("OwnClientWarElectionResultPatch"), "Prefix");
+            check(ButtonAllows() && DecisionAllows(playerDecision)
+                && (bool)addDecision.Invoke(null, new object[] { playerDecision }),
+                "An otherwise valid target can be proposed before it becomes a client");
+
+            records.Add(new ClientKingdomRecord(target.StringId, Realms[0].StringId, 0, false, 0));
+            var rankCandidate = AccessTools.Method(scorer, "ScoreRankedCandidate", new[] { typeof(Clan), typeof(Kingdom) });
+            _targetVisits = 0;
+            check(rankCandidate.Invoke(service, new object[] { _source, target }) == null && _targetVisits == 0,
+                "An own client is filtered out of AI war targets before frontier scoring");
+            check(!ButtonAllows() && !DecisionAllows(playerDecision) && !DecisionAllows(npcDecision)
+                && !(bool)addDecision.Invoke(null, new object[] { playerDecision })
+                && !(bool)addDecision.Invoke(null, new object[] { npcDecision }),
+                "Own-client status blocks the player action and both player and NPC admission");
+            check(!(bool)external.Invoke(null, new object[] { action }) && _queuedWar == null
+                && _blockedWar?.GetID() == "BC_UI_OwnClientWarDisabled", "Diplomacy compatibility gives the same clientage block");
+
+            var pending = new MBList<KingdomDecision> { playerDecision };
+            AccessTools.Field(typeof(Kingdom), "_unresolvedDecisions").SetValue(Realms[0], pending);
+            AccessTools.Property(typeof(Campaign), "CampaignEventDispatcher").SetValue(campaign, Blank<CampaignEventDispatcher>());
+            Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnKingdomDecisionCancelled"), nameof(CancelledWar));
+            _clientWarCancellations = 0;
+            check(!(bool)applyBallot.Invoke(null, new object[] { playerDecision }) && pending.Count == 0
+                && !(bool)applyBallot.Invoke(null, new object[] { playerDecision }) && _clientWarCancellations == 1,
+                "A stale own-client ballot is removed before the native election charges influence or applies its outcome");
+            object[] cancellation = { playerDecision, null };
+            check(!(bool)resultText.Invoke(null, cancellation) && ((TextObject)cancellation[1]).GetID() == "BC_OwnClientWarVoteCancelled",
+                "The stale ballot shows a clientage cancellation instead of saying war was declared");
+            records.Clear();
+            check(ButtonAllows() && DecisionAllows(playerDecision) && (bool)applyBallot.Invoke(null, new object[] { playerDecision }),
+                "Former clients return to normal war rules");
         }
         finally
         {

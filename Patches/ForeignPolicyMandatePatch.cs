@@ -6,6 +6,7 @@ using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Election;
 using TaleWorlds.CampaignSystem.ViewModelCollection.KingdomManagement.Diplomacy;
+using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
 namespace BellumCivile.Patches
@@ -36,6 +37,12 @@ namespace BellumCivile.Patches
 
             Kingdom target = ResolveTargetKingdom(__0);
             bool warAction = __originalMethod?.Name?.Contains("War") == true;
+            if (warAction && clients?.BlocksWarAgainstClient(playerKingdom, target) == true)
+            {
+                __result = false;
+                disabledReason = OwnClientWarBallot.DisabledReason();
+                return;
+            }
             if (clients?.IsClientKingdom(playerKingdom) == true)
             {
                 if (warAction && target != null && clients.IsClientOf(playerKingdom, target))
@@ -72,7 +79,7 @@ namespace BellumCivile.Patches
             }
         }
 
-        private static Kingdom ResolveTargetKingdom(object item)
+        internal static Kingdom ResolveTargetKingdom(object item)
         {
             if (item == null)
                 return null;
@@ -111,9 +118,14 @@ namespace BellumCivile.Patches
         }
 
         [HarmonyPrefix]
-        private static bool Prefix(MethodBase __originalMethod)
+        private static bool Prefix(MethodBase __originalMethod, object __0)
         {
-            return true;
+            if (__originalMethod.Name != "OnDeclareWar" || ClientKingdomBehavior.Instance?.BlocksWarAgainstClient(
+                WarPeaceRevampBehavior.GetPlayerPoliticalKingdom(), ForeignPolicyDiplomacyButtonPatch.ResolveTargetKingdom(__0)) != true)
+                return true;
+
+            InformationManager.DisplayMessage(new InformationMessage(OwnClientWarBallot.DisabledReason().ToString()));
+            return false;
         }
     }
 
@@ -124,16 +136,17 @@ namespace BellumCivile.Patches
         {
             ClientKingdomBehavior clients = ClientKingdomBehavior.Instance;
             Kingdom kingdom = kingdomDecision?.Kingdom;
-            if (clients?.IsClientKingdom(kingdom) != true)
-                return true;
-
             if (kingdomDecision is DeclareWarDecision warDecision)
             {
                 Kingdom target = warDecision.FactionToDeclareWarOn as Kingdom;
+                if (clients?.BlocksWarAgainstClient(kingdom, target) == true)
+                    return false;
+                if (clients?.IsClientKingdom(kingdom) != true)
+                    return true;
                 return clients.IsClientOf(kingdom, target)
                     && clients.TryCanProposeLiberation(kingdomDecision.ProposerClan, out _, out _);
             }
-            if (kingdomDecision is MakePeaceKingdomDecision)
+            if (kingdomDecision is MakePeaceKingdomDecision && clients?.IsClientKingdom(kingdom) == true)
                 return false;
             return true;
         }
@@ -172,6 +185,11 @@ namespace BellumCivile.Patches
             ClientKingdomBehavior clients = ClientKingdomBehavior.Instance;
             Kingdom client = __instance?.Kingdom;
             Kingdom target = __instance?.FactionToDeclareWarOn as Kingdom;
+            if (clients?.BlocksWarAgainstClient(client, target) == true)
+            {
+                __result = false;
+                return;
+            }
             if (clients?.IsClientOf(client, target) == true)
             {
                 __result = clients.TryCanProposeLiberation(__instance.ProposerClan, out _, out _);

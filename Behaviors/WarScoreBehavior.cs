@@ -955,7 +955,11 @@ namespace BellumCivile.Behaviors
             if (war == null || war.ConflictType == WarScoreConflictType.ClaimFeud || CurrentDay <= war.LastTickDay)
                 return;
 
-            float direction = war.Score > 0.5f ? 1f : war.Score < -0.5f ? -1f : 0f;
+            // Civil landless pressure is reversible and should not also leave ordinary ticking leverage behind.
+            float leverage = war.ConflictType == WarScoreConflictType.CivilWar && war.LandlessPressureScore != 0f
+                ? war.OccupationScore + war.BattleScore + war.RaidScore + war.PrisonerScore + war.TickingScore + war.ObjectiveScore
+                : war.Score;
+            float direction = leverage > 0.5f ? 1f : leverage < -0.5f ? -1f : 0f;
             if (Math.Abs(direction) < 0.0001f)
             {
                 war.AddTickingScore(0f, C.WarScoreTickingCap, CurrentDay);
@@ -978,12 +982,27 @@ namespace BellumCivile.Behaviors
                 debugText: $"days={days:0.0}; daily={C.WarScoreTickingDailyGain:0.00}");
         }
 
+        internal static bool IsLandlessAtCivilWarStart(WarScoreRecord war) => war != null
+            && war.ConflictType == WarScoreConflictType.CivilWar
+            && war.ContextId == war.AttackerKingdomId
+            && war.FiefSnapshots != null
+            && !war.FiefSnapshots.Any(fief => fief?.OwnerKingdomId == war.AttackerKingdomId);
+
+        private static int GetLandlessPressureDirection(WarScoreRecord war, int attackerStrongholds, int defenderStrongholds)
+        {
+            if (attackerStrongholds == 0 && defenderStrongholds > 0
+                && (war.ConflictType == WarScoreConflictType.ForeignWar || IsLandlessAtCivilWarStart(war)))
+                return -1;
+            return war.ConflictType == WarScoreConflictType.ForeignWar && defenderStrongholds == 0 && attackerStrongholds > 0
+                ? 1 : 0;
+        }
+
         private bool ApplyLandlessRealmPressure(WarScoreRecord war, Kingdom attacker, Kingdom defender)
         {
             if (war == null
                 || attacker == null
                 || defender == null
-                || war.ConflictType != WarScoreConflictType.ForeignWar
+                || (war.ConflictType != WarScoreConflictType.ForeignWar && war.ConflictType != WarScoreConflictType.CivilWar)
                 || war.ResolutionPending
                 || war.ParleyPending
                 || war.TerminalResolutionQueued)
@@ -993,15 +1012,11 @@ namespace BellumCivile.Behaviors
 
             int attackerStrongholds = CountStrongholds(attacker);
             int defenderStrongholds = CountStrongholds(defender);
-            float direction = attackerStrongholds == 0 && defenderStrongholds > 0
-                ? -1f
-                : defenderStrongholds == 0 && attackerStrongholds > 0
-                    ? 1f
-                    : 0f;
+            int direction = GetLandlessPressureDirection(war, attackerStrongholds, defenderStrongholds);
 
             float previousPressure = war.LandlessPressureScore;
             float nextPressure = previousPressure;
-            if (Math.Abs(direction) < 0.0001f)
+            if (direction == 0)
             {
                 nextPressure = 0f;
             }
@@ -1033,7 +1048,7 @@ namespace BellumCivile.Behaviors
 
             if (Math.Abs(war.LandlessPressureScore) < C.WarScoreLandlessPressureCap - 0.01f)
                 return false;
-            if (IsAuxiliaryClientWar(war))
+            if (war.ConflictType == WarScoreConflictType.ForeignWar && IsAuxiliaryClientWar(war))
                 return false;
 
             bool attackerWins = war.LandlessPressureScore > 0f;
@@ -1060,16 +1075,14 @@ namespace BellumCivile.Behaviors
                 return;
 
             foreach (WarScoreRecord war in GetActiveWars()
-                .Where(record => record.ConflictType == WarScoreConflictType.ForeignWar
-                    && Math.Abs(record.LandlessPressureScore) > 0.0001f
+                .Where(record => Math.Abs(record.LandlessPressureScore) > 0.0001f
                     && (record.AttackerKingdomId == kingdom.StringId || record.DefenderKingdomId == kingdom.StringId))
                 .ToList())
             {
                 Kingdom attacker = ResolveKingdom(war.AttackerKingdomId);
                 Kingdom defender = ResolveKingdom(war.DefenderKingdomId);
-                bool pressureStillApplies = war.LandlessPressureScore > 0f
-                    ? CountStrongholds(defender) == 0 && CountStrongholds(attacker) > 0
-                    : CountStrongholds(attacker) == 0 && CountStrongholds(defender) > 0;
+                bool pressureStillApplies = GetLandlessPressureDirection(war, CountStrongholds(attacker), CountStrongholds(defender))
+                    == Math.Sign(war.LandlessPressureScore);
                 if (pressureStillApplies)
                     continue;
 

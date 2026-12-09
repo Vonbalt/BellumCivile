@@ -86,6 +86,8 @@ namespace BellumCivile.Behaviors
             return IsClientOf(first, second) || IsClientOf(second, first);
         }
 
+        internal bool BlocksWarAgainstClient(Kingdom initiator, Kingdom target) => IsClientOf(target, initiator);
+
         public bool IsAuxiliaryClientWar(Kingdom first, Kingdom second)
         {
             if (first == null || second == null)
@@ -358,21 +360,18 @@ namespace BellumCivile.Behaviors
             if (IsSynchronizingDiplomacy || initiator == null || target == null)
                 return true;
 
-            if (IsProtectedClientPair(initiator, target))
+            if (BlocksWarAgainstClient(initiator, target))
             {
-                if (IsClientOf(initiator, target))
-                {
-                    ClientLibertyAssessment assessment = BuildLibertyAssessment(initiator);
-                    if (assessment?.CanAttemptLiberation == true)
-                    {
-                        return true;
-                    }
-
-                    reason = assessment?.BlockReason ?? "the client realm is not ready to fight for liberation";
-                    return false;
-                }
-
                 reason = "a suzerain cannot declare war on its own client kingdom";
+                return false;
+            }
+            if (IsClientOf(initiator, target))
+            {
+                ClientLibertyAssessment assessment = BuildLibertyAssessment(initiator);
+                if (assessment?.CanAttemptLiberation == true)
+                    return true;
+
+                reason = assessment?.BlockReason ?? "the client realm is not ready to fight for liberation";
                 return false;
             }
 

@@ -3,6 +3,8 @@ using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Election;
+using TaleWorlds.Library;
+using BellumCivile.Patches;
 using BellumCivile.WarPeace;
 
 namespace BellumCivile.Behaviors
@@ -300,6 +302,12 @@ namespace BellumCivile.Behaviors
                 && warDecision.FactionToDeclareWarOn is Kingdom targetKingdom)
             {
                 ClearPendingWarContext(warDecision.Kingdom, targetKingdom);
+                if (OwnClientWarBallot.IsBlocked(warDecision))
+                {
+                    BellumCivileLogger.Log($"Cancelled war vote against own client; initiator={warDecision.Kingdom.StringId}; target={targetKingdom.StringId}.");
+                    if (isPlayerInvolved && warDecision.Kingdom == Clan.PlayerClan?.Kingdom)
+                        InformationManager.DisplayMessage(new InformationMessage(OwnClientWarBallot.CancellationText(warDecision).ToString()));
+                }
             }
         }
 

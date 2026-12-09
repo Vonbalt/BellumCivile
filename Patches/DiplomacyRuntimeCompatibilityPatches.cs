@@ -246,13 +246,19 @@ namespace BellumCivile.Patches
                 return true;
             }
 
-            IAllianceCampaignBehavior alliances = Campaign.Current?.GetCampaignBehavior<IAllianceCampaignBehavior>();
-            if (alliances?.IsAllyWithKingdom(first, second) == true)
-                return true;
-
             Kingdom playerKingdom = WarPeaceRevampBehavior.GetPlayerPoliticalKingdom();
             Kingdom opponent = DiplomacyRuntimeCompatibilityHelper.GetOpponent(first, second, playerKingdom);
             if (playerKingdom == null || opponent == null || Clan.PlayerClan == null)
+                return true;
+
+            if (ClientKingdomBehavior.Instance?.BlocksWarAgainstClient(playerKingdom, opponent) == true)
+            {
+                DiplomacyRuntimeCompatibilityHelper.ShowUnavailable(OwnClientWarBallot.DisabledReason());
+                return false;
+            }
+
+            IAllianceCampaignBehavior alliances = Campaign.Current?.GetCampaignBehavior<IAllianceCampaignBehavior>();
+            if (alliances?.IsAllyWithKingdom(first, second) == true)
                 return true;
 
             WarFrontReadinessAssessment readiness = WarFrontReadinessService.Assess(playerKingdom, opponent);
