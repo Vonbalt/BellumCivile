@@ -126,9 +126,18 @@ namespace BellumCivile.Patches
         private static bool Prefix(BarterManager __instance, Hero offererHero, Hero otherHero, BarterData barterData)
         {
             if (PlayerMarriageBarterGuard.Validate(barterData.GetOfferedBarterables())) return true;
+            BetrothalBehavior.ReportDirectProposalBarterClosed(barterData, cancelled: false);
             __instance.CancelAndFinalizePlayerBarter(offererHero, otherHero, barterData);
             return false;
         }
+    }
+
+    [HarmonyPatch(typeof(BarterManager), nameof(BarterManager.CancelAndFinalizePlayerBarter))]
+    internal static class BetrothalBarterCancelPatch
+    {
+        // Native resumes the dialogue as it closes barter, so publish the result first.
+        private static void Prefix(BarterData barterData) =>
+            BetrothalBehavior.ReportDirectProposalBarterClosed(barterData, cancelled: true);
     }
 
     [HarmonyPatch(typeof(BarterManager), "ApplyBarterOffer")]

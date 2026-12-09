@@ -21,6 +21,7 @@ namespace BellumCivile
         [SaveableField(10)] public bool DowrySettled;
         // Only the active in-person barter can authorize this exception.
         internal bool RetainerElevationNegotiated { get; set; }
+        internal int? NegotiatedDowryQuote { get; set; }
 
         internal bool Matches(Hero a, Hero b) => Player == a && Other == b || Player == b && Other == a;
         internal Hero Departing => Destination == PlayerHouse ? Other : Player;

@@ -113,9 +113,9 @@ namespace BellumCivile
         public static bool AllowNewRegencies => Settings?.AllowNewRegencies ?? true;
         public static bool EnforcePlayerSuccessionLaw => Settings?.EnforcePlayerSuccessionLaw ?? true;
         public static bool EnableCustomAdulthoodAge => Settings?.EnableCustomAdulthoodAge ?? true;
-        public static int AdulthoodAge => EnableCustomAdulthoodAge
-            ? Math.Max(16, Math.Min(21, Settings?.AdulthoodAge ?? 16))
-            : 18;
+        public static int AdulthoodAge => ResolveAdulthoodAge(EnableCustomAdulthoodAge, Settings?.AdulthoodAge ?? 16);
+        internal static int ResolveAdulthoodAge(bool custom, int configured) => custom
+            ? Math.Max(16, Math.Min(C.CustomAdulthoodAgeMax, configured)) : 18;
         public static bool EnableNpcPartitionSuccession => EnablePartitionSuccession;
         public static int EducationMilestoneAge(int stage)
         {
@@ -146,6 +146,8 @@ namespace BellumCivile
             Math.Min(C.MarriageCostPercentMax, Settings?.MarriageCostPercent ?? C.MarriageCostPercentDefault));
         public static int MarriageTruceYears => Math.Max(0, Math.Min(C.MarriageTruceLifetimeSetting,
             Settings?.MarriageTruceYears ?? C.MarriageTruceYearsDefault));
+        public static int NpcBetrothalMinimumAge => Settings?.NpcBetrothalMinimumAge ?? C.NpcBetrothalMinimumAgeDefault;
+        internal static int ClampNpcBetrothalAge(int age, int adulthood) => Math.Max(0, Math.Min(age, adulthood - 1));
         public static int MarriageMaleMinimumAge => Math.Max(AdulthoodAge, Settings?.MarriageMaleMinimumAge ?? C.MarriageMaleMinimumAge);
         public static int MarriageFemaleMinimumAge => Math.Max(AdulthoodAge, Settings?.MarriageFemaleMinimumAge ?? C.MarriageFemaleMinimumAge);
         public static int MarriageFemaleMaximumAge => Math.Max(MarriageFemaleMinimumAge, Settings?.MarriageFemaleMaximumAge ?? C.MarriageFemaleMaximumAge);

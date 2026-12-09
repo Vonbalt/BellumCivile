@@ -8,6 +8,16 @@ namespace BellumCivile.Behaviors
 {
     internal sealed partial class BetrothalBehavior
     {
+        internal static int MinimumAgeForMatch(Clan first, Clan second)
+        {
+            Clan player = Clan.PlayerClan;
+            return player != null && (first == player || second == player) ? 0
+                : BellumCivileOptions.ClampNpcBetrothalAge(BellumCivileOptions.NpcBetrothalMinimumAge, Adulthood);
+        }
+
+        internal static bool MeetsMinimumAge(Hero hero, int minimumAge) =>
+            hero != null && (minimumAge == 0 || hero.Age >= minimumAge);
+
         internal static double BetrothalDelay(Hero first, Hero second) =>
             Math.Max(0d, Adulthood - Math.Min(first.Age, second.Age));
 
@@ -163,14 +173,16 @@ namespace BellumCivile.Behaviors
         {
             if (GetCandidateHouseRejectionReason(house, other, context.Factions, true) != BellumMarriageRejectionReason.None) yield break;
             int threshold = BellumCivileOptions.MarriageAcceptanceThreshold;
+            int minimumAge = BetrothalBehavior.MinimumAgeForMatch(house, other);
             foreach (var first in initiators)
             {
                 yield return true;
-                if (first.Clan != house || !BetrothalBehavior.Potential(first)) continue;
+                if (!BetrothalBehavior.MeetsMinimumAge(first, minimumAge) || first.Clan != house || !BetrothalBehavior.Potential(first)) continue;
                 foreach (var second in market.PledgeCandidates(other))
                 {
                     if (distant && search.Stats.DistantBetrothalPairs >= MarriageSearchScope.DistantPairLimit) yield break;
                     yield return true;
+                    if (!BetrothalBehavior.MeetsMinimumAge(second, minimumAge)) continue;
                     if (distant) search.Stats.DistantBetrothalPairs++;
                     if (second.Clan != other || !BetrothalBehavior.Potential(second)) continue;
                     if (!TryEvaluateBetrothal(first, second, policy, context, null,

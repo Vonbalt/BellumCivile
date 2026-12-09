@@ -60,6 +60,7 @@ namespace BellumCivile
 
         internal static int NegotiatedQuote(PlayerMarriageAgreement terms)
         {
+            if (terms.NegotiatedDowryQuote.HasValue) return terms.NegotiatedDowryQuote.Value;
             Hero receiving = terms.Destination == terms.PlayerHouse ? terms.Player : terms.Other;
             return MarriagePayments.Quote(terms.Departing, receiving, new MarriageHouseholdPolicy());
         }

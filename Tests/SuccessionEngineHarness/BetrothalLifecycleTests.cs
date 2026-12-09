@@ -128,6 +128,66 @@ internal static partial class MarriageHouseholdTests
             }
             finally { settingsField.SetValue(null, previousSettings); }
 
+            var ageSetting = AccessTools.Property(settingsType, "NpcBetrothalMinimumAge");
+            var adulthoodSetting = AccessTools.Property(settingsType, "AdulthoodAge");
+            var customAgeToggle = AccessTools.Property(settingsType, "EnableCustomAdulthoodAge");
+            int ConfiguredAge() => (int)ageSetting.GetValue(settings);
+            try
+            {
+                settingsField.SetValue(null, settings);
+                costSetting.SetValue(settings, 100);
+                check(ConfiguredAge() == 12, "New NPC betrothals default to a minimum age of twelve");
+                ageSetting.SetValue(settings, 20);
+                check(ConfiguredAge() == 15, "Adulthood at sixteen limits the betrothal minimum to fifteen");
+                adulthoodSetting.SetValue(settings, 21);
+                check(ConfiguredAge() == 20, "Adulthood at twenty-one permits a minimum of twenty");
+                customAgeToggle.SetValue(settings, false);
+                check(ConfiguredAge() == 17, "Turning off custom adulthood limits the betrothal minimum to seventeen");
+                customAgeToggle.SetValue(settings, true);
+                adulthoodSetting.SetValue(settings, 16);
+                ageSetting.SetValue(settings, -1);
+                check(ConfiguredAge() == 0, "The betrothal minimum cannot fall below zero");
+
+                _player = null;
+                payer.Gold = payerStart;
+                int before = payer.Gold;
+                Ages[first] = 11.99f; Ages[second] = 14;
+                ageSetting.SetValue(settings, 12);
+                check(!Creation() && Records().Count == 0 && payer.Gold == before,
+                    "An NPC pair just below the minimum cannot be pledged or charged");
+                Ages[first] = 14; Ages[second] = 11;
+                check(!Creation() && Records().Count == 0, "The minimum also applies when the second NPC is too young");
+                Ages[first] = 12; Ages[second] = 12;
+                check(Creation() && Accepted(), "Both NPC candidates become eligible on their twelfth birthday");
+                var ageLimited = Pledge();
+                int originalDeposit = (int)AccessTools.Field(recordType, "HeldDeposit").GetValue(ageLimited);
+                ageSetting.SetValue(settings, 15);
+                Review();
+                var ageSave = new OfferStore(); behavior.SyncData(ageSave); ageSave.IsLoading = true;
+                var afterAgeChange = (CampaignBehaviorBase)Activator.CreateInstance(type, nonPublic: true);
+                afterAgeChange.SyncData(ageSave);
+                UseBehavior(afterAgeChange);
+                check(Records().Count == 1 && Accepted() && Reserved(first) && Reserved(second)
+                    && payer.Gold == before - originalDeposit,
+                    "Raising the minimum leaves existing NPC pledges and their deposits intact through review and save/load");
+                Call("End", Pledge(), "fixture_age_limit_changed", null);
+
+                Ages[first] = 11; Ages[second] = 11;
+                ageSetting.SetValue(settings, 0);
+                check(Creation(), "Zero restores NPC betrothal eligibility below age twelve");
+                Call("End", Pledge(), "fixture_no_age_limit", null);
+                _player = oldPlayer;
+                ageSetting.SetValue(settings, 15);
+                check(Creation(true), "The NPC-only cutoff does not block an offer involving the player clan");
+                Call("ResolveIncomingOffer", Pledge(), false);
+            }
+            finally
+            {
+                Ages[first] = 14; Ages[second] = 16;
+                _player = oldPlayer;
+                settingsField.SetValue(null, previousSettings);
+            }
+
             payer.Gold = payerStart;
             check(Creation(true) && !Accepted() && Reserved(first) && Reserved(second) && !Creation(),
                 "An unanswered incoming offer reserves its candidates without becoming a pledge or permitting a duplicate");
@@ -234,8 +294,8 @@ internal static partial class MarriageHouseholdTests
                 && !(bool)expired.Invoke(null, new object[] { 10, 39 }) && (bool)expired.Invoke(null, new object[] { 10, 40 }),
                 "Hostility must remain at -60 or worse for thirty days, and recovers immediately above the threshold");
             check(recordType.GetFields(BindingFlags.NonPublic | BindingFlags.Instance).Count(f =>
-                f.GetCustomAttributes(false).Any(a => a.GetType().Name == "SaveableFieldAttribute")) == 16,
-                "Betrothal saves include identity, consent, timing, notification and escrow terms");
+                f.GetCustomAttributes(false).Any(a => a.GetType().Name == "SaveableFieldAttribute")) == 17,
+                "Betrothal saves include identity, consent, timing, notification, escrow and negotiated retainer terms");
         }
         finally
         {

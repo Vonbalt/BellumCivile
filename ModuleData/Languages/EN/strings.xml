@@ -433,11 +433,13 @@
     <string id="BC_MCM_EnableBellumMarriage" text="Enable Strategic Marriage Logic" />
     <string id="BC_MCM_EnableBellumMarriage_Hint" text="Enables Bellum's matchmaking, marriage negotiations, dowries and betrothals. Turn it off to use vanilla matchmaking, offers and barter for new marriages, subject to other mods. Existing agreements keep their terms. Bellum default: On." />
     <string id="BC_MCM_MarriageAcceptance" text="Strategic Marriage Acceptance Threshold" />
-    <string id="BC_MCM_MarriageAcceptance_Hint" text="Minimum acceptance score for NPC houses considering a strategic match, including court-backed matches. Higher values make houses pickier; lower values make them more receptive. Does not change marriage eligibility or the price of directly negotiated marriages. Bellum default: 95." />
+    <string id="BC_MCM_MarriageAcceptance_Hint" text="Higher values make houses pickier about automatic and court-backed matches. In direct negotiations, scores below this threshold worsen the dowry terms, and scores below half of it are refused. Does not change basic eligibility or existing agreements. Bellum default: 95." />
     <string id="BC_MCM_MarriageCost" text="Marriage Cost Multiplier (%)" />
     <string id="BC_MCM_MarriageCost_Hint" text="Lower values make new dowries and betrothal deposits cheaper; higher values make them more expensive. Applies to player and NPC marriages using Bellum's strategic marriage rules. Does not change existing offers or betrothals. Bellum default: 100%." />
     <string id="BC_MCM_MarriageTruceYears" text="Marriage Truce Duration (Years)" />
     <string id="BC_MCM_MarriageTruceYears_Hint" text="Blocks new private feuds between houses joined by a family marriage. Higher values extend the truce from the wedding date. 0 disables it; 100 lasts as long as the marriage alliance. Older marriages without a recorded date only count at 100. Existing feuds and claims are unchanged. Bellum default: 5 years." />
+    <string id="BC_MCM_NpcBetrothalMinAge" text="Minimum NPC Betrothal Age" />
+    <string id="BC_MCM_NpcBetrothalMinAge_Hint" text="Sets the youngest age at which either person can be considered for a new betrothal between NPC houses. 0 removes this restriction. The effective maximum is one year below adulthood. Player betrothals and existing agreements are unchanged. Bellum default: 12 years." />
     <string id="BC_MCM_MarriageMaleMinAge" text="Male Minimum Marriage Age" />
     <string id="BC_MCM_MarriageMaleMinAge_Hint" text="Minimum age for male nobles to be considered by Bellum's strategic matchmaking. This cannot fall below the active adulthood age and does not change eligibility for player-arranged marriages. Default values: Bellum: 25 years; Vanilla: 18 years." />
     <string id="BC_MCM_MarriageFemaleMinAge" text="Female Minimum Marriage Age" />
@@ -8022,6 +8024,24 @@
     <string id="BC_Betrothal_NoLongerPossible" text="The betrothal can no longer be agreed on those terms." />
     <string id="BC_Betrothal_HouseholdBlocked" text="A house cannot let its head, heir or last family successor leave." />
     <string id="BC_Betrothal_HouseholdText" text="When {BC_BETROTHAL_FIRST} and {BC_BETROTHAL_SECOND} marry, which house will they join? The wedding is expected on {BC_BETROTHAL_DATE}." />
+    <string id="BC_Betrothal_RetainerSurprise" text="You would have one of my retainers marry into your own family? An unusual request, but I will hear your terms. If we come to an agreement, the wedding is expected on {BC_BETROTHAL_DATE}." />
+    <string id="BC_Betrothal_RetainersWait" text="I see little reason to pledge our word over a match between retainers. Let them come of age first, and we may speak of it then." />
+    <string id="BC_Marriage_ListPrompt" text="Whom did you have in mind?" />
+    <string id="BC_Marriage_MyRelatives" text="One of my relatives." />
+    <string id="BC_Marriage_MyRetainers" text="One of my retainers." />
+    <string id="BC_Marriage_SeekSpeaker" text="I seek your hand, {BC_MARRIAGE_SPEAKER}." />
+    <string id="BC_Marriage_SeekRelatives" text="I seek the hand of one of your relatives." />
+    <string id="BC_Marriage_SeekRetainers" text="I seek the hand of one of your retainers." />
+    <string id="BC_Marriage_DirectRefused" text="I see no advantage for my house in this union. Let us speak no more of it." />
+    <string id="BC_Marriage_DirectUnavailable" text="{BC_MARRIAGE_TERMS}" />
+    <string id="BC_Marriage_DirectBetrothal" text="Then let it be a betrothal. The wedding is expected on {DATE}. {TERMS} {PAYMENT}" />
+    <string id="BC_Marriage_DirectWedding" text="Then let us arrange the wedding. {TERMS}" />
+    <string id="BC_Marriage_DirectAlliance" text="The wedding will bind our houses in alliance." />
+    <string id="BC_Marriage_DirectNoAlliance" text="This marriage will not bind our houses in alliance." />
+    <string id="BC_Marriage_DirectHigh" text="This union would please my house. I would gladly see it agreed." />
+    <string id="BC_Marriage_DirectMedium" text="It is a sound match." />
+    <string id="BC_Marriage_DirectLow" text="I have my reservations, but I will hear your terms." />
+    <string id="BC_Marriage_DirectTerms" text="{INTEREST} {TERMS} {ALLIANCE}" />
     <string id="BC_Betrothal_OurHouseChoice" text="They will join my house, {BC_BETROTHAL_OUR_HOUSE}." />
     <string id="BC_Betrothal_TheirHouseChoice" text="They will join your house, {BC_BETROTHAL_THEIR_HOUSE}." />
     <string id="BC_Betrothal_ChooseAnotherCounterpart" text="Let us speak of another match." />

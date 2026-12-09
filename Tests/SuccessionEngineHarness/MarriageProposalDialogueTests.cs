@@ -26,6 +26,24 @@ internal static class MarriageProposalDialogueTests
     private static bool Current(ref object __result) { __result = _current; return false; }
     private static bool RepeatLine(ref TextObject __result) { __result = _repeatLine; return false; }
     private static bool CaptureChoices(IReadOnlyList<object> __0) { _choices = __0; return false; }
+
+    private static void CheckInterestPricing(Action<bool, string> check)
+    {
+        var rules = typeof(SpecificMarriageProposalBehavior).Assembly.GetType("BellumCivile.Behaviors.DirectMarriageNegotiation");
+        var interest = AccessTools.Method(rules, "Interest");
+        var dowry = AccessTools.Method(rules, "AdjustDowry");
+        string Band(float score, int threshold) => interest.Invoke(null, new object[] { score, threshold }).ToString();
+        int Quote(float score, int threshold, bool incoming) =>
+            (int)dowry.Invoke(null, new object[] { 10000, score, threshold, incoming });
+        check(Band(47, 95) == "Unacceptable" && Band(47.5f, 95) == "Low" && Band(95, 95) == "Medium"
+            && Band(118.75f, 95) == "High" && Band(55f, 120) == "Unacceptable",
+            "The MCM threshold controls all four direct interest bands, including the refusal boundary");
+        check(Quote(47.5f, 95, true) == 20000 && Quote(47.5f, 95, false) == 5000
+            && Quote(71.25f, 95, true) == 15000 && Quote(71.25f, 95, false) == 7500
+            && Quote(95, 95, true) == 10000 && Quote(120, 95, false) == 10000
+            && Quote(90, 120, true) == 15000,
+            "Reluctance raises incoming costs, lowers outgoing offers, and leaves willing matches at base");
+    }
     private static bool Register(MethodBase __originalMethod, object[] __args, ref ConversationSentence __result)
     {
         bool repeat = __originalMethod.Name == "AddRepeatablePlayerLine";
@@ -39,6 +57,7 @@ internal static class MarriageProposalDialogueTests
         Hero retainer, Hero other, Hero speaker, Hero otherNoble)
     {
         var h = new Harmony("bellum.tests.marriage-proposal-dialogue");
+        CheckInterestPricing(check);
         try
         {
             foreach (string name in new[] { "AddPlayerLine", "AddDialogLine", "AddRepeatablePlayerLine" })
@@ -58,16 +77,18 @@ internal static class MarriageProposalDialogueTests
                 new[] { FormatterServices.GetUninitializedObject(typeof(CampaignGameStarter)) });
             var playerLine = Lines["bc_specific_marriage_choose_player_relative"];
             var npcLine = Lines["bc_specific_marriage_choose_other_relative"];
+            var ownHand = Lines["bc_specific_marriage_choose_player_self"];
+            check(!Lines.ContainsKey("bc_betrothal_propose") && Lines.Count(pair => pair.Value.Input == "lord_talk_speak_diplomacy_2") == 1,
+                "Both ages start from a single proposal entry");
+            check(Lines.Count(pair => pair.Key.EndsWith("_cancel") && pair.Value.Output == "lord_pretalk") == 6,
+                "Every choice screen has a way to leave without committing");
             check(playerLine.Clickable != null && npcLine.Clickable != null,
                 "Both repeatable candidate lists register native disabled-option tooltips");
-            _current = Hero.MainHero.CharacterObject;
-            var selfLine = _repeatLine = new TextObject(playerLine.Text);
-            playerLine.Condition.DynamicInvoke();
             _current = retainer.CharacterObject;
             var retainerLine = _repeatLine = new TextObject(playerLine.Text);
             playerLine.Condition.DynamicInvoke();
-            check(selfLine.ToString() == "My own hand." && retainerLine.ToString() == "The hand of " + retainer.Name + ".",
-                "Native repeatable text keeps a distinct self line and a named retainer line");
+            check(new TextObject(ownHand.Text).ToString() == "My own hand." && retainerLine.ToString() == "The hand of " + retainer.Name + ".",
+                "The shared dialogue keeps a fixed self line and named repeatable retainer lines");
             _speaker = speaker; _current = retainer.CharacterObject;
             object[] args = { null };
             check((bool)playerLine.Clickable.DynamicInvoke(args) && args[0] == null,
@@ -80,7 +101,7 @@ internal static class MarriageProposalDialogueTests
             var refusal = Lines["bc_specific_marriage_rank_refusal"];
             check((bool)refusal.Condition.DynamicInvoke() && refusal.Output == "lord_pretalk",
                 "Offering a retainer to a noble leads to a spoken refusal, not household terms or barter");
-            _current = Hero.MainHero.CharacterObject; playerLine.Consequence.DynamicInvoke();
+            ownHand.Consequence.DynamicInvoke();
             _current = other.CharacterObject; npcLine.Consequence.DynamicInvoke();
             var surprised = Lines["bc_specific_marriage_retainer_reply"];
             check((bool)surprised.Condition.DynamicInvoke() && surprised.Output == "bc_specific_marriage_household",
@@ -111,12 +132,12 @@ internal static class MarriageProposalDialogueTests
                     FormatterServices.GetUninitializedObject(typeof(Army)));
                 partyField.SetValue(otherNoble, armyParty);
 
-                _current = Hero.MainHero.CharacterObject;
                 args[0] = null;
-                check((bool)playerLine.Clickable.DynamicInvoke(args) && args[0] == null,
+                check((bool)ownHand.Clickable.DynamicInvoke(args) && args[0] == null,
                     "My own hand stays clickable when every potential counterpart is unavailable");
-                playerLine.Consequence.DynamicInvoke();
-                Lines[playerLine.Output].Consequence.DynamicInvoke();
+                ownHand.Consequence.DynamicInvoke();
+                Lines["bc_specific_marriage_choose_other_family"].Consequence.DynamicInvoke();
+                Lines["bc_specific_marriage_choose_other_list_prompt"].Consequence.DynamicInvoke();
                 check(_choices.Contains(otherNoble.CharacterObject), "The unavailable princess remains in the second dialogue list");
                 _current = otherNoble.CharacterObject;
                 args[0] = null;

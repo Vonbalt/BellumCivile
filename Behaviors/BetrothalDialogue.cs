@@ -14,92 +14,15 @@ using TaleWorlds.Localization;
 
 namespace BellumCivile.Behaviors
 {
+    internal enum DirectBetrothalOutcome { None, Pending, Pledged, Stale, Cancelled }
+
     internal sealed partial class BetrothalBehavior
     {
         private BetrothalRecord _breakSelection;
         private bool _brokeSelectedPledge;
-        private Clan _proposalHouse;
-        private Hero _proposedPlayer, _proposedOther;
-        private bool _hasProposalChoices;
-        private BetrothalRecord _proposal;
-        private ProposalResult _proposalResult;
-
-        private enum ProposalResult { Ready, Stale, Refused, Pledged }
 
         private void RegisterDialogue(CampaignGameStarter starter)
         {
-            starter.AddPlayerLine("bc_betrothal_propose", "lord_talk_speak_diplomacy_2", "bc_betrothal_propose_reply",
-                "{=BC_Betrothal_Propose}I wish to speak of a betrothal between our houses.",
-                () => CanDiscussProposal(OtherLeaderInConversation()), BeginProposal, 123);
-            starter.AddDialogLine("bc_betrothal_propose_reply", "bc_betrothal_propose_reply", "bc_betrothal_choose_player",
-                "{=BC_Betrothal_ProposeReply}Such a promise is not lightly made. Tell me whom you have in mind.",
-                () => _hasProposalChoices, null);
-            starter.AddDialogLine("bc_betrothal_no_candidates", "bc_betrothal_propose_reply", "lord_pretalk",
-                "{=BC_Betrothal_NoCandidates}There is no suitable betrothal between our houses at present.",
-                () => !_hasProposalChoices, ClearProposal);
-            starter.AddRepeatablePlayerLine("bc_betrothal_player_choice", "bc_betrothal_choose_player", "bc_betrothal_other_prompt",
-                "{=BC_Betrothal_PlayerOfferLine}{BC_BETROTHAL_OFFER}",
-                "{=BC_Betrothal_AnotherCandidate}I had someone else in mind.", "bc_betrothal_propose_reply",
-                ShowPlayerProposalCandidate, SelectPlayerCandidate, 120);
-            starter.AddPlayerLine("bc_betrothal_player_cancel", "bc_betrothal_choose_player", "lord_pretalk",
-                "{=BC_Marriage_NeverMind}Actually, never mind.", null, ClearProposal, 100);
-            starter.AddDialogLine("bc_betrothal_other_prompt", "bc_betrothal_other_prompt", "bc_betrothal_choose_other",
-                "{=BC_Betrothal_TheirCandidates}And whom would you ask me to pledge in return?", () => _hasProposalChoices, null);
-            starter.AddDialogLine("bc_betrothal_no_counterpart", "bc_betrothal_other_prompt", "lord_pretalk",
-                "{=BC_Betrothal_NoCandidates}There is no suitable betrothal between our houses at present.",
-                () => !_hasProposalChoices, ClearProposal);
-            starter.AddRepeatablePlayerLine("bc_betrothal_other_choice", "bc_betrothal_choose_other", "bc_betrothal_household_prompt",
-                "{=BC_Betrothal_OtherChoice}I would ask for {BC_BETROTHAL_CANDIDATE}.",
-                "{=BC_Betrothal_AnotherCandidate}I had someone else in mind.", "bc_betrothal_other_prompt",
-                ShowProposalCandidate, () => _proposedOther = ConversationSentence.SelectedRepeatObject as Hero, 120);
-            starter.AddPlayerLine("bc_betrothal_other_back", "bc_betrothal_choose_other", "bc_betrothal_propose_reply",
-                "{=BC_Marriage_BackToPlayerChoice}I should offer a different member of my household.", null, BeginProposal, 110);
-            starter.AddPlayerLine("bc_betrothal_other_cancel", "bc_betrothal_choose_other", "lord_pretalk",
-                "{=BC_Marriage_NeverMind}Actually, never mind.", null, ClearProposal, 100);
-            starter.AddDialogLine("bc_betrothal_household_prompt", "bc_betrothal_household_prompt", "bc_betrothal_household",
-                "{=BC_Betrothal_HouseholdText}When {BC_BETROTHAL_FIRST} and {BC_BETROTHAL_SECOND} marry, which house will they join? The wedding is expected on {BC_BETROTHAL_DATE}.",
-                ShowProposalHouseholds, null);
-            starter.AddDialogLine("bc_betrothal_pair_changed", "bc_betrothal_household_prompt", "lord_pretalk",
-                "{=BC_Betrothal_NoLongerPossible}The betrothal can no longer be agreed on those terms.", null, ClearProposal, 90);
-            foreach (bool receivingOurHouse in new[] { true, false })
-            {
-                bool ours = receivingOurHouse;
-                starter.AddPlayerLine("bc_betrothal_household_" + (ours ? "ours" : "theirs"), "bc_betrothal_household",
-                    "bc_betrothal_terms_reply", ours
-                        ? "{=BC_Betrothal_OurHouseChoice}They will join my house, {BC_BETROTHAL_OUR_HOUSE}."
-                        : "{=BC_Betrothal_TheirHouseChoice}They will join your house, {BC_BETROTHAL_THEIR_HOUSE}.",
-                    null, () => ChooseProposalHousehold(ProposalDestination(ours)), 120,
-                    (out TextObject hint) => CanChooseProposalHousehold(ProposalDestination(ours), out hint), null);
-            }
-            starter.AddPlayerLine("bc_betrothal_household_back", "bc_betrothal_household", "bc_betrothal_other_prompt",
-                "{=BC_Betrothal_ChooseAnotherCounterpart}Let us speak of another match.", null, PrepareOtherCandidates, 110);
-            starter.AddPlayerLine("bc_betrothal_household_cancel", "bc_betrothal_household", "lord_pretalk",
-                "{=BC_Marriage_NeverMind}Actually, never mind.", null, ClearProposal, 100);
-            starter.AddDialogLine("bc_betrothal_terms_refused", "bc_betrothal_terms_reply", "bc_betrothal_terms_reconsider",
-                "{=BC_Betrothal_Refusal}I cannot give my word on those terms.", () => _proposalResult == ProposalResult.Refused, null, 120);
-            starter.AddDialogLine("bc_betrothal_terms_ready", "bc_betrothal_terms_reply", "bc_betrothal_terms_confirm",
-                "{=BC_Betrothal_TermsReply}So be it. Let us set down what we have agreed.",
-                () => _proposalResult == ProposalResult.Ready && _proposal != null, null, 110);
-            starter.AddDialogLine("bc_betrothal_terms_stale", "bc_betrothal_terms_reply", "lord_pretalk",
-                "{=BC_Betrothal_NoLongerPossible}The betrothal can no longer be agreed on those terms.", null, ClearProposal, 90);
-            starter.AddPlayerLine("bc_betrothal_offer_terms", "bc_betrothal_terms_confirm", "bc_betrothal_barter_result",
-                "{=BC_Betrothal_OfferTerms}Let us settle the pledge.", null, OpenProposalBarter, 120);
-            foreach (string token in new[] { "bc_betrothal_terms_confirm", "bc_betrothal_terms_reconsider" })
-            {
-                starter.AddPlayerLine(token + "_back", token, "bc_betrothal_household_prompt",
-                    "{=BC_Betrothal_ReconsiderHousehold}Perhaps we should speak again of which house they will join.", null, null, 110);
-                starter.AddPlayerLine(token + "_cancel", token, "lord_pretalk",
-                    "{=BC_Marriage_NeverMind}Actually, never mind.", null, ClearProposal, 100);
-            }
-            starter.AddDialogLine("bc_betrothal_barter_agreed", "bc_betrothal_barter_result", "lord_pretalk",
-                "{=BC_Betrothal_Agreed}Then our houses have given their word. May this pledge bring us closer.",
-                () => _proposalResult == ProposalResult.Pledged, ClearProposal, 120);
-            starter.AddDialogLine("bc_betrothal_barter_stale", "bc_betrothal_barter_result", "lord_pretalk",
-                "{=BC_Betrothal_NoLongerPossible}The betrothal can no longer be agreed on those terms.",
-                () => _proposalResult == ProposalResult.Stale || _proposalResult == ProposalResult.Refused, ClearProposal, 110);
-            starter.AddDialogLine("bc_betrothal_barter_cancelled", "bc_betrothal_barter_result", "lord_pretalk",
-                "{=BC_Betrothal_BarterCancelled}Then we shall leave the matter for another day.", null, ClearProposal, 100);
-
             starter.AddPlayerLine("bc_betrothal_break", "lord_talk_speak_diplomacy_2", "bc_betrothal_break_reply",
                 "{=BC_Betrothal_DiscussBreaking}I would speak with you about ending a betrothal between our houses.",
                 () => PledgesWith(OtherLeaderInConversation()).Any(), () => { _breakSelection = null; _brokeSelectedPledge = false; }, 122);
@@ -172,160 +95,36 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
-        private static bool CanDiscussProposal(Clan other) => CanArrange && Clan.PlayerClan != null
-            && HouseExists(other) && !AtWar(Clan.PlayerClan, other);
-
-        private void ClearProposal()
-        {
-            _proposalHouse = null;
-            _proposedPlayer = _proposedOther = null;
-            _proposal = null;
-            _hasProposalChoices = false;
-            _proposalResult = ProposalResult.Ready;
-        }
-
-        private void BeginProposal()
-        {
-            ClearProposal();
-            _proposalHouse = OtherLeaderInConversation();
-            if (!CanDiscussProposal(_proposalHouse)) return;
-            var others = HouseholdMembership.Members(_proposalHouse).Where(Potential).ToList();
-            var policy = new MarriageHouseholdPolicy();
-            SetProposalCandidates(HouseholdMembership.Members(Clan.PlayerClan).Where(Potential)
-                .Where(first => others.Any(second => HasProposalHousehold(first, second, policy))));
-        }
-
-        private static bool HasProposalHousehold(Hero first, Hero second, MarriageHouseholdPolicy policy) =>
-            CompatiblePair(first, second) && (CanSetDestination(first, second, first.Clan, policy)
-                || CanSetDestination(first, second, second.Clan, policy));
-
-        private void SelectPlayerCandidate()
-        {
-            _proposedPlayer = ConversationSentence.SelectedRepeatObject as Hero;
-            PrepareOtherCandidates();
-        }
-
-        private void PrepareOtherCandidates()
-        {
-            _proposedOther = null;
-            _proposal = null;
-            _hasProposalChoices = false;
-            if (_proposalHouse != OtherLeaderInConversation() || !CanDiscussProposal(_proposalHouse)
-                || _proposedPlayer?.Clan != Clan.PlayerClan || !Potential(_proposedPlayer)) return;
-            var policy = new MarriageHouseholdPolicy();
-            SetProposalCandidates(HouseholdMembership.Members(_proposalHouse).Where(Potential)
-                .Where(second => HasProposalHousehold(_proposedPlayer, second, policy)));
-        }
-
-        private void SetProposalCandidates(IEnumerable<Hero> candidates)
-        {
-            var choices = candidates.OrderBy(hero => hero.IsChild ? 0 : 1).ThenBy(hero => hero.Age).ToList();
-            _hasProposalChoices = choices.Count > 0;
-            ConversationSentence.SetObjectsToRepeatOver(choices);
-        }
-
-        private static bool ShowProposalCandidate()
-        {
-            if (!(ConversationSentence.CurrentProcessedRepeatObject is Hero hero)) return false;
-            ConversationSentence.SelectedRepeatLine.SetTextVariable("BC_BETROTHAL_CANDIDATE", hero.Name);
-            return true;
-        }
-
-        private static bool ShowPlayerProposalCandidate()
-        {
-            if (!(ConversationSentence.CurrentProcessedRepeatObject is Hero hero)) return false;
-            var text = hero == Hero.MainHero ? SpecificMarriageProposalBehavior.MarriageHandText(hero)
-                : new TextObject("{=BC_Betrothal_PlayerChoice}I would pledge {HERO}.").SetTextVariable("HERO", hero.Name);
-            ConversationSentence.SelectedRepeatLine.SetTextVariable("BC_BETROTHAL_OFFER", text);
-            return true;
-        }
-
-        private bool ProposalPairIsValid() => _proposalHouse == OtherLeaderInConversation() && CanDiscussProposal(_proposalHouse)
-            && _proposedPlayer?.Clan == Clan.PlayerClan && _proposedOther?.Clan == _proposalHouse
-            && Potential(_proposedPlayer) && Potential(_proposedOther) && CompatiblePair(_proposedPlayer, _proposedOther);
-
-        private bool ShowProposalHouseholds()
-        {
-            if (!ProposalPairIsValid()) return false;
-            var preview = new BetrothalRecord { First = _proposedPlayer, Second = _proposedOther };
-            MBTextManager.SetTextVariable("BC_BETROTHAL_FIRST", _proposedPlayer.Name);
-            MBTextManager.SetTextVariable("BC_BETROTHAL_SECOND", _proposedOther.Name);
-            MBTextManager.SetTextVariable("BC_BETROTHAL_OUR_HOUSE", Clan.PlayerClan.Name);
-            MBTextManager.SetTextVariable("BC_BETROTHAL_THEIR_HOUSE", _proposalHouse.Name);
-            MBTextManager.SetTextVariable("BC_BETROTHAL_DATE", preview.ExpectedDate(Adulthood).ToString());
-            return true;
-        }
-
-        private Clan ProposalDestination(bool ours) => ours ? Clan.PlayerClan : _proposalHouse;
-
-        private bool CanChooseProposalHousehold(Clan destination, out TextObject hint) =>
-            TryQuoteProposalHousehold(destination, out _, out hint);
-
-        private bool TryQuoteProposalHousehold(Clan destination, out int dowry, out TextObject hint)
-        {
-            dowry = 0;
-            hint = null;
-            var policy = new MarriageHouseholdPolicy();
-            if (!ProposalPairIsValid())
-                hint = new TextObject("{=BC_Betrothal_NoLongerPossible}The betrothal can no longer be agreed on those terms.");
-            else if (!CanSetDestination(_proposedPlayer, _proposedOther, destination, policy))
-                hint = new TextObject("{=BC_Betrothal_HouseholdBlocked}A house cannot let its head, heir or last family successor leave.");
-            else
-            {
-                dowry = BetrothalDowry(_proposedPlayer, _proposedOther, destination, policy);
-                int deposit = MarriagePayments.Deposit(dowry);
-                if (!MarriagePayments.CanPay(destination, deposit)) hint = MarriagePayments.Unaffordable(destination, deposit);
-            }
-            return hint == null;
-        }
-
-        private bool AcceptsProposalTerms(Clan destination) =>
-            BetrothalScore(_proposedOther, _proposedPlayer, destination, BetrothalDelay(_proposedOther, _proposedPlayer))
-                >= BellumCivileOptions.MarriageAcceptanceThreshold;
-
-        private void ChooseProposalHousehold(Clan destination)
-        {
-            _proposal = null;
-            if (!TryQuoteProposalHousehold(destination, out int dowry, out _)) { _proposalResult = ProposalResult.Stale; return; }
-            if (!AcceptsProposalTerms(destination)) { _proposalResult = ProposalResult.Refused; return; }
-            _proposal = new BetrothalRecord { First = _proposedPlayer, Second = _proposedOther, FirstHouse = Clan.PlayerClan,
-                SecondHouse = _proposalHouse, Destination = destination,
-                Dowry = dowry };
-            _proposalResult = ProposalResult.Ready;
-        }
-
-        private bool CanConfirmProposal(BetrothalRecord terms) => terms != null && terms == _proposal
-            && IdentityValid(terms) && ProposalPairIsValid()
-            && CanSetDestination(terms.First, terms.Second, terms.Destination, new MarriageHouseholdPolicy()) && CanFundDeposit(terms)
-            && AcceptsProposalTerms(terms.Destination);
-
-        private void OpenProposalBarter()
+        internal bool OpenDirectProposalBarter(BetrothalRecord terms, Hero speaker, Func<bool> isCurrent,
+            Func<bool> stillEligible, Action<DirectBetrothalOutcome> finished)
         {
             var manager = BarterManager.Instance;
-            var terms = _proposal;
-            if (manager == null || !CanConfirmProposal(terms)) { _proposalResult = ProposalResult.Stale; return; }
-            Hero speaker = Hero.OneToOneConversationHero;
+            bool Ready() => isCurrent() && stillEligible() && speaker == Hero.OneToOneConversationHero && IdentityValid(terms)
+                && CanArrange && Potential(terms.First) && CanPledgeParticipant(terms.Second, terms.RetainerElevation)
+                && (!terms.RetainerElevation || terms.Second.IsChild && RetainerBelongs(terms.Second, terms.SecondHouse))
+                && CompatiblePair(terms.First, terms.Second) && CanFundDeposit(terms)
+                && CanSetDestination(terms.First, terms.Second, terms.Destination, new MarriageHouseholdPolicy());
+            if (manager == null || !Ready()) return false;
             var gold = new MarriageDowryBarterable(MarriagePayments.Wallet(terms.Destination),
                 MarriagePayments.Wallet(terms.SendingHouse), terms.Destination, terms.SendingHouse, terms.Deposit, isDeposit: true);
-            var item = new PledgeBarterable(speaker, terms, gold, () => CanConfirmProposal(terms),
-                () => CommitProposal(terms, speaker));
+            void Finish(DirectBetrothalOutcome outcome)
+            {
+                if (isCurrent()) finished(outcome);
+            }
+            var item = new PledgeBarterable(speaker, terms, gold, Ready,
+                () => Finish(Ready() && CreateWithTerms(terms.First, terms.Second, terms.Destination,
+                    false, terms.Dowry, terms.RetainerElevation) ? DirectBetrothalOutcome.Pledged : DirectBetrothalOutcome.Stale), Finish);
             // Native barter previews the deposit; only the pledge can move it into escrow.
             var barter = new BarterData(Hero.MainHero, speaker, PartyBase.MainParty, speaker.PartyBelongedTo?.Party,
                 (candidate, _, __) => candidate == item || candidate == gold);
             barter.AddBarterable<OtherBarterGroup>(item, isContextDependent: true);
             barter.AddBarterable<GoldBarterGroup>(gold, isContextDependent: true);
-            if (barter.GetBarterables().Count != 2) { _proposalResult = ProposalResult.Stale; return; }
+            if (barter.GetBarterables().Count != 2) return false;
             item.SetIsOffered(true);
             gold.SetIsOffered(true);
             Campaign.Current.ConversationManager.CurrentConversationIsFirst = false;
             manager.BeginPlayerBarter(barter);
-        }
-
-        private void CommitProposal(BetrothalRecord terms, Hero speaker)
-        {
-            if (terms != _proposal || _proposalResult != ProposalResult.Ready || speaker != Hero.OneToOneConversationHero) return;
-            _proposalResult = CanConfirmProposal(terms) && CreateWithTerms(terms.First, terms.Second, terms.Destination, false, terms.Dowry)
-                ? ProposalResult.Pledged : ProposalResult.Stale;
+            return true;
         }
 
         private sealed class PledgeBarterable : Barterable
@@ -334,9 +133,11 @@ namespace BellumCivile.Behaviors
             internal readonly MarriageDowryBarterable Gold;
             private readonly Func<bool> _ready;
             private readonly Action _commit;
+            internal readonly Action<DirectBetrothalOutcome> Finish;
 
-            internal PledgeBarterable(Hero speaker, BetrothalRecord terms, MarriageDowryBarterable gold, Func<bool> ready, Action commit)
-                : base(speaker, speaker.PartyBelongedTo?.Party) { _terms = terms; Gold = gold; _ready = ready; _commit = commit; }
+            internal PledgeBarterable(Hero speaker, BetrothalRecord terms, MarriageDowryBarterable gold,
+                Func<bool> ready, Action commit, Action<DirectBetrothalOutcome> finish)
+                : base(speaker, speaker.PartyBelongedTo?.Party) { _terms = terms; Gold = gold; _ready = ready; _commit = commit; Finish = finish; }
 
             public override string StringID => "bc_betrothal_pledge";
             public override TextObject Name => Terms(_terms, "{=BC_Betrothal_BarterDeposit}Betrothal of {FIRST} and {SECOND}: {BALANCE} denars due at the wedding")
@@ -346,6 +147,12 @@ namespace BellumCivile.Behaviors
                 ? -1000000000 : faction == _terms.Destination ? _terms.Deposit : -_terms.Deposit;
             internal bool CanCommit => IsOffered && CurrentAmount == 1 && Gold.IsOffered && Gold.CurrentAmount == _terms.Deposit && _ready();
             public override void Apply() { if (IsOffered && CurrentAmount == 1 && Gold.IsOffered && Gold.CurrentAmount == _terms.Deposit) _commit(); }
+        }
+
+        internal static void ReportDirectProposalBarterClosed(BarterData barter, bool cancelled)
+        {
+            var pledge = barter?.GetBarterables().OfType<PledgeBarterable>().FirstOrDefault();
+            pledge?.Finish(cancelled ? DirectBetrothalOutcome.Cancelled : DirectBetrothalOutcome.Stale);
         }
 
         internal static bool ValidatePledgeBarter(IList<Barterable> items)

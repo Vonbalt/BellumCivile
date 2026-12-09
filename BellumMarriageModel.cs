@@ -20,7 +20,8 @@ namespace BellumCivile
             if (CrownAccessionBehavior.Instance?.IsHouseholdReservedForMarriage(hero) == true) return false;
             var agreement = PlayerMarriageValidationScope.Current;
             bool allowCompanion = (BellumCivileOptions.EnableBellumStrategicMarriageLogic
-                || agreement != null && (agreement.Player == hero || agreement.Other == hero))
+                || agreement != null && (agreement.Player == hero || agreement.Other == hero)
+                || BetrothalBehavior.IsWeddingRetainer(hero))
                 && MarriageParticipantPolicy.IsCompanion(hero);
             if (!allowCompanion
                 && (!MarriageProspectEvaluation.Active || BellumMarriageStrategyHelper.MarriageParticipantReady(hero)))
@@ -50,6 +51,7 @@ namespace BellumCivile
 
             var agreement = PlayerMarriageAgreementBehavior.Instance?.Find(firstHero, secondHero);
             if (!MarriageParticipantPolicy.SameMarriageStanding(firstHero, secondHero)
+                && !BetrothalBehavior.AllowsRetainerWedding(firstHero, secondHero)
                 && PlayerMarriageValidationScope.Current?.AllowsRetainerElevation(firstHero, secondHero) != true
                 && !(agreement?.Accepted == true && !agreement.StandingRequired)
                 && !(agreement == null && (PlayerMarriageAgreementBehavior.Waiting?.TryGetValue(firstHero, out var firstPartner) == true && firstPartner == secondHero

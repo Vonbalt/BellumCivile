@@ -1309,6 +1309,8 @@ namespace BellumCivile
         public const int MarriageTruceLifetimeSetting = 100;
         public const float MarriageStrategyMaximumAnnualChance = 0.85f;
         public const int   MarriagePlayerOfferCooldownDays = 7;
+        public const int   CustomAdulthoodAgeMax = 21;
+        public const int   NpcBetrothalMinimumAgeDefault = 12;
         public const int   MarriageMaleMinimumAge = 25;
         public const int   MarriageFemaleMinimumAge = 25;
         public const int   MarriageFemaleMaximumAge = 41;

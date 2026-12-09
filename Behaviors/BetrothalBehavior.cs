@@ -63,8 +63,12 @@ namespace BellumCivile.Behaviors
                 _byHero.Add(p.First, p);
                 _byHero.Add(p.Second, p);
                 if (!p.Accepted) { if (p.IsPlayerPledge) _incomingOffer = p; continue; }
-                _pledgedHouses.Add((p.FirstHouse, p.SecondHouse));
-                _pledgedHouses.Add((p.SecondHouse, p.FirstHouse));
+                // A retainer's pledge does not bind the two ruling families.
+                if (!p.RetainerElevation)
+                {
+                    _pledgedHouses.Add((p.FirstHouse, p.SecondHouse));
+                    _pledgedHouses.Add((p.SecondHouse, p.FirstHouse));
+                }
             }
         }
 
@@ -82,9 +86,15 @@ namespace BellumCivile.Behaviors
         internal bool IsIncomingOfferCurrent(BetrothalRecord pledge) => IsCampaignThread && pledge != null
             && pledge == _incomingOffer && !pledge.Accepted && pledge.IsPlayerPledge && Day <= pledge.OfferExpiresDay;
 
-        private static bool PersonBelongs(Hero hero, Clan house) => hero?.IsAlive == true && hero.Clan == house
-            && hero.Spouse == null && HouseholdMembership.IsFamily(hero) && hero.IsLord
+        private static bool BelongsToHouse(Hero hero, Clan house) => hero?.IsAlive == true && hero.Clan == house
+            && hero.Spouse == null
             && RegencyBehavior.Instance?.IsGeneratedRegent(hero) != true;
+
+        private static bool FamilyBelongs(Hero hero, Clan house) => BelongsToHouse(hero, house)
+            && hero.IsLord && HouseholdMembership.IsFamily(hero);
+
+        private static bool RetainerBelongs(Hero hero, Clan house) => BelongsToHouse(hero, house)
+            && MarriageParticipantPolicy.IsParticipant(hero) && HouseholdMembership.IsRetainer(hero);
 
         private static bool HouseExists(Clan clan) => clan != null && !clan.IsEliminated && !clan.IsBanditFaction
             && (clan == Clan.PlayerClan || !clan.IsMinorFaction && !clan.IsClanTypeMercenary);
@@ -93,10 +103,18 @@ namespace BellumCivile.Behaviors
             && p.FirstHouse != null && p.SecondHouse != null && p.FirstHouse != p.SecondHouse
             && (p.Destination == p.FirstHouse || p.Destination == p.SecondHouse);
 
-        private static bool IdentityValid(BetrothalRecord p) => HasPledgeStructure(p) && HouseExists(p.FirstHouse) && HouseExists(p.SecondHouse)
-            && PersonBelongs(p.First, p.FirstHouse) && PersonBelongs(p.Second, p.SecondHouse);
+        private static bool HasRetainerElevationTerms(BetrothalRecord p) => p.RetainerElevation
+            && p.FirstHouse == Clan.PlayerClan && p.Destination == p.FirstHouse;
 
-        internal static bool Potential(Hero hero) => hero?.Clan != null && HouseExists(hero.Clan) && PersonBelongs(hero, hero.Clan)
+        private static bool IdentityValid(BetrothalRecord p) => HasPledgeStructure(p) && HouseExists(p.FirstHouse) && HouseExists(p.SecondHouse)
+            && FamilyBelongs(p.First, p.FirstHouse)
+            && (!p.RetainerElevation ? FamilyBelongs(p.Second, p.SecondHouse)
+                : HasRetainerElevationTerms(p) && (FamilyBelongs(p.Second, p.SecondHouse) || RetainerBelongs(p.Second, p.SecondHouse)));
+
+        internal static bool Potential(Hero hero) => CanPledgeParticipant(hero, allowRetainer: false);
+
+        internal static bool CanPledgeParticipant(Hero hero, bool allowRetainer) => hero?.Clan != null && HouseExists(hero.Clan)
+            && (FamilyBelongs(hero, hero.Clan) || allowRetainer && RetainerBelongs(hero, hero.Clan))
             && !hero.IsDisabled && !hero.IsPrisoner && !IsReserved(hero) && !StrategicMarriageBehavior.HasMarriageOfferFor(hero)
             && Campaign.Current?.GetCampaignBehavior<StrategicMarriageBehavior>()?.HasPendingProspect(hero) != true
             && CourtAgendaBehavior.Current?.HasDynasticReservation(hero, hero) != true
@@ -129,8 +147,12 @@ namespace BellumCivile.Behaviors
             return leaving != Hero.MainHero && !policy.MustRemain(leaving) && !policy.IsLastContinuation(leaving);
         }
 
-        internal bool Create(Hero first, Hero second, Clan destination, bool offerToPlayer) =>
-            CreateWithTerms(first, second, destination, offerToPlayer);
+        internal bool Create(Hero first, Hero second, Clan destination, bool offerToPlayer)
+        {
+            int minimumAge = MinimumAgeForMatch(first?.Clan, second?.Clan);
+            return MeetsMinimumAge(first, minimumAge) && MeetsMinimumAge(second, minimumAge)
+                && CreateWithTerms(first, second, destination, offerToPlayer);
+        }
 
         internal static int BetrothalDowry(Hero first, Hero second, Clan destination, MarriageHouseholdPolicy policy)
         {
@@ -139,15 +161,18 @@ namespace BellumCivile.Behaviors
             return MarriagePayments.Quote(firstReceives ? second : first, firstReceives ? first : second, policy);
         }
 
-        private bool CreateWithTerms(Hero first, Hero second, Clan destination, bool offerToPlayer, int? dowry = null)
+        private bool CreateWithTerms(Hero first, Hero second, Clan destination, bool offerToPlayer, int? dowry = null,
+            bool retainerElevation = false)
         {
             var policy = new MarriageHouseholdPolicy();
-            if (!CanArrange || !Potential(first) || !Potential(second) || !CompatiblePair(first, second)
+            if (!CanArrange || !Potential(first) || !CanPledgeParticipant(second, retainerElevation) || !CompatiblePair(first, second)
+                || (retainerElevation && (offerToPlayer || first.Clan != Clan.PlayerClan || destination != first.Clan
+                    || !second.IsChild || !RetainerBelongs(second, second.Clan)))
                 || _byHero.ContainsKey(first) || _byHero.ContainsKey(second)
                 || !CanSetDestination(first, second, destination, policy)) return false;
             var p = new BetrothalRecord { First = first, Second = second, FirstHouse = first.Clan, SecondHouse = second.Clan,
                 Destination = destination, Dowry = dowry ?? BetrothalDowry(first, second, destination, policy),
-                OfferExpiresDay = Day + 7, NextReviewDay = Day };
+                OfferExpiresDay = Day + 7, NextReviewDay = Day, RetainerElevation = retainerElevation };
             if (offerToPlayer && (!p.IsPlayerPledge || HasIncomingOffer)) return false;
             if (!CanFundDeposit(p)) return false;
             if (!offerToPlayer && !FundPledge(p)) return false;
@@ -292,6 +317,12 @@ namespace BellumCivile.Behaviors
         }
 
         private static bool BothOfAge(BetrothalRecord p) => !p.First.IsChild && !p.Second.IsChild;
+
+        internal static bool AllowsRetainerWedding(Hero first, Hero second) => _wedding?.Accepted == true
+            && HasRetainerElevationTerms(_wedding) && first != second && _wedding.Includes(first) && _wedding.Includes(second);
+
+        internal static bool IsWeddingRetainer(Hero hero) => _wedding?.Second == hero && hero != null
+            && AllowsRetainerWedding(_wedding.First, hero);
 
         private void ReviewWedding(BetrothalRecord p)
         {

@@ -162,12 +162,12 @@ internal static class RetainerMarriageTests
             finally { _marriageEnabled = true; }
             var playerCandidates = (List<Hero>)AccessTools.Method(typeof(SpecificMarriageProposalBehavior), "GetPlayerCandidates")
                 .Invoke(proposal, new object[] { other });
-            check(playerCandidates.Contains(companion) && playerCandidates.IndexOf(son) < playerCandidates.IndexOf(companion),
-                "The player's proposal dialogue includes companions after available family members");
+            check(playerCandidates.Contains(companion) && playerCandidates.Contains(son),
+                "The shared candidate pool includes both player companions and family");
             var otherCandidates = (List<Hero>)AccessTools.Method(typeof(SpecificMarriageProposalBehavior), "GetOtherCandidates")
                 .Invoke(proposal, new object[] { companion, other });
-            check(otherCandidates.Contains(retainer) && otherCandidates.IndexOf(retainer) < otherCandidates.IndexOf(daughter),
-                "Same-standing candidates are listed first, while an attempted retainer-to-noble proposal is visible");
+            check(otherCandidates.Contains(retainer) && otherCandidates.Contains(daughter),
+                "Both groups stay visible; an attempted retainer-to-noble proposal leads to a spoken refusal");
             List<Hero> Players() => (List<Hero>)AccessTools.Method(typeof(SpecificMarriageProposalBehavior), "GetPlayerCandidates")
                 .Invoke(proposal, new object[] { other });
             List<Hero> Others(Hero hero) => (List<Hero>)AccessTools.Method(typeof(SpecificMarriageProposalBehavior), "GetOtherCandidates")

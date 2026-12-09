@@ -50,7 +50,8 @@ namespace BellumCivile.Behaviors
                     Realms = market.Realms;
                     return;
                 }
-                CollectParticipants(includePlayer, houses, stats, allowTemporary, Participants, Realms);
+                if (houses?.Count != 0)
+                    CollectParticipants(includePlayer, houses, stats, allowTemporary, Participants, Realms);
             }
 
             private readonly ScheduledMarriageMarket _market;

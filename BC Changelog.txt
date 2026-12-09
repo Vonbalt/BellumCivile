@@ -936,3 +936,6 @@ Succession shock for the loyalty of heirs in hereditary realms now applies only 
 1.5.7 CHANGELOG
 
 Fixed player clan banners being recolored when founding feud, rebel, or independent realms in DADG.
+Fixed missing tooltips in feud faction tab explaining feud intensity, balance of power and each side's power.
+Improved marriage dialogue options, made NPC clan leaders use the same strategic interest in their acceptance score for player proposed marriages and betrothals, lower interest raises cost, too low and they will refuse the proposed match.
+Added mcm setting for minimum betrothal age between npc clans proposal, default 12y old for minors to start being considered for betrothals.

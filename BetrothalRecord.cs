@@ -22,6 +22,7 @@ namespace BellumCivile
         [SaveableField(14)] internal int HeldDeposit;
         [SaveableField(15)] internal Hero OriginalDepositor;
         [SaveableField(16)] internal bool SendingHouseHadUrgentNeed;
+        [SaveableField(17)] internal bool RetainerElevation;
 
         internal bool Involves(Clan house) => house != null && (FirstHouse == house || SecondHouse == house);
         internal bool Includes(Hero hero) => hero != null && (First == hero || Second == hero);
