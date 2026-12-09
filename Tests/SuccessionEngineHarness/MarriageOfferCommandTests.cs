@@ -29,8 +29,27 @@ internal static partial class MarriageHouseholdTests
         AccessTools.Field(type, "Participants").SetValue(__instance, participants);
         AccessTools.Field(type, "Realms").SetValue(__instance,
             participants.Keys.ToDictionary(h => h, h => Rulers.First(p => p.Value == h).Key));
+        foreach (string field in new[] { "_health", "_maternalReasons", "_playerTies", "_claimScratch", "_claimValues" })
+        {
+            var instanceField = AccessTools.Field(type, field);
+            instanceField.SetValue(__instance, Activator.CreateInstance(instanceField.FieldType));
+        }
+        var health = (System.Collections.IDictionary)AccessTools.Field(type, "_health").GetValue(__instance);
+        var healthType = type.DeclaringType.GetNestedType("HouseHealth", BindingFlags.NonPublic);
+        foreach (var house in participants)
+        {
+            var snapshot = Activator.CreateInstance(healthType, true);
+            AccessTools.Field(healthType, "BloodProspects").SetValue(snapshot, new HashSet<Hero>(house.Value));
+            health[house.Key] = snapshot;
+        }
         return false;
     }
+
+    private static bool UsefulRoyalTie(ref (float, bool, bool) __result) { __result = (35f, false, false); return false; }
+    private static float _routineClaim;
+    private static (float, bool, bool) _routineTie;
+    private static bool RoutineClaim(ref float __result) { __result = _routineClaim; return false; }
+    private static bool RoutineTie(ref (float, bool, bool) __result) { __result = _routineTie; return false; }
 
     private static bool CommandKingdom(Clan __instance, ref Kingdom __result)
     { __result = Rulers.FirstOrDefault(p => p.Value == __instance).Key; return false; }
@@ -158,6 +177,7 @@ internal static partial class MarriageHouseholdTests
             check(records.Count == 0, "Suppressed publication discards the orphaned household record");
             _suppressCommandNotification = false;
             RunAlternatePlayerOffers(check, campaign, behavior, ordinary, player, ClearOffer);
+            CheckRoutinePlayerOffers(check, helper, heiress, ordinary, player);
             CheckScheduledDistantBudget(check, helper, heiress, player);
         }
         finally
@@ -167,6 +187,69 @@ internal static partial class MarriageHouseholdTests
             Houses.Remove(ordinary); Ages.Remove(ordinary); Women.Remove(ordinary);
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { campaign });
             harmony.UnpatchAll(harmony.Id);
+        }
+    }
+
+    private static void CheckRoutinePlayerOffers(Action<bool, string> check, Type helper, Hero heiress, Hero ordinary, Hero player)
+    {
+        var rules = helper.Assembly.GetType("BellumCivile.Behaviors.RoutineMarriageOfferRules");
+        var reason = AccessTools.Method(rules, "MatrilinealReason");
+        var rank = AccessTools.Method(rules, "Rank");
+        string Reason(bool lawful, bool fertile, int others, float risk) =>
+            reason.Invoke(null, new object[] { lawful, true, fertile, others, risk }).ToString();
+        check(Reason(true, true, 3, 0) == "LawfulSuccession" && Reason(false, false, 0, .75f) == "EndangeredLine"
+            && Reason(false, false, 1, 1) == "None" && Reason(false, true, 0, 1) == "None",
+            "Automatic matrilineal exceptions require lawful protection or an endangered line with no viable alternative");
+        float Rank(bool domestic, bool sameCourt, float npc, float ours) =>
+            (float)rank.Invoke(null, new object[] { npc, ours, domestic, sameCourt });
+        check(Rank(true, true, 100, 100) > Rank(true, false, 100, 100)
+            && Rank(true, false, 100, 100) > Rank(false, false, 115, 105),
+            "A useful same-court alliance ranks above ordinary domestic and similarly attractive foreign ties");
+
+        var fixture = new Harmony("bellum.test.routine_player_offers");
+        var contextType = helper.GetNestedType("EvaluationContext", BindingFlags.NonPublic);
+        object Context() => Activator.CreateInstance(contextType, new object[] { null, true, null, null, false, null });
+        var evaluate = AccessTools.Method(helper, "EvaluateRoutineOutcome");
+        object Offer(Hero bride, object context = null) => evaluate.Invoke(null, new[] { bride, player, context ?? Context(), (object)95f, null });
+        Clan Destination(object offer)
+        {
+            var outcome = AccessTools.Property(offer.GetType(), "Outcome").GetValue(offer);
+            return (Clan)AccessTools.Property(outcome.GetType(), "Destination").GetValue(outcome);
+        }
+        var oldHeir = Heirs[player.Clan];
+        float oldFirst = _firstScore, oldSecond = _secondScore;
+        try
+        {
+            fixture.Patch(AccessTools.Method(contextType, "IncomingClaimValue"),
+                prefix: new HarmonyMethod(typeof(MarriageHouseholdTests), nameof(RoutineClaim)));
+            fixture.Patch(AccessTools.Method(contextType, "PlayerPoliticalTie"),
+                prefix: new HarmonyMethod(typeof(MarriageHouseholdTests), nameof(RoutineTie)));
+            _firstScore = 120; _secondScore = 120;
+            check(Offer(heiress) == null, "An NPC cannot send a one-sided offer just because its heiress wants to take a husband");
+            _routineTie = (35, true, true);
+            check(Destination(Offer(heiress)) == heiress.Clan && Destination(Offer(ordinary)) == player.Clan,
+                "A meaningful alliance can justify the heiress's terms, while ordinary candidates stay patrilineal");
+            var cached = Context();
+            Offer(heiress, cached); Offer(ordinary, cached);
+            int reads = _clanReads + _crownReads + _rosterReads;
+            for (int i = 0; i < 40; i++) { Offer(heiress, cached); Offer(ordinary, cached); }
+            check(reads == _clanReads + _crownReads + _rosterReads,
+                "Repeated routine offers reuse heir and roster snapshots");
+            Heirs[player.Clan] = player;
+            check(Offer(heiress) == null, "Two lawful heirs cannot use an automatic marriage to take either one out of their house");
+            Heirs[player.Clan] = oldHeir;
+            _routineClaim = 45; _secondScore = 90;
+            check(Offer(heiress) == null, "A significant outgoing claim needs a stronger case than an ordinary political match");
+            _routineTie = default;
+            check(Destination(Offer(ordinary)) == player.Clan, "An incoming useful claim can justify a good offer without a court tie");
+            _firstScore = 94;
+            check(Offer(ordinary) == null, "Player usefulness never waives the proposing NPC's acceptance floor");
+        }
+        finally
+        {
+            Heirs[player.Clan] = oldHeir; _firstScore = oldFirst; _secondScore = oldSecond;
+            _routineClaim = 0; _routineTie = default;
+            fixture.UnpatchAll(fixture.Id);
         }
     }
 
@@ -180,9 +263,14 @@ internal static partial class MarriageHouseholdTests
         var nearby = Rulers.Single(entry => entry.Value == player.Clan).Key;
         var others = new List<Kingdom>();
         var created = new List<Hero>();
+        var politics = new Harmony("bellum.test.distant_marriage_tie");
 
         try
         {
+            politics.Patch(AccessTools.Method(helper.GetNestedType("EvaluationContext", BindingFlags.NonPublic), "PlayerPoliticalTie"),
+                prefix: new HarmonyMethod(typeof(MarriageHouseholdTests), nameof(UsefulRoyalTie)));
+            politics.Patch(AccessTools.Method(helper.GetNestedType("EvaluationContext", BindingFlags.NonPublic), "IncomingClaimValue"),
+                prefix: new HarmonyMethod(typeof(MarriageHouseholdTests), nameof(RoutineClaim)));
             _commandCandidates = new List<Hero> { suitor };
             var graph = Activator.CreateInstance(graphType, BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { true }, null);
             AccessTools.Method(graphType, "Add").Invoke(graph, new[] { home, nearby });
@@ -230,6 +318,7 @@ internal static partial class MarriageHouseholdTests
         }
         finally
         {
+            politics.UnpatchAll(politics.Id);
             _commandCandidates = original;
             foreach (var old in created) { Houses.Remove(old); Ages.Remove(old); }
             foreach (var realm in others) Rulers.Remove(realm);

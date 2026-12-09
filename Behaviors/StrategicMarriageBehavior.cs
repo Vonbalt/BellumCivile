@@ -300,6 +300,8 @@ namespace BellumCivile.Behaviors
             if (!PlayerMarriageAgreementBehavior.TryCreateOffer(match)) return true;
             _lastPlayerOfferDay = CurrentDay;
             _yearlySummary.RecordPlayerOffer(match);
+            if (match.RoutineRank.HasValue)
+                _yearlySummary.RecordRoutineOffer(match.Outcome.Destination == Clan.PlayerClan, false, match.MatrilinealReason);
             BellumCivileLogger.Log(
                 $"Strategic player marriage offer: player={playerClanHero.StringId} ({playerClanHero.Clan?.StringId}) other={otherClanHero.StringId} ({otherClanHero.Clan?.StringId}); score={match.Score:0}; reasons={string.Join(", ", match.Reasons)}.");
             TraceMarriage($"sending player offer: {HeroLabel(playerClanHero)} + {HeroLabel(otherClanHero)}; score={match.Score:0}; threshold={threshold:0}; reasons={FormatReasons(match)}.");
@@ -454,6 +456,8 @@ namespace BellumCivile.Behaviors
             public int BellumMarriagesCompleted;
             public int PlayerMarriageOffersSent;
             public int BetrothalOffersOrPledges;
+            private int _incomingSpouseOffers, _outgoingSpouseOffers, _playerBetrothalOffers;
+            private int _matrilinealForSuccession, _matrilinealForSurvival;
             public int VanillaModelRejectedBellumMatch;
             public int NoValidMatchFound;
             public int BestMatchBelowThreshold;
@@ -503,6 +507,7 @@ namespace BellumCivile.Behaviors
                     return;
 
                 BellumMarriagesCompleted++;
+                RecordMatrilinealOutcome(match.MatrilinealReason);
                 RecordPairClass(match);
                 AcceptedScoreTotal += (int)match.Score;
                 HighestAcceptedScore = MathF.Max(HighestAcceptedScore, match.Score);
@@ -530,6 +535,19 @@ namespace BellumCivile.Behaviors
                 PlayerMarriageOffersSent++;
                 RecordPairClass(match);
                 RecordAcceptedOrOfferedType(match);
+            }
+
+            public void RecordRoutineOffer(bool playerReceives, bool betrothal, MatrilinealJustification reason)
+            {
+                if (playerReceives) _incomingSpouseOffers++; else _outgoingSpouseOffers++;
+                if (betrothal) _playerBetrothalOffers++;
+                RecordMatrilinealOutcome(reason);
+            }
+
+            public void RecordMatrilinealOutcome(MatrilinealJustification reason)
+            {
+                if (reason == MatrilinealJustification.LawfulSuccession) _matrilinealForSuccession++;
+                if (reason == MatrilinealJustification.EndangeredLine) _matrilinealForSurvival++;
             }
 
             private void RecordPairClass(BellumMarriageMatch match)
@@ -587,6 +605,7 @@ namespace BellumCivile.Behaviors
                     + $"scheduled_searches: roster_builds={MarriageMarketBuilds} work={_scheduledWork} peak_hour_work={_peakHourlyWork} peak_queue={PeakSearchQueue} total_ms={_scheduledMilliseconds:0.##} peak_hour_ms={_peakHourlyMilliseconds:0.##}; "
                     + $"geography: distant_passes={Rejections.DistantPasses} distant_pair_checks={Rejections.DistantPairChecks}; "
                     + $"betrothals: proposed_or_accepted={BetrothalOffersOrPledges} legal_pairs={Rejections.BetrothalLegalPairs} distant_pairs={Rejections.DistantBetrothalPairs}; "
+                    + $"routine_offers: joins_player={_incomingSpouseOffers} leaves_player={_outgoingSpouseOffers} player_betrothals={_playerBetrothalOffers} usefulness_filtered={Rejections.PlayerOffersFiltered}; matrilineal: succession={_matrilinealForSuccession} survival={_matrilinealForSurvival}; "
                     + $"rejections: already_married={Rejections.RejectedAlreadyMarried} too_young={Rejections.RejectedTooYoung} female_above_max={Rejections.RejectedFemaleAboveMaxAge} player_clan={Rejections.RejectedPlayerClan} minor_or_neutral={Rejections.RejectedMinorMercenaryOrNeutralClan} eliminated={Rejections.RejectedEliminatedClan} invalid={Rejections.RejectedInvalidOrInactiveHero} no_kingdom={Rejections.RejectedNoKingdom} war={Rejections.RejectedKingdomAtWar} war_kingdom_skips={Rejections.KingdomsSkippedAtWar} civil_war={Rejections.RejectedOppositeCivilWarSides} cannot_marry={Rejections.RejectedCannotMarry} vanilla_model={Rejections.RejectedVanillaModel} other={Rejections.RejectedOther}; "
                     + $"health: endangered_unmatched={_endangeredUnmatchedClans.Count} ruling_low_reserve={rulingClansWithLowMarriageReserve} avg_score={averageScore} highest_accepted={HighestAcceptedScore:0} highest_rejected={HighestRejectedScore:0}.";
             }

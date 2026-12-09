@@ -25,6 +25,8 @@ namespace BellumCivile.Behaviors
         internal string PairClass;
         internal int Dowry;
         internal bool FundingBlocked;
+        internal float? RoutineRank;
+        internal MatrilinealJustification MatrilinealReason;
     }
 
     internal enum BellumMarriageRejectionReason
@@ -55,6 +57,7 @@ namespace BellumCivile.Behaviors
         internal bool MarketHasTemporaryParticipants;
         public int LegalPairs, AcceptedPairs, FirstHouseRefused, SecondHouseRefused;
         public int UnaffordablePairs;
+        internal int PlayerOffersFiltered;
         internal MarriageFundingDiagnostic? BestFundingBlock { get; private set; }
         public int DistantPasses, DistantPairChecks;
         public int BetrothalLegalPairs, DistantBetrothalPairs;
@@ -143,6 +146,7 @@ namespace BellumCivile.Behaviors
             LegalPairs += other.LegalPairs;
             AcceptedPairs += other.AcceptedPairs;
             UnaffordablePairs += other.UnaffordablePairs;
+            PlayerOffersFiltered += other.PlayerOffersFiltered;
             FirstHouseRefused += other.FirstHouseRefused;
             SecondHouseRefused += other.SecondHouseRefused;
             DistantPasses += other.DistantPasses;

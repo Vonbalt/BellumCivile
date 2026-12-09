@@ -151,6 +151,11 @@ namespace BellumCivile
                 if (!new MarriageHouseholdPolicy().CanOfferToPlayer(first, second, destination, out _)) return false;
             }
             else if (Resolve(first, second) != destination) return false;
+            return MatchesNativeDestination(first, second, destination);
+        }
+
+        internal static bool MatchesNativeDestination(Hero first, Hero second, Clan destination)
+        {
             // Another mod's replacement model must honor the outcome before we mutate spouses/clans.
             using (new NpcMarriageClanContext(first, second, destination))
                 return Campaign.Current.Models.MarriageModel.GetClanAfterMarriage(first, second) == destination;

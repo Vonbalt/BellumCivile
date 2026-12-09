@@ -109,9 +109,15 @@ namespace BellumCivile.Behaviors
             if (job.Household || match == null || match.First.Clan != job.House || match.Second.Clan != match.OtherHouse
                 || match.Score < BellumCivileOptions.MarriageAcceptanceThreshold) return false;
             bool toPlayer = match.Second.Clan == Clan.PlayerClan;
-            if (toPlayer && !CanSendPlayerOffer()
-                || BetrothalBehavior.Instance?.Create(match.First, match.Second, match.Destination, toPlayer) != true) return false;
-            if (toPlayer) _lastPlayerOfferDay = CurrentDay;
+            if (toPlayer && !CanSendPlayerOffer() || !BetrothalBehavior.CanArrange) return false;
+            match = BellumMarriageStrategyHelper.ReevaluateRoutineBetrothal(match);
+            if (match == null || BetrothalBehavior.Instance?.Create(match.First, match.Second, match.Destination, toPlayer) != true) return false;
+            if (toPlayer)
+            {
+                _lastPlayerOfferDay = CurrentDay;
+                _yearlySummary.RecordRoutineOffer(match.Destination == Clan.PlayerClan, true, match.MatrilinealReason);
+            }
+            else _yearlySummary.RecordMatrilinealOutcome(match.MatrilinealReason);
             CloseMarriageOpportunity(job.House, false);
             _yearlySummary.Merge(stats);
             _yearlySummary.Searches++;

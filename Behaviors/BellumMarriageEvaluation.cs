@@ -379,25 +379,14 @@ namespace BellumCivile.Behaviors
                     if (candidate.Clan != target || member.Clan != house || MarriageReserved(candidate) || MarriageReserved(member)) continue;
                     rejected = GetPairRejectionReason(member, candidate, context.Factions, includePlayer, allowTemporary: true);
                     if (rejected != BellumMarriageRejectionReason.None) { stats.AddRejection(rejected); continue; }
-                    var match = EvaluateOutcome(member, candidate, context, false);
+                    var match = EvaluateRoutineOutcome(member, candidate, context, threshold, stats);
                     if (match == null) continue;
                     match.HouseholdOpportunity = household;
-                    stats.LegalPairs++;
-                    if (match.FundingBlocked) { stats.UnaffordablePairs++; continue; }
-                    bool firstAccepts = member.Clan == Clan.PlayerClan || match.SuitorAcceptance >= threshold;
-                    bool secondAccepts = candidate.Clan == Clan.PlayerClan || match.CandidateAcceptance >= threshold;
-                    if (!firstAccepts || !secondAccepts)
-                    {
-                        if (!firstAccepts) stats.FirstHouseRefused++;
-                        if (!secondAccepts) stats.SecondHouseRefused++;
-                        if (match.Score > stats.BestRejectedScore)
-                        { stats.BestRejectedScore = match.Score; stats.ClosestRefusedMatch = match; }
-                        continue;
-                    }
                     stats.AcceptedPairs++;
                     BellumMarriageMatch best = search.Best;
-                    if (best == null || match.Score > best.Score
-                        || match.Score == best.Score && match.SuitorAcceptance + match.CandidateAcceptance
+                    float rank = match.RoutineRank ?? match.Score, bestRank = best?.RoutineRank ?? best?.Score ?? 0;
+                    if (best == null || rank > bestRank
+                        || rank == bestRank && match.SuitorAcceptance + match.CandidateAcceptance
                             > best.SuitorAcceptance + best.CandidateAcceptance) search.Best = match;
                 }
             }
@@ -415,7 +404,7 @@ namespace BellumCivile.Behaviors
             if (first.Clan != match.Outcome.FirstHouse || second.Clan != match.Outcome.SecondHouse
                 || !IsStrategicMarriageClanAllowed(first.Clan, includePlayer) || !IsStrategicMarriageClanAllowed(second.Clan, includePlayer)
                 || HouseholdMembership.IsFamily(first) == household || MarriageReserved(first) || MarriageReserved(second)) return null;
-            var current = ReevaluateProspect(first, second, match.Outcome.Destination);
+            var current = ReevaluateRoutineProspect(first, second, match.Outcome.Destination);
             if (current != null) current.HouseholdOpportunity = household;
             return current;
         }
@@ -487,15 +476,73 @@ namespace BellumCivile.Behaviors
             return matches;
         }
 
-        internal static BellumMarriageMatch ReevaluateProspect(Hero first, Hero second, Clan destination = null)
+        private static EvaluationContext CurrentPairContext(Hero first, Hero second, FactionManagerBehavior factions)
+        {
+            // Revalidate the saved pair without rebuilding any realm's candidate roster.
+            var context = new EvaluationContext(factions, true, new HashSet<Clan>());
+            context.Realms[first.Clan] = MarriagePoliticalRealm(first.Clan);
+            context.Realms[second.Clan] = MarriagePoliticalRealm(second.Clan);
+            return context;
+        }
+
+        internal static BellumMarriageMatch ReevaluateRoutineProspect(Hero first, Hero second, Clan destination)
         {
             if (!MarriageProspectEligible(first) || !MarriageProspectEligible(second)) return null;
             var factions = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
             if (GetPairRejectionReason(first, second, factions, true) != BellumMarriageRejectionReason.None) return null;
-            var context = new EvaluationContext(factions, true, new HashSet<Clan> { first.Clan, second.Clan });
-            return destination == null ? EvaluateOutcome(first, second, context, true)
-                : context.CanChooseHousehold(first, second, destination, out _)
-                    ? EvaluateHousehold(first, second, context, destination, true) : null;
+            return EvaluateRoutineHousehold(first, second, destination, CurrentPairContext(first, second, factions),
+                BellumCivileOptions.MarriageAcceptanceThreshold, null);
+        }
+
+        private static BellumMarriageMatch EvaluateRoutineOutcome(Hero first, Hero second, EvaluationContext context,
+            float threshold, BellumMarriageEvaluationStats stats)
+        {
+            Hero bride = first.IsFemale ? first : second;
+            Hero groom = bride == first ? second : first;
+            return EvaluateRoutineHousehold(first, second, groom.Clan, context, threshold, stats)
+                ?? EvaluateRoutineHousehold(first, second, bride.Clan, context, threshold, stats);
+        }
+
+        private static BellumMarriageMatch EvaluateRoutineHousehold(Hero first, Hero second, Clan destination,
+            EvaluationContext context, float threshold, BellumMarriageEvaluationStats stats)
+        {
+            if (!context.RoutineHouseholdAllowed(first, second, destination, out var reason)) return null;
+            var playerHouse = Clan.PlayerClan;
+            bool firstPlayer = first.Clan == playerHouse, secondPlayer = second.Clan == playerHouse;
+            if ((firstPlayer || secondPlayer) && !context.CanChooseHousehold(first, second, destination, out _)) return null;
+            var match = EvaluateHousehold(first, second, context, destination, false);
+            if (match == null) return null;
+            if (stats != null) stats.LegalPairs++;
+            if (match.FundingBlocked)
+            {
+                if (stats != null) stats.UnaffordablePairs++;
+                return null;
+            }
+            bool firstAccepts = firstPlayer || match.SuitorAcceptance >= threshold;
+            bool secondAccepts = secondPlayer || match.CandidateAcceptance >= threshold;
+            if (!firstAccepts || !secondAccepts)
+            {
+                if (stats == null) return null;
+                if (!firstAccepts) stats.FirstHouseRefused++;
+                if (!secondAccepts) stats.SecondHouseRefused++;
+                if (match.Score > stats.BestRejectedScore)
+                { stats.BestRejectedScore = match.Score; stats.ClosestRefusedMatch = match; }
+                return null;
+            }
+            if (firstPlayer || secondPlayer)
+            {
+                if (!context.TryRankPlayerOffer(firstPlayer ? first : second, firstPlayer ? second : first, destination,
+                    firstPlayer ? match.SuitorAcceptance : match.CandidateAcceptance, match.Score, threshold,
+                    match.Outcome.HasReproductiveOpportunity, out float rank))
+                {
+                    if (stats != null) stats.PlayerOffersFiltered++;
+                    return null;
+                }
+                match.RoutineRank = rank;
+            }
+            match.MatrilinealReason = reason;
+            match.Outcome.RoutineDestinationValidated = true;
+            return match;
         }
 
         private static BellumMarriageMatch EvaluateOutcome(Hero first, Hero second, EvaluationContext context, bool requireAcceptance = true)

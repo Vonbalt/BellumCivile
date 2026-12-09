@@ -49,6 +49,8 @@ namespace BellumCivile.Behaviors
             internal Clan OtherHouse;
             internal Clan Destination;
             internal float Score;
+            internal float Rank;
+            internal MatrilinealJustification MatrilinealReason;
             internal bool BothMinors;
         }
 
@@ -76,12 +78,11 @@ namespace BellumCivile.Behaviors
                     foreach (Hero other in HouseholdMembership.Members(house).Where(BetrothalBehavior.Potential))
                     foreach (Hero player in players)
                     {
-                        if (!TryEvaluateBetrothal(other, player, policy, context, matrilineal,
-                            out Clan destination, out float score, out bool bothMinors)) continue;
+                        var match = EvaluateBetrothal(other, player, policy, context, matrilineal);
+                        if (match == null) continue;
                         legalPairs++;
-                        best = Math.Max(best, score);
-                        if (score >= threshold) matches.Add(new BetrothalMatch { First = other, Second = player,
-                            OtherHouse = Clan.PlayerClan, Destination = destination, Score = score, BothMinors = bothMinors });
+                        best = Math.Max(best, match.Score);
+                        if (match.Score >= threshold) matches.Add(match);
                     }
                 }
             }
@@ -91,29 +92,35 @@ namespace BellumCivile.Behaviors
             return matches;
         }
 
-        private static bool TryEvaluateBetrothal(Hero first, Hero second, MarriageHouseholdPolicy policy,
-            EvaluationContext context, bool? matrilineal, out Clan destination, out float best, out bool minors)
+        private static BetrothalMatch EvaluateBetrothal(Hero first, Hero second, MarriageHouseholdPolicy policy,
+            EvaluationContext context, bool? matrilineal, bool routine = false,
+            Clan requiredDestination = null, BellumMarriageEvaluationStats stats = null)
         {
-            destination = null;
-            best = float.NegativeInfinity;
-            minors = false;
-            if (!BetrothalBehavior.CompatiblePair(first, second)) return false;
+            if (!BetrothalBehavior.CompatiblePair(first, second)) return null;
             Clan house = first.Clan, other = second.Clan;
             double delay = BetrothalBehavior.BetrothalDelay(first, second);
-            minors = first.IsChild && second.IsChild;
+            bool minors = first.IsChild && second.IsChild;
             bool playerResponds = other == Clan.PlayerClan;
             float firstRisk = context.Health(house).Risk, secondRisk = playerResponds ? 0 : context.Health(other).Risk;
             float firstPolitics = context.PoliticalValue(house, other), secondPolitics = playerResponds ? 0 : context.PoliticalValue(other, house);
             if (!minors && (delay > 3d || !first.IsChild && !BetrothalBehavior.AcceptsAdultWait(house, firstRisk, firstPolitics)
-                || !second.IsChild && !playerResponds && !BetrothalBehavior.AcceptsAdultWait(other, secondRisk, secondPolitics))) return false;
+                || !second.IsChild && !playerResponds && !BetrothalBehavior.AcceptsAdultWait(other, secondRisk, secondPolitics))) return null;
             Clan maternalHouse = first.IsFemale ? house : other;
-            foreach (Clan possible in new[] { house, other })
+            Clan paternalHouse = maternalHouse == house ? other : house;
+            float threshold = BellumCivileOptions.MarriageAcceptanceThreshold;
+            BetrothalMatch best = null;
+            for (int i = 0; i < 2; i++)
             {
+                Clan possible = routine ? (i == 0 ? paternalHouse : maternalHouse) : (i == 0 ? house : other);
+                var reason = MatrilinealJustification.None;
                 if (matrilineal.HasValue && matrilineal.Value != (possible == maternalHouse)
-                    || !BetrothalBehavior.CanSetDestination(first, second, possible, policy)) continue;
-                int dowry = BetrothalBehavior.BetrothalDowry(first, second, possible, policy);
+                    || requiredDestination != null && requiredDestination != possible
+                    || (routine ? !context.RoutineHouseholdAllowed(first, second, possible, out reason)
+                        : !BetrothalBehavior.CanSetDestination(first, second, possible, policy))) continue;
+                int dowry = context.DowryFor(possible == house ? second : first, possible == house ? first : second);
                 int deposit = MarriagePayments.Deposit(dowry);
-                bool canPay = MarriagePayments.CanPay(possible, deposit);
+                bool canPay = MarriagePayments.CanPay(possible, deposit)
+                    && (deposit == 0 || MarriagePayments.Wallet(possible == house ? other : house) != null);
                 if (!canPay && context.FundingDiagnostics == null) continue;
                 float firstScore = BetrothalBehavior.BetrothalScore(first, second, possible, delay, firstRisk, firstPolitics);
                 float secondScore = playerResponds ? firstScore
@@ -125,9 +132,40 @@ namespace BellumCivile.Behaviors
                         score, dowry, deposit, deposit: true);
                     continue;
                 }
-                if (destination == null || score > best) { destination = possible; best = score; }
+                float rank = score;
+                if (routine)
+                {
+                    if (stats != null) stats.BetrothalLegalPairs++;
+                    if (score < threshold) continue;
+                    if (playerResponds)
+                    {
+                        float playerScore = BetrothalBehavior.BetrothalScore(second, first, possible, delay,
+                            context.Health(other).Risk, context.PoliticalValue(other, house));
+                        if (!context.TryRankPlayerOffer(second, first, possible, playerScore, firstScore, threshold,
+                            (first.IsFemale ? first : second).Age <= 45f, out rank))
+                        {
+                            if (stats != null) stats.PlayerOffersFiltered++;
+                            continue;
+                        }
+                    }
+                }
+                if (best != null && score <= best.Score) continue;
+                best = new BetrothalMatch { First = first, Second = second, OtherHouse = other,
+                    Destination = possible, Score = score, Rank = rank, BothMinors = minors, MatrilinealReason = reason };
+                if (routine) return best;
             }
-            return destination != null;
+            return best;
+        }
+
+        internal static BetrothalMatch ReevaluateRoutineBetrothal(BetrothalMatch match)
+        {
+            var first = match.First;
+            var second = match.Second;
+            var factions = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
+            if (GetCandidateHouseRejectionReason(first.Clan, second.Clan, factions, true) != BellumMarriageRejectionReason.None
+                || !BetrothalBehavior.Potential(first) || !BetrothalBehavior.Potential(second)) return null;
+            return EvaluateBetrothal(first, second, null, CurrentPairContext(first, second, factions),
+                null, routine: true, requiredDestination: match.Destination);
         }
 
         private static IEnumerable<bool> SearchBetrothals(Clan house, bool includePlayer, EvaluationContext context,
@@ -135,8 +173,6 @@ namespace BellumCivile.Behaviors
         {
             var initiators = market.PledgeCandidates(house);
             if (initiators.Count == 0) yield break;
-            var policy = new MarriageHouseholdPolicy();
-            policy.UseCrownHeirs(context.CrownHeirs);
             var distant = new List<Clan>();
             int localLegalHouses = 0;
             foreach (var other in context.Participants.Keys)
@@ -145,7 +181,7 @@ namespace BellumCivile.Behaviors
                 if (other == house || !includePlayer && other == Clan.PlayerClan) continue;
                 if (!market.IsLocal(house, other)) { distant.Add(other); continue; }
                 int before = search.Stats.BetrothalLegalPairs;
-                foreach (var step in SearchPledgeHouse(house, other, initiators, policy, context, market, search, false)) yield return step;
+                foreach (var step in SearchPledgeHouse(house, other, initiators, context, market, search, false)) yield return step;
                 if (search.Stats.BetrothalLegalPairs > before) localLegalHouses++;
             }
 
@@ -164,15 +200,14 @@ namespace BellumCivile.Behaviors
                 if (GetCandidateHouseRejectionReason(house, target, context.Factions, includePlayer) != BellumMarriageRejectionReason.None
                     || market.PledgeCandidates(target).Count == 0) continue;
                 houses++;
-                foreach (var step in SearchPledgeHouse(house, target, initiators, policy, context, market, search, true)) yield return step;
+                foreach (var step in SearchPledgeHouse(house, target, initiators, context, market, search, true)) yield return step;
             }
         }
 
         private static IEnumerable<bool> SearchPledgeHouse(Clan house, Clan other, List<Hero> initiators,
-            MarriageHouseholdPolicy policy, EvaluationContext context, ScheduledMarriageMarket market, ScheduledMarriageSearch search, bool distant)
+            EvaluationContext context, ScheduledMarriageMarket market, ScheduledMarriageSearch search, bool distant)
         {
             if (GetCandidateHouseRejectionReason(house, other, context.Factions, true) != BellumMarriageRejectionReason.None) yield break;
-            int threshold = BellumCivileOptions.MarriageAcceptanceThreshold;
             int minimumAge = BetrothalBehavior.MinimumAgeForMatch(house, other);
             foreach (var first in initiators)
             {
@@ -185,13 +220,11 @@ namespace BellumCivile.Behaviors
                     if (!BetrothalBehavior.MeetsMinimumAge(second, minimumAge)) continue;
                     if (distant) search.Stats.DistantBetrothalPairs++;
                     if (second.Clan != other || !BetrothalBehavior.Potential(second)) continue;
-                    if (!TryEvaluateBetrothal(first, second, policy, context, null,
-                        out Clan destination, out float score, out bool minors)) continue;
-                    search.Stats.BetrothalLegalPairs++;
+                    var match = EvaluateBetrothal(first, second, null, context, null, routine: true, stats: search.Stats);
+                    if (match == null) continue;
                     var best = search.Betrothal;
-                    if (score >= threshold && (best == null || minors && !best.BothMinors || minors == best.BothMinors && score > best.Score))
-                        search.Betrothal = new BetrothalMatch { First = first, Second = second, OtherHouse = other,
-                            Destination = destination, BothMinors = minors, Score = score };
+                    if (best == null || match.BothMinors && !best.BothMinors || match.BothMinors == best.BothMinors && match.Rank > best.Rank)
+                        search.Betrothal = match;
                 }
             }
         }

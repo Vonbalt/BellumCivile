@@ -71,7 +71,7 @@ internal static class MarriageProspectTests
             Patch(AccessTools.Method(typeof(StrategicMarriageBehavior), "HasMarriageOfferFor"), nameof(Engaged));
             Patch(AccessTools.Method(helper, "MarriageProspectEligible"), nameof(Eligible));
             Patch(AccessTools.Method(helper, "MarriageParticipantReady"), nameof(Ready));
-            Patch(AccessTools.Method(helper, "ReevaluateProspect"), nameof(Evaluate));
+            Patch(AccessTools.Method(helper, "ReevaluateRoutineProspect"), nameof(Evaluate));
             Patch(AccessTools.Method(helper, "CalculateDynasticNeed"), nameof(Need));
             Patch(AccessTools.Method(typeof(StrategicMarriageBehavior), "CompleteStrategicMatch"), nameof(Complete));
             Patch(AccessTools.Method(typeof(StrategicMarriageBehavior), "GetCampaignDaysInYear"), nameof(Year));

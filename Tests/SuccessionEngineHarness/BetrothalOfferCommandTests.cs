@@ -12,6 +12,9 @@ internal static partial class MarriageHouseholdTests
 {
     private static float _betrothalCommandScore;
     private static bool BetrothalCommandScore(ref float __result) { __result = _betrothalCommandScore; return false; }
+    private static float _routineBetrothalPlayerScore;
+    private static bool RoutineBetrothalScore(Hero member, ref float __result)
+    { __result = member.Clan == Clan.PlayerClan ? _routineBetrothalPlayerScore : _betrothalCommandScore; return false; }
     private static bool BetrothalCommandClans(ref MBReadOnlyList<Clan> __result)
     { __result = new MBReadOnlyList<Clan>(Rulers.Values.ToList()); return false; }
 
@@ -73,6 +76,35 @@ internal static partial class MarriageHouseholdTests
                 && Command().Contains("already active") && CheatCommands.ForceMarriageOffer(null).Contains("betrothal offer is already active")
                 && notices.Count == 1, "The real betrothal map notice is registered once and neither command can overwrite it");
             AccessTools.Method(type, "ResolveIncomingOffer").Invoke(behavior, new[] { pledge, (object)false });
+
+            harmony.Unpatch(AccessTools.Method(type, "BetrothalScore"),
+                AccessTools.Method(typeof(MarriageHouseholdTests), nameof(BetrothalCommandScore)));
+            Patch(AccessTools.Method(type, "BetrothalScore"), nameof(RoutineBetrothalScore));
+            Patch(AccessTools.Method(context, "PlayerPoliticalTie"), nameof(RoutineTie));
+            Patch(AccessTools.Method(context, "IncomingClaimValue"), nameof(RoutineClaim));
+            object RoutineMatch()
+            {
+                var pair = Activator.CreateInstance(context,
+                    new object[] { null, true, new HashSet<Clan>(), null, false, null });
+                var realms = (Dictionary<Clan, Kingdom>)AccessTools.Field(context, "Realms").GetValue(pair);
+                foreach (var entry in Rulers)
+                    if (entry.Value == first.Clan || entry.Value == second.Clan) realms[entry.Value] = entry.Key;
+                return AccessTools.Method(helper, "EvaluateBetrothal")
+                    .Invoke(null, new object[] { first, second, null, pair, null, true, null, null });
+            }
+            _routineBetrothalPlayerScore = 120;
+            check(RoutineMatch() == null, "Unlike a forced test offer, a routine betrothal needs a benefit for the player");
+            _routineTie = (35, true, true);
+            _routineBetrothalPlayerScore = 75;
+            check(RoutineMatch() == null, "An outgoing betrothal also checks the player's side of an otherwise useful alliance");
+            _routineBetrothalPlayerScore = 120;
+            var routine = RoutineMatch();
+            check(routine != null && AccessTools.Field(routine.GetType(), "Destination").GetValue(routine) == first.Clan
+                && AccessTools.Field(routine.GetType(), "MatrilinealReason").GetValue(routine).ToString() == "LawfulSuccession",
+                "A worthwhile automatic betrothal can still keep an NPC heiress in her own house");
+            _routineTie = default;
+            check(AccessTools.Method(helper, "ReevaluateRoutineBetrothal").Invoke(null, new[] { routine }) == null,
+                "A queued betrothal is refused when its political benefit disappears before publication");
         }
         finally
         {
@@ -80,6 +112,8 @@ internal static partial class MarriageHouseholdTests
             trackerField.SetValue(campaign, oldTracker);
             installFlag.SetValue(null, oldInstalled);
             playerOffer.SetValue(_offers, null);
+            _routineTie = default;
+            _routineBetrothalPlayerScore = 0;
             harmony.UnpatchAll(harmony.Id);
         }
     }

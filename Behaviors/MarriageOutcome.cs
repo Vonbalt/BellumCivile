@@ -21,6 +21,7 @@ namespace BellumCivile.Behaviors
         public IReadOnlyList<Hero> SecondParentalEstateProspects { get; internal set; } = new Hero[0];
         public bool ExistingChildrenStay => true;
         public bool CrownRightsRemainPersonal => true;
+        internal bool RoutineDestinationValidated { get; set; }
         public bool RequiresLaterAccessionHouse(Hero hero) =>
             (hero == First && FirstIsCrownHeir || hero == Second && SecondIsCrownHeir)
             && hero != Destination?.Leader;
@@ -41,7 +42,9 @@ namespace BellumCivile.Behaviors
 
         public bool StillMatches() => First.Clan == FirstHouse && Second.Clan == SecondHouse
             && First.Spouse == null && Second.Spouse == null
-            && MarriageHouseholdPolicy.Matches(First, Second, Destination);
+            && (RoutineDestinationValidated
+                ? MarriageHouseholdPolicy.MatchesNativeDestination(First, Second, Destination)
+                : MarriageHouseholdPolicy.Matches(First, Second, Destination));
 
         internal static bool BothAccept(float first, float second, bool firstPlayer, bool secondPlayer, float floor) =>
             (firstPlayer || first >= floor) && (secondPlayer || second >= floor);

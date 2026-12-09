@@ -24,12 +24,13 @@ internal static partial class MarriageHouseholdTests
         Hero oldHeir = Heirs[npcHouse], oldLeader = Leaders[npcHouse];
         Hero oldPlayerHeir = Heirs[playerHouse];
         var oldCrowns = new Dictionary<Kingdom, Hero>(Crowns);
-        var retryFixture = new Harmony("bellum.test.player_household_retry");
         string Command(string mode) => CheatCommands.ForceMarriageOffer(new List<string> { mode, player.StringId });
         object Context() => Activator.CreateInstance(contextType,
             new object[] { null, true, null, null, false, null });
         object Match(object context, Hero first, Hero second) => AccessTools.Method(helper, "EvaluateOutcome")
             .Invoke(null, new object[] { first, second, context, true });
+        object ExplicitMatch(Clan destination) => AccessTools.Method(helper, "EvaluateHousehold")
+            .Invoke(null, new object[] { other, player, Context(), destination, true });
         Clan Destination(object match)
         {
             if (match == null) return null;
@@ -55,12 +56,8 @@ internal static partial class MarriageHouseholdTests
             check(Destination(Match(Context(), other, player)) == npcHouse,
                 "Equal acceptance preserves the ordinary household as the tie-breaker");
             _npcHouseholdScores[npcHouse] = 130;
-            retryFixture.Patch(AccessTools.Method(helper, "MarriageProspectEligible"),
-                prefix: new HarmonyMethod(typeof(MarriageHouseholdTests), nameof(Yes)));
-            object retry = AccessTools.Method(helper, "ReevaluateProspect")
-                .Invoke(null, new object[] { other, player, playerHouse });
-            check(Destination(retry) == playerHouse,
-                "Actual prospect reevaluation scores the saved household even when another household now scores higher");
+            check(Destination(ExplicitMatch(playerHouse)) == playerHouse,
+                "Explicit proposal evaluation can still score the requested household when another destination scores higher");
             string result = Command("matrilineal");
             check(result.StartsWith("Success!") && records.Single().Destination == playerHouse,
                 "Requested matrilineal offer is allowed even when a legal patrilineal match scores higher");
@@ -71,9 +68,8 @@ internal static partial class MarriageHouseholdTests
             clear();
 
             _npcHouseholdScores[playerHouse] = 94;
-            retry = AccessTools.Method(helper, "ReevaluateProspect")
-                .Invoke(null, new object[] { other, player, playerHouse });
-            check(retry == null, "Refused saved household cancels the prospect instead of substituting an acceptable alternative");
+            check(ExplicitMatch(playerHouse) == null,
+                "An explicitly requested household that fails consent does not switch to another destination");
             result = Command("matrilineal");
             check(result.StartsWith("Error:") && result.Contains("npc_score=94/95") && records.Count == 0,
                 "Requested household must pass its own NPC acceptance score, not the other arrangement's score");
@@ -123,7 +119,6 @@ internal static partial class MarriageHouseholdTests
         }
         finally
         {
-            retryFixture.UnpatchAll(retryFixture.Id);
             clear(); Spouses.Clear(); Houses[other] = npcHouse; Houses[player] = playerHouse;
             Women.Add(other); Women.Remove(player); Dead.Clear();
             Heirs[npcHouse] = oldHeir; Heirs[playerHouse] = oldPlayerHeir; Leaders[npcHouse] = oldLeader;
