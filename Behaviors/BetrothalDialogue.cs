@@ -102,26 +102,27 @@ namespace BellumCivile.Behaviors
             bool Ready() => isCurrent() && stillEligible() && speaker == Hero.OneToOneConversationHero && IdentityValid(terms)
                 && CanArrange && Potential(terms.First) && CanPledgeParticipant(terms.Second, terms.RetainerElevation)
                 && (!terms.RetainerElevation || terms.Second.IsChild && RetainerBelongs(terms.Second, terms.SecondHouse))
-                && CompatiblePair(terms.First, terms.Second) && CanFundDeposit(terms)
+                && CompatiblePair(terms.First, terms.Second)
                 && CanSetDestination(terms.First, terms.Second, terms.Destination, new MarriageHouseholdPolicy());
             if (manager == null || !Ready()) return false;
-            var gold = new MarriageDowryBarterable(MarriagePayments.Wallet(terms.Destination),
-                MarriagePayments.Wallet(terms.SendingHouse), terms.Destination, terms.SendingHouse, terms.Deposit, isDeposit: true);
-            void Finish(DirectBetrothalOutcome outcome)
-            {
-                if (isCurrent()) finished(outcome);
-            }
+            var payer = MarriagePayments.Wallet(terms.Destination);
+            var payee = MarriagePayments.Wallet(terms.SendingHouse);
+            if (payer == null || payee == null) return false;
+            bool playerPays = terms.Destination == Clan.PlayerClan;
+            var gold = payer.Gold > 0 ? new MarriageDowryBarterable(payer, payee,
+                terms.Destination, terms.SendingHouse, terms.Deposit, isDeposit: true) : null;
             var item = new PledgeBarterable(speaker, terms, gold, Ready,
-                () => Finish(Ready() && CreateWithTerms(terms.First, terms.Second, terms.Destination,
-                    false, terms.Dowry, terms.RetainerElevation) ? DirectBetrothalOutcome.Pledged : DirectBetrothalOutcome.Stale), Finish);
-            // Native barter previews the deposit; only the pledge can move it into escrow.
+                (cash, credit, goods) => CreateWithTerms(terms.First, terms.Second, terms.Destination,
+                    false, terms.Dowry, terms.RetainerElevation, p => FundPledge(p, cash, credit, goods)),
+                outcome => { if (isCurrent()) finished(outcome); });
             var barter = new BarterData(Hero.MainHero, speaker, PartyBase.MainParty, speaker.PartyBelongedTo?.Party,
-                (candidate, _, __) => candidate == item || candidate == gold);
+                (candidate, _, __) => candidate == item || candidate == gold || candidate is MarriageValuableBarterable);
             barter.AddBarterable<OtherBarterGroup>(item, isContextDependent: true);
-            barter.AddBarterable<GoldBarterGroup>(gold, isContextDependent: true);
-            if (barter.GetBarterables().Count != 2) return false;
+            if (gold != null) barter.AddBarterable<GoldBarterGroup>(gold, isContextDependent: true);
+            if (barter.GetBarterables().Count != (gold == null ? 1 : 2)) return false;
+            if (playerPays) item.Valuables.AddRange(MarriageValuableBarterable.AddToBarter(barter, payer, payee));
             item.SetIsOffered(true);
-            gold.SetIsOffered(true);
+            gold?.SetIsOffered(true);
             Campaign.Current.ConversationManager.CurrentConversationIsFirst = false;
             manager.BeginPlayerBarter(barter);
             return true;
@@ -131,22 +132,62 @@ namespace BellumCivile.Behaviors
         {
             private readonly BetrothalRecord _terms;
             internal readonly MarriageDowryBarterable Gold;
+            internal readonly List<MarriageValuableBarterable> Valuables = new List<MarriageValuableBarterable>();
             private readonly Func<bool> _ready;
-            private readonly Action _commit;
+            private readonly Func<int, int, IReadOnlyList<MarriageValuableBarterable>, bool> _commit;
             internal readonly Action<DirectBetrothalOutcome> Finish;
+            internal int Minimum => _terms.Deposit;
+            internal int Maximum => _terms.Dowry;
 
             internal PledgeBarterable(Hero speaker, BetrothalRecord terms, MarriageDowryBarterable gold,
-                Func<bool> ready, Action commit, Action<DirectBetrothalOutcome> finish)
+                Func<bool> ready, Func<int, int, IReadOnlyList<MarriageValuableBarterable>, bool> commit, Action<DirectBetrothalOutcome> finish)
                 : base(speaker, speaker.PartyBelongedTo?.Party) { _terms = terms; Gold = gold; _ready = ready; _commit = commit; Finish = finish; }
 
             public override string StringID => "bc_betrothal_pledge";
-            public override TextObject Name => Terms(_terms, "{=BC_Betrothal_BarterDeposit}Betrothal of {FIRST} and {SECOND}: {BALANCE} denars due at the wedding")
-                .SetTextVariable("BALANCE", _terms.Dowry - _terms.Deposit);
+            public override TextObject Name => Terms(_terms, "{=BC_Betrothal_BarterMinimum}Betrothal of {FIRST} and {SECOND}: {DEPOSIT} denar deposit")
+                .SetTextVariable("DEPOSIT", Minimum);
             public override ImageIdentifier GetVisualIdentifier() => null;
-            public override int GetUnitValueForFaction(IFaction faction) => !Gold.IsOffered || Gold.CurrentAmount != _terms.Deposit
-                ? -1000000000 : faction == _terms.Destination ? _terms.Deposit : -_terms.Deposit;
-            internal bool CanCommit => IsOffered && CurrentAmount == 1 && Gold.IsOffered && Gold.CurrentAmount == _terms.Deposit && _ready();
-            public override void Apply() { if (IsOffered && CurrentAmount == 1 && Gold.IsOffered && Gold.CurrentAmount == _terms.Deposit) _commit(); }
+            public override int GetUnitValueForFaction(IFaction faction)
+            {
+                // Offset valid payment so a larger deposit does not buy a native overpay bonus.
+                if (faction == _terms.Destination) return Gold?.IsOffered == true ? Gold.CurrentAmount : 0;
+                return faction != _terms.SendingHouse ? 0
+                    : TryPayment(out _, out int credit, out _) ? -credit : -1000000000;
+            }
+
+            internal bool TryPayment(out int cash, out int credit, out MarriageValuableBarterable[] goods)
+            {
+                cash = Gold?.IsOffered == true ? Gold.CurrentAmount : 0;
+                credit = 0;
+                goods = Valuables.Where(good => good.IsOffered).ToArray();
+                if (cash < 0 || cash > (Gold?.MaxAmount ?? 0) || !MarriagePayments.CanPay(_terms.Destination, cash)
+                    || cash > 0 && Gold.OriginalOwner != MarriagePayments.Wallet(_terms.Destination)) return false;
+                long total = cash;
+                foreach (var good in goods)
+                {
+                    if (!good.HasStock() || good.Credit <= 0) return false;
+                    total += (long)good.Credit * good.CurrentAmount;
+                    if (total > Maximum) return false;
+                }
+                if (total < Minimum || total > Maximum) return false;
+                credit = (int)total;
+                return true;
+            }
+
+            internal bool CanCommit(IList<Barterable> offered)
+            {
+                if (!IsOffered || CurrentAmount != 1 || !_ready() || !TryPayment(out _, out _, out var goods)) return false;
+                bool hasGold = Gold?.IsOffered == true;
+                return offered.Count == 1 + (hasGold ? 1 : 0) + goods.Length
+                    && (!hasGold || offered.Contains(Gold)) && goods.All(offered.Contains);
+            }
+
+            public override void Apply()
+            {
+                if (IsOffered && CurrentAmount == 1 && _ready() && TryPayment(out int cash, out int credit, out var goods))
+                    Finish(_commit(cash, credit, goods) ? DirectBetrothalOutcome.Pledged : DirectBetrothalOutcome.Stale);
+                else Finish(DirectBetrothalOutcome.Stale);
+            }
         }
 
         internal static void ReportDirectProposalBarterClosed(BarterData barter, bool cancelled)
@@ -155,11 +196,23 @@ namespace BellumCivile.Behaviors
             pledge?.Finish(cancelled ? DirectBetrothalOutcome.Cancelled : DirectBetrothalOutcome.Stale);
         }
 
-        internal static bool ValidatePledgeBarter(IList<Barterable> items)
+        internal static bool ValidatePledgeBarter(IList<Barterable> items, out bool hasPledge)
         {
             var pledge = items.OfType<PledgeBarterable>().FirstOrDefault();
+            hasPledge = pledge != null;
             return pledge == null ? !items.OfType<MarriageDowryBarterable>().Any(gold => gold.IsDeposit)
-                : items.Count == 2 && items.Contains(pledge.Gold) && pledge.CanCommit;
+                : pledge.CanCommit(items);
+        }
+
+        internal static bool TryGetPledgeAutoOffer(BarterData barter, out MarriageDowryBarterable gold,
+            out IReadOnlyList<MarriageValuableBarterable> goods, out int minimum, out int maximum)
+        {
+            var pledge = barter.GetBarterables().OfType<PledgeBarterable>().FirstOrDefault();
+            gold = pledge?.Gold;
+            goods = pledge?.Valuables;
+            minimum = pledge?.Minimum ?? 0;
+            maximum = pledge?.Maximum ?? 0;
+            return pledge != null;
         }
 
         private static void Say(string text) => InformationManager.DisplayMessage(new InformationMessage(new TextObject(text).ToString()));
@@ -271,6 +324,10 @@ namespace BellumCivile.Behaviors
             new TextObject("{=BC_Betrothal_DepositTerms}{PAYER} will put {DEPOSIT} denars in escrow now and pay the remaining {BALANCE} to {PAYEE} at the wedding.")
                 .SetTextVariable("PAYER", p.Destination.Name).SetTextVariable("PAYEE", p.SendingHouse.Name)
                 .SetTextVariable("DEPOSIT", p.Deposit).SetTextVariable("BALANCE", p.Dowry - p.Deposit);
+
+        internal static TextObject PlayerBarterDepositText(BetrothalRecord p) =>
+            new TextObject("{=BC_Betrothal_PlayerDepositTerms}I ask {TOTAL} denars for the match, with at least {DEPOSIT} in gold or goods now and the rest due at the wedding. Should the deposit be returned, it will be paid back in denars.")
+                .SetTextVariable("TOTAL", p.Dowry).SetTextVariable("DEPOSIT", p.Deposit);
 
         private static string AppendFinancialTerms(TextObject intro, BetrothalRecord p, bool wedding = false)
         {

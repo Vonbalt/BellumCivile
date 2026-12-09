@@ -37,7 +37,7 @@ namespace BellumCivile.Patches
             barter.AddBarterable<OtherBarterGroup>(wedding, isContextDependent: true);
             if (gold != null) barter.AddBarterable<GoldBarterGroup>(gold, isContextDependent: true);
             if (barter.GetBarterables().Count != (gold == null ? 1 : 2)) return false;
-            var valuables = playerPays ? AddValuables(__0, barter, payer, payee) : new List<MarriageValuableBarterable>();
+            var valuables = playerPays ? MarriageValuableBarterable.AddToBarter(barter, payer, payee, __0) : new List<MarriageValuableBarterable>();
             wedding.SetIsOffered(true);
             gold?.SetIsOffered(true);
             PlayerMarriagePricing.BindNegotiated(wedding, terms, quote, gold, valuables);
@@ -47,29 +47,6 @@ namespace BellumCivile.Patches
             return true;
         }
 
-        private static List<MarriageValuableBarterable> AddValuables(BarterData original, BarterData barter, Hero payer, Hero payee)
-        {
-            var added = new List<MarriageValuableBarterable>();
-            var roster = original.OffererParty?.ItemRoster;
-            if (roster == null || barter.GetBarterGroup<ItemBarterGroup>() == null) return added;
-            var nativeValues = new Dictionary<EquipmentElement, int>();
-            foreach (var item in original.GetBarterables().OfType<ItemBarterable>())
-                if (item.OriginalParty == original.OffererParty && item.OriginalOwner == original.OffererHero && item.ItemValue > 0)
-                    nativeValues[item.ItemRosterElement.EquipmentElement] = item.ItemValue;
-            for (int i = 0; i < roster.Count; i++)
-            {
-                var element = roster.GetElementCopyAtIndex(i);
-                if (element.Amount <= 0 || element.EquipmentElement.Item == null) continue;
-                int value = nativeValues.TryGetValue(element.EquipmentElement, out int native)
-                    ? native : element.EquipmentElement.GetBaseValue();
-                if (value <= 100) continue;
-                var receivingParty = original.OtherParty == original.OffererParty ? null : original.OtherParty;
-                var good = new MarriageValuableBarterable(payer, payee, original.OffererParty, receivingParty, element, value);
-                barter.AddBarterable<ItemBarterGroup>(good);
-                added.Add(good);
-            }
-            return added;
-        }
     }
 
     [HarmonyPatch(typeof(BarterItemVM), MethodType.Constructor, new[] {
@@ -93,7 +70,8 @@ namespace BellumCivile.Patches
             int marriages = 0;
             var offered = items as IList<Barterable> ?? items?.ToList();
             if (offered == null) return true;
-            if (!BetrothalBehavior.ValidatePledgeBarter(offered)) return false;
+            if (!BetrothalBehavior.ValidatePledgeBarter(offered, out bool hasPledge)) return false;
+            if (hasPledge) return true;
             foreach (var item in offered.OfType<MarriageBarterable>())
             {
                 if (!PlayerMarriagePricing.TryGet(item, out var quote)) continue;

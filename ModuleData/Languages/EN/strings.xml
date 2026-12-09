@@ -574,6 +574,8 @@
     <string id="BC_Marriage_PlayerSelf" text="My own hand." />
     <string id="BC_Marriage_PlayerRelative" text="The hand of {BC_PLAYER_CANDIDATE.NAME}." />
     <string id="BC_Marriage_PlayerRelativeOther" text="I am thinking of a different person." />
+    <string id="BC_Marriage_NextCandidates" text="Show me more names." />
+    <string id="BC_Marriage_BackToCandidateGroups" text="Let us go back." />
     <string id="BC_Marriage_ChooseOtherPrompt" text="And whose hand from my household do you seek?" />
     <string id="BC_Marriage_OtherRelative" text="I seek the hand of {BC_OTHER_CANDIDATE.NAME}." />
     <string id="BC_Marriage_OtherRelativeOther" text="I was thinking of someone else." />
@@ -8054,6 +8056,9 @@
     <string id="BC_Betrothal_BarterCancelled" text="Then we shall leave the matter for another day." />
     <string id="BC_Betrothal_BarterDeposit" text="Betrothal of {FIRST} and {SECOND}: {BALANCE} denars due at the wedding" />
     <string id="BC_Betrothal_DepositTerms" text="{PAYER} will put {DEPOSIT} denars in escrow now and pay the remaining {BALANCE} to {PAYEE} at the wedding." />
+    <string id="BC_Betrothal_PlayerDepositTerms" text="I ask {TOTAL} denars for the match, with at least {DEPOSIT} in gold or goods now and the rest due at the wedding. Should the deposit be returned, it will be paid back in denars." />
+    <string id="BC_Betrothal_BarterMinimum" text="Betrothal of {FIRST} and {SECOND}: {DEPOSIT} denar deposit" />
+    <string id="BC_Betrothal_AdultRetainerWait" text="{OTHER} is already of age. You can discuss marriage once {HERO} comes of age." />
     <string id="BC_Betrothal_DepositForfeited" text="{PAYER} forfeited its {GOLD}-denar deposit to {PAYEE}." />
     <string id="BC_Betrothal_DepositCompensated" text="{PAYER} recovered {GOLD} denars, including compensation for the broken pledge." />
     <string id="BC_Betrothal_DepositRefunded" text="{PAYER}'s deposit of {GOLD} denars was returned." />

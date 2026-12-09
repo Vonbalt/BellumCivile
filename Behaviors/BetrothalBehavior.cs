@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -162,7 +163,7 @@ namespace BellumCivile.Behaviors
         }
 
         private bool CreateWithTerms(Hero first, Hero second, Clan destination, bool offerToPlayer, int? dowry = null,
-            bool retainerElevation = false)
+            bool retainerElevation = false, Func<BetrothalRecord, bool> fundDirect = null)
         {
             var policy = new MarriageHouseholdPolicy();
             if (!CanArrange || !Potential(first) || !CanPledgeParticipant(second, retainerElevation) || !CompatiblePair(first, second)
@@ -174,8 +175,7 @@ namespace BellumCivile.Behaviors
                 Destination = destination, Dowry = dowry ?? BetrothalDowry(first, second, destination, policy),
                 OfferExpiresDay = Day + 7, NextReviewDay = Day, RetainerElevation = retainerElevation };
             if (offerToPlayer && (!p.IsPlayerPledge || HasIncomingOffer)) return false;
-            if (!CanFundDeposit(p)) return false;
-            if (!offerToPlayer && !FundPledge(p)) return false;
+            if (offerToPlayer ? !CanFundDeposit(p) : !(fundDirect?.Invoke(p) ?? FundPledge(p))) return false;
             _pledges.Add(p);
             Changed(p, offerToPlayer ? "offered" : "pledged");
             if (offerToPlayer)
@@ -201,10 +201,20 @@ namespace BellumCivile.Behaviors
         private static bool FundPledge(BetrothalRecord p)
         {
             if (p.Accepted || !CanFundDeposit(p)) return false;
+            return FundPledge(p, p.Deposit, p.Deposit, Array.Empty<MarriageValuableBarterable>());
+        }
+
+        private static bool FundPledge(BetrothalRecord p, int cash, int credit, IReadOnlyList<MarriageValuableBarterable> goods)
+        {
+            if (p.Accepted || credit < p.Deposit || credit > p.Dowry || cash < 0 || cash > credit
+                || !MarriagePayments.CanPay(p.Destination, cash) || credit > 0 && MarriagePayments.Wallet(p.SendingHouse) == null
+                || goods.Any(good => !good.HasStock())) return false;
             p.SendingHouseHadUrgentNeed = p.SendingHouse == Clan.PlayerClan || HasUrgentDeparture(p);
             p.OriginalDepositor = MarriagePayments.Wallet(p.Destination);
-            MarriagePayments.Move(p.OriginalDepositor, null, p.Deposit);
-            p.HeldDeposit = p.Deposit;
+            foreach (var good in goods)
+                good.OriginalParty.ItemRoster.AddToCounts(good.ItemRosterElement.EquipmentElement, -good.CurrentAmount);
+            MarriagePayments.Move(p.OriginalDepositor, null, cash);
+            p.HeldDeposit = credit;
             p.Accepted = true;
             if (p.HeldDeposit > 0 && BellumCivileDebug.ShowInGameMessages)
                 BellumCivileDebug.Trace("marriage",

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BellumCivile.Behaviors;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem.BarterSystem;
 using TaleWorlds.CampaignSystem.BarterSystem.Barterables;
@@ -27,14 +28,14 @@ namespace BellumCivile.Patches
 
         private static bool Prefix(BarterVM __instance, BarterData ____barterData)
         {
+            if (BetrothalBehavior.TryGetPledgeAutoOffer(____barterData, out var deposit, out var goods, out int minimum, out int maximum))
+            {
+                int available = deposit == null ? 0 : Math.Min(deposit.MaxAmount, deposit.OriginalOwner.Gold);
+                FillPayment(__instance, deposit, goods, minimum, available, maximum, allGoodsCountAgainstLimit: true);
+                return false;
+            }
             foreach (var item in ____barterData.GetBarterables())
             {
-                if (item is MarriageDowryBarterable deposit && deposit.IsDeposit)
-                {
-                    var row = FindPaymentRow(__instance, deposit);
-                    if (row != null) row.CurrentOfferedAmount = deposit.OpeningAmount;
-                    return false;
-                }
                 if (item is MarriageBarterable wedding && PlayerMarriagePricing.TryGet(wedding, out var quote)
                     && quote.HasNegotiatedPayment)
                 {
@@ -68,16 +69,24 @@ namespace BellumCivile.Patches
                 return;
             }
 
-            long due = quote.Compensation;
-            foreach (var good in quote.Valuables.Where(item => item.IsOffered))
+            FillPayment(vm, payment, quote.Valuables, quote.Compensation, cashLimit, cashRoom);
+        }
+
+        private static void FillPayment(BarterVM vm, MarriageDowryBarterable payment, IReadOnlyList<MarriageValuableBarterable> goods,
+            long due, int cashLimit, long cashRoom, bool allGoodsCountAgainstLimit = false)
+        {
+            var goldRow = payment == null ? null : FindPaymentRow(vm, payment);
+            if (payment != null && goldRow == null) return;
+            bool CountsAgainstLimit(MarriageValuableBarterable good) => allGoodsCountAgainstLimit || good.ReceivingParty == null;
+            foreach (var good in goods.Where(item => item.IsOffered))
             {
                 if (!good.HasStock()) return;
                 long value = (long)good.Credit * good.CurrentAmount;
                 due -= value;
-                if (good.ReceivingParty == null) cashRoom -= value;
+                if (CountsAgainstLimit(good)) cashRoom -= value;
             }
             int cash = (int)Math.Max(0, Math.Min(Math.Max(0, due), Math.Min(cashLimit, cashRoom)));
-            if (cashRoom < 0 || payment != null && cash == 0) return;
+            if (cashRoom < 0 || !allGoodsCountAgainstLimit && payment != null && cash == 0) return;
             due -= cash;
             cashRoom -= cash;
 
@@ -85,17 +94,17 @@ namespace BellumCivile.Patches
             foreach (var row in vm.RightItemList)
             {
                 if (due <= 0) break;
-                if (!(row.Barterable is MarriageValuableBarterable good) || !quote.Valuables.Contains(good)
+                if (!(row.Barterable is MarriageValuableBarterable good) || !goods.Contains(good)
                     || good.Credit <= 0 || !good.IsOffered && !row.IsItemTransferrable) continue;
                 int offered = good.IsOffered ? good.CurrentAmount : 0;
                 long available = good.AvailableUnits() - offered;
-                if (good.ReceivingParty == null) available = Math.Min(available, cashRoom / good.Credit);
+                if (CountsAgainstLimit(good)) available = Math.Min(available, cashRoom / good.Credit);
                 int count = (int)Math.Min(available, (due + good.Credit - 1) / good.Credit);
                 if (count <= 0) continue;
                 additions.Add((row, offered + count));
                 long value = (long)count * good.Credit;
                 due -= value;
-                if (good.ReceivingParty == null) cashRoom -= value;
+                if (CountsAgainstLimit(good)) cashRoom -= value;
             }
             if (due > 0) return;
 

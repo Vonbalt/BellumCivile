@@ -14,7 +14,7 @@ internal static class MarriageProposalDialogueTests
 {
     private sealed class Line
     {
-        internal string Input, Output, Text;
+        internal string Input, Output, Text, ContinueOutput;
         internal Delegate Condition, Consequence, Clickable;
     }
     private static readonly Dictionary<string, Line> Lines = new Dictionary<string, Line>();
@@ -26,6 +26,27 @@ internal static class MarriageProposalDialogueTests
     private static bool Current(ref object __result) { __result = _current; return false; }
     private static bool RepeatLine(ref TextObject __result) { __result = _repeatLine; return false; }
     private static bool CaptureChoices(IReadOnlyList<object> __0) { _choices = __0; return false; }
+
+    private static void CheckNativeCandidatePaging(Action<bool, string> check)
+    {
+        var manager = AccessTools.Field(typeof(Campaign), "<ConversationManager>k__BackingField");
+        var original = manager.GetValue(Campaign.Current);
+        var conversation = FormatterServices.GetUninitializedObject(typeof(ConversationManager));
+        AccessTools.Field(typeof(ConversationManager), "_dialogRepeatObjects").SetValue(conversation, new List<List<object>>());
+        var candidates = Enumerable.Range(1, 10).Cast<object>().ToList();
+        try
+        {
+            manager.SetValue(Campaign.Current, conversation);
+            AccessTools.Method(typeof(ConversationManager), "SetDialogRepeatCount")
+                .Invoke(conversation, new object[] { candidates, 5 });
+            var current = AccessTools.Method(typeof(ConversationManager), "GetCurrentProcessedRepeatObject");
+            var next = AccessTools.Method(typeof(ConversationManager), "DialogRepeatContinueListing");
+            check((int)current.Invoke(conversation, null) == 1, "The native candidate list starts at its first page");
+            next.Invoke(null, null);
+            check((int)current.Invoke(conversation, null) == 6, "The native continuation exposes the previously hidden candidates");
+        }
+        finally { manager.SetValue(Campaign.Current, original); }
+    }
 
     private static void CheckInterestPricing(Action<bool, string> check)
     {
@@ -48,6 +69,7 @@ internal static class MarriageProposalDialogueTests
     {
         bool repeat = __originalMethod.Name == "AddRepeatablePlayerLine";
         Lines[(string)__args[0]] = new Line { Input = (string)__args[1], Output = (string)__args[2], Text = (string)__args[3],
+            ContinueOutput = repeat ? (string)__args[5] : null,
             Condition = __args[repeat ? 6 : 4] as Delegate, Consequence = __args[repeat ? 7 : 5] as Delegate,
             Clickable = __args.Length > (repeat ? 9 : 7) ? __args[repeat ? 9 : 7] as Delegate : null };
         __result = null; return false;
@@ -58,6 +80,7 @@ internal static class MarriageProposalDialogueTests
     {
         var h = new Harmony("bellum.tests.marriage-proposal-dialogue");
         CheckInterestPricing(check);
+        CheckNativeCandidatePaging(check);
         try
         {
             foreach (string name in new[] { "AddPlayerLine", "AddDialogLine", "AddRepeatablePlayerLine" })
@@ -84,6 +107,13 @@ internal static class MarriageProposalDialogueTests
                 "Every choice screen has a way to leave without committing");
             check(playerLine.Clickable != null && npcLine.Clickable != null,
                 "Both repeatable candidate lists register native disabled-option tooltips");
+            check(new[] { playerLine, npcLine }.All(line =>
+                Lines.TryGetValue(line.ContinueOutput, out Line reply) && reply.Input == line.ContinueOutput
+                    && reply.Output == line.Input && reply.Consequence == null),
+                "Native next-page links return to the selected lists without rebuilding the pages or auto-selecting a candidate");
+            check(Lines[playerLine.Input + "_back"].Output == "bc_specific_marriage_choose_player_prompt"
+                && Lines[npcLine.Input + "_back"].Output == "bc_specific_marriage_choose_other_prompt",
+                "The candidate lists have separate links back to the household categories");
             _current = retainer.CharacterObject;
             var retainerLine = _repeatLine = new TextObject(playerLine.Text);
             playerLine.Condition.DynamicInvoke();

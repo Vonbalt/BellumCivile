@@ -11,6 +11,8 @@ using TaleWorlds.CampaignSystem.BarterSystem.Barterables;
 using TaleWorlds.CampaignSystem.Conversation;
 using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Roster;
+using TaleWorlds.Core;
 using TaleWorlds.Localization;
 
 internal static partial class MarriageHouseholdTests
@@ -27,6 +29,7 @@ internal static partial class MarriageHouseholdTests
     private static BarterData _betrothalBarter;
     private static int _directMarriageThreshold = 95;
     private static Action _betrothalDialogueContinuation;
+    private static PartyBase _betrothalMainParty;
 
     private static bool RegisterBetrothalLine(MethodBase __originalMethod, object[] __args, ref ConversationSentence __result)
     {
@@ -43,7 +46,7 @@ internal static partial class MarriageHouseholdTests
     private static bool BetrothalSelected(ref object __result) { __result = _betrothalSelected?.CharacterObject; return false; }
     private static bool CaptureBetrothalCandidates(IReadOnlyList<object> __0) { _betrothalCandidates = __0; return false; }
     private static bool CaptureBetrothalBarter(BarterData __0) { _betrothalBarter = __0; return false; }
-    private static bool BetrothalTestParty(ref PartyBase __result) { __result = Blank<PartyBase>(); return false; }
+    private static bool BetrothalTestParty(ref PartyBase __result) { __result = _betrothalMainParty; return false; }
     private static bool DirectMarriageThreshold(ref int __result) { __result = _directMarriageThreshold; return false; }
     private static bool ContinueBetrothalDialogue() { _betrothalDialogueContinuation?.Invoke(); return false; }
 
@@ -54,6 +57,8 @@ internal static partial class MarriageHouseholdTests
         var barterManager = AccessTools.Field(typeof(Campaign), "<BarterManager>k__BackingField");
         var conversationManager = AccessTools.Field(typeof(Campaign), "<ConversationManager>k__BackingField");
         var diplomacy = AccessTools.Property(typeof(GameModels), "DiplomacyModel");
+        var barterModel = AccessTools.Property(typeof(GameModels), "BarterModel");
+        var oldBarterModel = barterModel.GetValue(campaign.Models);
         var oldBarter = barterManager.GetValue(campaign);
         var oldConversation = conversationManager.GetValue(campaign);
         var oldDiplomacy = diplomacy.GetValue(campaign.Models);
@@ -118,6 +123,10 @@ internal static partial class MarriageHouseholdTests
             AccessTools.PropertySetter(typeof(ConversationManager), "IsConversationInProgress").Invoke(conversation, new object[] { true });
             conversationManager.SetValue(campaign, conversation);
             diplomacy.SetValue(campaign.Models, new DefaultDiplomacyModel());
+            barterModel.SetValue(campaign.Models, new DefaultBarterModel());
+            _betrothalMainParty = Blank<PartyBase>();
+            var inventory = new ItemRoster();
+            AccessTools.Property(typeof(PartyBase), "ItemRoster").SetValue(_betrothalMainParty, inventory);
             var proposal = new SpecificMarriageProposalBehavior();
             AccessTools.Method(proposal.GetType(), "OnSessionLaunched").Invoke(proposal, new[] { Blank<CampaignGameStarter>() });
             _betrothalSpeaker = first.Clan.Leader;
@@ -256,11 +265,64 @@ internal static partial class MarriageHouseholdTests
                     && !(bool)Line(theirs).Clickable.DynamicInvoke(householdHint)
                     && ((TextObject)householdHint[0]).GetID() == "BC_Marriage_RetainerJoinsPlayer",
                     "The surprised lord hears the match only with the receiving house set to the player");
+                Ages[first] = 24;
+                object[] waitHint = { null };
+                check(!(bool)Line("choose_other_relative").Clickable.DynamicInvoke(waitHint)
+                    && ((TextObject)waitHint[0]).GetID() == "BC_Betrothal_AdultRetainerWait",
+                    "An adult retainer unavailable to a minor shows a specific explanation");
+                Ages[first] = originalFirstAge;
+
+                playerHouse.Leader.Gold = 0;
                 SayLine(ours); SayLine(barter);
+                var emptyDraft = MakeMarriageBarterVM(_betrothalBarter);
+                check(AdvanceResult() == null && emptyDraft.IsOfferDisabled && !_betrothalBarter.GetBarterables().OfType<GoldBarterable>().Any(),
+                    "The dialogue quotes and opens barter even at zero gold; only the empty draft is disabled");
+                emptyDraft.ExecuteCancel();
+
+                var jewel = Blank<ItemObject>();
+                AccessTools.Property(typeof(ItemObject), "Value").SetValue(jewel, 4000);
+                var equipment = new EquipmentElement(jewel);
+                inventory.AddToCounts(equipment, 2);
+                ReachHousehold(); SayLine(ours); SayLine(barter);
+                var valuable = _betrothalBarter.GetBarterables().OfType<ItemBarterable>().Single();
+                var goodsDraft = MakeMarriageBarterVM(_betrothalBarter);
+                goodsDraft.ExecuteAutoBalance();
+                check(!goodsDraft.IsOfferDisabled && valuable.IsOffered && inventory.GetItemNumber(jewel) == 2,
+                    "Goods alone can cover the deposit without spending anything before confirmation");
+                goodsDraft.ExecuteReset();
+                check(!valuable.IsOffered && goodsDraft.IsOfferDisabled, "Reset clears pledged goods without closing the betrothal");
+                goodsDraft.ExecuteAutoBalance();
+                int credit = valuable.CurrentAmount * valuable.GetUnitValueForFaction(foreignHouse);
+                goodsDraft.ExecuteOffer();
+                var heldField = AccessTools.Field(type.Assembly.GetType("BellumCivile.BetrothalRecord"), "HeldDeposit");
+                check(pledges.Count == 1 && (int)heldField.GetValue(pledges[0]) == credit && inventory.GetItemNumber(jewel) == 1,
+                    "Goods are removed once and their full value is credited toward the wedding balance");
+                AccessTools.Method(type, "End").Invoke(behavior, new[] { pledges[0], "fixture_refund_goods", null });
+                check(playerHouse.Leader.Gold == credit && foreignHouse.Leader.Gold == originalForeignGold && pledges.Count == 0,
+                    "An invalidated betrothal refunds the escrow value in denars");
+
+                playerHouse.Leader.Gold = 500;
+                ReachHousehold(); SayLine(ours); SayLine(barter);
+                var mixedDraft = MakeMarriageBarterVM(_betrothalBarter);
+                mixedDraft.ExecuteAutoBalance();
+                inventory.AddToCounts(equipment, -1);
+                mixedDraft.ExecuteOffer();
+                check(nativeResult == "barter_result_stale" && pledges.Count == 0 && playerHouse.Leader.Gold == 500,
+                    "Goods removed before confirmation invalidate the offer without charging cash");
+                inventory.AddToCounts(equipment, 1);
+                ReachHousehold(); SayLine(ours); SayLine(barter);
+                mixedDraft = MakeMarriageBarterVM(_betrothalBarter);
+                mixedDraft.ExecuteAutoBalance();
+                mixedDraft.ExecuteOffer();
+                check(nativeResult == "barter_result_pledged" && pledges.Count == 1 && playerHouse.Leader.Gold == 0
+                    && inventory.GetItemNumber(jewel) == 0 && (int)heldField.GetValue(pledges[0]) == 500 + credit,
+                    "A short cash offer can combine with goods and commits both exactly once");
+                AccessTools.Method(type, "End").Invoke(behavior, new[] { pledges[0], "fixture_refund_mixed", null });
+
+                playerHouse.Leader.Gold = originalPlayerGold;
+                ReachHousehold(); SayLine(ours); SayLine(barter);
                 var playerDeposit = _betrothalBarter.GetOfferedBarterables().OfType<GoldBarterable>().Single();
                 int playerPaid = playerDeposit.CurrentAmount;
-                check(AdvanceResult() == null && playerDeposit.OriginalOwner == playerHouse.Leader,
-                    "Player-funded barter remains pending through the opening conversation continuation");
                 MakeMarriageBarterVM(_betrothalBarter).ExecuteOffer();
                 check(nativeResult == "barter_result_pledged" && pledges.Count == 1 && (bool)saveableField.GetValue(pledges[0])
                     && playerHouse.Leader.Gold == originalPlayerGold - playerPaid && foreignHouse.Leader.Gold == originalForeignGold
@@ -303,6 +365,7 @@ internal static partial class MarriageHouseholdTests
             barterManager.SetValue(campaign, oldBarter);
             conversationManager.SetValue(campaign, oldConversation);
             diplomacy.SetValue(campaign.Models, oldDiplomacy);
+            barterModel.SetValue(campaign.Models, oldBarterModel);
             harmony.UnpatchAll(harmony.Id);
             BetrothalLines.Clear();
             _betrothalSpeaker = _betrothalSelected = null;
@@ -310,6 +373,7 @@ internal static partial class MarriageHouseholdTests
             _betrothalBarter = null;
             _directMarriageThreshold = 95;
             _betrothalDialogueContinuation = null;
+            _betrothalMainParty = null;
         }
     }
 }
