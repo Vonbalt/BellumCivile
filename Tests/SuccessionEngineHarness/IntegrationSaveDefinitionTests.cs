@@ -22,11 +22,12 @@ internal static class IntegrationSaveDefinitionTests
         typeof(BellumIntegration).Assembly.GetType("BellumCivile.DefensivePactJoinDecision+JoinOutcome"),
         typeof(BellumIntegration).Assembly.GetType("BellumCivile.CouncilAppointmentResultRecord"), typeof(CivilWarGraceRecord),
         typeof(TreatyTermRecord), typeof(TreatyHostageRecord), typeof(RestoredRealmCreationRecord), typeof(CivilWarCollapseRecord), typeof(RegencyRecord), typeof(CourtTitleGrantRecord),
-        typeof(TitleAcquiredMapNotification), typeof(CourtTermPreparationRecord), typeof(InternalPeaceCourierNotice), typeof(CivilWarRestitutionDemand) };
+        typeof(TitleAcquiredMapNotification), typeof(CourtTermPreparationRecord), typeof(InternalPeaceCourierNotice), typeof(CivilWarRestitutionDemand),
+        typeof(CourtClientMotionRecord), typeof(CourtClientMotionDecision), typeof(CourtClientMotionDecision.MotionOutcome), typeof(ClientKingdomRecord) };
     private static bool OnlyRecords(Type type) => Records.Contains(type);
     private static Type ContainerOf(Type record) => record == typeof(CourtTermPreparationRecord) || record == typeof(InternalPeaceCourierNotice)
         ? typeof(Dictionary<,>).MakeGenericType(typeof(string), record) : typeof(List<>).MakeGenericType(record);
-    private static bool OnlyLists(Type type) => Records.Any(record => type == ContainerOf(record));
+    private static bool OnlyLists(Type type) => type == typeof(Dictionary<string, int>) || Records.Any(record => type == ContainerOf(record));
     internal static void Run(Action<bool, string> check)
     {
         var context = new DefinitionContext();
@@ -48,6 +49,8 @@ internal static class IntegrationSaveDefinitionTests
                 check(AccessTools.Method(typeof(DefinitionContext), "GetClassDefinition", new[] { typeof(Type) })
                     .Invoke(context, new object[] { type }) != null
                     && (type == typeof(TreatyHostageRecord) || type == typeof(DefensivePactJoinDecision.JoinOutcome)
+                        || type == typeof(CourtClientMotionRecord) || type == typeof(CourtClientMotionDecision)
+                        || type == typeof(CourtClientMotionDecision.MotionOutcome)
                         || AccessTools.Method(typeof(DefinitionContext), "GetContainerDefinition")
                     .Invoke(context, new object[] { ContainerOf(type) }) != null),
                     "Native save registry resolves persisted record and any required list: " + type.Name);
@@ -55,6 +58,9 @@ internal static class IntegrationSaveDefinitionTests
                 check(fields.All(f => f.GetCustomAttributesData().Count(a => a.AttributeType == typeof(SaveableFieldAttribute)) == 1),
                     "Every persisted record field has a save ID: " + type.Name);
             }
+            check(AccessTools.Method(typeof(DefinitionContext), "GetContainerDefinition")
+                .Invoke(context, new object[] { typeof(Dictionary<string, int>) }) != null,
+                "Client Crown motion pledges use a registered save container");
             check(!context.GotError, "Integration save definitions introduce no registry errors");
         }
         finally { harmony.UnpatchAll(harmony.Id); }

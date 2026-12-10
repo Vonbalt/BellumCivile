@@ -19,6 +19,7 @@ namespace BellumCivile.Behaviors
 
         private static TextObject ExecutiveObjectiveText(CourtAgendaRecord agenda)
         {
+            if (IsClientMotion(agenda)) return CourtClientMotionRules.Label(IsIntegratingClient(agenda), agenda.ClientMotion?.Client);
             if (IsClientGrant(agenda)) return ClientGrantLabel(agenda.ClientGrant?.Fief, agenda.ClientGrant?.Client);
             if (IsRoyalPeace(agenda)) return RoyalPeaceLabel(agenda);
             if (IsCampaignObjective(agenda)) return CampaignLabel(agenda.Campaign?.Target ?? CourtCampaignObjectiveSource.Target(agenda.ObjectiveData.TargetId));
@@ -283,6 +284,7 @@ namespace BellumCivile.Behaviors
         private void CancelExecutiveQueue(CourtAgendaRecord agenda)
         {
             if (agenda.Realm == null) return;
+            if (IsClientMotion(agenda)) { ClearClientMotionPledges(agenda); RemoveClientMotionBallot(agenda); return; }
             if (IsMandate(agenda)) { ClearMandateQueue(agenda); return; }
             if (IsActivity(agenda) || IsAppeasement(agenda) || IsClientGrant(agenda)) return;
             if (IsCouncil(agenda))

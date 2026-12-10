@@ -44,8 +44,10 @@ namespace BellumCivile
             "expulsion|" + realm?.StringId + "|" + target?.StringId + "|" + voter?.StringId;
         internal static string CouncilKey(Kingdom realm, PrivyCouncilOffice office, Clan voter) =>
             "council|" + realm?.StringId + "|" + (int)office + "|" + voter?.StringId;
+        internal static string ClientMotionKey(Kingdom realm, string motionId, Clan voter) =>
+            "client_motion|" + realm?.StringId + "|" + motionId + "|" + voter?.StringId;
 
-        // These four ballot types share the native 20-influence minimum tier.
+        // These ballot types share the native 20-influence minimum tier.
         // Final voting/payment still consults the actual decision for its cost.
         internal static int MinimumCost(Clan voter) => Math.Max(0, (int)(20f *
             (1f + (voter?.Leader?.GetPerkValue(DefaultPerks.Charm.FlexibleEthics) == true
@@ -66,7 +68,8 @@ namespace BellumCivile
                 FiefDeliberationBehavior.Current?.GetVotePledgeKeys(voter),
                 PolicyDeliberationBehavior.Current?.GetVotePledgeKeys(voter),
                 ExpulsionDeliberationBehavior.Current?.GetVotePledgeKeys(voter),
-                CouncilAppointmentDeliberationBehavior.Current?.GetVotePledgeKeys(voter)
+                CouncilAppointmentDeliberationBehavior.Current?.GetVotePledgeKeys(voter),
+                CourtAgendaBehavior.Current?.ClientMotionPledgeKeys(voter)
             })
                 if (source != null) keys.UnionWith(source);
             Reservations[voter] = keys;
@@ -168,6 +171,11 @@ namespace BellumCivile
                 if (CouncilAppointmentDeliberationBehavior.Current.GetCommittedCandidateVote(realm, council.Office, voter) != null)
                     pledged = outcomes.OfType<PrivyCouncilAppointmentDecision.PrivyCouncilAppointmentOutcome>()
                         .FirstOrDefault(outcome => outcome.CandidateClan?.StringId == candidate);
+            }
+            else if (decision is CourtClientMotionDecision motion && CourtAgendaBehavior.Current?.TryReadClientMotionVote(motion, voter, out bool approve) == true)
+            {
+                key = ClientMotionKey(realm, motion.MotionId, voter);
+                pledged = outcomes.OfType<CourtClientMotionDecision.MotionOutcome>().FirstOrDefault(outcome => outcome.Approve == approve);
             }
             return key != null;
         }

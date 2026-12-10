@@ -7,7 +7,7 @@ namespace BellumCivile
     internal static class RealmUnionClientAdapter
     {
         internal static bool TryPrepare(IReadOnlyList<ClientKingdomRecord> original, string source, string destination,
-            Func<string, bool> conflicts, out List<ClientKingdomRecord> replacement, out string reason)
+            Func<string, bool> conflicts, out List<ClientKingdomRecord> replacement, out string reason, float? newPairStartedDay = null)
         {
             replacement = null;
             reason = "client inheritance requires complete records and distinct independent overlords";
@@ -31,7 +31,7 @@ namespace BellumCivile
                 if (conflicts(record.ClientKingdomId))
                 { reason = "inherited client is unavailable or has incompatible diplomacy"; return false; }
                 result.Add(new ClientKingdomRecord(record.ClientKingdomId, destination, record.StartedDay,
-                    record.WasVoluntary, record.LiberationCooldownUntilDay));
+                    record.WasVoluntary, record.LiberationCooldownUntilDay, newPairStartedDay));
             }
             replacement = result;
             reason = null;

@@ -121,6 +121,7 @@ namespace BellumCivile.Behaviors
             if (CivilWarConflictBehavior.IsRealmTransferPending(realm)
                 || CrownAccessionBehavior.Instance?.IsPending(realm) == true
                 || CrownAccessionBehavior.Instance?.IsRealmUnionProtected(realm) == true
+                || CourtAgendaBehavior.Current?.IsClientIntegrationProtected(realm) == true
                 || ElectiveSuccessionBehavior.Instance?.PendingDeposition(realm) != null
                 || Campaign.Current?.GetCampaignBehavior<PartitionSuccessionBehavior>()?.IsCrownPromotionRealmProtected(realm) == true
                 || _restoredCreations.Any(r => r.Protects(realm))

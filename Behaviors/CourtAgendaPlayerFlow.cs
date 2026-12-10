@@ -83,6 +83,7 @@ namespace BellumCivile.Behaviors
                 || Hero.MainHero?.IsPrisoner == true || PlayerEncounter.Current != null) return;
             // Pending decisions live in saved agenda records, not in the popup callback.
             _activePlayerInquiry = null;
+            if (ProcessClientIntegrationInquiry()) return;
             if (ProcessProtectionInquiry()) return;
             if (ProcessTitlePetitionInquiry()) return;
             if (ProcessTitleGrantOfferInquiry()) return;

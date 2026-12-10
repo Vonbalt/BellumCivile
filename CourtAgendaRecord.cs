@@ -64,6 +64,7 @@ namespace BellumCivile
         // Zero denotes legacy records; new payments store expense kind plus one.
         [SaveableField(50)] public int PaymentExpenseCode;
         [SaveableField(51)] internal string IntegrationId = System.Guid.NewGuid().ToString("N");
+        [SaveableField(52)] internal CourtClientMotionRecord ClientMotion;
 
         internal void CapturePolicyStance()
         {

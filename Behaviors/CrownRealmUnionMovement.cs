@@ -57,6 +57,13 @@ namespace BellumCivile.Behaviors
             { reason = "absorbing realms' foreign wars must be reconciled before clan movement"; return false; }
             var factions = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
             if (factions == null) { reason = "ruler-repair suppression service is unavailable"; return false; }
+            return ApplyRealmUnionClanMove(journal, receipt, factions, out reason);
+        }
+
+        internal static bool ApplyRealmUnionClanMove(RealmUnionRecord journal, RealmUnionClanRecord receipt,
+            FactionManagerBehavior factions, out string reason)
+        {
+            var clan = receipt.Clan;
             bool HoldingsMatch() => receipt.Holdings.Count == clan.Settlements.Count
                 && receipt.Holdings.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(
                     clan.Settlements.Select(s => s.StringId).OrderBy(x => x, StringComparer.Ordinal));

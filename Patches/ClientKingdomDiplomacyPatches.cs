@@ -42,12 +42,13 @@ namespace BellumCivile.Patches
         }
 
         [HarmonyPrefix]
-        private static bool Prefix(IFaction __0, IFaction __1)
+        private static bool Prefix(IFaction __0, IFaction __1, DeclareWarAction.DeclareWarDetail __2)
         {
             Kingdom initiator = __0 as Kingdom;
             Kingdom target = __1 as Kingdom;
             ClientKingdomBehavior clients = ClientKingdomBehavior.Instance;
-            if (clients == null || clients.CanDeclareWar(initiator, target, out string reason))
+            if (clients == null || clients.TryAuthorizePunitiveDeclaration(initiator, target, __2)
+                || clients.CanDeclareWar(initiator, target, out string reason))
                 return true;
 
             BellumCivileLogger.Log($"Blocked client diplomacy war declaration; initiator={initiator?.StringId}; target={target?.StringId}; reason={reason}.");

@@ -56,7 +56,8 @@ internal static class VotePledgeTests
     private static DecisionOutcome _preferred;
     private static int _unfulfilled;
     private static bool _pending = true, _offerAcceptable = true;
-    private static int _paid, _cancelled;
+    private static bool _nativeAcceptance;
+    private static int _paid, _cancelled, _goldPaid;
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static object Call(string method, params object[] args) => AccessTools.Method(Service, method).Invoke(null, args);
     private static bool Player(ref Clan __result) { __result = _player; return false; }
@@ -74,8 +75,8 @@ internal static class VotePledgeTests
     private static bool HasPerk(PerkObject perk, ref bool __result)
     { __result = perk == _flexible ? _discount : perk == _goodNatured && _refund; return false; }
     private static bool Bonus(ref float __result) { __result = -.2f; return false; }
-    private static bool Support(DecisionOutcome possibleOutcome, ref float __result)
-    { __result = possibleOutcome == _preferred ? _merit : 0; return false; }
+    private static bool Support(DecisionOutcome __1, ref float __result)
+    { __result = __1 == _preferred ? _merit : 0; return false; }
     private static bool FindClan(string clanId, ref Clan __result)
     { __result = new[] { _player, _voter, _candidate, _ruler }.FirstOrDefault(c => c.StringId == clanId); return false; }
     private static bool Nomination(Clan candidate, ref object __result)
@@ -91,11 +92,16 @@ internal static class VotePledgeTests
     private static bool NoParty(ref MobileParty __result) { __result = null; return false; }
     private static bool MapRealm(ref IFaction __result) { __result = _realm; return false; }
     private static bool Pending(ref bool __result) { __result = _pending; return false; }
-    private static bool Acceptable(ref bool __result) { __result = _offerAcceptable; return false; }
+    private static bool Acceptable(ref bool __result)
+    { if (_nativeAcceptance) return true; __result = _offerAcceptable; return false; }
     private static bool Cancel() { _cancelled++; return false; }
     private static bool Pay(List<Barterable> barters)
     { _paid++; foreach (var item in barters) item.Apply(); return false; }
+    private static bool CountGold(int amount) { _goldPaid += amount; return false; }
     private static bool Skip() => false;
+    private static bool Friendly(ref int __result) { __result = 60; return false; }
+    private static bool NeutralTrait(ref int __result) { __result = 0; return false; }
+    private static bool NoResistance(ref double __result) { __result = 0; return false; }
 
     internal static void Run(Action<bool, string> check)
     {
@@ -387,9 +393,109 @@ internal static class VotePledgeTests
                 }
             }
             Clear();
+
+            // Reuse the native election and barter harness for the two client motions.
+            // Their separate eligibility and ruler checks are exercised by ClientCrownMotionTests.
+            var courtType = typeof(CourtAgendaBehavior);
+            var court = new CourtAgendaBehavior();
+            manager.AddBehavior(court);
+            var agendas = (List<CourtAgendaRecord>)AccessTools.Field(courtType, "_agendas").GetValue(court);
+            var client = Blank<Kingdom>(); client.StringId = "client";
+            CourtAgendaRecord MakeMotion(string kind, string id)
+            {
+                var agenda = new CourtAgendaRecord { Realm = _realm, Sponsor = _ruler, State = CourtAgendaState.Deliberating,
+                    ObjectiveData = new CourtObjectiveRecord { Kind = kind, HasTermSnapshot = true } };
+                var record = new CourtClientMotionRecord();
+                Set(record, "Client", client);
+                Set(agenda, "ClientMotion", record); Set(agenda, "IntegrationId", id);
+                agendas.Add(agenda);
+                return agenda;
+            }
+            var integration = MakeMotion("client_integration", "integrate");
+            var expedition = MakeMotion("client_punitive_expedition", "expedition");
+            var commitMotion = AccessTools.Method(courtType, "CommitClientMotionPledge");
+            bool Commit(CourtAgendaRecord agenda, bool approve, bool failed = false) =>
+                (bool)commitMotion.Invoke(court, new object[] { agenda, _leader, approve, false, failed });
+            Patch(AccessTools.Method(courtType, "CanLobbyClientMotion"), nameof(Pending));
+            Patch(AccessTools.Method(courtType, "ClientMotionConditions"), nameof(Pending));
+            Patch(AccessTools.Method(courtType, "ClientMotionResistance"), nameof(NoResistance));
+            Patch(AccessTools.Method(typeof(Hero), "GetRelation", new[] { typeof(Hero) }), nameof(Friendly));
+            Patch(AccessTools.Method(typeof(Hero), "GetTraitLevel", new[] { typeof(TraitObject) }), nameof(NeutralTrait));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "MapFaction"), nameof(MapRealm));
+            Patch(AccessTools.Method(typeof(GiveGoldAction), "ApplyBetweenCharacters"), nameof(CountGold));
+            Set(campaign, "<DefaultTraits>k__BackingField", Blank<DefaultTraits>());
+            _pending = _offerAcceptable = true;
+            _balance = 20;
+            string integrationKey = (string)Call("ClientMotionKey", _realm, "integrate", _voter);
+            string expeditionKey = (string)Call("ClientMotionKey", _realm, "expedition", _voter);
+            check(Commit(integration, false, true) && !Commit(integration, true) && Reserved() == 0,
+                "Failed client-motion persuasion consumes one attempt for the house without reserving influence");
+            check(Commit(expedition, true) && !Commit(expedition, false) && Reserved() == 20 && !CanPromise(integrationKey),
+                "A client-motion pledge cannot be reversed or reuse funds reserved for another ballot");
+            _balance = 40;
+            var tokenType = Mod.GetType("BellumCivile.ClientMotionVoteBribeBarterable", true);
+            _paid = _cancelled = _goldPaid = 0;
+            var integrationToken = (Barterable)Activator.CreateInstance(tokenType, BindingFlags.Instance | BindingFlags.NonPublic,
+                null, new object[] { integration, _leader, false }, null);
+            int price = -integrationToken.GetUnitValueForFaction(_voter);
+            var gold = new GoldBarterable(_playerHero, _leader, null, null, price) { CurrentAmount = price - 1 };
+            gold.SetIsOffered(true);
+            var motionBarter = Blank<BarterData>(); Set(motionBarter, "_barterables", new List<Barterable> { integrationToken, gold });
+            integrationToken.SetIsOffered(true);
+            _nativeAcceptance = true;
+            barterManager.ApplyAndFinalizePlayerBarter(_playerHero, _leader, motionBarter);
+            check(price > 0 && _paid == 0 && _cancelled == 1 && _goldPaid == 0 && Reserved() == 20,
+                "Native barter rejects less than the price of the promised vote");
+            gold.CurrentAmount = price;
+            _pending = false;
+            barterManager.ApplyAndFinalizePlayerBarter(_playerHero, _leader, motionBarter);
+            check(_paid == 0 && _cancelled == 2 && _goldPaid == 0 && Reserved() == 20, "A stale client-motion bribe is cancelled before gold is applied");
+            _pending = true;
+            barterManager.ApplyAndFinalizePlayerBarter(_playerHero, _leader, motionBarter);
+            barterManager.ApplyAndFinalizePlayerBarter(_playerHero, _leader, motionBarter);
+            check(_paid == 1 && _cancelled == 3 && _goldPaid == price && Reserved() == 40, "A valid client-motion bribe secures one vote and is charged only once");
+            CourtClientMotionDecision Ballot(string id, bool integrate)
+            {
+                var ballot = Blank<CourtClientMotionDecision>(); Decision(ballot);
+                Set(ballot, "<ProposerClan>k__BackingField", _ruler);
+                Set(ballot, "MotionId", id); Set(ballot, "Integration", integrate); Set(ballot, "Client", client);
+                return ballot;
+            }
+            var endorse = (DecisionOutcome)Activator.CreateInstance(typeof(CourtClientMotionDecision.MotionOutcome),
+                BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { true }, null);
+            var oppose = (DecisionOutcome)Activator.CreateInstance(typeof(CourtClientMotionDecision.MotionOutcome),
+                BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { false }, null);
+            var integrationBallot = Ballot("integrate", true);
+            var expeditionBallot = Ballot("expedition", false);
+            var pledgeArgs = new object[] { integrationBallot, _voter, new[] { endorse, oppose }, null, null };
+            check(!(bool)Call("TryGetPledge", pledgeArgs), "A promise does not attach to a ballot before voting opens");
+            integration.State = expedition.State = CourtAgendaState.Voting;
+            Patch(AccessTools.Method(typeof(CourtClientMotionDecision), "DetermineSupport"), nameof(Support));
+            _preferred = endorse; _merit = 500;
+            check(Vote(integrationBallot, endorse, oppose, out var motionWeight) == oppose && motionWeight == Supporter.SupportWeights.SlightlyFavor,
+                "The native election casts the promised opposition vote despite the lord's natural preference");
+            _preferred = oppose;
+            check(Vote(expeditionBallot, endorse, oppose, out _) == endorse
+                && (bool)Call("TryGetPledge", pledgeArgs) && (string)pledgeArgs[3] == integrationKey,
+                "The same house can pledge opposite positions on two distinct motions");
+            pledgeArgs[0] = Ballot("another", true);
+            check(!(bool)Call("TryGetPledge", pledgeArgs), "A pledge cannot leak to another motion against the same client");
+            var motionStore = new Store();
+            court.SyncData(motionStore);
+            manager.RemoveBehavior<CourtAgendaBehavior>();
+            var loadedCourt = new CourtAgendaBehavior();
+            manager.AddBehavior(loadedCourt);
+            motionStore.IsLoading = true;
+            loadedCourt.SyncData(motionStore);
+            check(Vote(expeditionBallot, endorse, oppose, out _) == endorse && Reserved() == 40, "Client-motion promises survive behavior reload");
+            AccessTools.Method(courtType, "OnClientMotionBallotCancelled").Invoke(loadedCourt, new object[] { expeditionBallot, false });
+            check(Reserved() == 20 && CanPromise(expeditionKey), "Cancelling a client-motion ballot releases only its own reservation");
+            AccessTools.Method(courtType, "ClearDepartedClientMotionVoter").Invoke(loadedCourt, new object[] { _voter, _realm });
+            check(Reserved() == 0, "Leaving the voting realm clears remaining client-motion promises");
         }
         finally
         {
+            _nativeAcceptance = false;
             Call("Invalidate");
             harmony.UnpatchAll(harmony.Id);
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { previous });

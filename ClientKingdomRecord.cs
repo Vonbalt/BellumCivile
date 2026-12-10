@@ -9,10 +9,13 @@ namespace BellumCivile
         [SaveableField(3)] private float _startedDay;
         [SaveableField(4)] private bool _wasVoluntary;
         [SaveableField(5)] private float _liberationCooldownUntilDay;
+        [SaveableField(6)] private float _pairStartedDay;
+        [SaveableField(7)] private bool _hasPairStartedDay;
 
         public string ClientKingdomId => _clientKingdomId;
         public string SuzerainKingdomId => _suzerainKingdomId;
         public float StartedDay => _startedDay;
+        internal float PairStartedDay => _hasPairStartedDay ? _pairStartedDay : _startedDay;
         public bool WasVoluntary => _wasVoluntary;
         public float LiberationCooldownUntilDay => _liberationCooldownUntilDay;
 
@@ -21,13 +24,15 @@ namespace BellumCivile
             string suzerainKingdomId,
             float startedDay,
             bool wasVoluntary,
-            float liberationCooldownUntilDay)
+            float liberationCooldownUntilDay, float? pairStartedDay = null)
         {
             _clientKingdomId = clientKingdomId ?? string.Empty;
             _suzerainKingdomId = suzerainKingdomId ?? string.Empty;
             _startedDay = startedDay;
             _wasVoluntary = wasVoluntary;
             _liberationCooldownUntilDay = liberationCooldownUntilDay;
+            _pairStartedDay = pairStartedDay ?? startedDay;
+            _hasPairStartedDay = true;
         }
     }
 }

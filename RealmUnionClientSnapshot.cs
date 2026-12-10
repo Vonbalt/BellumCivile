@@ -23,8 +23,8 @@ namespace BellumCivile
                 string id = record.ClientKingdomId;
                 if (string.IsNullOrWhiteSpace(id) || id == overlord || snapshot.ContainsKey("client:" + id)
                     || !Finite(record.StartedDay) || !Finite(record.LiberationCooldownUntilDay)) return false;
-                result.Add(new ClientKingdomRecord(id, overlord, record.StartedDay,
-                    record.WasVoluntary, record.LiberationCooldownUntilDay));
+            result.Add(new ClientKingdomRecord(id, overlord, record.StartedDay,
+                record.WasVoluntary, record.LiberationCooldownUntilDay, record.PairStartedDay));
                 snapshot.Add("client:" + id, overlord);
                 snapshot.Add("client-start:" + id, record.StartedDay.ToString("R", CultureInfo.InvariantCulture));
                 snapshot.Add("client-voluntary:" + id, record.WasVoluntary ? "true" : "false");

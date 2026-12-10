@@ -157,7 +157,7 @@ namespace BellumCivile.Behaviors
                 suzerain.StringId,
                 sourceRecord.StartedDay,
                 sourceRecord.WasVoluntary,
-                sourceRecord.LiberationCooldownUntilDay));
+                sourceRecord.LiberationCooldownUntilDay, CurrentDay));
             AdvanceRuntimeRevision();
 
             RunDiplomaticSync(() =>
@@ -206,7 +206,7 @@ namespace BellumCivile.Behaviors
                         || Kingdom.All.Any(other => other != null && !other.IsEliminated && other != client
                             && other != source && other != destination
                             && client.IsAtWarWith(other) != destination.IsAtWarWith(other));
-                }, out replacement, out reason);
+                }, out replacement, out reason, CurrentDay);
         }
 
         internal void CompleteProtectionClientage(CourtProtectionRecord offer)
@@ -391,10 +391,11 @@ namespace BellumCivile.Behaviors
                 || !IsClientOf(client, suzerain) || !client.IsAtWarWith(suzerain)) return false;
             var record = GetClientRecord(client);
             // Keep the record available for reconciliation if agreement cleanup throws.
-            EndProtectedAgreements(client, suzerain, "liberation war confirmed");
+            bool punitive = _punitiveAuthorization?.Clientage == record && _punitiveAuthorizationUsed;
+            EndProtectedAgreements(client, suzerain, punitive ? "punitive expedition confirmed" : "liberation war confirmed");
             if (!_clients.Remove(record)) return false;
             AdvanceRuntimeRevision();
-            BellumCivileLogger.Log($"Client liberation committed after verified hostility; client={client.StringId}; suzerain={suzerain.StringId}.");
+            BellumCivileLogger.Log($"Client {(punitive ? "punitive expedition" : "liberation")} committed after verified hostility; client={client.StringId}; suzerain={suzerain.StringId}.");
             return true;
         }
 
@@ -476,7 +477,8 @@ namespace BellumCivile.Behaviors
             // Council votes need this clan's desire, without recalculating the whole opposing bloc.
             float courtBonus = CourtAgendaBehavior.Current?.LiberationDesireBonus(clan.Kingdom, record) ?? 0f;
             ClientClanLibertyAssessment assessment = CalculateClanLiberty(clan, target, record,
-                IsLawfulSuzerainty(clan.Kingdom, target), courtBonus);
+                IsLawfulSuzerainty(clan.Kingdom, target), courtBonus,
+                CourtAgendaBehavior.Current?.ClientIntegrationDesireBonus(clan.Kingdom, record) ?? 0f);
             return ClientLiberationRules.EffectiveWarWill(warWill, assessment.LibertyDesire);
         }
 
@@ -485,6 +487,19 @@ namespace BellumCivile.Behaviors
 
         internal ClientLibertyAssessment BuildLibertyAssessmentWithBonus(Kingdom client, float bonus)
             => BuildLibertyAssessmentCore(client, bonus);
+
+        internal float BaselineLibertyDesire(Kingdom client, Kingdom suzerain, ClientKingdomRecord record)
+        {
+            bool lawful = IsLawfulSuzerainty(client, suzerain);
+            float sum = 0, count = 0;
+            foreach (Clan clan in client.Clans.Where(IsEligiblePoliticalClan))
+            {
+                float weight = Math.Max(1f, RebellionPowerHelper.CalculateClanPower(clan));
+                sum += weight * CalculateClanLiberty(clan, suzerain, record, lawful, 0).LibertyDesire;
+                count += weight;
+            }
+            return count > 0 ? sum / count : 0;
+        }
 
         private ClientLibertyAssessment BuildLibertyAssessmentCore(Kingdom client, float? hypotheticalBonus)
         {
@@ -495,11 +510,12 @@ namespace BellumCivile.Behaviors
 
             bool lawful = IsLawfulSuzerainty(client, suzerain);
             float courtBonus = hypotheticalBonus ?? (CourtAgendaBehavior.Current?.LiberationDesireBonus(client, record) ?? 0f);
+            float integrationBonus = CourtAgendaBehavior.Current?.ClientIntegrationDesireBonus(client, record) ?? 0f;
             List<ClientClanLibertyAssessment> clans = client.Clans
                 .Where(IsEligiblePoliticalClan)
                 .Select(clan =>
                 {
-                    var clanAssessment = CalculateClanLiberty(clan, suzerain, record, lawful, courtBonus);
+                    var clanAssessment = CalculateClanLiberty(clan, suzerain, record, lawful, courtBonus, integrationBonus);
                     clanAssessment.Power = RebellionPowerHelper.CalculateClanPower(clan);
                     return clanAssessment;
                 })
@@ -643,6 +659,7 @@ namespace BellumCivile.Behaviors
             {
                 Kingdom client = ResolveKingdom(record.ClientKingdomId);
                 Kingdom suzerain = ResolveKingdom(record.SuzerainKingdomId);
+                if (CourtAgendaBehavior.Current?.IsClientIntegrationProtected(client) == true) continue;
                 _clients.Remove(record);
                 AdvanceRuntimeRevision();
                 EndProtectedAgreements(client, suzerain, "clientage participant kingdom destroyed");
@@ -897,7 +914,7 @@ namespace BellumCivile.Behaviors
             Clan clan,
             Kingdom suzerain,
             ClientKingdomRecord record,
-            bool lawful, float courtBonus)
+            bool lawful, float courtBonus, float integrationBonus = 0f)
         {
             List<ClientLibertyReason> reasons = new List<ClientLibertyReason>();
             float desire = 0f;
@@ -951,6 +968,8 @@ namespace BellumCivile.Behaviors
             }
 
             AddReason(reasons, ref desire, courtBonus, new TextObject("{=BC_CourtLiberationDesire}Crown's liberation preparations").ToString());
+            if (integrationBonus != 0f)
+                AddReason(reasons, ref desire, integrationBonus, new TextObject("{=BC_ClientIntegrationLiberty}The overlord seeks to absorb our realm").ToString());
             return new ClientClanLibertyAssessment(clan, Math.Max(0f, Math.Min(100f, desire)), reasons);
         }
 

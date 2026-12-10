@@ -107,7 +107,7 @@ namespace BellumCivile.Behaviors
             var context = new CourtTermContext(agenda.Realm, p => CanPropose(agenda.Realm, p), agenda);
             var owner = new CourtObjectiveOwner(agenda.Faction, agenda.Sponsor);
             var result = new List<PlayerMotion>();
-            foreach (string kind in new[] { "policy", CourtClientGrantRules.Kind, CourtLiberationRules.Kind, CourtCouncilObjectiveSource.CouncilKind, CourtMandateRules.Kind, CourtExecutiveRules.Grant,
+            foreach (string kind in new[] { "policy", CourtClientGrantRules.Kind, CourtLiberationRules.Kind, CourtClientMotionRules.Integrate, CourtClientMotionRules.Punish, CourtCouncilObjectiveSource.CouncilKind, CourtMandateRules.Kind, CourtExecutiveRules.Grant,
                 CourtExecutiveRules.Revoke, CourtExecutiveRules.Treason, CourtActivityRules.Kind, CourtAppeasementRules.Kind, CourtPeaceRules.Kind, CourtCampaignRules.Kind, CourtSubjugationRules.Kind, CourtClaimRules.Kind, CourtDynasticRules.Kind, CourtProtectionRules.Kind, CourtTradeRules.Kind, CourtRallyRules.Kind, CourtTitleGrantRules.Grant, CourtTitleGrantRules.Petition })
             {
                 if (onlyKind != null && kind != onlyKind) continue;
@@ -138,6 +138,8 @@ namespace BellumCivile.Behaviors
                     else if (kind == CourtRallyRules.Kind) label = RallyLabel(CourtCampaignObjectiveSource.Target(candidate.TargetId));
                     else if (kind == CourtLiberationRules.Kind)
                     { label = LiberationLabel(CourtCampaignObjectiveSource.Target(candidate.TargetId)); filing = CrownInitiativeCost; }
+                    else if (CourtClientMotionRules.IsClientMotion(kind))
+                    { label = CourtClientMotionRules.Label(kind == CourtClientMotionRules.Integrate, CourtCampaignObjectiveSource.Target(candidate.TargetId)); filing = CourtClientMotionRules.Cost; }
                     else if (kind == CourtMandateRules.Kind)
                     { label = MandateLabel(candidate.TargetId); filing = CourtMandateObjectiveSource.Cost(agenda.Sponsor); }
                     else if (kind == CourtTitleGrantRules.Grant || kind == CourtTitleGrantRules.Petition)

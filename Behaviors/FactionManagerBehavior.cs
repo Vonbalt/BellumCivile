@@ -1530,7 +1530,10 @@ namespace BellumCivile.Behaviors
 
         private void OnCanDiscontinueKingdom(Kingdom kingdom, ref bool canDiscontinue)
         {
-            if (!canDiscontinue || kingdom == null || !WarPeaceRevampBehavior.IsRevampEnabled()) return;
+            if (!canDiscontinue || kingdom == null) return;
+            if (CourtAgendaBehavior.Current?.IsClientIntegrationProtected(kingdom) == true)
+            { canDiscontinue = false; return; }
+            if (!WarPeaceRevampBehavior.IsRevampEnabled()) return;
 
             var faction = GetFactionByRebelKingdom(kingdom);
             if (!TryGetLiveRebelKingdom(faction, out Kingdom rebels) || rebels != kingdom

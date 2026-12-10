@@ -18,6 +18,9 @@ namespace BellumCivile.Patches
             var accession = CrownAccessionBehavior.Instance;
             if (accession?.IsRealmUnionProtected(destroyedKingdom) == true)
                 return !isKingdomLeaderDeath && accession.TryConsumeRealmUnionRetirementAuthorization(destroyedKingdom);
+            var court = CourtAgendaBehavior.Current;
+            if (court?.IsClientIntegrationProtected(destroyedKingdom) == true)
+                return !isKingdomLeaderDeath && court.ConsumeClientIntegrationRetirement(destroyedKingdom);
             if (isKingdomLeaderDeath) return true;
             try
             {

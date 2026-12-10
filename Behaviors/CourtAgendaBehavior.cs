@@ -48,6 +48,8 @@ namespace BellumCivile.Behaviors
             selector.Register(new CourtTradeObjectiveSource(), "foreign_affairs");
             selector.Register(new CourtRallyObjectiveSource(), "foreign_affairs");
             selector.Register(new CourtLiberationObjectiveSource(), "foreign_affairs");
+            selector.Register(new CourtClientMotionObjectiveSource(CourtClientMotionRules.Integrate), "foreign_affairs");
+            selector.Register(new CourtClientMotionObjectiveSource(CourtClientMotionRules.Punish), "foreign_affairs");
             selector.Register(new CourtTitleGrantObjectiveSource(CourtTitleGrantRules.Grant), "higher_titles");
             selector.Register(new CourtTitleGrantObjectiveSource(CourtTitleGrantRules.Petition), "higher_titles");
             selector.Register(new CourtClientGrantObjectiveSource());
@@ -58,8 +60,9 @@ namespace BellumCivile.Behaviors
         public override void RegisterEvents()
         {
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, RegisterMandateDialogues);
+            CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, RegisterClientMotionDialogues);
             CampaignEvents.OnClanChangedKingdomEvent.AddNonSerializedListener(this, (clan, oldRealm, newRealm, detail, show) =>
-            { if (oldRealm != newRealm) ClearMandatePledges(clan, null); });
+            { if (oldRealm != newRealm) { ClearMandatePledges(clan, null); ClearDepartedClientMotionVoter(clan, oldRealm); } });
             CampaignEvents.OnClanLeaderChangedEvent.AddNonSerializedListener(this, (oldLeader, newLeader) => ClearMandatePledges(null, oldLeader));
             CampaignEvents.OnNewGameCreatedEvent.AddNonSerializedListener(this, _ => ReconcileCrowns());
             CampaignEvents.KingdomCreatedEvent.AddNonSerializedListener(this, realm =>
@@ -91,6 +94,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.KingdomDecisionConcluded.AddNonSerializedListener(this, OnCourtTradeDecisionConcluded);
             CampaignEvents.KingdomDecisionAdded.AddNonSerializedListener(this, OnCourtDynasticDecisionAdded);
             CampaignEvents.KingdomDecisionConcluded.AddNonSerializedListener(this, OnCourtDynasticDecisionConcluded);
+            CampaignEvents.KingdomDecisionCancelled.AddNonSerializedListener(this, OnClientMotionBallotCancelled);
             CampaignEvents.WarDeclared.AddNonSerializedListener(this, OnCourtTradeWar);
             CampaignEvents.OnMarriageOfferCanceledEvent.AddNonSerializedListener(this, OnCourtMarriageOfferCancelled);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, ProcessPlayerInquiry);
@@ -140,6 +144,8 @@ namespace BellumCivile.Behaviors
             _reconsiderAfter = _reconsiderAfter ?? new Dictionary<string, CampaignTime>();
             _emergencyAfter = _emergencyAfter ?? new Dictionary<string, CampaignTime>();
             foreach (var agenda in _agendas) agenda.GetObjective();
+            RecoverClientIntegrationPressure();
+            if (dataStore.IsLoading) VotePledgeService.Invalidate();
             foreach (var agenda in _agendas.Where(IsMandate))
                 if (agenda.Mandate != null && agenda.Mandate.Pledges == null) agenda.Mandate.Pledges = new List<CourtMandatePledge>();
             RecoverCrownActionCooldowns();
@@ -365,6 +371,7 @@ namespace BellumCivile.Behaviors
             MigratePlayerCrownBusiness();
             _recentResults.RemoveAll(a => a == null || !a.ResultVisibleUntil.IsFuture || !ReactionApproval(a).HasValue);
             FreezeExistingSchedules();
+            MaintainApprovedClientMotions();
             phase = FinishMaintenanceStep(CourtMaintenanceStep.ExistingBusiness, phase);
             // Resolve expired objectives before OpenTerm cleans up or selects replacement business.
             MaintainPeaceObjectives();
@@ -541,7 +548,8 @@ namespace BellumCivile.Behaviors
                 { playerLed = true; agenda.State = CourtAgendaState.AwaitingPlayerDecision; }
                 if (!playerLed) agenda.State = CourtAgendaState.Announced;
                 agenda.GetObjective();
-                if (!agenda.IsPolicy) NotifyAgenda(agenda);
+                if (IsClientMotion(agenda)) AdvanceClientMotion(agenda);
+                else if (!agenda.IsPolicy) NotifyAgenda(agenda);
                 BellumCivileLogger.Log($"Court agenda announced; realm={realm.StringId}; owner={owner?.Type.ToString() ?? "Crown"}; policy={agenda.PolicyId}; repeal={agenda.Abolish}; date={agenda.SessionDate.ToDays}; {choice.Evaluation.Reason}.");
             }
             var message = new TextObject("{=BC_CourtTermOpened}The houses of {REALM} have gathered for a new term at court.");
@@ -572,6 +580,7 @@ namespace BellumCivile.Behaviors
         private void Advance(CourtAgendaRecord agenda, IdeologyBehavior ideology)
         {
             if (IsRoyalPeace(agenda)) { AdvanceRoyalPeace(agenda); return; }
+            if (IsClientMotion(agenda)) { AdvanceClientMotion(agenda); return; }
             if (TryWithdrawChangedPolicyAgenda(agenda)) return;
             if (agenda.State == CourtAgendaState.AwaitingNomination && !UpdatePlayerAgenda(agenda)) return;
             ReviewInheritedFactionAgenda(agenda.Faction);
@@ -669,7 +678,7 @@ namespace BellumCivile.Behaviors
 
         private void Cancel(CourtAgendaRecord agenda, string reason)
         {
-            if (agenda.PaymentSettled || agenda.ResultApplied) return;
+            if (agenda.PaymentSettled || agenda.ResultApplied || agenda.ClientMotion?.Integration is RealmUnionRecord j && !j.Completed) return;
             CourtAgendaState previousState = agenda.State;
             bool queued = agenda.IsFiled;
             var expense = agenda.PaymentExpenseCode > 0

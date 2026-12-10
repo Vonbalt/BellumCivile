@@ -2448,6 +2448,98 @@
     <string id="BC_UI_ThirdFrontWarDisabled" text="The realm is already committed to {WAR_COUNT} foreign wars and cannot open another front." />
     <string id="BC_UI_ClientWarDisabled" text="A client kingdom cannot declare an independent war. Only a war of liberation against its suzerain is lawful." />
     <string id="BC_UI_OwnClientWarDisabled" text="The realm cannot declare war on its own client kingdom." />
+    <string id="BC_ClientMotionIntegrate" text="Integrate {CLIENT}" />
+    <string id="BC_ClientLobbyStale" text="That matter is no longer before us. There is nothing left to settle." />
+    <string id="BC_ClientLobbyIntegrateHonor" text="Their lords would keep their lands. Better to bind them by the same oaths as ours than leave their allegiance in doubt." />
+    <string id="BC_ClientLobbyIntegrateMercy" text="Think of those who would suffer if the old quarrel began again. Give their houses a place among ours." />
+    <string id="BC_ClientLobbyIntegratePrudence" text="One crown can muster its own lords without bargaining for every levy." />
+    <string id="BC_ClientLobbyKeepHonor" text="They have kept their oaths. Why repay that service by taking away their crown?" />
+    <string id="BC_ClientLobbyKeepMercy" text="It is their villages that will pay if we drive their lords to take up arms." />
+    <string id="BC_ClientLobbyKeepPrudence" text="We gain little by making new rivals for every fief and office." />
+    <string id="BC_ClientLobbyPunishHonor" text="An oath must count for something. If we let them defy it openly, none of our sworn lords will take it seriously." />
+    <string id="BC_ClientLobbyPunishMercy" text="If they rise in their own time, it will be our border villages that suffer first." />
+    <string id="BC_ClientLobbyPunishPrudence" text="If we wait until they have chosen their ground, we shall fight on their terms." />
+    <string id="BC_ClientLobbySpareHonor" text="Let them bear the blame if they break the peace. There is no honor in doing it for them." />
+    <string id="BC_ClientLobbySpareMercy" text="Think of the families who will bury the men we send. The client has yet to raise a sword against us." />
+    <string id="BC_ClientLobbySparePrudence" text="Save our strength for a war that wins us more than the obedience we already have." />
+    <string id="BC_ClientLobbyAskIntegration" text="What do you make of the Crown's proposal to bring {BC_CLIENT_LOBBY_CLIENT} into our realm?" />
+    <string id="BC_ClientLobbyAskExpedition" text="What do you make of the Crown's proposal to take up arms against {BC_CLIENT_LOBBY_CLIENT}?" />
+    <string id="BC_ClientLobbyAskBusiness" text="I would speak with you about the business before the Crown." />
+    <string id="BC_ClientLobbyWhichMotion" text="Which matter did you have in mind?" />
+    <string id="BC_ClientLobbyPickMotion" text="{BC_CLIENT_LOBBY_MOTION} (vote on {BC_CLIENT_LOBBY_DATE})" />
+    <string id="BC_ClientLobbyOtherMotions" text="What of the other motions?" />
+    <string id="BC_ClientLobbyPledgedFor" text="My word is given. I shall speak for the motion when it comes before the Crown." />
+    <string id="BC_ClientLobbyPledgedAgainst" text="My word is given. I shall speak against the motion when it comes before the Crown." />
+    <string id="BC_ClientLobbyOpinion" text="{BC_CLIENT_LOBBY_STANCE} {BC_CLIENT_LOBBY_REASON}" />
+    <string id="BC_ClientLobbyRequestFor" text="I ask you to lend your voice to the motion." />
+    <string id="BC_ClientLobbyRequestAgainst" text="I ask you to speak against the motion." />
+    <string id="BC_ClientLobbyHearYou" text="And why should I give you my word on that?" />
+    <string id="BC_ClientLobbyMakeCase" text="Hear me out. I believe I can make the case." />
+    <string id="BC_ClientLobbyBargain" text="There may be a private arrangement that would satisfy us both." />
+    <string id="BC_ClientLobbyReconsider" text="Let us speak again of how you mean to vote." />
+    <string id="BC_ClientLobbyBargainReply" text="I will hear your terms. But my word would bind me on this vote alone." />
+    <string id="BC_ClientLobbyArgument" text="{BC_CLIENT_LOBBY_ARGUMENT}" />
+    <string id="BC_ClientLobbyPersuadedFor" text="Very well. When the vote is called, I shall speak in favor." />
+    <string id="BC_ClientLobbyPersuadedAgainst" text="Very well. When the vote is called, I shall speak against it." />
+    <string id="BC_ClientLobbyNotPersuaded" text="I have heard you out, but you have not changed my mind." />
+    <string id="BC_ClientLobbyLeanFor" text="I am inclined to speak for it." />
+    <string id="BC_ClientLobbyLeanAgainst" text="I am inclined to speak against it." />
+    <string id="BC_ClientLobbyUndecided" text="I have yet to make up my mind. Both courses have their merits." />
+    <string id="BC_ClientLobbyMotiveAllegiance" text="Their houses have answered to our Crown for years. Let them take their seats among us and owe the same duties we do." />
+    <string id="BC_ClientLobbyMotiveDefiance" text="They are already talking of casting off their oaths. I would rather face them now than let them choose the hour." />
+    <string id="BC_ClientLobbyMotiveNoDefiance" text="I have yet to see enough open defiance to justify calling up our levies." />
+    <string id="BC_ClientLobbyMotiveLawful" text="We have a lawful right to demand their obedience. We should make good on it." />
+    <string id="BC_ClientLobbyMotiveDoubtful" text="Our right to command them is not so clear that I would spill blood over it." />
+    <string id="BC_ClientLobbyMotiveCustoms" text="They live by much the same customs we do. I see no reason their houses should not have a place among ours." />
+    <string id="BC_ClientLobbyMotiveTrust" text="Their ruler has kept faith with ours. We may never have a better chance to settle the matter." />
+    <string id="BC_ClientLobbyMotiveUneasyTrust" text="There is too little trust between our rulers to ask their houses for a new oath." />
+    <string id="BC_ClientLobbyMotiveResistance" text="Take away their crown and their houses may put aside their quarrels long enough to rise against us." />
+    <string id="BC_ClientLobbyMotiveRivals" text="We have enough houses already contending for every fief and office." />
+    <string id="BC_ClientLobbyMotiveThreat" text="They can put a sizeable host in the field. We should not give them time to pick their ground." />
+    <string id="BC_ClientLobbyMotiveFronts" text="We have enemies enough already. I would not send my men to open another front." />
+    <string id="BC_ClientLobbyMotiveLibertyIntegrate" text="Better to give their houses a voice at our court than keep them at the Crown's mercy." />
+    <string id="BC_ClientLobbyMotiveNobility" text="Our houses have earned their place at court. I would not set newcomers beside them by decree." />
+    <string id="BC_ClientLobbyMotiveGlory" text="If we let them defy us without answer, no one will take our Crown's word seriously." />
+    <string id="BC_ClientLobbyMotiveLibertySpare" text="A realm should have room to govern its own affairs. That alone is no cause for war." />
+    <string id="BC_ClientLobbyMotiveWelcomeFriend" text="I have had good dealings with their ruler. I would welcome that house among us." />
+    <string id="BC_ClientLobbyMotiveSpareFriend" text="Their ruler has dealt fairly with me. I would rather not repay that with war." />
+    <string id="BC_ClientLobbyMotiveDistrust" text="I would not trust their ruler with a place at our own table." />
+    <string id="BC_ClientLobbyMotiveEnemy" text="I know what their ruler's assurances are worth. I would not wager the peace on them." />
+    <string id="BC_ClientLobbyMotiveUniteKin" text="Our houses are already bound by marriage. I see no harm in binding them beneath one crown." />
+    <string id="BC_ClientLobbyMotiveSpareKin" text="Our houses are bound by marriage. I will not be quick to draw steel against them." />
+    <string id="BC_ClientLobbyClosed" text="That motion is no longer open to negotiation." />
+    <string id="BC_ClientLobbyAlreadyPledged" text="This house has already given its word on this motion." />
+    <string id="BC_ClientLobbyBribeRefused" text="This lord will not bargain over their vote." />
+    <string id="BC_ClientLobbyBarterFor" text="Vote for: {MOTION}" />
+    <string id="BC_ClientLobbyBarterAgainst" text="Vote against: {MOTION}" />
+    <string id="BC_ClientMotionPunish" text="Punitive expedition against {CLIENT}" />
+    <string id="BC_ClientMotionApprove" text="Approve" />
+    <string id="BC_ClientMotionReject" text="Reject" />
+    <string id="BC_ClientMotionApproveHint" text="The Crown should proceed with the motion." />
+    <string id="BC_ClientMotionRejectHint" text="The client should remain under the present terms." />
+    <string id="BC_ClientMotionIntegrateTerms" text="The client realm will be absorbed. Its houses will keep their existing lands." />
+    <string id="BC_ClientMotionPunishTerms" text="End clientage and its protected agreements, and declare war. No land changes hands by this vote." />
+    <string id="BC_ClientMotionInvalid" text="The circumstances have changed. The motion can no longer proceed." />
+    <string id="BC_ClientMotionApproved" text="The Crown has adopted the motion." />
+    <string id="BC_ClientMotionRejected" text="The Crown has set the motion aside." />
+    <string id="BC_ClientIntegrationLiberty" text="The overlord seeks to absorb our realm" />
+    <string id="BC_ClientMotionIntegrated" text="{CLIENT} now answers directly to the Crown of {REALM}. Its houses retain their lands." />
+    <string id="BC_ClientMotionWarBegan" text="The Crown of {REALM} has cast off its compact with {CLIENT} and declared war." />
+    <string id="BC_ClientMotionEnded" text="The Crown's motion concerning {CLIENT} has fallen. Its clientage has not changed by this vote." />
+    <string id="BC_ClientMotionMessenger" text="A messenger from {RULER} brings word that the Crown's lords are considering the union of your realm with {REALM}. The council will give its answer on {DATE}, in {DAYS} days.\n\nIf the motion passes, your realm will cease to stand apart. Your house will keep its lands, but you will hold them as a vassal. If you mean to stand for your independence, you must take up arms before the council gives its answer." />
+    <string id="BC_ClientMotionMessengerTitle" text="The Crown Deliberates" />
+    <string id="BC_ClientMotionUnderstood" text="Understood" />
+    <string id="BC_ClientMotionHigherCrown" text="{TITLE} will pass to the ruling house and become the realm's primary title." />
+    <string id="BC_ClientMotionEqualCrown" text="{TITLE} will pass to the ruling house as a secondary title." />
+    <string id="BC_ClientMotionLowerCrown" text="The former ruler will keep {TITLE} as a subordinate title." />
+    <string id="BC_ClientMotionIntegrationTerms" text="{CLIENT} will cease to stand as a separate realm. Its houses will keep their lands. {CROWN_TERMS}" />
+    <string id="BC_ClientMotionSecondaryCrowns" text="{TERMS} The Crown also receives {TITLES}." />
+    <string id="BC_CrownActionIntegrateClient" text="Integrate a client state" />
+    <string id="BC_CrownActionPunishClient" text="Propose a punitive expedition" />
+    <string id="BC_CrownActionIntegrateClientHint" text="Requires ten years of continuous clientage, at least +60 relations from the client ruler, peace, and time for a vote near the end of the term. Outstanding agreements or disputes can prevent the transfer." />
+    <string id="BC_CrownActionPunishClientHint" text="Requires open preparations for liberation, relations of -60 or worse, at least 75 baseline Liberty Desire, and no protected pledge of peace." />
+    <string id="BC_CrownDirectClientIntegration" text="{TERMS}\n\nThe council will vote on {DATE}. Until then the client gains +25 Liberty Desire and may take up arms for independence." />
+    <string id="BC_CrownDirectClientPunitive" text="The council will vote on {DATE}. If adopted, the Crown will end the client's protected alliance and trade agreement by declaring war. No land changes hands by this vote." />
     <string id="BC_OwnClientWarVoteCancelled" text="The council has set aside the war proposal. {CLIENT} is a client of our realm." />
     <string id="BC_OwnClientWarUnavailable" text="Unavailable" />
     <string id="BC_UI_ClientPeaceDisabled" text="A client kingdom cannot negotiate peace independently. Its suzerain controls foreign diplomacy." />

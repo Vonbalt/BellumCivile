@@ -81,14 +81,18 @@ namespace BellumCivile.Behaviors
         {
             if (!CanUseCrownActions(realm)) return;
             var draft = NewPlayerCrownBusiness(realm);
-            var kinds = new[] { CourtAppeasementRules.Kind, CourtLiberationRules.Kind, CourtProtectionRules.Kind, CourtClientGrantRules.Kind };
+            var kinds = new[] { CourtAppeasementRules.Kind, CourtLiberationRules.Kind, CourtProtectionRules.Kind, CourtClientGrantRules.Kind,
+                CourtClientMotionRules.Integrate, CourtClientMotionRules.Punish };
             var labels = new[] { "{=BC_CrownActionAppease}Appease a court faction", "{=BC_CrownActionLiberate}Prepare for liberation",
-                "{=BC_CrownActionProtect}Seek foreign protection", "{=BC_CrownActionClientGrant}Grant land to a client state" };
+                "{=BC_CrownActionProtect}Seek foreign protection", "{=BC_CrownActionClientGrant}Grant land to a client state",
+                "{=BC_CrownActionIntegrateClient}Integrate a client state", "{=BC_CrownActionPunishClient}Propose a punitive expedition" };
             var hints = new[] {
                 "{=BC_CrownActionAppeaseHint}Reconcile with a discontented court faction for 100 influence plus 25 per member house. Once used, no faction may be appeased again for one full court term. Accommodations cannot stack or refresh.",
                 "{=BC_CrownActionLiberateHint}Prepare a client realm for liberation for 100 influence, at most once per full court term. The normal readiness requirements and declaration vote still apply.",
                 "{=BC_CrownActionProtectHint}Offer clientage in exchange for intervention against an overwhelming enemy. Sending an appeal costs 100 influence, even if refused, and prevents another appeal for one full court term.",
-                "{=BC_CrownActionClientGrantHint}Bestow a personally held town or castle on a client realm for distribution by its council. Costs 100 influence. Your last fief, besieged or disputed land, wartime occupations and holdings awaiting distribution cannot be granted." };
+                "{=BC_CrownActionClientGrantHint}Bestow a personally held town or castle on a client realm for distribution by its council. Costs 100 influence. Your last fief, besieged or disputed land, wartime occupations and holdings awaiting distribution cannot be granted.",
+                "{=BC_CrownActionIntegrateClientHint}Requires ten years of continuous clientage, at least +60 relations from the client ruler, peace, and time for a vote near the end of the term. Outstanding agreements or disputes can prevent the transfer.",
+                "{=BC_CrownActionPunishClientHint}Requires open preparations for liberation, relations of -60 or worse, at least 75 baseline Liberty Desire, and no protected pledge of peace." };
             var choices = kinds.Select((kind, i) => new InquiryElement(kind, new TextObject(labels[i]).ToString(), null,
                 AvailablePlayerMotions(draft, kind).Count > 0, CrownActionOptionHint(realm, kind, hints[i]).ToString())).ToList();
             choices.Add(RoyalPeaceAction(realm));
@@ -150,10 +154,18 @@ namespace BellumCivile.Behaviors
                 : motion.Kind == CourtProtectionRules.Kind
                 ? "{=BC_CrownDirectProtection}Offer voluntary clientage in return for intervention against the named enemy. The protector may refuse. Acceptance binds your foreign policy to theirs, joins their wars and settles incompatible independent wars and agreements. A further appeal cannot be made for {DAYS} days."
                 : "{=BC_CrownDirectVote}Deliberations begin now. The lords will vote on {DATE}; you may seek their support in the meantime. Filing does not guarantee approval.";
+            var date = CourtClientMotionRules.IsClientMotion(motion.Kind) ? ClientMotionVoteDate(NewPlayerCrownBusiness(realm), motion.Kind == CourtClientMotionRules.Integrate)
+                : CampaignTime.Now + CampaignTime.Days(BellumCivileOptions.PoliticalDeliberationDays);
+            var description = motion.Kind == CourtClientMotionRules.Integrate
+                ? new TextObject("{=BC_CrownDirectClientIntegration}{TERMS}\n\nThe council will vote on {DATE}. Until then the client gains +25 Liberty Desire and may take up arms for independence.")
+                    .SetTextVariable("TERMS", ClientIntegrationTerms(realm, CourtCampaignObjectiveSource.Target(motion.Candidate.TargetId)))
+                : motion.Kind == CourtClientMotionRules.Punish
+                    ? new TextObject("{=BC_CrownDirectClientPunitive}The council will vote on {DATE}. If adopted, the Crown will end the client's protected alliance and trade agreement by declaring war. No land changes hands by this vote.")
+                    : new TextObject(detail);
             var body = new TextObject("{=BC_CrownDirectConfirm}{MOTION}\n\nCost: {COST} influence.\n\n{DETAIL}")
                 .SetTextVariable("MOTION", motion.Label).SetTextVariable("COST", motion.FilingCost)
-                .SetTextVariable("DETAIL", new TextObject(detail).SetTextVariable("DAYS", BellumCivileOptions.CourtTermDays)
-                    .SetTextVariable("DATE", (CampaignTime.Now + CampaignTime.Days(BellumCivileOptions.PoliticalDeliberationDays)).ToString()));
+                .SetTextVariable("DETAIL", description.SetTextVariable("DAYS", BellumCivileOptions.CourtTermDays)
+                    .SetTextVariable("DATE", date.ToString()));
             InformationManager.ShowInquiry(new InquiryData(motion.Label.ToString(), body.ToString(), true, true,
                 new TextObject("{=BC_CourtConfirmAgenda}Confirm").ToString(), new TextObject(motion.Kind == CourtClientGrantRules.Kind
                     ? "{=BC_CourtPickerBack}Back" : "{=BC_CourtAgenda_SubCancel}Cancel").ToString(),
