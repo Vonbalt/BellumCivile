@@ -29,7 +29,7 @@ namespace BellumCivile
             AddClassDefinition(typeof(BetrothalOfferNotice), 160);
             AddClassDefinition(typeof(CivilWarRestitutionDemand), 161);
             AddClassDefinition(typeof(RebelFiefAllocationRecord), 162);
-            AddClassDefinition(typeof(CourtClientMotionRecord), 163);
+            AddClassDefinition(typeof(CourtClientMotionRecord), 166);
             AddClassDefinition(typeof(CourtClientMotionDecision), 164);
             AddClassDefinition(typeof(CourtClientMotionDecision.MotionOutcome), 165);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);

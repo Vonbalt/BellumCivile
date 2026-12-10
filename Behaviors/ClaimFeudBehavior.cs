@@ -3729,21 +3729,14 @@ namespace BellumCivile.Behaviors
             if (!IsValidFeudClan(clan, out reason))
                 return false;
 
-            TextObject peaceBlock = GetRoyalPeaceBlockReason(clan.Kingdom);
-            if (peaceBlock != null)
-            {
-                reason = peaceBlock.ToString();
-                return false;
-            }
-
-            if (HasActiveCivilWar(clan.Kingdom))
-            {
-                reason = "civil war has suspended private litigation";
-                return false;
-            }
-
-            return true;
+            reason = GetFeudFoundingRealmBlock(clan.Kingdom)?.ToString();
+            return reason == null;
         }
+
+        internal static TextObject GetFeudFoundingRealmBlock(Kingdom kingdom)
+            => GetRoyalPeaceBlockReason(kingdom) ?? (HasActiveCivilWar(kingdom)
+                ? new TextObject("{=BC_UI_Err_ClaimFeudCivilWar}New private feuds cannot begin while the realm is fighting a civil war.")
+                : null);
 
         private static bool HasActiveCivilWar(Kingdom kingdom)
         {

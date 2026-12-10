@@ -201,7 +201,7 @@ internal static class ClaimFeudCooldownTests
         var hero = Blank<Hero>(); hero.StringId = id + "_head";
         Heads[clan] = hero; Houses.Add(clan); return clan;
     }
-    private static void Reset(FeudalClaimStrength strength = FeudalClaimStrength.Strong)
+    private static void Reset(FeudalClaimStrength strength = FeudalClaimStrength.Strong, bool registerClaim = true)
     {
         Houses.Clear(); Heads.Clear(); WarEnemies.Clear(); _manager.Items.Clear(); _day = 20; _influence = 1000; _spends = 0;
         _realm = Blank<Kingdom>(); _realm.StringId = "realm";
@@ -216,7 +216,7 @@ internal static class ClaimFeudCooldownTests
         var registry = Field<Dictionary<string, FeudalTitleRecord>>(_titles, "_titlesById");
         registry.Add(parent.TitleId, parent); registry.Add(_title.TitleId, _title);
         Call(_titles, "RebuildRuntimeIndexes", true, true);
-        _titles.RegisterClaim(_claimant, _title, strength, "fixture");
+        if (registerClaim) _titles.RegisterClaim(_claimant, _title, strength, "fixture");
     }
     private static ClaimFeudRecord Record(Clan claimant = null, Clan holder = null, string titleId = null)
     {
@@ -1342,9 +1342,55 @@ internal static class ClaimFeudCooldownTests
         foreach (string id in new[] { "Title", "Body", "Accept", "Back", "Changed", "Unavailable", "HolderChanged", "Started" })
             check(strings.SelectNodes("//string[@id='BC_FeudConfirm_" + id + "']").Count == 1,
                 "The feud confirmation text has one English localization entry: " + id);
-        Reset();
+        foreach (string id in new[] { "BC_Menu_StartClaimFeudGeneric", "BC_UI_Hint_StartClaimFeudGeneric", "BC_UI_Err_ClaimFeudNoTarget", "BC_UI_Err_ClaimFeudCivilWar" })
+            check(strings.SelectNodes("//string[@id='" + id + "']").Count == 1, "The generic feud row has one English localization entry: " + id);
+
+        Reset(registerClaim: false);
         var window = Blank<FactionsWindowVM>();
         window.AvailableFactionTypes = new MBBindingList<PoliticalActionVM>();
+        void AppendFeuds(bool ruler = false)
+        {
+            window.AvailableFactionTypes.Clear();
+            Call(window, "AppendClaimFeudActions", ruler, null, null);
+        }
+        AppendFeuds();
+        var fallback = window.AvailableFactionTypes.Single();
+        check(fallback.Name == "Start feud over a title" && !fallback.IsEnabled && string.IsNullOrEmpty(fallback.TargetTitleId)
+            && fallback.Hint.HintText.ToString().Contains("active weak or strong claim")
+            && fallback.Hint.HintText.ToString().Contains("another vassal house"),
+            "The menu offers a disabled explanation when no title can be disputed");
+        fallback.ExecuteSelect();
+        check(window.SelectedFactionType == null, "The generic feud entry cannot be selected");
+        AppendFeuds(ruler: true);
+        check(window.AvailableFactionTypes.Single().Hint.HintText.ToString().Contains("judgment and decree"),
+            "The generic feud entry retains the ruler restriction");
+        var royalPeace = Field<Dictionary<string, float>>(_peace, "_royalPeaceUntilByRealmId");
+        royalPeace[_realm.StringId] = _day + 12f;
+        AppendFeuds();
+        check(window.AvailableFactionTypes.Single().Hint.HintText.ToString().Contains("Remaining duration: 12 days"),
+            "With no specific target, the generic entry can explain Royal Peace");
+        royalPeace.Clear();
+        _titles.RegisterClaim(_claimant, _title, FeudalClaimStrength.Strong, "fixture");
+        var otherTitle = new FeudalTitleRecord("other_county", "Other County", FeudalTitleType.County,
+            _other.StringId, _other.StringId, "", "", _realm.StringId, 0, 0);
+        Field<Dictionary<string, FeudalTitleRecord>>(_titles, "_titlesById").Add(otherTitle.TitleId, otherTitle);
+        Call(_titles, "RebuildRuntimeIndexes", true, true);
+        _titles.RegisterClaim(_claimant, otherTitle, FeudalClaimStrength.Weak, "fixture");
+        AppendFeuds();
+        check(window.AvailableFactionTypes.Count == 2 && window.AvailableFactionTypes.All(row => row.IsEnabled)
+            && window.AvailableFactionTypes.Select(row => row.TargetTitleId).ToHashSet().SetEquals(new[] { _title.TitleId, otherTitle.TitleId }),
+            "Two eligible claims replace the placeholder with one selectable row per title");
+        var cooldown = Record();
+        cooldown.SetState(ClaimFeudState.Settled);
+        cooldown.SetCooldownUntilDay(_day + 10f);
+        AppendFeuds();
+        var cooledRow = window.AvailableFactionTypes.Single(item => item.TargetTitleId == _title.TitleId);
+        check(window.AvailableFactionTypes.Count == 2 && !cooledRow.IsEnabled
+            && cooledRow.Hint.HintText.ToString().Contains("cooling down for 10 more days"),
+            "A temporarily blocked title keeps its specific row and reason rather than being replaced by the generic row");
+
+        Reset();
+        window.AvailableFactionTypes.Clear();
         PoliticalActionVM Choice(string title, string holder, string name, string house, bool enabled = true)
             => PoliticalActionVM.ForClaimFeud(new ClaimFeudActionPreview
             {

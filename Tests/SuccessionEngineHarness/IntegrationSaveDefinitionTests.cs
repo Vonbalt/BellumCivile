@@ -24,7 +24,6 @@ internal static class IntegrationSaveDefinitionTests
         typeof(TreatyTermRecord), typeof(TreatyHostageRecord), typeof(RestoredRealmCreationRecord), typeof(CivilWarCollapseRecord), typeof(RegencyRecord), typeof(CourtTitleGrantRecord),
         typeof(TitleAcquiredMapNotification), typeof(CourtTermPreparationRecord), typeof(InternalPeaceCourierNotice), typeof(CivilWarRestitutionDemand),
         typeof(CourtClientMotionRecord), typeof(CourtClientMotionDecision), typeof(CourtClientMotionDecision.MotionOutcome), typeof(ClientKingdomRecord) };
-    private static bool OnlyRecords(Type type) => Records.Contains(type);
     private static Type ContainerOf(Type record) => record == typeof(CourtTermPreparationRecord) || record == typeof(InternalPeaceCourierNotice)
         ? typeof(Dictionary<,>).MakeGenericType(typeof(string), record) : typeof(List<>).MakeGenericType(record);
     private static bool OnlyLists(Type type) => type == typeof(Dictionary<string, int>) || Records.Any(record => type == ContainerOf(record));
@@ -38,11 +37,15 @@ internal static class IntegrationSaveDefinitionTests
         var harmony = new Harmony("bellum.tests.integration.save_definitions");
         try
         {
-            harmony.Patch(AccessTools.Method(typeof(SaveableTypeDefiner), "AddClassDefinition"),
-                prefix: new HarmonyMethod(typeof(IntegrationSaveDefinitionTests), nameof(OnlyRecords)));
             harmony.Patch(AccessTools.Method(typeof(SaveableTypeDefiner), "ConstructContainerDefinition"),
                 prefix: new HarmonyMethod(typeof(IntegrationSaveDefinitionTests), nameof(OnlyLists)));
+            // Startup registers every class and enum in the same context before resolving containers.
             AccessTools.Method(typeof(BellumCivileSaveDefiner), "DefineClassTypes").Invoke(definer, null);
+            AccessTools.Method(typeof(BellumCivileSaveDefiner), "DefineEnumTypes").Invoke(definer, null);
+            check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 163))?.Type
+                    == typeof(BellumCivileSaveDefiner).Assembly.GetType("BellumCivile.RebelFiefDisposition", true)
+                && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 166))?.Type == typeof(CourtClientMotionRecord),
+                "The Crown motion registers without replacing the existing rebel-fief enum's save ID");
             AccessTools.Method(typeof(BellumCivileSaveDefiner), "DefineContainerDefinitions").Invoke(definer, null);
             foreach (var type in Records)
             {

@@ -288,19 +288,27 @@ namespace BellumCivile.UI
         {
             ClaimFeudBehavior feudBehavior = Campaign.Current?.GetCampaignBehavior<ClaimFeudBehavior>();
             IReadOnlyList<ClaimFeudActionPreview> previews = feudBehavior?.GetPressableFeudPreviews(Clan.PlayerClan) ?? Array.Empty<ClaimFeudActionPreview>();
+            TextObject foundingBlock = houseBlock ?? (isRuler
+                ? new TextObject("{=BC_UI_Err_RulerFeud}Rulers settle title disputes through judgment and decree, not private house feuds.")
+                : null);
+            if (previews.Count == 0)
+            {
+                TextObject block = foundingBlock ?? ClaimFeudBehavior.GetFeudFoundingRealmBlock(Clan.PlayerClan?.Kingdom)
+                    ?? new TextObject("{=BC_UI_Err_ClaimFeudNoTarget}You need an active weak or strong claim to a title held by another vassal house in your realm, or a title you legally hold that they control.");
+                AvailableFactionTypes.Add(PoliticalActionVM.ForClaimFeud(null, OnFactionTypeSelected,
+                    new TextObject("{=BC_Menu_StartClaimFeudGeneric}Start feud over a title").ToString(),
+                    BuildClaimFeudActionHint(null, block.ToString())));
+                return;
+            }
+
             foreach (ClaimFeudActionPreview preview in previews)
             {
                 bool isEnabled = preview.IsEnabled;
                 string disabledReason = preview.DisabledReason ?? string.Empty;
-                if (houseBlock != null)
+                if (foundingBlock != null)
                 {
                     isEnabled = false;
-                    disabledReason = houseBlock.ToString();
-                }
-                else if (isRuler)
-                {
-                    isEnabled = false;
-                    disabledReason = new TextObject("{=BC_UI_Err_RulerFeud}Rulers settle title disputes through judgment and decree, not private house feuds.").ToString();
+                    disabledReason = foundingBlock.ToString();
                 }
                 else if (isEnabled && influenceBlock != null)
                 {
@@ -331,13 +339,12 @@ namespace BellumCivile.UI
 
         private string BuildClaimFeudActionHint(ClaimFeudActionPreview preview, string disabledReason = "")
         {
-            if (preview == null)
-                return string.Empty;
-
-            TextObject description = new TextObject("{=BC_UI_Hint_StartClaimFeud}Press your {CLAIM_STRENGTH} claim to the {TITLE_NAME}.\n\nCurrent holder: {HOLDER_CLAN}\n\nStarting this feud will begin a private dispute between your house and the title holder. If tensions escalate, the matter may be brought before the ruler.");
-            description.SetTextVariable("CLAIM_STRENGTH", GetClaimStrengthText(preview.Strength));
-            description.SetTextVariable("TITLE_NAME", preview.TitleName);
-            description.SetTextVariable("HOLDER_CLAN", preview.HolderName);
+            TextObject description = preview == null
+                ? new TextObject("{=BC_UI_Hint_StartClaimFeudGeneric}Open a private dispute over a title. If tensions escalate, the matter may be brought before the ruler.")
+                : new TextObject("{=BC_UI_Hint_StartClaimFeud}Press your {CLAIM_STRENGTH} claim to the {TITLE_NAME}.\n\nCurrent holder: {HOLDER_CLAN}\n\nStarting this feud will begin a private dispute between your house and the title holder. If tensions escalate, the matter may be brought before the ruler.")
+                    .SetTextVariable("CLAIM_STRENGTH", GetClaimStrengthText(preview.Strength))
+                    .SetTextVariable("TITLE_NAME", preview.TitleName)
+                    .SetTextVariable("HOLDER_CLAN", preview.HolderName);
 
             if (string.IsNullOrWhiteSpace(disabledReason))
                 return description.ToString();
