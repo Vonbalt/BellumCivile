@@ -199,10 +199,6 @@
     <string id="BC_MCM_WarTargetAlliancePenalty_Hint" text="Target score penalty against realms with a formal alliance. Default: -50." />
     <string id="BC_MCM_WarTargetTradePenalty" text="Trade Agreement Target Penalty" />
     <string id="BC_MCM_WarTargetTradePenalty_Hint" text="Target score penalty against realms with a trade agreement. Default: -8." />
-    <string id="BC_MCM_WarTargetMarriagePenalty" text="Foreign Marriage Tie Penalty" />
-    <string id="BC_MCM_WarTargetMarriagePenalty_Hint" text="Target score penalty when the evaluating clan has marriage ties inside the target realm. Default: -10." />
-    <string id="BC_MCM_WarTargetRulingMarriagePenalty" text="Ruling Marriage Tie Penalty" />
-    <string id="BC_MCM_WarTargetRulingMarriagePenalty_Hint" text="Target score penalty when the evaluating clan has marriage ties to the target realm's ruling clan. Default: -15." />
     <string id="BC_MCM_WarWillBattleMultiplier" text="Battle Shock Multiplier" />
     <string id="BC_MCM_WarWillBattleMultiplier_Hint" text="Multiplier applied to War Will shocks from battle victories, battle defeats, and noble deaths in battle. Default: 1." />
     <string id="BC_MCM_WarWillRaidMultiplier" text="Raid Shock Multiplier" />
@@ -571,16 +567,11 @@
     <!-- Marriage dialogue -->
     <string id="BC_Marriage_SpecificProposal" text="I would like to discuss a marriage between our households." />
     <string id="BC_Marriage_ChoosePlayerPrompt" text="And whose hand are you offering?" />
-    <string id="BC_Marriage_PlayerSelf" text="My own hand." />
-    <string id="BC_Marriage_PlayerRelative" text="The hand of {BC_PLAYER_CANDIDATE.NAME}." />
-    <string id="BC_Marriage_PlayerRelativeOther" text="I am thinking of a different person." />
     <string id="BC_Marriage_NextCandidates" text="I was thinking of someone else." />
     <string id="BC_Marriage_BackToCandidateGroups" text="Let us go back." />
     <string id="BC_Marriage_ChooseOtherPrompt" text="And whose hand from my household do you seek?" />
     <string id="BC_Marriage_OtherRelative" text="I seek the hand of {BC_OTHER_CANDIDATE.NAME}." />
-    <string id="BC_Marriage_OtherRelativeOther" text="I was thinking of someone else." />
     <string id="BC_Marriage_BackToPlayerChoice" text="I should offer a different member of my household." />
-    <string id="BC_Marriage_ConfirmPrompt" text="A specific match, then. Let us speak of the terms." />
     <string id="BC_Marriage_DiscussTerms" text="Very good. Let us discuss the terms." />
     <string id="BC_Marriage_NeverMind" text="Actually, never mind." />
 
@@ -2530,7 +2521,7 @@
     <string id="BC_ClientMotionIntegrated" text="{CLIENT} now answers directly to the Crown of {REALM}. Its houses retain their lands." />
     <string id="BC_ClientMotionWarBegan" text="The Crown of {REALM} has cast off its compact with {CLIENT} and declared war." />
     <string id="BC_ClientMotionEnded" text="The Crown's motion concerning {CLIENT} has fallen. Its clientage has not changed by this vote." />
-    <string id="BC_ClientMotionMessenger" text="A messenger from {RULER} brings word that the Crown's lords are considering the union of your realm with {REALM}. The council will give its answer on {DATE}, in {DAYS} days.\n\nIf the motion passes, your realm will cease to stand apart. Your house will keep its lands, but you will hold them as a vassal. If you mean to stand for your independence, you must take up arms before the council gives its answer." />
+    <string id="BC_ClientMotionMessenger" text="A messenger from {RULER} brings word that the Crown's lords are considering the union of your realm with {REALM}. The council will give its answer on {DATE}, in {DAYS} days.&#xA;&#xA;If the motion passes, your realm will cease to stand apart. Your house will keep its lands, but you will hold them as a vassal. If you mean to stand for your independence, you must take up arms before the council gives its answer." />
     <string id="BC_ClientMotionMessengerTitle" text="The Crown Deliberates" />
     <string id="BC_ClientMotionUnderstood" text="Understood" />
     <string id="BC_ClientMotionHigherCrown" text="{TITLE} will pass to the ruling house and become the realm's primary title." />
@@ -2542,7 +2533,7 @@
     <string id="BC_CrownActionPunishClient" text="Propose a punitive expedition" />
     <string id="BC_CrownActionIntegrateClientHint" text="Requires ten years of continuous clientage, at least +60 relations from the client ruler, peace, and time for a vote near the end of the term. Outstanding agreements or disputes can prevent the transfer." />
     <string id="BC_CrownActionPunishClientHint" text="Requires open preparations for liberation, relations of -60 or worse, at least 75 baseline Liberty Desire, and no protected pledge of peace." />
-    <string id="BC_CrownDirectClientIntegration" text="{TERMS}\n\nThe council will vote on {DATE}. Until then the client gains +25 Liberty Desire and may take up arms for independence." />
+    <string id="BC_CrownDirectClientIntegration" text="{TERMS}&#xA;&#xA;The council will vote on {DATE}. Until then the client gains +25 Liberty Desire and may take up arms for independence." />
     <string id="BC_CrownDirectClientPunitive" text="The council will vote on {DATE}. If adopted, the Crown will end the client's protected alliance and trade agreement by declaring war. No land changes hands by this vote." />
     <string id="BC_OwnClientWarVoteCancelled" text="The council has set aside the war proposal. {CLIENT} is a client of our realm." />
     <string id="BC_OwnClientWarUnavailable" text="Unavailable" />
@@ -8104,8 +8095,6 @@
     <string id="BC_Marriage_CandidateArmy" text="{HERO} is currently serving in an army." />
     <string id="BC_Marriage_CandidateMilitary" text="{HERO} is currently occupied with military duties." />
     <string id="BC_Marriage_CandidateEngaged" text="{HERO} is already promised in another marriage offer." />
-    <string id="BC_Betrothal_Propose" text="I wish to speak of a betrothal between our houses." />
-    <string id="BC_Betrothal_ProposeReply" text="Such a promise is not lightly made. Tell me whom you have in mind." />
     <string id="BC_Betrothal_DiscussBreaking" text="I would speak with you about ending a betrothal between our houses." />
     <string id="BC_Betrothal_BreakReply" text="We gave one another our word. Which pledge are you asking me to set aside?" />
     <string id="BC_Betrothal_BreakChoice" text="The pledge between {BC_PLEDGE_FIRST} and {BC_PLEDGE_SECOND}." />
@@ -8117,15 +8106,8 @@
     <string id="BC_Betrothal_WithdrawWord" text="I am. The betrothal is at an end." />
     <string id="BC_Betrothal_BreakAnger" text="So your promise was worth no more than that. I shall remember what your word is worth." />
     <string id="BC_Betrothal_BreakStale" text="There is no such pledge between our houses now." />
-    <string id="BC_Betrothal_PlayerOfferLine" text="{BC_BETROTHAL_OFFER}" />
-    <string id="BC_Betrothal_PlayerChoice" text="I would pledge {HERO}." />
-    <string id="BC_Betrothal_AnotherCandidate" text="I had someone else in mind." />
-    <string id="BC_Betrothal_TheirCandidates" text="And whom would you ask me to pledge in return?" />
-    <string id="BC_Betrothal_OtherChoice" text="I would ask for {BC_BETROTHAL_CANDIDATE}." />
     <string id="BC_Betrothal_NoLongerPossible" text="The betrothal can no longer be agreed on those terms." />
     <string id="BC_Betrothal_HouseholdBlocked" text="A house cannot let its head, heir or last family successor leave." />
-    <string id="BC_Betrothal_HouseholdText" text="When {BC_BETROTHAL_FIRST} and {BC_BETROTHAL_SECOND} marry, which house will they join? The wedding is expected on {BC_BETROTHAL_DATE}." />
-    <string id="BC_Betrothal_RetainerSurprise" text="You would have one of my retainers marry into your own family? An unusual request, but I will hear your terms. If we come to an agreement, the wedding is expected on {BC_BETROTHAL_DATE}." />
     <string id="BC_Betrothal_RetainersWait" text="I see little reason to pledge our word over a match between retainers. Let them come of age first, and we may speak of it then." />
     <string id="BC_Marriage_ListPrompt" text="Whom did you have in mind?" />
     <string id="BC_Marriage_MyRelatives" text="One of my relatives." />
@@ -8143,17 +8125,9 @@
     <string id="BC_Marriage_DirectMedium" text="It is a sound match." />
     <string id="BC_Marriage_DirectLow" text="I have my reservations, but I will hear your terms." />
     <string id="BC_Marriage_DirectTerms" text="{INTEREST} {TERMS} {ALLIANCE}" />
-    <string id="BC_Betrothal_OurHouseChoice" text="They will join my house, {BC_BETROTHAL_OUR_HOUSE}." />
-    <string id="BC_Betrothal_TheirHouseChoice" text="They will join your house, {BC_BETROTHAL_THEIR_HOUSE}." />
-    <string id="BC_Betrothal_ChooseAnotherCounterpart" text="Let us speak of another match." />
-    <string id="BC_Betrothal_ReconsiderHousehold" text="Perhaps we should speak again of which house they will join." />
-    <string id="BC_Betrothal_TermsReply" text="So be it. Let us set down what we have agreed." />
     <string id="BC_Betrothal_OfferTerms" text="Very good. Let us discuss the terms." />
-    <string id="BC_Betrothal_Refusal" text="I cannot give my word on those terms." />
     <string id="BC_Betrothal_Agreed" text="Then our houses have given their word. May this pledge bring us closer." />
-    <string id="BC_Betrothal_NoCandidates" text="There is no suitable betrothal between our houses at present." />
     <string id="BC_Betrothal_BarterCancelled" text="Then we shall leave the matter for another day." />
-    <string id="BC_Betrothal_BarterDeposit" text="Betrothal of {FIRST} and {SECOND}: {BALANCE} denars due at the wedding" />
     <string id="BC_Betrothal_DepositTerms" text="{PAYER} will put {DEPOSIT} denars in escrow now and pay the remaining {BALANCE} to {PAYEE} at the wedding." />
     <string id="BC_Betrothal_PlayerDepositTerms" text="I ask {TOTAL} denars for the match, with at least {DEPOSIT} in gold or goods now and the rest due at the wedding." />
     <string id="BC_Betrothal_BarterMinimum" text="Betrothal of {FIRST} and {SECOND}: {DEPOSIT} denar deposit" />
