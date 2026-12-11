@@ -119,7 +119,11 @@ namespace BellumCivile.Behaviors
 
         private bool RefreshResponseBacking(SuccessionChallengeRecord record)
         {
-            if (!PledgeParticipantsUnchanged(record)) return false;
+            if (!PledgeParticipantsUnchanged(record))
+            {
+                CancelForChangedParticipants(record);
+                return false;
+            }
             double backing = record.Backers.Sum(c => (double)Math.Max(0, RebellionPowerHelper.CalculateClanPower(c)));
             double loyal = record.Loyalists.Sum(c => (double)Math.Max(0, RebellionPowerHelper.CalculateClanPower(c)));
             double transferred = TransferableHeirPower(record, loyal);
