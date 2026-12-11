@@ -943,3 +943,7 @@ Improved AI marriage and betrothal offers to favor useful alliances, filter out 
 Fixed landless rebellions ending on the first daily tick. They now lose 1 war score per day until they capture a town or castle.
 Fixed realms voting to declare normal war on their own clients. Moved it into a Crown motion to launch punitive expeditions against clients openly preparing to break away.
 Added a Crown motion to integrate longstanding client states, requires atleast 10 in-game years of clientage and +60 relations between rulers.
+
+1.5.8 CHANGELOG
+
+Fixed the Dynastic Falling-out pop-up reopening after every answer when a noble clan joined or left the kingdom, or changed leader, before the player answered. The challenge is now cancelled.

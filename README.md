@@ -1231,7 +1231,7 @@ For newer systems, pass one focused switch at a time using the same harness invo
 
 | Area | Harness switches |
 | --- | --- |
-| Crown and court | `--civil-war-grace`, `--crown-rebellion-safety`, `--court-term-preparation`, `--client-crown-motions`, `--vote-pledges`, `--integration` |
+| Crown and court | `--civil-war-grace`, `--crown-rebellion-safety`, `--succession-challenge-response`, `--court-term-preparation`, `--client-crown-motions`, `--vote-pledges`, `--integration` |
 | Matchmaking, payments and betrothals | `--marriage-revision`, `--marriage-households`, `--marriage-dowry-simulation` |
 | Feuds and wartime settlements | `--claim-feud-cooldowns`, `--claim-feud-tooltips`, `--landless-civil-war`, `--fief-redistribution`, `--civil-war-settlement`, `--restitution-inquiry` |
 | Village grants, appointments and asylum | `--lordships`, `--lordship-appointments`, `--retainer-indentures`, `--asylum-visits` |

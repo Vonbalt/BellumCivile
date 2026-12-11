@@ -65,6 +65,13 @@ namespace BellumCivile.Behaviors
             return current.Count == record.Pledges.Count && record.Pledges.All(p => current.Contains(p.Clan) && p.Clan.Leader == p.Speaker);
         }
 
+        private static void CancelForChangedParticipants(SuccessionChallengeRecord record)
+        {
+            record.Phase = SuccessionChallengePhase.Cancelled;
+            record.Failure = "The kingdom's noble clans or their leaders changed";
+            record.ReportPending = record.Realm == Clan.PlayerClan?.Kingdom;
+        }
+
         private static bool HasRoyalMarriage(Clan house, Hero royal)
         {
             // Compare ties to each person, not their shared royal clan. A marriage
@@ -79,9 +86,7 @@ namespace BellumCivile.Behaviors
             if (record.Phase != SuccessionChallengePhase.Gathering || !ValidParticipants(record) || !CapturePledges(record)) return;
             if (!PledgeParticipantsUnchanged(record))
             {
-                record.Phase = SuccessionChallengePhase.Cancelled;
-                record.Failure = "The houses or their leaders changed before pledges were sealed";
-                record.ReportPending = record.Realm == Clan.PlayerClan?.Kingdom;
+                CancelForChangedParticipants(record);
                 return;
             }
             var rebels = SuccessionPledgeRules.Resolve(record.Pledges);

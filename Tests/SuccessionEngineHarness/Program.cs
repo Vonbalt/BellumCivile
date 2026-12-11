@@ -321,6 +321,11 @@ internal static class Program
                 CourtMotionNavigationTests.Run(Check);
                 Console.WriteLine($"{_checks} player court motion checks passed.");
             }
+            else if (args.Contains("--succession-challenge-response"))
+            {
+                SuccessionChallengeResponseTests.Run(Check);
+                Console.WriteLine($"{_checks} succession challenge response checks passed.");
+            }
             else if (args.Contains("--internal-instability"))
             {
                 InternalInstabilityTests.Run(Check);
