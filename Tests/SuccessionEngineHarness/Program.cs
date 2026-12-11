@@ -60,6 +60,11 @@ internal static class Program
                 AdvancedStartTitleTests.Run(Check);
                 Console.WriteLine($"{_checks} advanced start title checks passed.");
             }
+            else if (args.Contains("--army-api"))
+            {
+                ArmyApiTests.Run(Check);
+                Console.WriteLine($"{_checks} army API checks passed.");
+            }
             else if (args.Contains("--personal-relation-integration"))
             {
                 PersonalRelationIntegrationTests.Run(Check);

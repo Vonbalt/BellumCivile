@@ -982,6 +982,10 @@ Additive API extensions keep version 1; probe for the particular method/event wh
 
 | API | Contract |
 | --- | --- |
+| `CanSummonArmyParty(MobileParty leaderParty, MobileParty candidateParty)` | Bellum's political permission for two distinct parties with different leaders in the same active realm. Uses the actual caller, including the player-only personal friendship exception. |
+| `HasRealmArmyCommand(Clan clan)` | Ruling house or a Marshal able to serve. Does not override individual refusals. |
+| `IsRealmMarshal(Clan clan)` | Holds the office, even during captivity. |
+| `IsTemporaryWarRealm(Kingdom realm)` | Active rebel or private-war side exempt from ordinary summons restrictions. |
 | `ManagesRelationPair(first, second)` | Includes the enabled setting and Bellum's hero-pair eligibility. Temporary relation-patch suppression does not surrender ownership. |
 | `GetHostageStatus(hero)` | Returns a copied status, or null when no relevant reservation/captivity remains. Distinguishes reserved, active peace pledge, awaiting disposition and ordinary retained prisoner; also exposes expiry, agreement validity, protection and actual treaty custody. |
 | `IsPlayerNominalFief(village)`, `GetPlayerNominalFiefIds()` | Read-only queries for the active player character's valid personal village lordship. Returns a boolean or a copied zero-or-one village StringId list, excluding native holdings and grants to other household members. |
@@ -992,6 +996,13 @@ Additive API extensions keep version 1; probe for the particular method/event wh
 | `CanBeginElectionPersuasion`, `TryBeginElectionPersuasion`, `CompleteElectionPersuasion` | Share native dialogue's relation requirement and once-per-speaker/realm court-term attempt limit. The returned attempt binds completion to the original election and term. |
 | `IsIllegitimate`, `MarkIllegitimate`, `Legitimize` | Explicit, saved, idempotent legitimacy support for companion mods. No hero is marked automatically. |
 | `PartitionCompleted`, `GetRecentPartitions()` | Committed inheritance notifications and a saved recent history, described below. |
+
+For army planners, filter each leader's roster before estimating strength and check again before
+summoning. For example: `if (!BellumIntegration.CanSummonArmyParty(leader, candidate)) continue;`
+Do not require realm command: ordinary peers can call their own parties and eligible vassals.
+Check native availability, distance, food and affordability separately. Use the active army model
+for influence costs. These queries do not initialize a missing council, issue orders or spend influence.
+Run the harness with `--army-api`.
 
 The lordship queries are available by reflection on `BellumCivile.BellumIntegration, BellumCivile`.
 `GetPlayerNominalFiefIds()` is public, static and parameterless, returning `IReadOnlyList<string>`.

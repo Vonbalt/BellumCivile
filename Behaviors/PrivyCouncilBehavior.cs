@@ -214,6 +214,16 @@ namespace BellumCivile.Behaviors
             return record;
         }
 
+        internal bool HoldsExistingOffice(Clan clan, PrivyCouncilOffice office)
+        {
+            if (!IsCampaignThread || clan?.Kingdom == null || string.IsNullOrEmpty(clan.StringId))
+                return false;
+
+            EnsureRecordIndexes();
+            return TryGetIndexedOfficeRecord(clan.Kingdom.StringId, office, out var record)
+                && record.HolderClanId == clan.StringId;
+        }
+
         public Clan GetOfficeHolder(Kingdom kingdom, PrivyCouncilOffice office)
         {
             return ResolveClan(GetOfficeRecord(kingdom, office)?.HolderClanId);

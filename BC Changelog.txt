@@ -949,3 +949,4 @@ Added a Crown motion to integrate longstanding client states, requires at least 
 Claim feuds now wait for foreign wars and pending fief distribution votes to finish before escalating into private war.
 Enforce Peace motion now applies the full relation penalty to houses fighting private wars, half to houses involved only in unarmed feuds, and none to uninvolved houses.
 Adjusted punitive expedition motion to react better to agitation in a client state with real chances of pursuing independence.
+Extended Bellum's public API with military command and army summons eligibility checks for compatibility with other mods.

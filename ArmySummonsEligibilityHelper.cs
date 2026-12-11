@@ -26,7 +26,8 @@ namespace BellumCivile
             Clan calledClan,
             out ArmySummonsRefusalKind refusalKind,
             out TextObject reason,
-            FactionManagerBehavior factionManager = null)
+            FactionManagerBehavior factionManager = null,
+            bool existingCouncilOnly = false)
         {
             refusalKind = ArmySummonsRefusalKind.None;
             reason = null;
@@ -40,7 +41,7 @@ namespace BellumCivile
             if (IsTemporaryWarCommandScope(callerClan, calledClan, factionManager))
                 return false;
 
-            bool callerHasRoyalCommand = HasRoyalArmyCommand(callerClan);
+            bool callerHasRoyalCommand = HasRoyalArmyCommand(callerClan, existingCouncilOnly);
             if (O.EnableFeudalArmySummons && !callerHasRoyalCommand)
             {
                 FeudalTitleBehavior titleBehavior = FeudalTitleBehavior.Instance
@@ -83,7 +84,7 @@ namespace BellumCivile
             return true;
         }
 
-        internal static bool HasRoyalArmyCommand(Clan clan)
+        internal static bool HasRoyalArmyCommand(Clan clan, bool existingCouncilOnly = false)
         {
             Kingdom kingdom = clan?.Kingdom;
             if (kingdom == null)
@@ -93,8 +94,10 @@ namespace BellumCivile
                 return true;
 
             PrivyCouncilBehavior council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
-            return council?.GetOfficeHolder(kingdom, PrivyCouncilOffice.Marshal) == clan
-                && PrivyCouncilBehavior.CanPerformCouncilDuties(clan);
+            bool marshal = existingCouncilOnly
+                ? council?.HoldsExistingOffice(clan, PrivyCouncilOffice.Marshal) == true
+                : council?.GetOfficeHolder(kingdom, PrivyCouncilOffice.Marshal) == clan;
+            return marshal && PrivyCouncilBehavior.CanPerformCouncilDuties(clan);
         }
 
         internal static bool CanAnswerAsPersonalFriend(
@@ -113,14 +116,16 @@ namespace BellumCivile
             Hero caller,
             Hero called,
             out TextObject reason,
-            FactionManagerBehavior factionManager = null)
+            FactionManagerBehavior factionManager = null,
+            bool existingCouncilOnly = false)
         {
             bool refused = ShouldRefuseCallToArms(
                 caller?.Clan,
                 called?.Clan,
                 out ArmySummonsRefusalKind refusalKind,
                 out reason,
-                factionManager);
+                factionManager,
+                existingCouncilOnly);
             if (!refused)
                 return false;
 
@@ -147,8 +152,12 @@ namespace BellumCivile
                 return false;
             }
 
-            Kingdom kingdom = callerClan.Kingdom;
-            if (kingdom.IsEliminated)
+            return IsTemporaryWarRealm(callerClan.Kingdom, factionManager);
+        }
+
+        internal static bool IsTemporaryWarRealm(Kingdom kingdom, FactionManagerBehavior factionManager = null)
+        {
+            if (kingdom == null || kingdom.IsEliminated)
                 return false;
 
             factionManager = factionManager
