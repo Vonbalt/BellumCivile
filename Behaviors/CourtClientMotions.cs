@@ -25,6 +25,9 @@ namespace BellumCivile.Behaviors
             && ElectiveSuccessionBehavior.Instance?.PendingDeposition(client) == null;
 
         internal bool TryAssessClientMotion(Kingdom overlord, Kingdom client, bool integration, out CourtClientMotionRecord motion)
+            => TryAssessClientMotionForWindow(overlord, client, integration, null, out motion);
+
+        private bool TryAssessClientMotionForWindow(Kingdom overlord, Kingdom client, bool integration, double? punitiveDeadline, out CourtClientMotionRecord motion)
         {
             motion = null;
             if (!WarPeaceRevampBehavior.IsRevampEnabled() || !ClientMotionRulers(overlord, client) || overlord.IsAtWarWith(client)) return false;
@@ -41,9 +44,13 @@ namespace BellumCivile.Behaviors
                 ClientRuler = client.Leader, ClientCrownId = clientTitle?.TitleId, OverlordCrownId = crownTitle?.TitleId };
             if (!ClientMotionConditions(overlord, candidate, integration)) return false;
             if (integration && !TryReadClientIntegrationHouses(overlord, candidate, out _)) return false;
-            double now = CampaignTime.Now.ToDays, end = NextEvaluation(overlord).ToDays;
-            if (integration ? !CourtClientMotionRules.HasNotice(now, CourtClientMotionRules.IntegrationVoteDay(end, BellumCivileOptions.CourtTermDays))
-                : now + BellumCivileOptions.PoliticalDeliberationDays >= end) return false;
+            double now = CampaignTime.Now.ToDays, end = punitiveDeadline ?? NextEvaluation(overlord).ToDays;
+            bool hasTime = integration
+                ? CourtClientMotionRules.HasNotice(now, CourtClientMotionRules.IntegrationVoteDay(end, BellumCivileOptions.CourtTermDays))
+                : punitiveDeadline.HasValue
+                    ? CourtClientMotionRules.HasEmergencyVoteWindow(now, BellumCivileOptions.PoliticalDeliberationDays, end)
+                    : now + BellumCivileOptions.PoliticalDeliberationDays < end;
+            if (!hasTime) return false;
             motion = candidate;
             return true;
         }
@@ -132,13 +139,8 @@ namespace BellumCivile.Behaviors
                 var date = ClientMotionVoteDate(agenda, integration);
                 if (!ClientMotionConditions(agenda.Realm, motion, integration)
                     || integration && !CourtClientMotionRules.HasNotice(CampaignTime.Now.ToDays, date.ToDays)
-                    || date.ToDays >= agenda.ObjectiveData.DeadlineDay || !TryPay(agenda, CourtClientMotionRules.Cost))
+                    || date.ToDays >= agenda.ObjectiveData.DeadlineDay || !TryFileClientMotion(agenda, date))
                 { FinishClientMotion(agenda, CourtAgendaState.NotProposed, "client_motion_unavailable"); return; }
-                agenda.SessionDate = CampaignTime.Now;
-                agenda.VoteDate = date;
-                agenda.State = CourtAgendaState.Deliberating;
-                agenda.ObjectiveData.Activate();
-                if (integration) _clientIntegrationPressure[motion.Client] = agenda;
                 NotifyAgenda(agenda);
                 return;
             }
@@ -157,6 +159,17 @@ namespace BellumCivile.Behaviors
             var ballot = new CourtClientMotionDecision(agenda.Sponsor, agenda.IntegrationId, motion.Client, integration);
             agenda.State = CourtAgendaState.Voting;
             IdeologyBehavior.AddDecisionAsModAction(agenda.Realm, ballot);
+        }
+
+        private bool TryFileClientMotion(CourtAgendaRecord agenda, CampaignTime date)
+        {
+            if (!TryPay(agenda, CourtClientMotionRules.Cost)) return false;
+            agenda.SessionDate = CampaignTime.Now;
+            agenda.VoteDate = date;
+            agenda.State = CourtAgendaState.Deliberating;
+            agenda.ObjectiveData.Activate();
+            if (IsIntegratingClient(agenda)) _clientIntegrationPressure[agenda.ClientMotion.Client] = agenda;
+            return true;
         }
 
         private CourtAgendaRecord FindClientMotion(CourtClientMotionDecision decision) => _agendas.FirstOrDefault(a =>

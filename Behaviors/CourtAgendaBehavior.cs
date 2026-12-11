@@ -145,7 +145,11 @@ namespace BellumCivile.Behaviors
             _emergencyAfter = _emergencyAfter ?? new Dictionary<string, CampaignTime>();
             foreach (var agenda in _agendas) agenda.GetObjective();
             RecoverClientIntegrationPressure();
-            if (dataStore.IsLoading) VotePledgeService.Invalidate();
+            if (dataStore.IsLoading)
+            {
+                VotePledgeService.Invalidate();
+                RecoverPunitiveReviews();
+            }
             foreach (var agenda in _agendas.Where(IsMandate))
                 if (agenda.Mandate != null && agenda.Mandate.Pledges == null) agenda.Mandate.Pledges = new List<CourtMandatePledge>();
             RecoverCrownActionCooldowns();
@@ -377,6 +381,7 @@ namespace BellumCivile.Behaviors
             MaintainPeaceObjectives();
             phase = FinishMaintenanceStep(CourtMaintenanceStep.PeaceObjectives, phase);
             MaintainLiberationObjectives();
+            MaintainPunitiveReviews();
             phase = FinishMaintenanceStep(CourtMaintenanceStep.LiberationObjectives, phase);
             MaintainCampaignObjectives();
             phase = FinishMaintenanceStep(CourtMaintenanceStep.CampaignObjectives, phase);

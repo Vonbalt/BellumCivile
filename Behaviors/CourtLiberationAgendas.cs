@@ -20,15 +20,17 @@ namespace BellumCivile.Behaviors
             && ClientKingdomBehavior.Instance?.GetClientRecord(agenda.Realm) == agenda.Liberation.Clientage
             && ClientKingdomBehavior.Instance.GetSuzerain(agenda.Realm) == agenda.Liberation.Suzerain;
 
+        private static bool IsActiveLiberationPreparation(CourtAgendaRecord agenda) => IsLiberation(agenda)
+            && !agenda.ResultApplied && agenda.IsOngoingObjective && agenda.ObjectiveData.HasTermSnapshot
+            && agenda.Liberation?.Activated == true && SameLiberationClientage(agenda)
+            && CourtLiberationRules.Active(true, true, CampaignTime.Now.ToDays, agenda.Liberation.ActivatedDay, agenda.ObjectiveData.DeadlineDay)
+            && !agenda.Realm.IsAtWarWith(agenda.Liberation.Suzerain);
+
         internal float LiberationDesireBonus(Kingdom realm, ClientKingdomRecord record)
         {
             foreach (var agenda in _agendas)
             {
-                if (!IsLiberation(agenda) || agenda.Realm != realm || agenda.ResultApplied || !agenda.IsOngoingObjective
-                    || agenda.Liberation?.Clientage != record || !agenda.ObjectiveData.HasTermSnapshot) continue;
-                var plan = agenda.Liberation;
-                if (CourtLiberationRules.Active(plan.Activated, SameLiberationClientage(agenda), CampaignTime.Now.ToDays,
-                    plan.ActivatedDay, agenda.ObjectiveData.DeadlineDay) && !realm.IsAtWarWith(plan.Suzerain))
+                if (agenda.Realm == realm && agenda.Liberation?.Clientage == record && IsActiveLiberationPreparation(agenda))
                     return CourtLiberationRules.DesireBonus;
             }
             return 0;
@@ -72,6 +74,7 @@ namespace BellumCivile.Behaviors
             agenda.Liberation.ActivatedDay = CampaignTime.Now.ToDays;
             agenda.ObjectiveData.Activate();
             agenda.State = CourtAgendaState.PursuingObjective;
+            QueuePunitiveReview(agenda);
             Campaign.Current?.GetCampaignBehavior<WarPeaceRevampBehavior>()?.InvalidateKingdom(agenda.Realm);
             LiberationNotice(agenda, "liberation_preparing", "active");
         }

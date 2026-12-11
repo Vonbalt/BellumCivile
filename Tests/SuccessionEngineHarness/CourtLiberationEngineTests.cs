@@ -11,10 +11,17 @@ internal static class CourtLiberationEngineTests
 {
     private static double _day;
     private static bool _identity, _war;
+    private static bool _canPay;
+    private static int _reviews;
+    private static CourtAgendaRecord _reviewed;
     private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Days((float)_day); return false; }
     private static bool Identity(ref bool __result) { __result = _identity; return false; }
     private static bool War(ref bool __result) { __result = _war; return false; }
     private static bool Skip() => false;
+    private static bool Review(CourtAgendaRecord preparation)
+    { _reviews++; _reviewed = preparation; return false; }
+    private static bool Pay(CourtAgendaRecord agenda, int cost, ref bool __result)
+    { if (_canPay) agenda.PaidInfluence = cost; __result = _canPay; return false; }
     internal static void Run(Action<bool, string> check)
     {
         T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
@@ -73,6 +80,45 @@ internal static class CourtLiberationEngineTests
             a = Reset(); a.Liberation.WarConfirmed = a.Liberation.Initiated = true; _identity = false; _day = 90;
             AccessTools.Method(type, "MaintainLiberationObjectives").Invoke(b, null);
             check(a.State == CourtAgendaState.Completed, "Saved confirmed receipt survives later ruler replacement and expiry");
+
+            Patch(AccessTools.Method(type, "ReviewPunitiveEmergency"), nameof(Review));
+            void MaintainReviews() => AccessTools.Method(type, "MaintainPunitiveReviews").Invoke(b, null);
+            void RecoverReviews() => AccessTools.Method(type, "RecoverPunitiveReviews").Invoke(b, null);
+            bool HasReviewReceipt(CourtAgendaRecord preparation) => (bool)AccessTools.Field(typeof(CourtLiberationRecord), "PunitiveReviewHandled")
+                .GetValue(preparation.Liberation);
+            a = Reset(); _reviews = 0; _reviewed = null;
+            MaintainReviews(); check(_reviews == 0, "Daily maintenance does not scan unqueued preparations");
+            RecoverReviews(); MaintainReviews();
+            check(_reviews == 1 && _reviewed == a && HasReviewReceipt(a), "Load recovers the unreviewed preparation and records the one shot");
+            RecoverReviews(); MaintainReviews(); check(_reviews == 1, "Reload reconstruction does not reroll a handled review");
+            a = Reset();
+            var queue = AccessTools.Method(type, "QueuePunitiveReview");
+            queue.Invoke(b, new object[] { a }); queue.Invoke(b, new object[] { a }); MaintainReviews();
+            check(_reviews == 2 && _reviewed == a && HasReviewReceipt(a), "Duplicate activation cannot trigger a second review of a preparation");
+            a = Reset(); queue.Invoke(b, new object[] { a }); _war = true; MaintainReviews();
+            check(_reviews == 2, "A client that takes up arms before the review makes the emergency obsolete");
+            a = Reset(); queue.Invoke(b, new object[] { a }); _day = 84; MaintainReviews();
+            check(_reviews == 2, "An expired preparation cannot trigger an emergency");
+
+            Patch(AccessTools.Method(type, "TryPay"), nameof(Pay));
+            Patch(AccessTools.Method(type, "NotifyAgenda"), nameof(Skip));
+            a = Reset();
+            var overlord = a.Liberation.Suzerain;
+            overlord.StringId = "overlord"; a.Realm.StringId = "client";
+            var crown = Blank<Clan>(); crown.StringId = "crown";
+            var motion = new CourtClientMotionRecord();
+            AccessTools.Field(typeof(CourtClientMotionRecord), "Client").SetValue(motion, a.Realm);
+            var policy = new CourtAgendaRecord { Realm = overlord, Sponsor = crown, State = CourtAgendaState.Announced, PolicyId = "ordinary" };
+            rows.Add(policy);
+            void File() => AccessTools.Method(type, "FileEmergencyExpedition").Invoke(b, new object[] { overlord, crown, motion, 84d, policy });
+            _canPay = false; File();
+            check(rows.Count == 2 && policy.State == CourtAgendaState.Announced, "Payment failure leaves the original agenda untouched");
+            _canPay = true; File();
+            var expedition = b.GetAgenda(overlord, null);
+            check(policy.State == CourtAgendaState.Cancelled && expedition.IsFiled && expedition.PaidInfluence == 100
+                && expedition.ObjectiveData.State == CourtObjectiveState.Active && expedition.ObjectiveData.DeadlineDay == 84d
+                && expedition.SessionDate.ToDays == 30d && expedition.VoteDate.ToDays == 35d,
+                "A paid emergency replaces the unpaid agenda and files an ordinary five-day deliberation with the client's deadline");
         }
         finally { h.UnpatchAll(h.Id); ticks.SetValue(null, oldTicks); }
     }

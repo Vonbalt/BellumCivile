@@ -19,6 +19,18 @@ namespace BellumCivile
         internal static bool Integratable(double years, int relation) => years >= IntegrationYears && relation >= IntegrationRelation;
         internal static bool Punishable(int relation, float baseline, bool preparing, bool grace) =>
             !grace && preparing && relation <= PunitiveRelation && baseline >= PunitiveDesire;
+        // Allow the native two-day ballot and the next daily court tick to carry out its result.
+        internal static bool HasEmergencyVoteWindow(double now, int deliberationDays, double deadline)
+            => now + deliberationDays + 3 < deadline;
+
+        internal static double EmergencyExpeditionChance(float readiness, int fronts, int mercy, int calculating, int valor)
+        {
+            if (float.IsNaN(readiness) || readiness < 100f) return 0;
+            double margin = Math.Min(50, readiness - 100);
+            double urgency = 35 + .6 * margin - 10 * mercy + 5 * valor - 10 * fronts;
+            urgency += calculating * (margin / 5 - 5 - 3 * fronts);
+            return Math.Max(5, Math.Min(90, urgency));
+        }
         internal static int FactionLean(bool integration, FactionType? faction) => integration
             ? faction == FactionType.Liberty ? 12 : faction == FactionType.Nobility ? -12 : 0
             : faction == FactionType.Glory ? 12 : faction == FactionType.Liberty ? -12 : 0;

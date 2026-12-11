@@ -426,7 +426,14 @@ namespace BellumCivile.Behaviors
             ? C.WarPeaceRevampWarProposalThreshold : BellumCivileOptions.ClientLiberationWillingnessThreshold;
 
         public bool TryCanProposeLiberation(Clan proposer, out Kingdom suzerain, out string report)
+            => AssessLiberationProposal(proposer, out suzerain, out report, out _);
+
+        internal bool TryGetLiberationThreat(Clan proposer, out float readiness)
+            => AssessLiberationProposal(proposer, out _, out _, out readiness);
+
+        private bool AssessLiberationProposal(Clan proposer, out Kingdom suzerain, out string report, out float readiness)
         {
+            readiness = 0f;
             suzerain = GetSuzerain(proposer?.Kingdom);
             report = "the clan does not belong to a client kingdom";
             if (proposer?.Kingdom == null || suzerain == null)
@@ -463,7 +470,8 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
-            report = $"liberty desire={assessment.RealmLibertyDesire:0.0}; readiness={assessment.LiberationReadiness:0.0}%; war will={warWill:0.0}; resolve={resolve:0.0}; willingness={willingness:0.0}";
+            readiness = assessment.LiberationReadiness;
+            report = $"liberty desire={assessment.RealmLibertyDesire:0.0}; readiness={readiness:0.0}%; war will={warWill:0.0}; resolve={resolve:0.0}; willingness={willingness:0.0}";
             return true;
         }
 

@@ -53,6 +53,28 @@ internal static class ClientCrownMotionTests
         check((bool)Rule("Punishable", -60, 75f, true, false) && !(bool)Rule("Punishable", -59, 100f, true, false)
             && !(bool)Rule("Punishable", -100, 74.9f, true, false) && !(bool)Rule("Punishable", -100, 100f, false, false)
             && !(bool)Rule("Punishable", -100, 100f, true, true), "Punitive eligibility requires hostility, baseline desire, open preparations and an expired grace period");
+        check((bool)Rule("HasEmergencyVoteWindow", 100d, 5, 109d) && !(bool)Rule("HasEmergencyVoteWindow", 100d, 5, 108d)
+            && !(bool)Rule("HasEmergencyVoteWindow", 100d, 10, 109d) && (bool)Rule("HasEmergencyVoteWindow", 100d, 0, 104d),
+            "Emergency motion reserves time for the configured deliberation, native ballot and result before preparations expire");
+        double Urgency(float readiness, int fronts = 0, int mercy = 0, int calculating = 0, int valor = 0)
+            => (double)Rule("EmergencyExpeditionChance", readiness, fronts, mercy, calculating, valor);
+        check(Urgency(99f, mercy: -2, valor: 2) == 0 && Urgency(101f, mercy: -1) > Urgency(101f)
+            && Urgency(101f, mercy: 1) < Urgency(101f), "Temperament cannot turn an unready client into a credible threat");
+        check(Urgency(150f, calculating: 1) > Urgency(150f) && Urgency(101f, calculating: 1) < Urgency(101f)
+            && Urgency(150f, fronts: 2, calculating: 1) < Urgency(150f, calculating: 1),
+            "Calculating rulers react to strong threats but hesitate on marginal threats or with other fronts open");
+
+        var canSetAside = AccessTools.Method(typeof(CourtAgendaBehavior), "CanSetAsideCrownAgenda");
+        bool CanSetAside(CourtAgendaRecord agenda) => (bool)canSetAside.Invoke(null, new object[] { agenda });
+        check(CanSetAside(new CourtAgendaRecord { State = CourtAgendaState.Announced }), "An announced unpaid policy can be set aside");
+        foreach (var blocked in new[] {
+            new CourtAgendaRecord { State = CourtAgendaState.Deliberating }, new CourtAgendaRecord { State = CourtAgendaState.Voting },
+            new CourtAgendaRecord { State = CourtAgendaState.PursuingObjective }, new CourtAgendaRecord { State = CourtAgendaState.Crisis },
+            new CourtAgendaRecord { State = CourtAgendaState.Announced, PaidInfluence = 100 },
+            new CourtAgendaRecord { State = CourtAgendaState.Announced, SubstitutionInfluencePaid = 100 },
+            new CourtAgendaRecord { State = CourtAgendaState.Announced, ObjectiveData = new CourtObjectiveRecord { Kind = "treason" } },
+            new CourtAgendaRecord { State = CourtAgendaState.Announced, ObjectiveData = new CourtObjectiveRecord { Kind = "client_integration" } } })
+            check(!CanSetAside(blocked), "An emergency does not displace committed or priority business: " + (blocked.ObjectiveData?.Kind ?? blocked.State.ToString()));
         int Lean(bool integration, FactionType type) => (int)Rule("FactionLean", integration, type);
         check(Lean(false, FactionType.Glory) > 0 && Lean(false, FactionType.Liberty) < 0 && Lean(false, FactionType.Nobility) == 0
             && Lean(true, FactionType.Liberty) > 0 && Lean(true, FactionType.Nobility) < 0 && Lean(true, FactionType.Glory) == 0,

@@ -15,6 +15,7 @@ namespace BellumCivile
         [SaveableField(8)] public double WarDay;
         [SaveableField(9)] public bool HasWillingnessSnapshot;
         [SaveableField(10)] public float WillingnessThreshold;
+        [SaveableField(11)] internal bool PunitiveReviewHandled;
 
         internal float RequiredWillingness => HasWillingnessSnapshot
             ? WillingnessThreshold : BellumCivileConstants.WarPeaceRevampWarProposalThreshold;
