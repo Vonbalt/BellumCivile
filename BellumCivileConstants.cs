@@ -558,8 +558,7 @@ namespace BellumCivile
         public const int RoyalPeaceAdditionalWarCost = 75;
         public const int RoyalPeacePeacetimeCostMultiplier = 3;
         public const int RoyalPeacePeacetimeResentmentMultiplier = 2;
-        public const int RoyalPeaceInvolvedRelationPenalty = -15;
-        public const int RoyalPeaceRealmRelationPenalty = -5;
+        public const int RoyalPeaceWarRelationPenalty = -15;
         public const float RoyalPeaceTyrantsDebtYears = 1f;
         public const float RoyalPeaceInfluenceGainMultiplier = 0.5f;
 

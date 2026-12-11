@@ -12,6 +12,8 @@ using TaleWorlds.Localization;
 
 namespace BellumCivile.Behaviors
 {
+    internal enum ClaimFeudWarDelay { None, ForeignWar, FiefAllocation }
+
     /// <summary>
     /// Runs the armed phase of private claim feuds. This intentionally stays separate from
     /// FactionObject civil wars because feud wars are peer conflicts, not crown-vs-rebel wars.
@@ -340,9 +342,10 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
-            if (HasForeignWar(parent))
+            TextObject launchDelay = GetLaunchDelayReason(GetLaunchDelay(parent));
+            if (launchDelay != null)
             {
-                feudBehavior?.PauseFeudForConflict(feud, "the realm is at foreign war, so private banners cannot yet be raised");
+                feudBehavior?.PauseFeudForConflict(feud, launchDelay.ToString());
                 return false;
             }
 
@@ -1187,6 +1190,22 @@ namespace BellumCivile.Behaviors
             return kingdom != null
                 && factionManager?.GetFactionsInKingdom(kingdom)
                     .Any(faction => faction != null && !faction.IsIdeology && faction.IsCivilWarActive()) == true;
+        }
+
+        internal static ClaimFeudWarDelay GetLaunchDelay(Kingdom realm)
+            => HasForeignWar(realm) ? ClaimFeudWarDelay.ForeignWar
+                : FiefDeliberationBehavior.HasUnfinishedAllocation(realm) ? ClaimFeudWarDelay.FiefAllocation : ClaimFeudWarDelay.None;
+
+        internal static TextObject GetLaunchDelayReason(ClaimFeudWarDelay delay)
+        {
+            switch (delay)
+            {
+                case ClaimFeudWarDelay.ForeignWar:
+                    return new TextObject("{=BC_ClaimFeud_PauseForeignWar}the realm is at war abroad");
+                case ClaimFeudWarDelay.FiefAllocation:
+                    return new TextObject("{=BC_ClaimFeud_PauseFiefAllocation}the realm has not finished distributing its fiefs");
+                default: return null;
+            }
         }
 
         internal static bool HasForeignWar(Kingdom kingdom)

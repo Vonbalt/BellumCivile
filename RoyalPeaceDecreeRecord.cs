@@ -22,5 +22,7 @@ namespace BellumCivile
         [SaveableField(14)] public bool PlayerInvolved;
         [SaveableField(15)] public float UntilDay;
         [SaveableField(16)] public List<string> AffectedTitles = new List<string>();
+        // Null on older paid decrees, whose recorded participants were all quoted the full penalty.
+        [SaveableField(17)] public List<string> ArmedClanIds;
     }
 }

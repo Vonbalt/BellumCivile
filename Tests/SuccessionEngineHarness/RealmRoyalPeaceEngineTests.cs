@@ -167,6 +167,7 @@ internal static class RealmRoyalPeaceEngineTests
             _realm = Realm("realm"); _other = Realm("other"); _home = _realm;
             _payer = _ruler = House("crown");
             var claimant = House("claimant"); var holder = House("holder"); var bystander = House("bystander");
+            var agitator = House("agitator"); var combatant = House("combatant"); var staleSupporter = House("stale_supporter");
             _minor = House("minor"); _mercenary = House("mercenary"); _dead = House("dead");
             // Claimant appears both in the realm and in multiple feuds; holder is still outside in a shell.
             RealmHouses.AddRange(new[] { _payer, claimant, bystander, _minor, _mercenary, _dead });
@@ -177,6 +178,7 @@ internal static class RealmRoyalPeaceEngineTests
             var feuds = new ClaimFeudBehavior(); var wars = new ClaimFeudWarBehavior();
             manager.Items.Add(feuds); manager.Items.Add(wars);
             _feuds = (List<ClaimFeudRecord>)AccessTools.Field(typeof(ClaimFeudBehavior), "_feuds").GetValue(feuds);
+            var activeWars = (List<ClaimFeudWarRecord>)AccessTools.Field(typeof(ClaimFeudWarBehavior), "_wars").GetValue(wars);
             Patch(AccessTools.PropertyGetter(type, "CurrentDay"), nameof(Today));
             Patch(AccessTools.Method(type, "ResolveKingdomForFeud"), nameof(ResolveRealm));
             Patch(AccessTools.Method(type, "ResolveClan"), nameof(ResolveHouse));
@@ -208,17 +210,22 @@ internal static class RealmRoyalPeaceEngineTests
             Patch(AccessTools.Method(type, "GetRealmPreview"), nameof(RunOriginal));
             Patch(AccessTools.Method(type, "TryEnforceRealmPeace"), nameof(RunOriginal));
 
-            ClaimFeudRecord AddFeud(string id, Kingdom realm, bool armed = false)
+            ClaimFeudRecord AddFeud(string id, Kingdom realm, bool armed = false, string claimantWarRoster = null)
             {
                 var feud = new ClaimFeudRecord(id, realm.StringId, claimant.StringId, holder.StringId, "title_" + id,
                     FeudalClaimStrength.Strong, 100, 1, "claim", "fixture");
-                if (armed) feud.SetState(ClaimFeudState.WarActive);
+                if (armed)
+                {
+                    feud.SetState(ClaimFeudState.WarActive);
+                    activeWars.Add(new ClaimFeudWarRecord("war_" + id, id, realm.StringId, "claim_shell", "hold_shell", feud.TargetTitleId,
+                        claimant.StringId, holder.StringId, claimantWarRoster ?? claimant.StringId, holder.StringId, "", "", _day));
+                }
                 _feuds.Add(feud); return feud;
             }
             void Reset(bool wartime = true)
             {
                 manager.Items.Remove(_service); _service = new RealmPeaceEnforcementBehavior(); manager.Items.Add(_service);
-                _feuds.Clear(); Settlements.Clear(); Penalties.Clear();
+                _feuds.Clear(); activeWars.Clear(); Settlements.Clear(); Penalties.Clear();
                 _day = 10; _balance = 2000; _payments = _notices = _attempts = 0;
                 _wartime = wartime; _ready = true; _temporary = _denySpend = _throwSuppression = false;
                 _deferId = null; _eliminated = null; _ruler = _payer; _home = _realm;
@@ -254,7 +261,11 @@ internal static class RealmRoyalPeaceEngineTests
 
             foreach (bool wartime in new[] { true, false })
             {
-                Reset(wartime); AddFeud("one", _realm); AddFeud("two", _realm, true);
+                Reset(wartime);
+                AddFeud("one", _realm).RecordSupporters(0, 0,
+                    string.Join(",", new[] { agitator, _payer, _minor, _mercenary, _dead }.Select(c => c.StringId)), "");
+                AddFeud("two", _realm, true, claimant.StringId + "," + combatant.StringId)
+                    .RecordSupporters(0, 0, staleSupporter.StringId, "");
                 check(Execute(), "Realm executor accepts a safe affordable decree");
                 int cost = wartime ? 150 : 450; int scale = wartime ? 1 : 2;
                 var decree = Journal.Single();
@@ -262,10 +273,13 @@ internal static class RealmRoyalPeaceEngineTests
                     "The whole realm pays once at the current mode's price");
                 check(decree.Complete && decree.SettledFeudIds.Count == 2 && Settlements.SequenceEqual(new[] { "one", "two" })
                     && decree.StartedFeudId == null && !_service.IsExecutingRealmPeace(_realm), "Each captured feud settles once with cleared in-flight receipt");
-                check(Penalties.Count == 3 && Penalties[Leaders[claimant]].SequenceEqual(new[] { -15 * scale })
+                check(Penalties.Count == 4 && Penalties[Leaders[claimant]].SequenceEqual(new[] { -15 * scale })
                     && Penalties[Leaders[holder]].SequenceEqual(new[] { -15 * scale })
-                    && Penalties[Leaders[bystander]].SequenceEqual(new[] { -5 * scale }) && decree.PenalizedClanIds.Count == 3,
-                    "Real penalty dispatcher applies each house once, including shell houses, excluding Crown, mercenaries, minor and dead clans");
+                    && Penalties[Leaders[combatant]].SequenceEqual(new[] { -15 * scale })
+                    && Penalties[Leaders[agitator]].SequenceEqual(new[] { wartime ? -8 : -15 }) && decree.PenalizedClanIds.Count == 4,
+                    "Combatants and shell houses take the full hit once; unarmed supporters take half and excluded or uninvolved houses take none");
+                check(!Penalties.ContainsKey(Leaders[staleSupporter]) && !Penalties.ContainsKey(Leaders[bystander]),
+                    "The armed feud's old supporter list never penalizes noncombatants");
                 check(decree.PlayerInvolved && _notices == 1, "Realm journal captures player involvement and dispatches one aggregate notice");
                 // Repeating the penalty stage after a save must honor its per-house receipts.
                 Call(_service, "ApplyRelationPenalties", decree); Resume(); Resume();
@@ -277,8 +291,10 @@ internal static class RealmRoyalPeaceEngineTests
                     && store.Data.ContainsKey("BC_RoyalPeaceDecrees"), "Realm expiry, clan debt and settlement journal use separate saved keys");
                 store.IsLoading = true; var loaded = new RealmPeaceEnforcementBehavior(); loaded.SyncData(store);
                 manager.Items.Remove(_service); _service = loaded; manager.Items.Add(loaded);
-                check(Journal.Single() != decree && Journal.Single().PenalizedClanIds.Count == 3 && Journal.Single().Complete,
-                    "Saved journal retains independent conflict and relation receipts");
+                var restored = Journal.Single();
+                check(restored != decree && restored.PenalizedClanIds.Count == 4 && restored.Complete
+                    && restored.ArmedClanIds != decree.ArmedClanIds && restored.ArmedClanIds.SequenceEqual(decree.ArmedClanIds),
+                    "Saved journal retains independent conflict and relation receipts and the original armed roster");
                 Resume(); check(_payments == 1 && Penalties.Values.All(p => p.Count == 1), "Loaded completed decree does not replay payment or penalties");
                 int year = Math.Max(1, CampaignTime.DaysInYear);
                 check(_service.GetRoyalPeaceRemainingDays(_realm) == year && _service.GetTyrantsDebtRemainingDays(_payer) == year,
@@ -296,12 +312,25 @@ internal static class RealmRoyalPeaceEngineTests
                 _day++; Resume(); check(Journal.Count == 0, "Expired completed journals are pruned without new side effects");
             }
 
-            Reset(); AddFeud("first", _realm); AddFeud("deferred", _realm); _deferId = "deferred";
+            Reset(); AddFeud("first", _realm, true, combatant.StringId);
+            AddFeud("deferred", _realm).RecordSupporters(0, 0, agitator.StringId, ""); _deferId = "deferred";
             check(Execute() && !Journal.Single().Complete && Journal.Single().StartedFeudId == null && _payments == 1,
                 "A cleanly deferred settlement keeps its paid journal without an interrupted receipt");
+            var deferredStore = new Store(); _service.SyncData(deferredStore);
+            activeWars.Clear();
+            deferredStore.IsLoading = true; _service.SyncData(deferredStore);
             _deferId = null; Resume(); Resume();
             check(Journal.Single().Complete && _payments == 1 && Settlements.SequenceEqual(new[] { "first", "deferred" })
-                && Penalties.Values.All(p => p.Count == 1), "Resuming settles only outstanding feuds and applies penalties once");
+                && Penalties.Values.All(p => p.Count == 1) && Penalties[Leaders[combatant]].Single() == -15
+                && Penalties[Leaders[agitator]].Single() == -8, "Resuming a save preserves the paid penalty tiers even after the war roster is gone");
+
+            Reset();
+            var legacyDecree = new RoyalPeaceDecreeRecord { Realm = _realm, Enforcer = _payer, Wartime = true,
+                InvolvedClanIds = new List<string> { claimant.StringId } };
+            Journal.Add(legacyDecree);
+            Call(_service, "ApplyRelationPenalties", legacyDecree);
+            check(Penalties.Count == 1 && Penalties[Leaders[claimant]].Single() == -15,
+                "An older paid decree without saved tiers honors the full penalty for its recorded participants only");
 
             Reset(); AddFeud("interrupted", _realm); _throwSuppression = true;
             check(Execute() && Journal.Single().Interrupted && Journal.Single().StartedFeudId == "interrupted"

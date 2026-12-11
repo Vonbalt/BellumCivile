@@ -645,9 +645,15 @@ namespace BellumCivile
                     : new TextObject("{=BC_RevocationResistance_Abdication}Refusal raises the vassal's banners in a civil war to force the ruler's abdication.");
             }
 
-            return ClaimFeudWarBehavior.HasForeignWar(revoker?.Kingdom)
-                ? new TextObject("{=BC_Hierarchy_RevokeWaitForeignWar}If the vassal refuses, private war will wait until the realm is at peace abroad.")
-                : new TextObject("{=BC_Hierarchy_RevokeQueuesWar}If the vassal refuses, the feud will escalate to private war when both houses are free to fight.");
+            switch (ClaimFeudWarBehavior.GetLaunchDelay(revoker?.Kingdom))
+            {
+                case ClaimFeudWarDelay.ForeignWar:
+                    return new TextObject("{=BC_Hierarchy_RevokeWaitForeignWar}If the vassal refuses, private war will wait until the realm is at peace abroad.");
+                case ClaimFeudWarDelay.FiefAllocation:
+                    return new TextObject("{=BC_Hierarchy_RevokeWaitFiefAllocation}If the vassal refuses, private war will wait until the realm has finished distributing its fiefs.");
+                default:
+                    return new TextObject("{=BC_Hierarchy_RevokeQueuesWar}If the vassal refuses, the feud will escalate to private war when both houses are free to fight.");
+            }
         }
 
         private static bool TryExecuteRevocationInternal(Clan revokerClan, FeudalTitleRecord title, FeudalRevocationPreview preview, bool holderDefies, out bool holderDefied, out string reason)

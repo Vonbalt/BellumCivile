@@ -65,10 +65,17 @@ namespace BellumCivile.Behaviors
             EnsureCollectionsInitialized();
             var feuds = GetRealmFeuds(kingdom);
             var wars = Campaign.Current?.GetCampaignBehavior<ClaimFeudWarBehavior>();
-            int armed = feuds.Count(f => f.State == ClaimFeudState.WarActive || wars?.HasActiveWarForFeud(f.RecordId) == true);
+            var trackedWars = feuds.Count > 0 ? wars?.GetActiveWars().ToLookup(w => w.FeudRecordId) : null;
+            bool IsArmed(ClaimFeudRecord feud) => feud.State == ClaimFeudState.WarActive || trackedWars?.Contains(feud.RecordId) == true;
+            int armed = feuds.Count(IsArmed);
             bool wartime = KingdomHasExternalWar(kingdom);
             int cost = CourtRoyalPeaceRules.Cost(feuds.Count - armed, armed, wartime);
-            var involved = feuds.SelectMany(ResolveFeudInvolvedClans).Distinct().ToList();
+            var armedClans = feuds.SelectMany(f => trackedWars?[f.RecordId] ?? Enumerable.Empty<ClaimFeudWarRecord>())
+                .SelectMany(w => ResolveParticipants(w.ClaimantLeaderClanId, w.HolderLeaderClanId, w.ClaimantClanIds, w.HolderClanIds))
+                .Distinct().ToList();
+            var involved = armedClans.Concat(feuds.Where(f => !IsArmed(f))
+                .SelectMany(f => ResolveParticipants(f.ClaimantClanId, f.HolderClanId, f.ClaimantSupporterIds, f.HolderSupporterIds)))
+                .Distinct().ToList();
             TextObject blocked = null;
             if (kingdom == null || kingdom.IsEliminated || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom))
                 blocked = new TextObject("{=BC_RoyalPeace_ErrNoRealm}This conflict is not attached to a valid realm.");
@@ -84,17 +91,16 @@ namespace BellumCivile.Behaviors
             else if (!NpcInfluenceBudgetService.CanAfford(actingClan, cost, NpcInfluenceExpenseKind.CrownEmergency))
                 blocked = new TextObject("{=BC_RoyalPeace_ErrInfluence}The crown lacks the influence needed to impose peace. Required: {COST}.").SetTextVariable("COST", cost);
 
-            bool ready = feuds.All(f => !(f.State == ClaimFeudState.WarActive || wars?.HasActiveWarForFeud(f.RecordId) == true)
-                || wars != null && wars.CanEnforceRoyalPeace(f, actingClan, out _));
-            var hint = blocked ?? new TextObject("{=BC_RealmPeacePreview}End all {FEUDS} private feuds and {WARS} private wars in {REALM}. Cost: {COST} influence ({PRICING}). Royal Peace forbids new private conflicts for one year. Involved houses: {INVOLVED} relations; other noble houses: {OTHERS}. Tyrant's Debt halves positive daily influence gain for one year.")
+            bool ready = feuds.All(f => !IsArmed(f) || wars != null && wars.CanEnforceRoyalPeace(f, actingClan, out _));
+            var hint = blocked ?? new TextObject("{=BC_RealmPeacePreview_ParticipantRelations}End all {FEUDS} private feuds and {WARS} private wars in {REALM}. Cost: {COST} influence ({PRICING}). Royal Peace forbids new private conflicts for one year. Relations with the Crown: {ARMED} for houses fighting private wars, {UNARMED} for houses only in unarmed feuds. Uninvolved houses lose no relations. Tyrant's Debt halves positive daily influence gain for one year.")
                 .SetTextVariable("FEUDS", feuds.Count - armed).SetTextVariable("WARS", armed)
                 .SetTextVariable("REALM", kingdom?.Name ?? new TextObject("?"))
                 .SetTextVariable("COST", cost)
                 .SetTextVariable("PRICING", new TextObject(wartime ? "{=BC_RoyalPeaceWartime}wartime" : "{=BC_RoyalPeacePeacetime}peacetime, triple cost"))
-                .SetTextVariable("INVOLVED", CourtRoyalPeaceRules.RelationPenalty(true, wartime))
-                .SetTextVariable("OTHERS", CourtRoyalPeaceRules.RelationPenalty(false, wartime));
+                .SetTextVariable("ARMED", CourtRoyalPeaceRules.RelationPenalty(true, wartime))
+                .SetTextVariable("UNARMED", CourtRoyalPeaceRules.RelationPenalty(false, wartime));
             return new RoyalPeacePreview(kingdom, blocked == null, cost, hint, blocked?.ToString(), involved,
-                feuds.Count - armed, armed, wartime, ready);
+                feuds.Count - armed, armed, wartime, ready) { ArmedClans = armedClans };
         }
 
         // Legacy callers announce the same realm-wide decree instead of bypassing its notice period.
@@ -118,6 +124,7 @@ namespace BellumCivile.Behaviors
                 Wartime = preview.Wartime, UntilDay = CurrentDay + Math.Max(1, CampaignTime.DaysInYear) * C.RoyalPeaceTyrantsDebtYears,
                 FeudIds = feuds.Select(f => f.RecordId).ToList(),
                 InvolvedClanIds = preview.InvolvedClans.Select(c => c.StringId).ToList(),
+                ArmedClanIds = preview.ArmedClans.Select(c => c.StringId).ToList(),
                 PlayerInvolved = Clan.PlayerClan != null && (Clan.PlayerClan.Kingdom == realm || preview.InvolvedClans.Contains(Clan.PlayerClan)),
                 AffectedTitles = feuds.Select(f => FeudalTitleDisplayHelper.FormatTitleName(FeudalTitleBehavior.Instance?.GetTitle(f.TargetTitleId))).ToList()
             };
@@ -185,17 +192,15 @@ namespace BellumCivile.Behaviors
         private void ApplyRelationPenalties(RoyalPeaceDecreeRecord decree)
         {
             if (decree.Enforcer.Leader == null) return;
-            var involved = new HashSet<string>(decree.InvolvedClanIds);
-            foreach (var clan in decree.Realm.Clans.Concat(decree.InvolvedClanIds.Select(ResolveClan)).Where(IsNobleClan).Distinct())
+            var armed = new HashSet<string>(decree.ArmedClanIds ?? decree.InvolvedClanIds);
+            foreach (var clan in decree.InvolvedClanIds.Select(ResolveClan).Where(IsNobleClan))
             {
                 if (clan == decree.Enforcer || clan.Leader == null || decree.PenalizedClanIds.Contains(clan.StringId)) continue;
-                bool directlyInvolved = involved.Contains(clan.StringId);
                 // Record before dispatch: relation events may invoke third-party listeners.
                 decree.PenalizedClanIds.Add(clan.StringId);
                 RelationMemoryService.ApplyChange(clan.Leader, decree.Enforcer.Leader,
-                    CourtRoyalPeaceRules.RelationPenalty(directlyInvolved, decree.Wartime), false,
-                    directlyInvolved ? RelationMemorySources.EnforcedPeaceOnMyFeud : RelationMemorySources.CourtPolitics,
-                    directlyInvolved ? 10f : 5f, RelationMemoryScope.House, decree.Realm.Name.ToString());
+                    CourtRoyalPeaceRules.RelationPenalty(armed.Contains(clan.StringId), decree.Wartime), false,
+                    RelationMemorySources.EnforcedPeaceOnMyFeud, 10f, RelationMemoryScope.House, decree.Realm.Name.ToString());
             }
         }
 
@@ -230,13 +235,10 @@ namespace BellumCivile.Behaviors
                 ? Math.Max(0, (int)Math.Ceiling(until - CurrentDay)) : 0;
         }
 
-        private static List<Clan> ResolveFeudInvolvedClans(ClaimFeudRecord record)
-        {
-            return new[] { record.ClaimantClanId, record.HolderClanId }
-                .Concat((record.ClaimantSupporterIds ?? "").Split(','))
-                .Concat((record.HolderSupporterIds ?? "").Split(','))
-                .Select(id => ResolveClan(id?.Trim())).Where(c => c != null && !c.IsEliminated).Distinct().ToList();
-        }
+        private static IEnumerable<Clan> ResolveParticipants(string claimant, string holder, string claimantSide, string holderSide)
+            => new[] { claimant, holder }.Concat((claimantSide ?? "").Split(',')).Concat((holderSide ?? "").Split(','))
+                .Select(id => id?.Trim()).Where(id => !string.IsNullOrEmpty(id)).Distinct()
+                .Select(ResolveClan).Where(c => c != null && !c.IsEliminated);
 
         internal static Kingdom ResolveKingdomForFeud(ClaimFeudRecord record)
         {
@@ -276,6 +278,7 @@ namespace BellumCivile.Behaviors
         public TextObject Hint { get; }
         public string DisabledReason { get; }
         public IReadOnlyList<Clan> InvolvedClans { get; }
+        internal IReadOnlyList<Clan> ArmedClans { get; set; } = Array.Empty<Clan>();
         public int FeudCount { get; }
         public int WarCount { get; }
         public bool Wartime { get; }

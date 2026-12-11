@@ -1152,8 +1152,12 @@ namespace BellumCivile.Behaviors
             var body = new TextObject("{=BC_FeudEscalation_Body}The quarrel over {TITLE} can no longer be left to fester. Will you ask {RULER} to hear your claim, or set the feud aside?")
                 .SetTextVariable("TITLE", FeudalTitleDisplayHelper.FormatTitleName(title, claimant))
                 .SetTextVariable("RULER", ruler.Name);
-            if (ClaimFeudWarBehavior.HasForeignWar(kingdom))
+            var delay = ClaimFeudWarBehavior.GetLaunchDelay(kingdom);
+            if (delay == ClaimFeudWarDelay.ForeignWar)
                 body = new TextObject("{=BC_FeudEscalation_ForeignWar}{PETITION}\n\nThe ruler may still hear your claim, but no private banners may be raised while the realm is at war abroad.")
+                    .SetTextVariable("PETITION", body);
+            else if (delay == ClaimFeudWarDelay.FiefAllocation)
+                body = new TextObject("{=BC_FeudEscalation_FiefAllocation}{PETITION}\n\nThe ruler may still hear your claim, but no private banners may be raised until the realm has finished distributing its fiefs.")
                     .SetTextVariable("PETITION", body);
 
             PlayerEscalationInquiry.Show(new TextObject("{=BC_FeudEscalation_Title}A Feud Comes to a Head"), body,
@@ -3100,10 +3104,10 @@ namespace BellumCivile.Behaviors
                 return true;
             }
 
-            if (record.EffectiveState == ClaimFeudState.DefiedPendingWar && ClaimFeudWarBehavior.HasForeignWar(parent))
+            if (record.EffectiveState == ClaimFeudState.DefiedPendingWar)
             {
-                reason = "the realm is at foreign war, so private banners cannot yet be raised";
-                return true;
+                reason = ClaimFeudWarBehavior.GetLaunchDelayReason(ClaimFeudWarBehavior.GetLaunchDelay(parent))?.ToString();
+                return reason != null;
             }
 
             return false;

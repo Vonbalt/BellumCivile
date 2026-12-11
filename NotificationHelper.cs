@@ -685,10 +685,16 @@ namespace BellumCivile
                 ? new TextObject("{=BC_ClaimFeud_Response_BothVowWar}Both houses delivered letters of defiance and vowed to settle the dispute by arms.")
                 : new TextObject("{=BC_ClaimFeud_Response_VowWar}{PARTY} delivered a letter of defiance and vowed to settle the dispute by arms.")
                     .SetTextVariable("PARTY", defiantClan?.Leader?.Name ?? defiantClan?.Name ?? new TextObject("?"));
-            return ClaimFeudWarBehavior.HasForeignWar(kingdom)
-                ? new TextObject("{=BC_ClaimFeud_Response_WaitForeignWar}{RESPONSE} Private banners cannot be raised until the realm is at peace abroad.")
-                    .SetTextVariable("RESPONSE", response)
-                : response;
+            switch (ClaimFeudWarBehavior.GetLaunchDelay(kingdom))
+            {
+                case ClaimFeudWarDelay.ForeignWar:
+                    return new TextObject("{=BC_ClaimFeud_Response_WaitForeignWar}{RESPONSE} Private banners cannot be raised until the realm is at peace abroad.")
+                        .SetTextVariable("RESPONSE", response);
+                case ClaimFeudWarDelay.FiefAllocation:
+                    return new TextObject("{=BC_ClaimFeud_Response_WaitFiefAllocation}{RESPONSE} Private banners cannot be raised until the realm has finished distributing its fiefs.")
+                        .SetTextVariable("RESPONSE", response);
+                default: return response;
+            }
         }
 
         public static void ShowFiefRevocationProposed(FactionObject faction, Settlement settlement, Kingdom kingdom, Clan claimant)

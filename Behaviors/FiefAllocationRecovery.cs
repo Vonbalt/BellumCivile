@@ -21,6 +21,46 @@ namespace BellumCivile.Behaviors
         internal bool HasOpenedAllocation(Kingdom realm, Settlement settlement) => realm != null && settlement != null
             && _openedFiefVoteDates.ContainsKey(PendingKey(realm, settlement));
 
+        internal static bool HasUnfinishedAllocation(Kingdom realm)
+        {
+            if (realm == null || realm.IsEliminated) return false;
+            var decisions = realm.UnresolvedDecisions;
+            if (decisions != null)
+            {
+                foreach (var decision in decisions)
+                {
+                    var settlement = (decision as SettlementClaimantDecision)?.Settlement
+                        ?? (decision as SettlementClaimantPreliminaryDecision)?.Settlement;
+                    if (!IsOrphanedFiefDecision(realm, decision, settlement)) return true;
+                }
+            }
+
+            var behavior = Current;
+            return behavior != null && behavior.HasQueuedAllocation(realm);
+        }
+
+        private bool HasQueuedAllocation(Kingdom realm)
+        {
+            string prefix = KingdomPrefix(realm);
+            Settlement ResolveHolding(string key)
+            {
+                if (!key.StartsWith(prefix, StringComparison.Ordinal)) return null;
+                var settlement = Settlement.Find(key.Substring(prefix.Length));
+                return settlement?.Town != null && settlement.MapFaction == realm ? settlement : null;
+            }
+
+            foreach (string key in _pendingFiefDate.Keys)
+                if (ResolveHolding(key) != null) return true;
+            foreach (string key in _pendingFirstRightDate.Keys)
+                if (ResolveHolding(key) != null) return true;
+
+            // Preserve the gap before a recoverable ballot reopens, not an exhausted receipt.
+            foreach (string key in _openedFiefVoteDates.Keys)
+                if (!DelayedVoteReliability.IsPendingExpired(key, _pendingFiefCreatedDay, _pendingFiefRetryCount)
+                    && ResolveHolding(key)?.Town.IsOwnerUnassigned == true) return true;
+            return false;
+        }
+
         private void OnAllocationDecisionAdded(KingdomDecision decision, bool isPlayerInvolved)
         {
             if (decision is SettlementClaimantDecision claimant) RememberOpenedAllocation(claimant);

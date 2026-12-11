@@ -885,6 +885,7 @@
     <string id="BC_Hierarchy_RevokeHintPending" text="Demand revocation of the {TITLE_NAME} from the {HOLDER_CLAN}. Cost: {INFLUENCE_COST} influence.&#xA;&#xA;{CONSEQUENCE}&#xA;Likely response: {RESPONSE}" />
     <string id="BC_Hierarchy_RevokeResponseRefusal" text="refusal" />
     <string id="BC_Hierarchy_RevokeWaitForeignWar" text="If the vassal refuses, private war will wait until the realm is at peace abroad." />
+    <string id="BC_Hierarchy_RevokeWaitFiefAllocation" text="If the vassal refuses, private war will wait until the realm has finished distributing its fiefs." />
     <string id="BC_Hierarchy_RevokeQueuesWar" text="If the vassal refuses, the feud will escalate to private war when both houses are free to fight." />
     <string id="BC_Hierarchy_FormStatusEnabled" text="Available: form the {TITLE_NAME} from {CHILD_COUNT} contiguous titles.{MULTIPLE}" />
     <string id="BC_Hierarchy_FormStatusMultiple" text=" {COUNT} valid formations are available." />
@@ -1588,6 +1589,7 @@
     <string id="BC_ClaimFeud_Response_BothVowWar" text="Both houses delivered letters of defiance and vowed to settle the dispute by arms." />
     <string id="BC_ClaimFeud_Response_VowWar" text="{PARTY} delivered a letter of defiance and vowed to settle the dispute by arms." />
     <string id="BC_ClaimFeud_Response_WaitForeignWar" text="{RESPONSE} Private banners cannot be raised until the realm is at peace abroad." />
+    <string id="BC_ClaimFeud_Response_WaitFiefAllocation" text="{RESPONSE} Private banners cannot be raised until the realm has finished distributing its fiefs." />
     <string id="BC_ClaimFeud_Response_BothDefy" text="Reports say both parties stormed out of court after delivering a formal Letter of Deffiance, declaring private war to solve their dispute." />
     <string id="BC_Notification_ClaimFeudWarStarted" text="The feud over the {TITLE_NAME} has broken into open violence. The {CLAIMANT_CLAN} and the {HOLDER_CLAN} have raised their banners against one another, and the realm watches uneasily as blood answers law." />
     <string id="BC_Notification_ClaimFeudWarClaimantVictory" text="The {CLAIMANT_CLAN} has prevailed in the feud over the {TITLE_NAME}. By feat of arms, {CLAIMANT_NAME}'s claim is now recognized, though the defeated {HOLDER_CLAN} will not soon forget the loss." />
@@ -1708,8 +1710,12 @@
     <string id="BC_FeudHover_ExpectedNote" text="Expected support is not pledged and does not count toward current power." />
     <string id="BC_FeudHover_ReasonUnknown" text="Reason not recorded" />
     <string id="BC_ClaimFeud_Status_WaitForeignWar" text="Private war pending: the realm is at war abroad" />
+    <string id="BC_ClaimFeud_Status_WaitFiefAllocation" text="Private war pending: fief distribution" />
+    <string id="BC_ClaimFeud_PauseForeignWar" text="the realm is at war abroad" />
+    <string id="BC_ClaimFeud_PauseFiefAllocation" text="the realm has not finished distributing its fiefs" />
     <string id="BC_ClaimFeud_Status_WarPending" text="Private war pending" />
     <string id="BC_ClaimFeud_Hint_WaitForeignWar" text="Private war will begin automatically once the realm is at peace abroad and both houses are free to fight." />
+    <string id="BC_ClaimFeud_Hint_WaitFiefAllocation" text="Private war will begin automatically once the realm has finished distributing its fiefs and both houses are free to fight." />
     <string id="BC_ClaimFeud_Hint_WarPending" text="The banners have not yet been raised. Fighting will begin automatically when both houses are free to take up arms." />
     <string id="BC_ClaimFeud_Supporters" text="Supporters" />
     <string id="BC_ClaimFeud_Petition" text="Petition" />
@@ -1723,6 +1729,7 @@
     <string id="BC_ClaimFeud_PetitionHint_LowIntensity" text="Feud intensity must reach 80% before you can petition the ruler." />
     <string id="BC_ClaimFeud_PetitionHint_Ready" text="Bring this dispute before the ruler for legal judgment." />
     <string id="BC_ClaimFeud_PetitionHint_ForeignWar" text="The ruler can hear this petition, but if either house defies the judgment, private war must wait until the realm is at peace abroad." />
+    <string id="BC_ClaimFeud_PetitionHint_FiefAllocation" text="The ruler can hear this petition, but if either house defies the judgment, private war must wait until the realm has finished distributing its fiefs." />
     <string id="BC_UI_Hint_AbandonPausedFeud" text="This feud cannot be abandoned while it is paused." />
     <string id="BC_Fabrication_Result_Completed_Title" text="A Claim Forged" />
     <string id="BC_Fabrication_Result_Completed_Desc" text="Your agents have completed their work concerning the {TITLE_NAME}. A collection of disputed charters and legal precedents now supports your house's claim to the title.&#xA;&#xA;The {CLAN_NAME} has gained a weak claim to the {TITLE_NAME}." />
@@ -2937,6 +2944,7 @@
     <string id="BC_FeudEscalation_Title" text="A Feud Comes to a Head" />
     <string id="BC_FeudEscalation_Body" text="The quarrel over {TITLE} can no longer be left to fester. Will you ask {RULER} to hear your claim, or set the feud aside?" />
     <string id="BC_FeudEscalation_ForeignWar" text="{PETITION}&#xA;&#xA;The ruler may still hear your claim, but no private banners may be raised while the realm is at war abroad." />
+    <string id="BC_FeudEscalation_FiefAllocation" text="{PETITION}&#xA;&#xA;The ruler may still hear your claim, but no private banners may be raised until the realm has finished distributing its fiefs." />
     <string id="BC_FeudEscalation_Petition" text="Petition the ruler" />
     <string id="BC_FeudEscalation_Abandon" text="Set the feud aside" />
     <string id="BC_FeudEscalation_Abandoned" text="You have set the feud aside. Your claim remains." />
@@ -7535,7 +7543,7 @@
     <string id="BC_CourtCrisisSetAside" text="Set the crisis aside" />
     <string id="BC_RoyalPeaceRestriction" text="Royal Peace is in force. The Crown has forbidden private feuds, private wars and claimed-title revocations throughout {REALM}. Remaining duration: {DAYS} days. Your claim is preserved." />
     <string id="BC_RoyalPeaceSettling" text="An earlier Royal Peace decree is still being settled." />
-    <string id="BC_RealmPeacePreview" text="End all {FEUDS} private feuds and {WARS} private wars in {REALM}. Cost: {COST} influence ({PRICING}). Royal Peace forbids new private conflicts for one year. Involved houses: {INVOLVED} relations; other noble houses: {OTHERS}. Tyrant's Debt halves positive daily influence gain for one year." />
+    <string id="BC_RealmPeacePreview_ParticipantRelations" text="End all {FEUDS} private feuds and {WARS} private wars in {REALM}. Cost: {COST} influence ({PRICING}). Royal Peace forbids new private conflicts for one year. Relations with the Crown: {ARMED} for houses fighting private wars, {UNARMED} for houses only in unarmed feuds. Uninvolved houses lose no relations. Tyrant's Debt halves positive daily influence gain for one year." />
     <string id="BC_RoyalPeaceWartime" text="wartime" />
     <string id="BC_RoyalPeacePeacetime" text="peacetime, triple cost" />
     <string id="BC_RoyalPeaceAlreadyAnnounced" text="A Royal Peace decree has already been announced." />
@@ -7548,7 +7556,7 @@
     <string id="BC_RealmPeaceWarningBody" text="On {DATE}, the Crown intends to impose Royal Peace for one year. Private armies will return to the realm, pre-feud holdings will be restored, and claims will remain unresolved. New private conflicts and claimed-title revocations will be forbidden." />
     <string id="BC_RealmPeaceCancelledChat" text="The announced Royal Peace decree in {REALM} will not proceed." />
     <string id="BC_RealmPeaceResultChat" text="{RULER} has imposed Royal Peace throughout {REALM} until {DATE}." />
-    <string id="BC_RealmPeaceResultBody" text="All private feuds have been suppressed. The feuding houses return to the realm and their pre-feud holdings are restored, without extinguishing their claims. New private feuds, private wars and claimed-title revocations are forbidden for one year. The houses resent this interference, and Tyrant's Debt burdens the enforcing house." />
+    <string id="BC_RealmPeaceResultBody" text="All private feuds have been suppressed. The feuding houses return to the realm and their pre-feud holdings are restored, without extinguishing their claims. New private feuds, private wars and claimed-title revocations are forbidden for one year. The feuding houses resent the decree, and Tyrant's Debt burdens the enforcing house." />
     <string id="BC_RoyalPeace_FeudBusy" text="The feuding houses' parties and affected estates must be clear of battles and sieges before they can be recalled." />
     <string id="BC_RealmPeaceInterruptedTitle" text="Royal Peace Settlement Interrupted" />
     <string id="BC_RealmPeaceInterruptedChat" text="The Royal Peace decree in {REALM} took effect, but some private conflicts could not be safely settled." />

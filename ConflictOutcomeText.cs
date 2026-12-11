@@ -41,7 +41,7 @@ namespace BellumCivile
                 case "realm_royal_peace": return new[] {
                     "{=BC_Result_RoyalPeaceTitle}The Crown Imposes Peace",
                     "{=BC_RealmPeaceResultChat}{RULER} has imposed Royal Peace throughout {REALM} until {DATE}.",
-                    "{=BC_RealmPeaceResultBody}All private feuds have been suppressed. The feuding houses return to the realm and their pre-feud holdings are restored, without extinguishing their claims. New private feuds, private wars and claimed-title revocations are forbidden for one year. The houses resent this interference, and Tyrant's Debt burdens the enforcing house." };
+                    "{=BC_RealmPeaceResultBody}All private feuds have been suppressed. The feuding houses return to the realm and their pre-feud holdings are restored, without extinguishing their claims. New private feuds, private wars and claimed-title revocations are forbidden for one year. The feuding houses resent the decree, and Tyrant's Debt burdens the enforcing house." };
                 case "election_called": return new[] {
                     "{=BC_Deposition_ElectionCalled}Election Called",
                     "{=BC_Deposition_Deliberation}{DEPOSED} has been cast down. {CARETAKER} will govern {REALM} until its nobles choose a sovereign on {DATE}. The houses now weigh their loyalties and seek support for the coming election.",

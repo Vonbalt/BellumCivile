@@ -17,9 +17,11 @@ namespace BellumCivile
                 + C.RoyalPeaceAdditionalWarCost * wars - (wars > 0 ? C.RoyalPeaceAdditionalWarCost : C.RoyalPeaceAdditionalFeudCost);
             return wartime ? cost : cost * C.RoyalPeacePeacetimeCostMultiplier;
         }
-        internal static int RelationPenalty(bool involved, bool wartime)
-        { return (involved ? C.RoyalPeaceInvolvedRelationPenalty : C.RoyalPeaceRealmRelationPenalty)
-                * (wartime ? 1 : C.RoyalPeacePeacetimeResentmentMultiplier); }
+        internal static int RelationPenalty(bool armed, bool wartime)
+        {
+            int full = C.RoyalPeaceWarRelationPenalty * (wartime ? 1 : C.RoyalPeacePeacetimeResentmentMultiplier);
+            return armed ? full : (int)Math.Round(full / 2d, MidpointRounding.AwayFromZero);
+        }
         internal static bool QuoteStillValid(bool quotedWartime, int quotedCost, bool wartime, int cost)
         { return quotedWartime == wartime && cost <= quotedCost; }
         internal static double RealmChance(bool wartime, int feuds, int wars, double oldestWarDays,

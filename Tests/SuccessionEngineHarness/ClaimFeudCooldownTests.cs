@@ -84,6 +84,7 @@ internal static class ClaimFeudCooldownTests
     private static FeudalTitleRecord _sovereign, _barony;
     private static readonly Dictionary<Clan, Kingdom> RealmOverrides = new Dictionary<Clan, Kingdom>();
     private static readonly Dictionary<Settlement, Clan> Owners = new Dictionary<Settlement, Clan>();
+    private static readonly List<KingdomDecision> PendingVotes = new List<KingdomDecision>();
     private static int _titleSettlementTransfers, _civilTrackers, _tribunals;
     private static bool _forceTitleCollapse;
     private static InquiryData _inquiry;
@@ -150,7 +151,7 @@ internal static class ClaimFeudCooldownTests
     private static bool Roster(Kingdom __instance, ref MBReadOnlyList<Clan> __result)
     { __result = new MBReadOnlyList<Clan>(Houses.Where(c => c.Kingdom == __instance).ToList()); return false; }
     private static bool Decisions(ref MBReadOnlyList<KingdomDecision> __result)
-    { __result = new MBReadOnlyList<KingdomDecision>(new List<KingdomDecision>()); return false; }
+    { __result = new MBReadOnlyList<KingdomDecision>(PendingVotes); return false; }
     private static bool RulingHead(ref Hero __result) { __result = Heads[_crown]; return false; }
     private static bool TruceYears(ref int __result) { __result = _truceYears; return false; }
     private static bool LookupMarriageClan(string clanId, ref Clan __result) { __result = Houses.FirstOrDefault(clan => clan.StringId == clanId); return false; }
@@ -176,6 +177,9 @@ internal static class ClaimFeudCooldownTests
     private static bool Sovereign(ref FeudalTitleRecord __result) { __result = _sovereign; return false; }
     private static bool ResolveHolding(string id, ref Settlement __result)
     { __result = Owners.Keys.FirstOrDefault(s => s.StringId == id); return false; }
+    private static bool FindAllocationHolding(string __0, ref Settlement __result) => ResolveHolding(__0, ref __result);
+    private static bool AllocationRealm(Settlement __instance, ref IFaction __result)
+    { __result = Owners.TryGetValue(__instance, out var owner) ? owner.Kingdom : null; return false; }
     private static bool Owner(Settlement __instance, ref Clan __result) { Owners.TryGetValue(__instance, out __result); return false; }
     private static bool Holds(Kingdom __instance, ref MBReadOnlyList<Settlement> __result)
     { __result = new MBReadOnlyList<Settlement>(Owners.Where(p => p.Value.Kingdom == __instance).Select(p => p.Key).ToList()); return false; }
@@ -203,7 +207,7 @@ internal static class ClaimFeudCooldownTests
     }
     private static void Reset(FeudalClaimStrength strength = FeudalClaimStrength.Strong, bool registerClaim = true)
     {
-        Houses.Clear(); Heads.Clear(); WarEnemies.Clear(); _manager.Items.Clear(); _day = 20; _influence = 1000; _spends = 0;
+        Houses.Clear(); Heads.Clear(); WarEnemies.Clear(); PendingVotes.Clear(); _manager.Items.Clear(); _day = 20; _influence = 1000; _spends = 0;
         _realm = Blank<Kingdom>(); _realm.StringId = "realm";
         _crown = House("crown"); _player = _claimant = House("claimant");
         _holder = House("holder"); _other = House("other");
@@ -281,6 +285,9 @@ internal static class ClaimFeudCooldownTests
             Patch(AccessTools.Method(mod.GetType("BellumCivile.NpcInfluenceBudgetService"), "TrySpend"), nameof(Spend));
             RunUsurpationControlCases(check);
             RunCases(check);
+            Getter(typeof(Kingdom), "UnresolvedDecisions", nameof(Decisions));
+            Getter(typeof(Settlement), "MapFaction", nameof(AllocationRealm));
+            Patch(AccessTools.Method(typeof(Settlement), "Find", new[] { typeof(string) }), nameof(FindAllocationHolding));
             RunPendingWarCases(check);
             Patch(AccessTools.Method(mod.GetType("BellumCivile.ClanFiefDesireHelper"), "CalculateRebelliousFiefDesirePressure"), nameof(ZeroFloat));
             Patch(AccessTools.Method(mod.GetType("BellumCivile.ClanFiefDesireHelper"), "CalculateFiefDesirePressure"), nameof(ZeroFloat));
@@ -299,7 +306,6 @@ internal static class ClaimFeudCooldownTests
             Patch(AccessTools.Method(typeof(TaleWorlds.CampaignSystem.Actions.ChangeClanInfluenceAction), "Apply"), nameof(CapturePlayerInfluence));
             RunSelectionCases(check);
             Getter(typeof(CampaignTime), "Now", nameof(Now));
-            Getter(typeof(Kingdom), "UnresolvedDecisions", nameof(Decisions));
             Getter(typeof(Kingdom), "Leader", nameof(RulingHead));
             Getter(typeof(Kingdom), "Clans", nameof(Roster));
             Patch(AccessTools.Method(typeof(CrownAccessionBehavior), "IsHereditaryRealm"), nameof(No));
@@ -1252,6 +1258,16 @@ internal static class ClaimFeudCooldownTests
         var last = Blank<Kingdom>(); last.StringId = "foreign_b";
         var feudRealm = Blank<Kingdom>(); feudRealm.StringId = "bc_feud_other_holder";
         WarEnemies.UnionWith(new[] { first, last, feudRealm });
+        var fiefs = new FiefDeliberationBehavior();
+        _manager.AddBehavior(fiefs);
+        var holding = Blank<Settlement>(); holding.StringId = "war_castle";
+        AccessTools.Field(typeof(Settlement), "Town").SetValue(holding, Blank<Town>());
+        Owners.Add(holding, _crown);
+        string key = _realm.StringId + "|" + holding.StringId;
+        var queued = Field<Dictionary<string, CampaignTime>>(fiefs, "_pendingFiefDate");
+        var opened = Field<Dictionary<string, CampaignTime>>(fiefs, "_openedFiefVoteDates");
+        var firstRefusal = Field<Dictionary<string, CampaignTime>>(fiefs, "_pendingFirstRightDate");
+        queued.Add(key, CampaignTime.Zero);
         var record = Record();
         record.SetState(ClaimFeudState.PetitionReady);
         record.SetPressure(82f);
@@ -1298,9 +1314,67 @@ internal static class ClaimFeudCooldownTests
             "Ending only one of multiple foreign wars does not lift the delay");
         WarEnemies.Remove(last);
         Refresh();
+        check(PausedByConflict() && vm.PendingWarStatusText == "Private war pending: fief distribution"
+            && HintText(vm.PendingWarStatusHint).Contains("finished distributing its fiefs")
+            && HintText(vm.PetitionHint).Contains("finished distributing its fiefs")
+            && RulingText(ClaimFeudResponse.Defy, ClaimFeudResponse.Accept).Contains("finished distributing its fiefs"),
+            "After foreign peace the queue keeps the feud paused and updates the status, tooltip and ruling notice");
+        var revocationHint = AccessTools.Method(typeof(FeudalTitlePlayerActionService), "GetRevocationWarConsequence");
+        check(revocationHint.Invoke(null, new object[] { _claimant, _holder }).ToString().Contains("finished distributing its fiefs")
+            && !revocationHint.Invoke(null, new object[] { _crown, _holder }).ToString().Contains("distributing its fiefs"),
+            "Revocation explains the pause for private wars without changing Crown resistance");
+        record.Resume(_day);
+        check(!(bool)Call(war, "TryStartFeudWar", record) && record.State == ClaimFeudState.Paused
+            && record.ResumeState == ClaimFeudState.DefiedPendingWar && !war.HasActiveWarForFeud(record.RecordId),
+            "The actual launcher cannot create a private war while fief deliberation is queued");
+
+        queued.Remove(key);
+        KingdomDecision Ballot(KingdomDecision ballot)
+        {
+            AccessTools.Field(typeof(KingdomDecision), "_kingdom").SetValue(ballot, _realm);
+            AccessTools.Field(ballot.GetType(), "Settlement").SetValue(ballot, holding);
+            return ballot;
+        }
+        var preliminary = Ballot(Blank<SettlementClaimantPreliminaryDecision>());
+        var selection = Ballot(Blank<SettlementClaimantDecision>());
+        PendingVotes.Add(preliminary);
+        PendingVotes.Add(selection);
+        check(PausedByConflict(), "A native preliminary and claimant ballot both hold the launch");
+        PendingVotes.Remove(selection);
+        check(PausedByConflict(), "Resolving one ballot does not release the feud while another is unresolved");
+        PendingVotes.Clear();
+        firstRefusal.Add(key, CampaignTime.Zero);
+        check(PausedByConflict(), "A pending first-refusal choice does not leave a gap before fief deliberation begins");
+        firstRefusal.Clear();
+        holding.Town.IsOwnerUnassigned = true;
+        opened.Add(key, CampaignTime.Zero);
+        check(PausedByConflict(), "Recoverable allocations still hold the feud between ballots");
+        Field<Dictionary<string, int>>(fiefs, "_pendingFiefRetryCount")[key] = 7;
+        check(!PausedByConflict(), "An exhausted recovery receipt is not an ongoing vote");
+        PendingVotes.Add(selection);
+        Owners[holding] = House("foreign_holder");
+        RealmOverrides[Owners[holding]] = last;
+        queued.Add(key, CampaignTime.Zero);
+        check(!PausedByConflict(), "A ballot and queue for land outside the realm do not hold the feud");
+        PendingVotes.Clear();
+        RealmOverrides.Remove(Owners[holding]);
+        Owners.Remove(holding);
+        queued.Clear();
+        opened.Clear();
+        record.SetState(ClaimFeudState.PetitionReady);
+        queued.Add(key, CampaignTime.Zero);
+        Owners.Add(holding, _crown);
+        Refresh();
+        check(vm.CanPetition && !vm.HasPendingWarStatus && !PausedByConflict()
+            && HintText(vm.PetitionHint).Contains("finished distributing its fiefs"),
+            "Ongoing allocation does not block a petition, only the eventual private war");
+        record.SetState(ClaimFeudState.DefiedPendingWar);
+        queued.Clear();
+        Owners.Remove(holding);
+        Refresh();
         check(!PausedByConflict() && vm.PendingWarStatusText == "Private war pending"
             && !RulingText(ClaimFeudResponse.Defy, ClaimFeudResponse.Accept).Contains("cannot be raised"),
-            "Ending the last foreign war clears that blocker even if an internal feud realm is still hostile");
+            "Finishing the last allocation releases the feud even if another internal feud remains hostile");
         record.SetState(ClaimFeudState.WarActive);
         Refresh();
         check(!vm.HasPendingWarStatus && !vm.CanPetition, "The pending banner disappears once a private war is active");

@@ -13,8 +13,9 @@ Check ([BellumCivile.CourtRoyalPeaceRules]::Cost(-1,1,$true) -eq 100) 'Negative 
 Check ([BellumCivile.CourtRoyalPeaceRules]::Cost(1,-1,$true) -eq 100) 'Negative armed counts cannot discount a feud.'
 foreach ($wartime in @($true,$false)) {
     $scale = if ($wartime) { 1 } else { 2 }
-    Check ([BellumCivile.CourtRoyalPeaceRules]::RelationPenalty($true,$wartime) -eq -15*$scale) 'Involved-house relation penalty.'
-    Check ([BellumCivile.CourtRoyalPeaceRules]::RelationPenalty($false,$wartime) -eq -5*$scale) 'Other noble-house relation penalty.'
+    $unarmed = if ($wartime) { -8 } else { -15 }
+    Check ([BellumCivile.CourtRoyalPeaceRules]::RelationPenalty($true,$wartime) -eq -15*$scale) 'Combatant relation penalty.'
+    Check ([BellumCivile.CourtRoyalPeaceRules]::RelationPenalty($false,$wartime) -eq $unarmed) 'Unarmed feud receives half the full penalty, rounded away from zero.'
     Check ([BellumCivile.CourtRoyalPeaceRules]::QuoteStillValid($wartime,300,$wartime,300)) 'Unchanged quote remains valid.'
     Check ([BellumCivile.CourtRoyalPeaceRules]::QuoteStillValid($wartime,300,$wartime,150)) 'Cheaper quote remains valid.'
     Check (![BellumCivile.CourtRoyalPeaceRules]::QuoteStillValid($wartime,300,$wartime,301)) 'Even a one-point increase requires new consent.'

@@ -140,17 +140,27 @@ namespace BellumCivile.UI
             CanPetition = isPlayerClaimant && isPetitionableState;
 
             bool privateWarPending = _record.EffectiveState == ClaimFeudState.DefiedPendingWar;
-            bool foreignWar = (CanPetition || privateWarPending)
-                && ClaimFeudWarBehavior.HasForeignWar(RealmPeaceEnforcementBehavior.ResolveKingdomForFeud(_record));
+            var delay = CanPetition || privateWarPending
+                ? ClaimFeudWarBehavior.GetLaunchDelay(RealmPeaceEnforcementBehavior.ResolveKingdomForFeud(_record))
+                : ClaimFeudWarDelay.None;
             TextObject pendingHint = null;
             if (privateWarPending)
             {
-                PendingWarStatusText = (foreignWar
-                    ? new TextObject("{=BC_ClaimFeud_Status_WaitForeignWar}Private war pending: the realm is at war abroad")
-                    : new TextObject("{=BC_ClaimFeud_Status_WarPending}Private war pending")).ToString();
-                pendingHint = foreignWar
-                    ? new TextObject("{=BC_ClaimFeud_Hint_WaitForeignWar}Private war will begin automatically once the realm is at peace abroad and both houses are free to fight.")
-                    : new TextObject("{=BC_ClaimFeud_Hint_WarPending}The banners have not yet been raised. Fighting will begin automatically when both houses are free to take up arms.");
+                switch (delay)
+                {
+                    case ClaimFeudWarDelay.ForeignWar:
+                        PendingWarStatusText = new TextObject("{=BC_ClaimFeud_Status_WaitForeignWar}Private war pending: the realm is at war abroad").ToString();
+                        pendingHint = new TextObject("{=BC_ClaimFeud_Hint_WaitForeignWar}Private war will begin automatically once the realm is at peace abroad and both houses are free to fight.");
+                        break;
+                    case ClaimFeudWarDelay.FiefAllocation:
+                        PendingWarStatusText = new TextObject("{=BC_ClaimFeud_Status_WaitFiefAllocation}Private war pending: fief distribution").ToString();
+                        pendingHint = new TextObject("{=BC_ClaimFeud_Hint_WaitFiefAllocation}Private war will begin automatically once the realm has finished distributing its fiefs and both houses are free to fight.");
+                        break;
+                    default:
+                        PendingWarStatusText = new TextObject("{=BC_ClaimFeud_Status_WarPending}Private war pending").ToString();
+                        pendingHint = new TextObject("{=BC_ClaimFeud_Hint_WarPending}The banners have not yet been raised. Fighting will begin automatically when both houses are free to take up arms.");
+                        break;
+                }
             }
             else
             {
@@ -176,10 +186,12 @@ namespace BellumCivile.UI
                 hint = new TextObject("{=BC_ClaimFeud_PetitionHint_LowIntensity}Feud intensity must reach 80% before you can petition the ruler.");
             else if (!isPetitionableState)
                 hint = new TextObject("{=BC_ClaimFeud_PetitionHint_Pending}The dispute is already awaiting judgment or a response from one of the parties.");
+            else if (delay == ClaimFeudWarDelay.ForeignWar)
+                hint = new TextObject("{=BC_ClaimFeud_PetitionHint_ForeignWar}The ruler can hear this petition, but if either house defies the judgment, private war must wait until the realm is at peace abroad.");
+            else if (delay == ClaimFeudWarDelay.FiefAllocation)
+                hint = new TextObject("{=BC_ClaimFeud_PetitionHint_FiefAllocation}The ruler can hear this petition, but if either house defies the judgment, private war must wait until the realm has finished distributing its fiefs.");
             else
-                hint = foreignWar
-                    ? new TextObject("{=BC_ClaimFeud_PetitionHint_ForeignWar}The ruler can hear this petition, but if either house defies the judgment, private war must wait until the realm is at peace abroad.")
-                    : new TextObject("{=BC_ClaimFeud_PetitionHint_Ready}Bring this dispute before the ruler for legal judgment.");
+                hint = new TextObject("{=BC_ClaimFeud_PetitionHint_Ready}Bring this dispute before the ruler for legal judgment.");
 
             PetitionHint = new HintViewModel(hint);
         }
