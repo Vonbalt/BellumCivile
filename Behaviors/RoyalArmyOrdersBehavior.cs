@@ -16,6 +16,21 @@ namespace BellumCivile
 {
     internal enum RoyalCommand { Besiege, Raid, Reinforce, Patrol, Support }
 
+    internal static class RoyalMessenger
+    {
+        internal static double Duration(float distance, int cap) =>
+            float.IsNaN(distance) || distance < 0 ? cap : Math.Min(cap, distance / 120d);
+
+        internal static double TravelDays(Hero other)
+        {
+            int cap = BellumCivileOptions.MessengerTravelDays;
+            if (cap <= 0) return 0;
+            var from = Hero.MainHero.GetCampaignPosition();
+            var to = other?.GetCampaignPosition() ?? CampaignVec2.Invalid;
+            return Duration(from == CampaignVec2.Invalid || to == CampaignVec2.Invalid ? -1 : from.Distance(to), cap);
+        }
+    }
+
     internal sealed class RoyalArmyOrder
     {
         [SaveableField(1)] internal Army Army;
@@ -37,6 +52,9 @@ namespace BellumCivile
         [SaveableField(16)] internal double PatrolDeparture;
         [SaveableField(17)] internal bool Relieving;
         [SaveableField(18)] internal Army SupportedArmy;
+        [SaveableField(19)] internal double DeliveryDay;
+        [SaveableField(20)] internal int ReservedInfluence;
+        [SaveableField(21)] internal Clan PayingClan;
         internal bool IsSupport => SupportedArmy != null;
         internal bool IsDefensive => FriendlyRealm != null;
         internal RoyalCommand Command => IsSupport ? RoyalCommand.Support : IsDefensive ? (Patrol ? RoyalCommand.Patrol : RoyalCommand.Reinforce)
@@ -62,6 +80,7 @@ namespace BellumCivile.Behaviors
         internal const int DutyDays = 15;
         private const double PatrolWatchDays = 1d;
         private readonly Dictionary<Army, RoyalArmyOrder> _orders = new Dictionary<Army, RoyalArmyOrder>();
+        private readonly Dictionary<Army, RoyalArmyOrder> _pending = new Dictionary<Army, RoyalArmyOrder>();
         // The current external commander suppresses native strategic selection entirely.
         private readonly bool _externalCommander = AppDomain.CurrentDomain.GetAssemblies()
             .Any(a => a.GetName().Name == "BannerlordMilitaryAIOverhaul");
@@ -80,8 +99,14 @@ namespace BellumCivile.Behaviors
         {
             var saved = store.IsSaving ? _orders.Values.ToList() : null;
             store.SyncData("BC_RoyalArmyOrders", ref saved);
+            var messages = store.IsSaving ? _pending.Values.ToList() : null;
+            store.SyncData("BC_RoyalMessengers", ref messages);
             if (!store.IsLoading) return;
             _orders.Clear();
+            _pending.Clear();
+            if (messages != null)
+                foreach (var message in messages)
+                    if (message?.Army != null) _pending[message.Army] = message;
             if (saved == null) return;
             foreach (var order in saved)
                 if (order?.Army != null && (order.Target != null || order.IsSupport) && order.Commander != null
@@ -144,7 +169,18 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
-        private static bool InCommand(Army army) => ActiveArmy(army) && army.Kingdom.Leader == Hero.MainHero;
+        private static bool CanDirect(Kingdom realm)
+        {
+            Hero issuer = Hero.MainHero;
+            Clan clan = issuer?.Clan;
+            return realm != null && clan?.Kingdom == realm && clan.Leader == issuer
+                && ArmySummonsEligibilityHelper.HasRoyalArmyCommand(clan, existingCouncilOnly: true);
+        }
+
+        private static bool IsRulerLed(Kingdom realm, Hero commander) => commander != null && commander == realm.Leader;
+
+        private static bool InCommand(Army army) => ActiveArmy(army) && CanDirect(army.Kingdom)
+            && !IsRulerLed(army.Kingdom, army.LeaderParty.LeaderHero);
 
         private static bool ActiveArmy(Army army) => army?.Kingdom != null
             && army.Kingdom.Armies.Contains(army) && !army.IsDispersing
@@ -152,13 +188,15 @@ namespace BellumCivile.Behaviors
             && army.LeaderParty.IsActive && army.LeaderParty.Army == army
             && army.LeaderParty.LeaderHero?.Clan?.Kingdom == army.Kingdom;
 
-        private bool Current(RoyalArmyOrder order) => BellumCivileOptions.EnableRoyalArmyCommands && !_externalCommander
+        private bool Current(RoyalArmyOrder order) => CampaignTime.Now.ToDays < order.Deadline && Valid(order);
+
+        private bool Valid(RoyalArmyOrder order) => BellumCivileOptions.EnableRoyalArmyCommands && !_externalCommander
             && InCommand(order.Army) && order.Issuer == Hero.MainHero && order.Army.Kingdom == order.Realm
-            && order.Commander == order.Army.LeaderParty.LeaderHero && CampaignTime.Now.ToDays < order.Deadline
+            && order.Commander == order.Army.LeaderParty.LeaderHero && (order.IsSupport || order.Target != null)
             && (order.IsSupport ? order.SupportedArmy.Kingdom == order.FriendlyRealm && ValidSupport(order.Army, order.SupportedArmy)
                 : order.IsDefensive
                 ? order.Target.MapFaction == order.FriendlyRealm && CanProtect(order.Realm, order.FriendlyRealm, order.Patrol)
-                : order.Realm.IsAtWarWith(order.Enemy) && order.Target.MapFaction == order.Enemy);
+                : order.Enemy != null && order.Realm.IsAtWarWith(order.Enemy) && order.Target.MapFaction == order.Enemy);
 
         internal static bool CanProtect(Kingdom realm, Kingdom host, bool patrol)
         {
@@ -192,15 +230,17 @@ namespace BellumCivile.Behaviors
 
         internal TextObject Block(Army army, bool withdraw = false, bool defensive = false)
         {
-            if (Hero.MainHero?.Clan?.Kingdom?.Leader != Hero.MainHero)
-                return new TextObject("{=BC_Orders_Ruler}Only the ruler may issue orders to the armies of the realm.");
-            if (!BellumCivileOptions.EnableRoyalArmyCommands || !InCommand(army))
+            if (!CanDirect(Hero.MainHero?.Clan?.Kingdom))
+                return new TextObject("{=BC_Orders_Ruler}Only the ruler or the serving Marshal may issue orders to the armies of the realm.");
+            if (!BellumCivileOptions.EnableRoyalArmyCommands || !ActiveArmy(army) || army.Kingdom != Hero.MainHero.Clan.Kingdom)
                 return new TextObject("{=BC_Orders_Invalid}Select another commander serving your realm.");
+            if (IsRulerLed(army.Kingdom, army.LeaderParty.LeaderHero))
+                return new TextObject("{=BC_Orders_RulerLed}The Marshal cannot issue orders to an army led by the ruler.");
             if (_externalCommander)
-                return new TextObject("{=BC_Orders_External}Military AI Overhaul is directing these armies. Royal orders require a compatible commander.");
-            if (Locked(army.LeaderParty))
-                return new TextObject("{=BC_Orders_Busy}The commander cannot receive new orders during an engagement, siege or crossing.");
+                return new TextObject("{=BC_Orders_External}Military AI Overhaul is directing these armies. Marching orders require a compatible commander.");
             if (withdraw) return null;
+            if (Pending(army) != null)
+                return new TextObject("{=BC_Rider_Pending}A reply is still expected. Recall the messenger before sending another order.");
             if (defensive && !CanProtect(army.Kingdom, army.Kingdom, false))
                 return new TextObject("{=BC_Orders_NoWar}The realm is not at war with another kingdom.");
             if (!defensive && !army.Kingdom.FactionsAtWarWith.OfType<Kingdom>().Any(k => !k.IsEliminated && k.Fiefs.Count > 0))
@@ -269,6 +309,64 @@ namespace BellumCivile.Behaviors
             new[] { army.Kingdom }.Concat(army.Kingdom.AlliedKingdoms)
                 .SelectMany(k => k.Armies).Where(a => ValidSupport(army, a) && !WouldLoop(army, a));
 
+        internal RoyalArmyOrder Pending(Army army) =>
+            army != null && _pending.TryGetValue(army, out var message) ? message : null;
+
+        private TextObject Dispatch(RoyalArmyOrder order, int cost)
+        {
+            double days = RoyalMessenger.TravelDays(order.Commander);
+            order.DeliveryDay = CampaignTime.Now.ToDays + days;
+            order.PayingClan = Clan.PlayerClan;
+            order.ReservedInfluence = cost;
+            _pending.Add(order.Army, order);
+            ChangeClanInfluenceAction.Apply(order.PayingClan, -cost);
+            if (days <= 0 && !Locked(order.Army.LeaderParty)) Deliver(order);
+            else Chat(new TextObject("{=BC_Rider_Sent}A messenger rides to {COMMANDER} with your orders.")
+                .SetTextVariable("COMMANDER", order.Commander.Name));
+            return null;
+        }
+
+        internal static bool Waiting(double now, double arrival, bool busy) =>
+            now < arrival || (busy && now < arrival + 3d);
+
+        private void Deliver(RoyalArmyOrder order)
+        {
+            if (Pending(order.Army) != order) return;
+            if (!Valid(order) || order.PayingClan != Clan.PlayerClan ||
+                (order.IsSupport && WouldLoop(order.Army, order.SupportedArmy)))
+            {
+                CancelMessage(order, true);
+                return;
+            }
+            bool busy = Locked(order.Army.LeaderParty);
+            if (Waiting(CampaignTime.Now.ToDays, order.DeliveryDay, busy)) return;
+            var failure = busy
+                ? new TextObject("{=BC_Rider_Unable}{COMMANDER} sends word that the army is still engaged and cannot carry out your orders.").SetTextVariable("COMMANDER", order.Commander.Name)
+                : order.IsSupport ? AcceptSupport(order) : AcceptSettlement(order);
+            if (failure == null) return;
+            CancelMessage(order, false);
+            Fail(failure);
+        }
+
+        private void Activate(RoyalArmyOrder order)
+        {
+            _pending.Remove(order.Army);
+            _orders[order.Army] = order;
+            ChangeClanInfluenceAction.Apply(order.Commander.Clan, order.ReservedInfluence);
+            order.ReservedInfluence = 0;
+            order.PayingClan = null;
+        }
+
+        private void CancelMessage(RoyalArmyOrder order, bool notify)
+        {
+            if (!_pending.Remove(order.Army)) return;
+            if (order.PayingClan != null && !order.PayingClan.IsEliminated)
+                ChangeClanInfluenceAction.Apply(order.PayingClan, order.ReservedInfluence);
+            if (notify && order.Issuer == Hero.MainHero)
+                Chat(new TextObject("{=BC_Rider_Cancelled}Your messenger returns. Circumstances have overtaken your orders to {COMMANDER}.")
+                    .SetTextVariable("COMMANDER", order.Commander.Name));
+        }
+
         internal TextObject IssueSupport(Army army, Hero commander, Army target, int quotedCost)
         {
             var block = Block(army, defensive: true);
@@ -277,6 +375,16 @@ namespace BellumCivile.Behaviors
             if (party.LeaderHero != commander || Cost(army) != quotedCost || !ValidSupport(army, target)
                 || WouldLoop(army, target) || Find(army)?.SupportedArmy == target)
                 return new TextObject("{=BC_Orders_Changed}The circumstances have changed. Review your orders before sending a messenger.");
+            return Dispatch(new RoyalArmyOrder { Army = army, Commander = commander, Realm = army.Kingdom,
+                Issuer = Hero.MainHero, SupportedArmy = target, FriendlyRealm = target.Kingdom }, quotedCost);
+        }
+
+        private TextObject AcceptSupport(RoyalArmyOrder order)
+        {
+            var army = order.Army;
+            var party = army.LeaderParty;
+            var commander = order.Commander;
+            var target = order.SupportedArmy;
             if (!Supplied(party, false))
                 return new TextObject("{=BC_Orders_NoFood}{COMMANDER} sends word that the army must lay in fresh supplies before it can march.").SetTextVariable("COMMANDER", commander.Name);
             var other = target.LeaderParty;
@@ -285,11 +393,8 @@ namespace BellumCivile.Behaviors
                     other.CurrentSettlement?.GatePosition ?? other.Position, TownPartyPositionHelper.LongRangePathDistance))
                 return new TextObject("{=BC_Orders_SupportRoute}{COMMANDER} reports that no road is open to {ARMY}.").SetTextVariable("COMMANDER", commander.Name).SetTextVariable("ARMY", target.Name);
 
-            var order = new RoyalArmyOrder { Army = army, Commander = commander, Realm = army.Kingdom,
-                Issuer = Hero.MainHero, SupportedArmy = target, FriendlyRealm = target.Kingdom,
-                Deadline = CampaignTime.Now.ToDays + TransitDays };
-            _orders[army] = order;
-            ChangeClanInfluenceAction.Apply(Clan.PlayerClan, -quotedCost);
+            order.Deadline = CampaignTime.Now.ToDays + TransitDays;
+            Activate(order);
             party.Ai.RethinkAtNextHourlyTick = true;
             Chat(new TextObject("{=BC_Orders_SupportAccepted}{COMMANDER} will ride to join {ARMY} and lend aid in battle for {DAYS} days from the rendezvous.")
                 .SetTextVariable("COMMANDER", commander.Name).SetTextVariable("ARMY", target.Name).SetTextVariable("DAYS", DutyDays));
@@ -310,6 +415,19 @@ namespace BellumCivile.Behaviors
                 || target == null || !target.IsFortification || target.MapFaction != targetRealm
                 || (Find(army) is RoyalArmyOrder current && current.Target == target && current.Command == command))
                 return new TextObject("{=BC_Orders_Changed}The circumstances have changed. Review your orders before sending a messenger.");
+            return Dispatch(new RoyalArmyOrder { Army = army, Commander = commander, Realm = army.Kingdom,
+                Issuer = Hero.MainHero, Enemy = defensive ? null : targetRealm, FriendlyRealm = defensive ? targetRealm : null,
+                Patrol = patrol, Target = target, RemainingVillages = raid ? new List<string>() : null }, quotedCost);
+        }
+
+        private TextObject AcceptSettlement(RoyalArmyOrder order)
+        {
+            var army = order.Army;
+            var party = army.LeaderParty;
+            var commander = order.Commander;
+            var target = order.Target;
+            var targetRealm = order.FriendlyRealm ?? order.Enemy;
+            bool defensive = order.IsDefensive, patrol = order.Patrol, raid = order.IsRaid;
             if (raid && !commander.CanRaid)
                 return new TextObject("{=BC_Orders_NoRaid}{COMMANDER} refuses to put villages to the torch.").SetTextVariable("COMMANDER", commander.Name);
             if (defensive && SiegeBlock(army.Kingdom, target, patrol) is TextObject siegeBlock)
@@ -325,9 +443,8 @@ namespace BellumCivile.Behaviors
                 return new TextObject("{=BC_Orders_Weak}{COMMANDER} regrets to inform you that the troops at hand are too few to besiege {TARGET}.").SetTextVariable("COMMANDER", commander.Name).SetTextVariable("TARGET", target.Name);
 
             int days = defensive ? TransitDays : raid ? RaidDays : SiegeDays;
-            var order = new RoyalArmyOrder { Army = army, Commander = commander, Realm = army.Kingdom,
-                Issuer = Hero.MainHero, Enemy = defensive ? null : targetRealm, FriendlyRealm = defensive ? targetRealm : null,
-                Patrol = patrol, Relieving = defensive && target.IsUnderSiege, Target = target, Deadline = CampaignTime.Now.ToDays + days };
+            order.Relieving = defensive && target.IsUnderSiege;
+            order.Deadline = CampaignTime.Now.ToDays + days;
             if (raid)
             {
                 order.RemainingVillages = target.BoundVillages.Where(v => RaidAvailable(v, targetRealm))
@@ -335,8 +452,7 @@ namespace BellumCivile.Behaviors
                 if (!SelectVillage(order))
                     return new TextObject("{=BC_Orders_NoVillage}{COMMANDER} reports that none of the villages around {TARGET} are within reach of the raiders.").SetTextVariable("COMMANDER", commander.Name).SetTextVariable("TARGET", target.Name);
             }
-            _orders[army] = order;
-            ChangeClanInfluenceAction.Apply(Clan.PlayerClan, -quotedCost);
+            Activate(order);
             party.Ai.RethinkAtNextHourlyTick = true;
             DirectMarch(order);
             Chat((patrol ? new TextObject("{=BC_Orders_PatrolAccepted}{COMMANDER} will see to it that the roads around {TARGET} are patrolled for {DAYS} days upon arrival.")
@@ -654,8 +770,31 @@ namespace BellumCivile.Behaviors
             March(order);
         }
 
+        // The native dispersal event can arrive after the army has lost its leader party.
+        private bool CanReport(RoyalArmyOrder order) =>
+            BellumCivileOptions.EnableRoyalArmyCommands && !_externalCommander &&
+            order.Issuer == Hero.MainHero && CanDirect(order.Realm) && !IsRulerLed(order.Realm, order.Commander) &&
+            (order.IsDefensive ? CanProtect(order.Realm, order.FriendlyRealm, order.Patrol)
+                : order.Realm.IsAtWarWith(order.Enemy));
+
+        internal static TextObject DispersalNotice(RoyalCommand command, bool lostTarget)
+        {
+            if (command == RoyalCommand.Support)
+                return lostTarget
+                    ? new TextObject("{=BC_Orders_EscortLost}{COMMANDER} sends word that the army you ordered them to support has dispersed.")
+                    : new TextObject("{=BC_Orders_EscortDispersed}A messenger brings word that the army under {COMMANDER} has dispersed before its escort duty was over.");
+            if (command == RoyalCommand.Reinforce || command == RoyalCommand.Patrol)
+                return new TextObject("{=BC_Orders_DutyDispersed}A messenger brings word that the army under {COMMANDER} has dispersed before its watch at {TARGET} was over.");
+            return command == RoyalCommand.Raid
+                ? new TextObject("{=BC_Orders_RaidDispersed}A messenger brings word that the army under {COMMANDER} has dispersed before the raids around {TARGET} were complete.")
+                : new TextObject("{=BC_Orders_Dispersed}A messenger brings word that the army under {COMMANDER} has dispersed without taking {TARGET}.");
+        }
+
         private void Review()
         {
+            if (_pending.Count != 0)
+                foreach (var message in _pending.Values.ToArray())
+                    Deliver(message);
             if (_orders.Count == 0) return;
             double now = CampaignTime.Now.ToDays;
             foreach (var order in _orders.Values.ToArray())
@@ -665,13 +804,19 @@ namespace BellumCivile.Behaviors
                     if (Current(order)) ReviewSupport(order, now);
                     else
                     {
-                        if (order.Issuer == Hero.MainHero && InCommand(order.Army))
-                            Chat((now < order.Deadline ? new TextObject("{=BC_Orders_SupportCancelled}{COMMANDER} sends word that the two armies can no longer march together. {?FEMALE}Her{?}His{\\?} army will continue the campaign independently until further orders.")
-                                : order.OnStation ? new TextObject("{=BC_Orders_SupportEnded}{COMMANDER} reports that the escort is complete. {?FEMALE}Her{?}His{\\?} army will continue the campaign independently until further orders.")
-                                : new TextObject("{=BC_Orders_SupportLate}{COMMANDER} regrets to report that the two armies could not meet in the time allowed."))
-                                .SetTextVariable("COMMANDER", order.Commander.Name)
-                                .SetTextVariable("FEMALE", order.Commander.IsFemale ? 1 : 0));
-                        End(order, null);
+                        TextObject failure = null;
+                        if (CanReport(order))
+                        {
+                            if (now < order.Deadline)
+                                failure = new TextObject("{=BC_Orders_SupportCancelled}{COMMANDER} sends word that the two armies can no longer march together. {?FEMALE}Her{?}His{\\?} army will continue the campaign independently until further orders.").SetTextVariable("FEMALE", order.Commander.IsFemale ? 1 : 0);
+                            else if (!order.OnStation)
+                                failure = new TextObject("{=BC_Orders_SupportLate}{COMMANDER} regrets to report that the two armies could not meet in the time allowed.");
+                            else
+                                Chat(new TextObject("{=BC_Orders_SupportEnded}{COMMANDER} reports that the escort is complete. {?FEMALE}Her{?}His{\\?} army will continue the campaign independently until further orders.")
+                                    .SetTextVariable("COMMANDER", order.Commander.Name)
+                                    .SetTextVariable("FEMALE", order.Commander.IsFemale ? 1 : 0));
+                        }
+                        End(order, failure);
                     }
                     continue;
                 }
@@ -738,15 +883,20 @@ namespace BellumCivile.Behaviors
 
         private void OnDispersed(Army army, Army.ArmyDispersionReason reason, bool involved)
         {
+            if (_pending.Count != 0)
+                foreach (var message in _pending.Values.Where(m => m.Army == army || m.SupportedArmy == army).ToArray())
+                {
+                    CancelMessage(message, false);
+                    if (CanReport(message))
+                        Fail(new TextObject("{=BC_Rider_Dispersed}The army has dispersed before {COMMANDER} could carry out your orders. The influence set aside has been returned.")
+                            .SetTextVariable("COMMANDER", message.Commander.Name));
+                }
             if (_orders.Count == 0) return;
-            foreach (var escort in _orders.Values.Where(o => o.SupportedArmy == army).ToArray())
-                End(escort, null);
-            if (_orders.TryGetValue(army, out var order))
+            foreach (var order in _orders.Values.Where(o => o.Army == army || o.SupportedArmy == army).ToArray())
             {
                 Trace(order, $"dispersed: {reason}");
-                End(order, !order.IsSupport && Current(order) ? order.IsDefensive ? new TextObject("{=BC_Orders_DutyDispersed}A messenger brings word that the army under {COMMANDER} has dispersed before its watch at {TARGET} was over.")
-                    : order.IsRaid ? new TextObject("{=BC_Orders_RaidDispersed}A messenger brings word that the army under {COMMANDER} has dispersed before the raids around {TARGET} were complete.")
-                    : new TextObject("{=BC_Orders_Dispersed}A messenger brings word that the army under {COMMANDER} has dispersed without taking {TARGET}.") : null);
+                End(order, CanReport(order) && CampaignTime.Now.ToDays < order.Deadline
+                    ? DispersalNotice(order.Command, order.SupportedArmy == army) : null);
             }
         }
 
@@ -780,10 +930,11 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        internal void Withdraw(RoyalArmyOrder order)
+        internal void Release(Army army)
         {
-            if (order != null && Find(order.Army) == order && Block(order.Army, true) == null)
-                End(order, null);
+            if (Block(army, true) != null) return;
+            if (Pending(army) is RoyalArmyOrder message) CancelMessage(message, false);
+            else if (Find(army) is RoyalArmyOrder order) End(order, null);
         }
 
         private void End(RoyalArmyOrder order, TextObject failure)
@@ -793,7 +944,10 @@ namespace BellumCivile.Behaviors
             var leader = order.Army.LeaderParty;
             if (leader?.Army == order.Army && leader != MobileParty.MainParty && leader.Ai != null)
                 leader.Ai.RethinkAtNextHourlyTick = true;
-            if (failure != null) Fail(failure.SetTextVariable("COMMANDER", order.Commander.Name).SetTextVariable("TARGET", order.Target.Name));
+            if (failure == null) return;
+            failure.SetTextVariable("COMMANDER", order.Commander.Name);
+            if (order.Target != null) failure.SetTextVariable("TARGET", order.Target.Name);
+            Fail(failure);
         }
 
         internal static void Fail(TextObject reason) => InformationManager.ShowInquiry(new InquiryData(

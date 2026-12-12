@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using BellumCivile.WarPeace;
 using TaleWorlds.CampaignSystem;
@@ -35,15 +36,24 @@ namespace BellumCivile.Behaviors
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, Tick);
             CampaignEvents.MakePeace.AddNonSerializedListener(this, OnPeace);
             CampaignEvents.MapEventEnded.AddNonSerializedListener(this, Battle);
-            CampaignEvents.VillageLooted.AddNonSerializedListener(this, Raid);
+            CampaignEvents.VillageStateChanged.AddNonSerializedListener(this, Raid);
+            CampaignEvents.OnSiegeAftermathAppliedEvent.AddNonSerializedListener(this, Aftermath);
+            CampaignEvents.HeroPrisonerTaken.AddNonSerializedListener(this, (party, hero) =>
+            {
+                if (_quest?.Rescuing == true && Active) _quest.TrackCaptive(hero);
+            });
             CampaignEvents.HeroPrisonerReleased.AddNonSerializedListener(this, (hero, party, captor, detail, show) =>
             {
-                if (Active) _quest.Released(hero, party, detail);
+                if (_quest?.Rescuing == true && Active) _quest.Released(hero, party, captor, detail);
             });
             CampaignEvents.OnSettlementOwnerChangedEvent.AddNonSerializedListener(this,
                 (s, open, owner, old, capturer, detail) =>
                 {
-                    if (!_beforeTreaty.HasValue && s?.IsFortification == true) _quest?.Refresh();
+                    if (_beforeTreaty.HasValue || s?.IsFortification != true || _quest == null) return;
+                    if (detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege &&
+                        old?.Clan?.Kingdom == _quest.Enemy && capturer == Hero.MainHero)
+                        _quest.PersonalSiege(s);
+                    _quest.Refresh();
                 });
         }
 
@@ -123,7 +133,7 @@ namespace BellumCivile.Behaviors
                     .OrderByDescending(w => Priority(realm, w)).FirstOrDefault();
                 if (_pending == null) return;
                 _appointment = office.AppointedDay;
-                _issueDay = Now + MBRandom.RandomInt(1, 4);
+                _issueDay = Now + RoyalMessenger.TravelDays(realm.Leader);
             }
             if (Now < _issueDay || realm.Leader == null || _pending.ParleyPending || _pending.TerminalResolutionQueued) return;
             var war = _pending;
@@ -155,23 +165,34 @@ namespace BellumCivile.Behaviors
 
         private void Battle(MapEvent battle)
         {
-            if (battle?.Winner == null || !Active || (!battle.IsFieldBattle && !battle.IsSiegeOutside && !battle.IsSiegeAssault) ||
-                !battle.Winner.Parties.Any(p => p.Party == PartyBase.MainParty)) return;
+            if (battle?.Winner == null || !Active || !battle.Winner.Parties.Any(p => p.Party == PartyBase.MainParty)) return;
+            if (battle.IsSiegeAssault && battle.Winner == battle.AttackerSide)
+                _quest.PersonalSiege(battle.MapEventSettlement);
+            if (!battle.IsFieldBattle && !battle.IsSiegeOutside) return;
             var losers = battle.Winner == battle.AttackerSide ? battle.DefenderSide : battle.AttackerSide;
             int troops = losers.Parties.Where(p => p.Party?.MapFaction == _quest.Enemy).Sum(p => p.HealthyManCountAtStart);
-            int points = BattleCredit(troops);
-            if (points != 0) _quest.Victory(points);
+            if (MajorEngagement(troops)) _quest.Victory();
         }
 
-        internal static int BattleCredit(int enemies) => enemies < 50 ? 0 :
-            enemies >= BellumCivileConstants.WarScoreMajorBattleStrength ? 2 : 1;
+        internal const int MajorEnemyCount = 200;
+        internal static bool MajorEngagement(int enemies) => enemies >= MajorEnemyCount;
 
-        private void Raid(Village village)
+        private void Raid(Village village, Village.VillageStates previous, Village.VillageStates state, MobileParty attacker)
         {
-            if (!Active || village?.Settlement?.MapFaction != _quest.Enemy) return;
-            var attacker = village.Settlement.LastAttackerParty;
-            if (attacker == MobileParty.MainParty || attacker?.MapEvent?.AttackerSide?.Parties.Any(p => p.Party == PartyBase.MainParty) == true)
-                _quest.Raid(village.Settlement.StringId);
+            if (state != Village.VillageStates.Looted || !Active || village?.Settlement?.MapFaction != _quest.Enemy ||
+                attacker?.MapFaction != _quest.Realm) return;
+            _quest.Raid(village.Settlement.StringId, attacker == MobileParty.MainParty ||
+                attacker.MapEvent?.AttackerSide?.Parties.Any(p => p.Party == PartyBase.MainParty) == true);
+        }
+
+        private void Aftermath(MobileParty attacker, Settlement site, SiegeAftermathAction.SiegeAftermath choice,
+            Clan previous, Dictionary<MobileParty, float> contributions)
+        {
+            if (!Active || previous?.Kingdom != _quest.Enemy || attacker?.MapFaction != _quest.Realm) return;
+            bool commanded = attacker == MobileParty.MainParty;
+            if (commanded || contributions?.ContainsKey(MobileParty.MainParty) == true)
+                _quest.PersonalSiege(site);
+            _quest.Plunder(site, choice, commanded);
         }
 
         // The treaty returns unratified occupations before MakePeace fires. Only consume
@@ -204,7 +225,7 @@ namespace BellumCivile.Behaviors
                 (_quest.Realm == second && _quest.Enemy == first))) return;
             bool success = _beforeTreaty ?? _quest.Achieved;
             if (!success && Now - _quest.Issued < 3) { Cancel(); return; }
-            _quest.Seal(success, Now + MBRandom.RandomInt(1, 4));
+            _quest.Seal(success, Now + RoyalMessenger.TravelDays(_quest.Realm.Leader));
         }
 
         private void Assess()

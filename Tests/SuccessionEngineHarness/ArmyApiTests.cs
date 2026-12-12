@@ -114,6 +114,28 @@ internal static class ArmyApiTests
     {
         var assembly = typeof(BellumIntegration).Assembly;
         var behavior = assembly.GetType("BellumCivile.Behaviors.RoyalArmyOrdersBehavior", true);
+        var commandType = assembly.GetType("BellumCivile.RoyalCommand", true);
+        var brief = AccessTools.Method(assembly.GetType("BellumCivile.ViewModelMixin.RoyalArmyOrdersMixin", true), "PendingObjective");
+        var notice = AccessTools.Method(behavior, "DispersalNotice");
+        foreach (object kind in Enum.GetValues(commandType))
+        {
+            var objective = (TaleWorlds.Localization.TextObject)brief.Invoke(null, new[] { kind, new TaleWorlds.Localization.TextObject("TestTarget") });
+            check(objective.ToString().Contains("TestTarget"), "Pending destination: " + kind);
+            var failure = (TaleWorlds.Localization.TextObject)notice.Invoke(null, new[] { kind, false });
+            check(failure.Value.Contains("{COMMANDER}") && failure.Value.Contains("{TARGET}") == (kind.ToString() != "Support"),
+                "Dispersal notice uses only available targets: " + kind);
+        }
+        var lost = (TaleWorlds.Localization.TextObject)notice.Invoke(null, new[] { Enum.Parse(commandType, "Support"), true });
+        check(lost.Value.Contains("BC_Orders_EscortLost") && !lost.Value.Contains("{TARGET}"), "Supported army disperses first");
+        var travel = AccessTools.Method(assembly.GetType("BellumCivile.RoyalMessenger", true), "Duration");
+        double Days(float distance, int cap) => (double)travel.Invoke(null, new object[] { distance, cap });
+        check(Days(0, 3) == 0 && Days(300, 3) == 2.5 && Days(900, 3) == 3, "Messenger travel scales with distance up to cap");
+        check(Days(-1, 3) == 3 && Days(900, 0) == 0 && Days(900, 10) == 7.5, "Unknown location and custom messenger caps");
+        var waiting = AccessTools.Method(behavior, "Waiting");
+        bool Waiting(double now, bool busy) => (bool)waiting.Invoke(null, new object[] { now, 12.5d, busy });
+        check(Waiting(12.49, false) && !Waiting(12.5, false), "No action before arrival; free commander responds on delivery");
+        check(Waiting(12.5, true) && !Waiting(13, false) && Waiting(15.49, true) && !Waiting(15.5, true),
+            "Busy grace runs from delivery and ends early when free");
         var price = AccessTools.Method(behavior, "Price");
         int Cost(bool marshal, float? mood) => (int)price.Invoke(null, new object[] { marshal, mood });
         check(Cost(true, -100) == 50 && Cost(true, null) == 50, "Marshal orders ignore faction mood");
@@ -426,6 +448,9 @@ internal static class ArmyApiTests
             _ally = _enemy = null;
             var clan = Leaders[peer].Clan;
             Set(realm, "_rulingClan", Leaders[ruler].Clan);
+            bool Direct(Kingdom host) => (bool)AccessTools.Method(behavior, "CanDirect").Invoke(null, new object[] { host });
+            _main = Leaders[ruler];
+            check(Direct(realm), "Ruler may issue marching orders");
             _relation = 60;
             check(!BellumIntegration.IsTemporaryWarRealm(realm) && BellumIntegration.HasRealmArmyCommand(Leaders[ruler].Clan)
                 && BellumIntegration.CanSummonArmyParty(ruler, target), "Ruling clan has ordinary realm command");
@@ -433,13 +458,18 @@ internal static class ArmyApiTests
                 && BellumIntegration.CanSummonArmyParty(peer, Party("kinsman", clan)), "Invalid pairs rejected; own house allowed");
             check(!BellumIntegration.CanSummonArmyParty(peer, target), "NPC friendship cannot bypass hierarchy");
             _main = Leaders[peer];
+            check(!Direct(realm), "Ordinary vassal cannot issue marching orders");
             check(BellumIntegration.CanSummonArmyParty(peer, target), "Player friendship allows a personal summons");
             _relation = 0;
             check(!BellumIntegration.CanSummonArmyParty(peer, target), "Ordinary peer cannot summon an unrelated house");
             office.Appoint(clan.StringId, 1);
+            check(Direct(realm) && !Direct(_ally), "Marshal may direct only the realm's own armies");
+            bool RulerLed(Hero commander) => (bool)AccessTools.Method(behavior, "IsRulerLed").Invoke(null, new object[] { realm, commander });
+            check(RulerLed(Leaders[ruler]) && !RulerLed(Leaders[target]), "Marshal cannot direct the ruler's personal army");
             check(BellumIntegration.IsRealmMarshal(clan) && BellumIntegration.HasRealmArmyCommand(clan)
                 && BellumIntegration.CanSummonArmyParty(peer, target), "Serving Marshal may call across the hierarchy");
             Set(_main, "_heroState", Hero.CharacterStates.Prisoner);
+            check(!Direct(realm), "Captive Marshal loses marching authority");
             check(BellumIntegration.IsRealmMarshal(clan) && !BellumIntegration.HasRealmArmyCommand(clan), "Captivity suspends authority but preserves office");
             Set(clan, "_kingdom", Blank<Kingdom>());
             check(!BellumIntegration.CanSummonArmyParty(ruler, peer) && !BellumIntegration.IsRealmMarshal(clan)

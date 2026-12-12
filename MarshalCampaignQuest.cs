@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BellumCivile.Behaviors;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -26,6 +27,9 @@ namespace BellumCivile
         [SaveableField(12)] internal bool Successful;
         [SaveableField(13)] private List<string> _raided;
         [SaveableField(14)] internal double ReviewDay;
+        [SaveableField(23)] private Settlement _plunderSite;
+        [SaveableField(24)] private bool _spared;
+        [SaveableField(25)] private int _goalEntry;
 
         internal MarshalGoal Goal => (MarshalGoal)_goal;
         internal bool AwaitingLetter => LetterDay > 0;
@@ -46,6 +50,7 @@ namespace BellumCivile
             WarStart = war.StartedDay;
             _goal = (int)plan.Goal;
             _targets = plan.Targets;
+            _plunderSite = plan.PlunderSite;
             _required = plan.Required;
             _raided = new List<string>();
             Issued = now;
@@ -67,20 +72,22 @@ namespace BellumCivile
                     text = new TextObject("{=BC_MarshalQuest_Free}We have bowed to foreign masters long enough. See that we emerge from this war a free people.");
                     break;
                 case MarshalGoal.Raid:
-                    text = new TextObject("{=BC_MarshalQuest_Raid}Lead your men into the enemy's lands and plunder the villages that supply their stronghold. I expect you to lead the raids in person.");
-                    break;
+                    return new TextObject("{=BC_MarshalQuest_Raid}Strike at the lands around {SITE}. Put every village to the torch, or take the stronghold itself and give it over to plunder.")
+                        .SetTextVariable("SITE", _plunderSite.Name);
                 case MarshalGoal.Ancestral:
-                    text = new TextObject("{=BC_MarshalQuest_Ancestral}Our enemies still hold the lands of our forefathers. Bring their strongholds under our banners and hold them until we treat for peace.");
+                    text = new TextObject("{=BC_MarshalQuest_Ancestral}Our enemies still hold the lands of our forefathers. Bring {COUNT} of their strongholds under our banners and hold them until we treat for peace.")
+                        .SetTextVariable("COUNT", _required);
                     break;
                 case MarshalGoal.Reclaim:
                 case MarshalGoal.Take:
                     text = _targets.Count == 1
                         ? new TextObject("{=BC_MarshalQuest_Take}See that {TARGET} is in our hands when the time comes to treat for peace.")
                             .SetTextVariable("TARGET", Settlement.Find(_targets[0]).Name)
-                        : new TextObject("{=BC_MarshalQuest_Reclaim}Our claim to these lands has gone unanswered long enough. Secure the strongholds listed below and hold your gains until we treat for peace.");
+                        : new TextObject("{=BC_MarshalQuest_Reclaim}Our claim to these lands has gone unanswered long enough. Secure at least {COUNT} of the strongholds named below and hold them until we treat for peace.")
+                            .SetTextVariable("COUNT", _required);
                     break;
                 default:
-                    text = new TextObject("{=BC_MarshalQuest_Battle}Seek out the enemy in the field. I ask you to lead our men to three victories of consequence. A victory over a great host shall count for two.");
+                    text = new TextObject("{=BC_MarshalQuest_Battle}Seek out the enemy in the field. Lead our men to victory in three major engagements before this war is over.");
                     break;
             }
             if (Goal == MarshalGoal.Defend || _targets.Count == 0 ||
@@ -92,11 +99,50 @@ namespace BellumCivile
 
         protected override void OnStartQuest()
         {
-            var text = new TextObject("{=BC_MarshalQuest_Opening}A messenger arrives bearing a letter from {RULER}.\n\n\"{?FEMALE}My lady{?}My lord{\\?}, as Marshal of the realm, I entrust the conduct of this campaign to you. {ORDERS}\n\nI am counting on you.\"")
-                .SetTextVariable("RULER", QuestGiver.Name).SetTextVariable("FEMALE", Marshal.IsFemale ? 1 : 0)
+            var text = new TextObject("{=BC_MarshalQuest_Opening}A messenger arrives bearing a letter from {RULER}.\n\n\"My {MARSHAL},\n\nAs Marshal of the realm, you have command of our armies. I entrust this campaign to you. {ORDERS}\n\nI am counting on you.\"")
+                .SetTextVariable("RULER", QuestGiver.Name).SetTextVariable("MARSHAL", Marshal.Name)
                 .SetTextVariable("ORDERS", Instructions());
-            AddDiscreteLog(text, new TextObject("{=BC_MarshalQuest_Goal}Campaign objective"), Progress(), _required, hideInformation: true);
+            LogObjective(text);
             ShowLetter(Title, text, new TextObject("{=BC_MarshalQuest_Accept}It shall be done."));
+        }
+
+        private TextObject BattleObjective(bool secondary) =>
+            (secondary
+                ? new TextObject("{=BC_MarshalQuest_OneBattle}Personally win 1 major engagement ({MIN}+ enemies) against {ENEMY}.")
+                : new TextObject("{=BC_MarshalQuest_ThreeBattles}Personally win 3 major engagements ({MIN}+ enemies) against {ENEMY}."))
+                .SetTextVariable("MIN", MarshalCampaignBehavior.MajorEnemyCount).SetTextVariable("ENEMY", Enemy.Name);
+
+        private TextObject Objective()
+        {
+            if (Goal == MarshalGoal.Battle) return BattleObjective(false);
+            if (Goal == MarshalGoal.Raid && _plunderSite != null)
+                return new TextObject("{=BC_MarshalQuest_Plunder}Raid every village bound to {SITE}, or capture and pillage or devastate the stronghold.")
+                    .SetTextVariable("SITE", _plunderSite.Name);
+            if (Goal == MarshalGoal.Defend)
+                return new TextObject("{=BC_MarshalQuest_Defence}Hold or recover all our original strongholds before peace is made.");
+            if (Goal == MarshalGoal.Liberation)
+                return new TextObject("{=BC_MarshalQuest_Independence}Win independence from {ENEMY}.").SetTextVariable("ENEMY", Enemy.Name);
+            return new TextObject("{=BC_MarshalQuest_Hold}Strongholds to hold when peace is negotiated: {COUNT}.").SetTextVariable("COUNT", _required);
+        }
+
+        private TextObject Outstanding()
+        {
+            if (_spared || Achieved || (Goal != MarshalGoal.Defend && Goal != MarshalGoal.Raid)) return TextObject.GetEmpty();
+            var names = _targets.Where(id => Goal == MarshalGoal.Raid ? !_raided.Contains(id) : Settlement.Find(id)?.MapFaction != Realm)
+                .Select(id => Settlement.Find(id)?.Name?.ToString() ?? id);
+            return (Goal == MarshalGoal.Raid
+                ? new TextObject("{=BC_MarshalQuest_Remaining}\nVillages still to raid: {NAMES}.")
+                : new TextObject("{=BC_MarshalQuest_Missing}\nStrongholds to recover: {NAMES}."))
+                .SetTextVariable("NAMES", string.Join(", ", names));
+        }
+
+        private void LogObjective(TextObject orders)
+        {
+            _goalEntry = JournalEntries.Count;
+            var entry = new TextObject("{=BC_MarshalQuest_Journal}{ORDERS}\n\nObjective: {OBJECTIVE}{REMAINING}")
+                .SetTextVariable("ORDERS", orders).SetTextVariable("OBJECTIVE", Objective())
+                .SetTextVariable("REMAINING", Outstanding());
+            AddDiscreteLog(entry, new TextObject("{=BC_MarshalQuest_Goal}Campaign objective"), Progress(), _required, hideInformation: true);
         }
 
         internal static void ShowLetter(TextObject title, TextObject body, TextObject button)
@@ -116,28 +162,62 @@ namespace BellumCivile
         {
             if (!IsOngoing || JournalEntries.Count == 0 || (AwaitingLetter && Goal != MarshalGoal.Liberation)) return;
             int progress = Progress();
-            if (JournalEntries[0].CurrentProgress != progress) JournalEntries[0].UpdateCurrentProgress(progress);
+            var entry = JournalEntries[_goalEntry];
+            if (Goal == MarshalGoal.Defend || Goal == MarshalGoal.Raid)
+                entry.LogText.SetTextVariable("REMAINING", Outstanding());
+            if (entry.CurrentProgress != progress) entry.UpdateCurrentProgress(progress);
         }
 
-        internal void Victory(int points)
+        internal void Victory()
         {
             if (Task == TaskKind.Battle) CreditTask();
             if (Goal != MarshalGoal.Battle) return;
-            _credit += points;
+            _credit++;
             Refresh();
         }
 
-        internal void Raid(string id)
+        internal void Raid(string id, bool personal)
         {
-            if (Task == TaskKind.Raid && !_villages.Contains(id))
+            if (personal && Task == TaskKind.Raid && !_villages.Contains(id))
             {
                 _villages.Add(id);
                 CreditTask();
             }
-            if (Goal != MarshalGoal.Raid || !_targets.Contains(id) || _raided.Contains(id)) return;
+            if (Goal != MarshalGoal.Raid || _spared || Achieved || !_targets.Contains(id) || _raided.Contains(id)) return;
             _raided.Add(id);
             _credit++;
             Refresh();
+        }
+
+        internal void Plunder(Settlement site, SiegeAftermathAction.SiegeAftermath choice, bool commanded)
+        {
+            if (Goal != MarshalGoal.Raid || _plunderSite != site || _spared || Achieved) return;
+            if (choice == SiegeAftermathAction.SiegeAftermath.Pillage || choice == SiegeAftermathAction.SiegeAftermath.Devastate)
+            {
+                _credit = _required;
+                Refresh();
+            }
+            else if (commanded && choice == SiegeAftermathAction.SiegeAftermath.ShowMercy)
+            {
+                _spared = true;
+                JournalEntries[_goalEntry].LogText.SetTextVariable("REMAINING", TextObject.GetEmpty());
+                AddLog(new TextObject("{=BC_MarshalQuest_Spared}You spared {SITE} against the Crown's orders. The campaign objective has failed.")
+                    .SetTextVariable("SITE", site.Name), true);
+            }
+        }
+
+        // Wait for the siege aftermath before replacing an order on ownership change.
+        private void ReviewPlunder()
+        {
+            if (Goal != MarshalGoal.Raid || _plunderSite == null || _plunderSite.MapFaction == Enemy || _spared || Achieved) return;
+            _goal = (int)MarshalGoal.Battle;
+            _targets.Clear();
+            _required = MarshalCampaignPlan.RequiredCount(Goal, 0);
+            _credit = 0;
+            var orders = new TextObject("{=BC_MarshalQuest_Redirect}{SITE} has changed hands. The Crown withdraws its orders to plunder the region. {ORDERS}")
+                .SetTextVariable("SITE", _plunderSite.Name).SetTextVariable("ORDERS", Instructions());
+            LogObjective(orders);
+            ShowLetter(Title, orders, new TextObject("{=BC_MarshalQuest_Accept}It shall be done."));
         }
 
         internal void Seal(bool success, double delivery)
@@ -156,8 +236,8 @@ namespace BellumCivile
                 ? new TextObject("{=BC_MarshalQuest_Won}You have done all I asked of you in the war against {ENEMY}. Before the assembled court I gave you command of our armies, and before that same court I shall speak of your service with pride. You have my gratitude.")
                 : new TextObject("{=BC_MarshalQuest_Lost}Peace has been made with {ENEMY}, yet the task I entrusted to you remains unfinished. I expected better of my Marshal, as did many of the lords of this realm. I trust you will give us greater cause for satisfaction when next we go to war.");
             verdict.SetTextVariable("ENEMY", Enemy.InformalName ?? Enemy.Name);
-            var text = new TextObject("{=BC_MarshalQuest_Close}A sealed message arrives from {RULER}:\n\n\"{VERDICT}\"\n\nRelations with {RULER}: {RELATION}\nMarshal controversy: {CHANGE}\nInfluence: {INFLUENCE}")
-                .SetTextVariable("RULER", ruler.Name).SetTextVariable("VERDICT", verdict)
+            var text = new TextObject("{=BC_MarshalQuest_Close}A sealed message arrives from {RULER}:\n\n\"My {MARSHAL},\n\n{VERDICT}\"\n\nRelations with {RULER}: {RELATION}\nMarshal controversy: {CHANGE}\nInfluence: {INFLUENCE}")
+                .SetTextVariable("RULER", ruler.Name).SetTextVariable("MARSHAL", Marshal.Name).SetTextVariable("VERDICT", verdict)
                 .SetTextVariable("RELATION", relation.ToString("+0;-0;0"))
                 .SetTextVariable("CHANGE", controversy.ToString("+0.#;-0.#;0"))
                 .SetTextVariable("INFLUENCE", influence.ToString("+0;-0;0"));

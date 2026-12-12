@@ -6,7 +6,7 @@ namespace BellumCivile
 {
     public static partial class BellumIntegration
     {
-        /// <summary>True while a royal directive reserves this formation, including gathering and resupply.</summary>
+        /// <summary>True while a ruler's or Marshal's order reserves this formation, including gathering and resupply.</summary>
         public static bool HasActiveRoyalOrders(Army army)
         {
             BellumIntegrationBehavior.RequireCampaignThread();

@@ -92,12 +92,13 @@ namespace BellumCivile.ViewModelMixin
 
         [DataSourceProperty] public bool BellumOrdersVisible => BellumCivileOptions.EnableRoyalArmyCommands
             && ViewModel.CurrentSelectedArmy?.IsMainArmy == false && Selected != null && Orders != null;
-        [DataSourceProperty] public bool BellumOrdersEnabled => BellumOrdersVisible && Orders.Block(Selected, true) == null;
+        private RoyalArmyOrder Message => Orders?.Pending(Selected);
+        [DataSourceProperty] public bool BellumOrdersEnabled => BellumOrdersVisible && Orders.Block(Selected, true) == null && Message == null;
         [DataSourceProperty] public int BellumOrdersCost => BellumOrdersVisible && Selected.LeaderParty?.LeaderHero?.Clan != null ? Orders.Cost(Selected) : 0;
         [DataSourceProperty] public string BellumOrdersCaption => new TextObject("{=BC_Orders_Caption}Give marching orders").ToString();
         [DataSourceProperty] public string BellumOrdersText => new TextObject("{=BC_Orders_Title}Orders").ToString();
         [DataSourceProperty] public HintViewModel BellumOrdersHint => new HintViewModel(
-            Orders?.Block(Selected, true) ?? Describe(Orders?.Find(Selected)));
+            Orders?.Block(Selected, true) ?? OrderBrief());
 
         [DataSourceProperty] public string BellumSupportText => new TextObject("{=BC_Orders_Boost}Support").ToString();
         [DataSourceProperty] public string BellumSupportCaption => new TextObject("{=BC_Orders_BoostCaption}Increase cohesion by 10").ToString();
@@ -110,17 +111,18 @@ namespace BellumCivile.ViewModelMixin
 
         [DataSourceProperty] public string BellumReleaseText => new TextObject("{=BC_Orders_Release}Release").ToString();
         [DataSourceProperty] public string BellumReleaseCaption => new TextObject("{=BC_Orders_ReleaseCaption}Withdraw standing orders").ToString();
-        private TextObject ReleaseBlock => Orders?.Block(Selected, true) ?? (Orders?.HasOrder(Selected) == true
+        private TextObject ReleaseBlock => Orders?.Block(Selected, true) ?? (Message != null || Orders?.HasOrder(Selected) == true
             ? null : new TextObject("{=BC_Orders_NoOrder}This army has no standing orders."));
         [DataSourceProperty] public bool BellumReleaseEnabled => BellumOrdersVisible && ReleaseBlock == null;
-        [DataSourceProperty] public HintViewModel BellumReleaseHint => new HintViewModel(ReleaseBlock ??
-            new TextObject("{=BC_Orders_ReleaseHint}Let the commander march at will. The army remains assembled. Influence spent on orders is not refunded."));
+        [DataSourceProperty] public HintViewModel BellumReleaseHint => new HintViewModel(ReleaseBlock ?? (Message != null
+            ? new TextObject("{=BC_Rider_Recall}Recall the latest orders and recover the influence set aside. Earlier orders remain in force.")
+            : new TextObject("{=BC_Orders_ReleaseHint}Let the commander march at will. The army remains assembled. Influence spent on orders is not refunded.")));
 
         [DataSourceMethod]
         public void ExecuteBellumRelease()
         {
             if (!BellumReleaseEnabled) return;
-            Orders.Withdraw(Orders.Find(Selected));
+            Orders.Release(Selected);
             OnRefresh();
         }
 
@@ -226,6 +228,50 @@ namespace BellumCivile.ViewModelMixin
             base.OnFinalize();
         }
 
+        internal static TextObject PendingObjective(RoyalCommand command, TextObject target)
+        {
+            TextObject objective;
+            switch (command)
+            {
+                case RoyalCommand.Besiege: objective = new TextObject("{=BC_Rider_Siege}Besiege {TARGET}"); break;
+                case RoyalCommand.Raid: objective = new TextObject("{=BC_Rider_Raid}Raid the villages of {TARGET}"); break;
+                case RoyalCommand.Reinforce: objective = new TextObject("{=BC_Rider_Reinforce}Reinforce {TARGET}"); break;
+                case RoyalCommand.Patrol: objective = new TextObject("{=BC_Rider_Patrol}Patrol the lands around {TARGET}"); break;
+                case RoyalCommand.Support: objective = new TextObject("{=BC_Rider_Support}Support {TARGET}"); break;
+                default: throw new ArgumentOutOfRangeException(nameof(command));
+            }
+            return objective.SetTextVariable("TARGET", target);
+        }
+
+        private TextObject OrderBrief()
+        {
+            var message = Message;
+            if (message != null)
+            {
+                int hours = (int)Math.Ceiling((message.DeliveryDay - CampaignTime.Now.ToDays) * 24);
+                var status = (hours > 0
+                    ? new TextObject("{=BC_Rider_Travel}Your orders should reach {COMMANDER} in about {HOURS} hours.").SetTextVariable("HOURS", hours)
+                    : new TextObject("{=BC_Rider_Wait}Your orders have reached {COMMANDER}. You await a reply."))
+                    .SetTextVariable("COMMANDER", message.Commander.Name);
+                var target = message.IsSupport ? message.SupportedArmy.Name : message.Target?.Name;
+                if (target == null) return status;
+                return new TextObject("{=BC_Rider_Brief}{OBJECTIVE}\n{STATUS}")
+                    .SetTextVariable("OBJECTIVE", PendingObjective(message.Command, target))
+                    .SetTextVariable("STATUS", status);
+            }
+            var duty = Describe(Orders?.Find(Selected));
+            var party = Selected?.LeaderParty;
+            if (party?.LeaderHero == null || !RoyalArmyOrdersBehavior.Locked(party)) return duty;
+            var battle = party.MapEvent;
+            var opponent = battle?.IsFieldBattle == true
+                ? (party.MapEventSide == battle.AttackerSide ? battle.DefenderSide : battle.AttackerSide)?.LeaderParty?.LeaderHero
+                : null;
+            return (opponent != null
+                ? new TextObject("{=BC_Rider_Battle}Scouts report that {COMMANDER} is fighting {ENEMY}. A reply may be delayed by up to three days.\n{DUTY}").SetTextVariable("ENEMY", opponent.Name)
+                : new TextObject("{=BC_Rider_Busy}{COMMANDER} is otherwise engaged. A reply may be delayed by up to three days.\n{DUTY}"))
+                .SetTextVariable("COMMANDER", party.LeaderHero.Name).SetTextVariable("DUTY", duty);
+        }
+
         private static TextObject Describe(RoyalArmyOrder order) => order == null
             ? new TextObject("{=BC_Orders_Choose}Give this army its marching orders.")
             : (order.IsDefensive ? new TextObject("{=BC_Orders_DutyCurrent}{ORDER}: {TARGET}. {PHASE}: {DAYS} days remaining. New orders replace the old without refund.")
@@ -277,7 +323,7 @@ namespace BellumCivile.ViewModelMixin
                 null, supportBlock == null, (supportBlock ??
                     new TextObject("{=BC_Orders_SupportHint}Follow another army and lend aid in battle for {DAYS} days once the armies meet. You may support allies against a common enemy.")
                         .SetTextVariable("DAYS", RoyalArmyOrdersBehavior.DutyDays)).ToString()));
-            Choose(BellumOrdersText, Describe(current), choices, choice =>
+            Choose(BellumOrdersText, OrderBrief(), choices, choice =>
             {
                 var command = (RoyalCommand)choice;
                 bool defensive = command == RoyalCommand.Reinforce || command == RoyalCommand.Patrol || command == RoyalCommand.Support;

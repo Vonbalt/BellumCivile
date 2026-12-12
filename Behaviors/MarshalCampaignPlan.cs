@@ -13,6 +13,7 @@ namespace BellumCivile.Behaviors
     internal sealed class MarshalCampaignPlan
     {
         internal MarshalGoal Goal;
+        internal Settlement PlunderSite;
         internal int Required;
         internal List<string> Targets = new List<string>();
 
@@ -24,7 +25,7 @@ namespace BellumCivile.Behaviors
             if (goal == MarshalGoal.Battle) return 3;
             if (goal == MarshalGoal.Reclaim) return Math.Min(3, count / 2 + 1);
             if (goal == MarshalGoal.Ancestral) return Math.Min(3, count);
-            if (goal == MarshalGoal.Raid) return Math.Min(2, count);
+            if (goal == MarshalGoal.Raid) return count;
             return goal == MarshalGoal.Defend ? count : 1;
         }
 
@@ -52,7 +53,7 @@ namespace BellumCivile.Behaviors
             WarTargetMotiveType? motive, string subject)
         {
             var plan = new MarshalCampaignPlan { Goal = GoalFor(war.DefenderKingdomId == realm.StringId, motive) };
-            var battle = new MarshalCampaignPlan { Goal = MarshalGoal.Battle, Required = 3 };
+            var battle = new MarshalCampaignPlan { Goal = MarshalGoal.Battle, Required = RequiredCount(MarshalGoal.Battle, 0) };
             if (plan.Goal == MarshalGoal.Battle) return battle;
             if (plan.Goal == MarshalGoal.Liberation) { plan.Required = 1; return plan; }
 
@@ -77,9 +78,9 @@ namespace BellumCivile.Behaviors
                     break;
                 case MarshalGoal.Raid:
                     var prize = pool.FirstOrDefault(s => s.StringId == subject && s.MapFaction == enemy);
-                    if (prize == null || !Hero.MainHero.CanRaid) return battle;
-                    candidates = prize.BoundVillages.Where(v => RoyalArmyOrdersBehavior.RaidAvailable(v, enemy))
-                        .Select(v => v.Settlement);
+                    if (prize == null) return battle;
+                    plan.PlunderSite = prize;
+                    candidates = prize.BoundVillages.Select(v => v.Settlement);
                     break;
                 case MarshalGoal.Take:
                     if (motive == WarTargetMotiveType.RichFrontierPrize)

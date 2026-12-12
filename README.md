@@ -262,6 +262,22 @@ Assignments normally have a **30-day change cooldown**. Captivity preserves the 
 
 `CouncilIncidentBehavior` runs incidents only for a player ruler. Reviews occur every 14-35 days, with a 10% roll per eligible assignment and at most one incident opened. Individual incidents have an 84-day cooldown. Full effects last 30 days and limited trials 15. Each assignment has three definitions in `CouncilIncidentRegistry.cs`.
 
+### Royal Orders and Marshal Campaigns
+
+`RoyalArmyOrdersBehavior` handles commands from the player as ruler or serving Marshal. Use the existing council record for command authority. Losing authority invalidates standing orders and refunds undelivered orders. `RoyalArmyOrdersMixin` adds the controls to the Armies tab. **Support** spends influence for 10 cohesion; **Orders > Support Army** assigns an escort. These are separate actions. Royal commands defer to BannerlordMilitaryAIOverhaul when it is loaded.
+
+- **Dispatch:** reserve the quoted influence (50 for the Marshal, 75-150 for other commanders according to court mood). Save the messenger separately from the active order. Only the accepted order affects movement and `HasActiveRoyalOrders`. Release recalls a pending message first; a second use releases any standing order.
+- **Delivery:** `RoyalMessenger` samples campaign positions once at 120 map units/day. The MCM travel cap defaults to 3 days (0 disables travel; an unknown position uses the cap). A busy commander has up to 3 additional days from arrival. Revalidate the target and the army's ability to comply before replacing the old order. Transfer the reservation to the commander's clan on acceptance; otherwise refund it. Accepted orders are not refunded.
+- **Execution:** allow 30 days for a siege or 15 for raids. Reinforcement, patrol and escort allow 15 days to arrive and another 15 on station. Patrols rotate between the stronghold and its villages. Report failures by inquiry and completion in chat. Dispersal can fire after the army loses its leader party; use saved order data for reports. Escort orders have no settlement target.
+
+With the War and Peace revamp enabled, `MarshalCampaignBehavior` selects one priority foreign war for the player Marshal, including midwar appointments. `MarshalCampaignPlan` maps the declaration motive to a goal. `MarshalCampaignQuest` tracks realm-wide territorial and regional plunder objectives. Major engagements, retaliatory raids and rescues require personal participation. `MarshalFurtherOrders` schedules reviews 5-8 days apart with at most one secondary task at a time.
+
+Count each qualifying field or siege relief victory once, against at least 200 enemy troops at the outset. Regional plunder requires every bound village raided or the stronghold pillaged or devastated by the realm. Rescue orders prioritize the ruler, then the dynastic heir, then other ruling family members. Otherwise any eligible captive noble of the realm will do. Withdraw the order without penalty if the named target or all eligible captives become unavailable.
+
+Both the commission and verdict use the messenger travel rule. Peace seals the outcome before the verdict arrives; an unfinished campaign lasting less than 3 days is cancelled without penalty. Losing the office during the war cancels the assignment. Do not apply a delayed controversy change to a successor.
+
+For testing, use `civilwars.appoint_council Marshal` as an eligible vassal, then `civilwars.marshal_campaign status` or `civilwars.marshal_campaign advance` during a foreign war. Run the succession harness with `--army-api`. In game, check save/load in transit, recall during an existing duty, refusal after combat, and dispersal of either army during escort.
+
 ### Deliberation and Voting
 
 The default **five-day** deliberation applies in the player's realm to fief grants, policies, expulsion/treason, and council appointments. Clan leaders explain their intentions through dialogue, with eligible persuasion/bribery. NPC-only proceedings use their immediate-resolution paths. Crown succession has a separate standing election/accession lifecycle.
@@ -982,7 +998,7 @@ Additive API extensions keep version 1; probe for the particular method/event wh
 
 | API | Contract |
 | --- | --- |
-| `HasActiveRoyalOrders(Army army)` | Whether a ruler's order is active, including assembly and resupply. Royal orders currently defer to BannerlordMilitaryAIOverhaul when loaded. |
+| `HasActiveRoyalOrders(Army army)` | Whether an order from the ruler or Marshal is active, including assembly and resupply. Royal orders currently defer to BannerlordMilitaryAIOverhaul when loaded. |
 | `CanSummonArmyParty(MobileParty leaderParty, MobileParty candidateParty)` | Bellum's political permission for two distinct parties with different leaders in the same active realm. Uses the actual caller, including the player-only personal friendship exception. |
 | `HasRealmArmyCommand(Clan clan)` | Ruling house or a Marshal able to serve. Does not override individual refusals. |
 | `IsRealmMarshal(Clan clan)` | Holds the office, even during captivity. |

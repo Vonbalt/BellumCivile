@@ -307,9 +307,13 @@ namespace BellumCivile
         [SettingPropertyGroup(ArmyLoyalty, GroupOrder = ArmyLoyaltyGroupOrder)]
         public int ArmyPersonalFriendRelationThreshold { get; set; } = C.ArmyPersonalFriendRelationThreshold;
 
-        [SettingPropertyBool("{=BC_Orders_Setting}Royal Army Commands", Order = 40, RequireRestart = false, HintText = "{=BC_Orders_SettingHint}As ruler, issue orders to your realm's armies. Disabling this releases standing orders without refunding influence.")]
+        [SettingPropertyBool("{=BC_Orders_Setting}Army Commands", Order = 40, RequireRestart = false, HintText = "{=BC_Orders_SettingHint}As ruler or Marshal, spend your clan's influence to direct the armies of your realm. Disabling this releases standing orders without refunding influence.")]
         [SettingPropertyGroup(ArmyLoyalty, GroupOrder = ArmyLoyaltyGroupOrder)]
         public bool EnableRoyalArmyCommands { get; set; } = true;
+
+        [SettingPropertyInteger("{=BC_Rider_Cap}Maximum Messenger Travel (Days)", 0, 10, Order = 41, RequireRestart = false, HintText = "{=BC_Rider_Hint}Army orders and Marshal campaign letters travel 120 map units per day. Set to 0 for instant delivery. Busy commanders may still need up to three days to respond. Default: 3 days.")]
+        [SettingPropertyGroup(ArmyLoyalty, GroupOrder = ArmyLoyaltyGroupOrder)]
+        public int MessengerTravelDays { get; set; } = 3;
 
         [SettingPropertyBool("{=BC_MCM_EnableBellumMarriage}Enable Strategic Marriage Logic", Order = 0, RequireRestart = false, HintText = "{=BC_MCM_EnableBellumMarriage_Hint}Enables Bellum's matchmaking, marriage negotiations, dowries and betrothals. Turn it off to use vanilla matchmaking, offers and barter for new marriages, subject to other mods. Existing agreements keep their terms. Bellum default: On.")]
         [SettingPropertyGroup(Marriage, GroupOrder = MarriageGroupOrder)]
