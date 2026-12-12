@@ -307,6 +307,10 @@ namespace BellumCivile
         [SettingPropertyGroup(ArmyLoyalty, GroupOrder = ArmyLoyaltyGroupOrder)]
         public int ArmyPersonalFriendRelationThreshold { get; set; } = C.ArmyPersonalFriendRelationThreshold;
 
+        [SettingPropertyBool("{=BC_Orders_Setting}Royal Army Commands", Order = 40, RequireRestart = false, HintText = "{=BC_Orders_SettingHint}As ruler, issue orders to your realm's armies. Disabling this releases standing orders without refunding influence.")]
+        [SettingPropertyGroup(ArmyLoyalty, GroupOrder = ArmyLoyaltyGroupOrder)]
+        public bool EnableRoyalArmyCommands { get; set; } = true;
+
         [SettingPropertyBool("{=BC_MCM_EnableBellumMarriage}Enable Strategic Marriage Logic", Order = 0, RequireRestart = false, HintText = "{=BC_MCM_EnableBellumMarriage_Hint}Enables Bellum's matchmaking, marriage negotiations, dowries and betrothals. Turn it off to use vanilla matchmaking, offers and barter for new marriages, subject to other mods. Existing agreements keep their terms. Bellum default: On.")]
         [SettingPropertyGroup(Marriage, GroupOrder = MarriageGroupOrder)]
         public bool EnableBellumStrategicMarriageLogic { get; set; } = true;

@@ -8515,5 +8515,139 @@
     <string id="BC_RestitutionWarBlocked" text="War could not be declared. The Crown's demand still stands." />
     <string id="BC_RestitutionWarBegins" text="{CROWN} is at war with {OCCUPIER} over the holdings seized during the civil war." />
     <string id="BC_RestitutionLandReturned" text="{OCCUPIER} has returned the disputed holdings to {CROWN}." />
+    <string id="BC_Orders_Setting" text="Royal Army Commands" />
+    <string id="BC_Orders_BoostRealm" text="Only the ruler and sworn vassals may support another army of the realm." />
+    <string id="BC_Orders_BoostBattle" text="You cannot bolster an army while it is in battle." />
+    <string id="BC_Orders_BoostFull" text="This army already has more than 90 cohesion." />
+    <string id="BC_Orders_BoostFunds" text="You need {COST} influence to bolster this army." />
+    <string id="BC_Orders_Caption" text="Give marching orders" />
+    <string id="BC_Orders_Boost" text="Support" />
+    <string id="BC_Orders_BoostCaption" text="Increase cohesion by 10" />
+    <string id="BC_Orders_BoostHint" text="Spend your clan's influence to increase this army's cohesion by 10." />
+    <string id="BC_Orders_Release" text="Release" />
+    <string id="BC_Orders_ReleaseCaption" text="Withdraw standing orders" />
+    <string id="BC_Orders_NoOrder" text="This army has no standing orders." />
+    <string id="BC_Orders_ReleaseHint" text="Let the commander march at will. The army remains assembled. Influence spent on orders is not refunded." />
+    <string id="BC_Orders_Status" text="{ACTION}&#10;On the orders of {RULER}." />
+    <string id="BC_Orders_MusteringAt" text="Gathering at {TARGET}." />
+    <string id="BC_Orders_Mustering" text="Gathering the army." />
+    <string id="BC_Orders_Supporting" text="Supporting {ARMY}." />
+    <string id="BC_Orders_Raiding" text="Raiding {TARGET}." />
+    <string id="BC_Orders_ToRaid" text="Travelling to raid {TARGET}." />
+    <string id="BC_Orders_Besieging" text="Besieging {TARGET}." />
+    <string id="BC_Orders_ToBesiege" text="Travelling to besiege {TARGET}." />
+    <string id="BC_Orders_Defending" text="Defending {TARGET}." />
+    <string id="BC_Orders_Relieving" text="Marching to relieve {TARGET}." />
+    <string id="BC_Orders_Watching" text="Patrolling around {TARGET}." />
+    <string id="BC_Orders_ToPatrol" text="Travelling to patrol {TARGET}." />
+    <string id="BC_Orders_HoldingSite" text="Holding {TARGET}." />
+    <string id="BC_Orders_ToReinforce" text="Marching to reinforce {TARGET}." />
+    <string id="BC_Orders_Support" text="Support Army" />
+    <string id="BC_Orders_NoArmies" text="There are no other armies to support in our realm or among allies fighting a common enemy." />
+    <string id="BC_Orders_SupportHint" text="Follow another army and lend aid in battle for {DAYS} days once the armies meet. You may support allies against a common enemy." />
+    <string id="BC_Orders_SupportTarget" text="Which army shall {COMMANDER} accompany?" />
+    <string id="BC_Orders_SupportRoute" text="{COMMANDER} reports that no road is open to {ARMY}." />
+    <string id="BC_Orders_SupportAccepted" text="{COMMANDER} will ride to join {ARMY} and lend aid in battle for {DAYS} days from the rendezvous." />
+    <string id="BC_Orders_SupportArrived" text="{COMMANDER} sends word that the army has joined forces with {ARMY}." />
+    <string id="BC_Orders_SupportCancelled" text="{COMMANDER} sends word that the two armies can no longer march together. {?FEMALE}Her{?}His{\?} army will continue the campaign independently until further orders." />
+    <string id="BC_Orders_SupportEnded" text="{COMMANDER} reports that the escort is complete. {?FEMALE}Her{?}His{\?} army will continue the campaign independently until further orders." />
+    <string id="BC_Orders_SupportLate" text="{COMMANDER} regrets to report that the two armies could not meet in the time allowed." />
+    <string id="BC_Orders_SettingHint" text="As ruler, issue orders to your realm's armies. Disabling this releases standing orders without refunding influence." />
+    <string id="BC_Orders_Ruler" text="Only the ruler may issue orders to the armies of the realm." />
+    <string id="BC_Orders_Invalid" text="Select another commander serving your realm." />
+    <string id="BC_Orders_External" text="Military AI Overhaul is directing these armies. Royal orders require a compatible commander." />
+    <string id="BC_Orders_Busy" text="The commander cannot receive new orders during an engagement, siege or crossing." />
+    <string id="BC_Orders_Peace" text="There are no enemy strongholds to besiege." />
+    <string id="BC_Orders_Funds" text="You need {COST} influence to issue these orders." />
+    <string id="BC_Orders_Changed" text="The circumstances have changed. Review your orders before sending a messenger." />
+    <string id="BC_Orders_Route" text="{COMMANDER} reports that no road lies open to {TARGET}." />
+    <string id="BC_Orders_Food" text="{COMMANDER} sends word that provisions will not last through a siege of {TARGET}." />
+    <string id="BC_Orders_Weak" text="{COMMANDER} regrets to inform you that the troops at hand are too few to besiege {TARGET}." />
+    <string id="BC_Orders_Accepted" text="{COMMANDER} pledges to take {TARGET} within {DAYS} days." />
+    <string id="BC_Orders_Expired" text="{COMMANDER} regrets to report that {TARGET} still stands against us. The time you allowed for its capture has passed." />
+    <string id="BC_Orders_Losses" text="{COMMANDER} regrets to report that too few troops remain to take {TARGET}." />
+    <string id="BC_Orders_Dispersed" text="A messenger brings word that the army under {COMMANDER} has dispersed without taking {TARGET}." />
+    <string id="BC_Orders_Taken" text="{COMMANDER} reports that {TARGET} has fallen to our forces. {?FEMALE}Her{?}His{\?} army will continue the campaign independently until further orders." />
+    <string id="BC_Orders_Failure" text="A Command Unfulfilled" />
+    <string id="BC_Orders_Ok" text="Understood" />
+    <string id="BC_Orders_Title" text="Orders" />
+    <string id="BC_Orders_Choose" text="Give this army its marching orders." />
+    <string id="BC_Orders_Current" text="Orders: Take {TARGET}. Days remaining: {DAYS}. New orders replace the old without refund." />
+    <string id="BC_Orders_Siege" text="Besiege" />
+    <string id="BC_Orders_SiegeHint" text="Give the commander {DAYS} days to take an enemy town or castle." />
+    <string id="BC_Orders_Target" text="Which stronghold shall {COMMANDER} besiege?" />
+    <string id="BC_Orders_Confirm" text="Confirm" />
+    <string id="BC_Orders_NoRaid" text="{COMMANDER} refuses to put villages to the torch." />
+    <string id="BC_Orders_RaidFood" text="{COMMANDER} reports that provisions are too scarce for a raid on the villages of {TARGET}." />
+    <string id="BC_Orders_NoVillage" text="{COMMANDER} reports that none of the villages around {TARGET} are within reach of the raiders." />
+    <string id="BC_Orders_RaidAccepted" text="{COMMANDER} pledges to raid the villages of {TARGET} within {DAYS} days." />
+    <string id="BC_Orders_RaidExpired" text="{COMMANDER} reports that the time allotted for the raids around {TARGET} has passed. Some villages remain unscathed." />
+    <string id="BC_Orders_Raided" text="{COMMANDER} reports that the villages of {TARGET} have been plundered. {?FEMALE}Her{?}His{\?} army will continue the campaign independently until further orders." />
+    <string id="BC_Orders_RaidFailed" text="{COMMANDER} sends word that the army can no longer raid the remaining villages around {TARGET}." />
+    <string id="BC_Orders_RaidDispersed" text="A messenger brings word that the army under {COMMANDER} has dispersed before the raids around {TARGET} were complete." />
+    <string id="BC_Orders_RaidCurrent" text="Orders: Raid the villages of {TARGET}. Villages remaining: {COUNT}. Days remaining: {DAYS}. New orders replace the old without refund." />
+    <string id="BC_Orders_Raid" text="Raid" />
+    <string id="BC_Orders_RaidHint" text="Give the commander {DAYS} days to raid the villages bound to an enemy town or castle." />
+    <string id="BC_Orders_Empty" text="No villages here are available to raid." />
+    <string id="BC_Orders_RaidTarget" text="Whose lands shall {COMMANDER} raid?" />
+    <string id="BC_Orders_Enemy" text="Against which realm shall we march?" />
+    <string id="BC_Orders_NoWar" text="The realm is not at war with another kingdom." />
+    <string id="BC_Orders_Besieged" text="This stronghold is under siege. Send reinforcements to relieve it before ordering a patrol." />
+    <string id="BC_Orders_NoFood" text="{COMMANDER} sends word that the army must lay in fresh supplies before it can march." />
+    <string id="BC_Orders_PatrolAccepted" text="{COMMANDER} will see to it that the roads around {TARGET} are patrolled for {DAYS} days upon arrival." />
+    <string id="BC_Orders_ReinforceAccepted" text="{COMMANDER} will reinforce the garrison at {TARGET} and stand watch there for {DAYS} days upon arrival." />
+    <string id="BC_Orders_ReliefPhase" text="Siege relief" />
+    <string id="BC_Orders_UnderSiege" text="{TARGET} (Under siege)" />
+    <string id="BC_Orders_ReliefHint" text="March to the relief of this stronghold, then hold it once the siege is lifted." />
+    <string id="BC_Orders_NeutralSiege" text="We cannot relieve {TARGET} unless we are at war with the besiegers." />
+    <string id="BC_Orders_ReliefAccepted" text="{COMMANDER} has received your orders to relieve {TARGET} and hold it for {DAYS} days once the siege is lifted." />
+    <string id="BC_Orders_ReliefMarch" text="{TARGET} is under siege. {COMMANDER} sends word that the army is marching to its relief." />
+    <string id="BC_Orders_Fallen" text="A messenger brings grave news. {TARGET} has fallen to the enemy, and {COMMANDER} can no longer carry out your orders to defend it." />
+    <string id="BC_Orders_Patrolling" text="{COMMANDER} reports that patrols are now riding the roads around {TARGET}." />
+    <string id="BC_Orders_Holding" text="{COMMANDER} sends word that the army is now quartered at {TARGET}." />
+    <string id="BC_Orders_DutyEnded" text="{COMMANDER} reports that the watch at {TARGET} is over. {?FEMALE}Her{?}His{\?} army will continue the campaign independently until further orders." />
+    <string id="BC_Orders_TooLate" text="{COMMANDER} regrets to inform you that the army could not reach {TARGET} in time." />
+    <string id="BC_Orders_DutyDispersed" text="A messenger brings word that the army under {COMMANDER} has dispersed before its watch at {TARGET} was over." />
+    <string id="BC_Orders_DutyCurrent" text="{ORDER}: {TARGET}. {PHASE}: {DAYS} days remaining. New orders replace the old without refund." />
+    <string id="BC_Orders_Patrol" text="Patrol" />
+    <string id="BC_Orders_Reinforce" text="Reinforce" />
+    <string id="BC_Orders_Watch" text="On duty" />
+    <string id="BC_Orders_Travel" text="Time to arrive" />
+    <string id="BC_Orders_ReinforceHint" text="Hold a town or castle for {DAYS} days after entering it. Lift any siege first. You may aid allies against a common enemy." />
+    <string id="BC_Orders_PatrolHint" text="Patrol a town or castle and its villages for {DAYS} days upon arrival. If the stronghold comes under siege, march to its relief." />
+    <string id="BC_Orders_DutyTarget" text="Where shall {COMMANDER} stand watch?" />
+    <string id="BC_Orders_Host" text="Which realm shall we defend?" />
+    <string id="BC_Orders_NoTargets" text="There are no suitable towns or castles for this order." />
+    <string id="BC_MarshalQuest_Accept" text="It shall be done." />
+    <string id="BC_MarshalQuest_Ancestral" text="Our enemies still hold the lands of our forefathers. Bring their strongholds under our banners and hold them until we treat for peace." />
+    <string id="BC_MarshalQuest_Battle" text="Seek out the enemy in the field. I ask you to lead our men to three victories of consequence. A victory over a great host shall count for two." />
+    <string id="BC_MarshalQuest_Blame" text="A Disappointing Campaign" />
+    <string id="BC_MarshalQuest_Cancel" text="The Crown has released you from these orders." />
+    <string id="BC_MarshalQuest_Close" text="A sealed message arrives from {RULER}:&#xA;&#xA;&quot;{VERDICT}&quot;&#xA;&#xA;Relations with {RULER}: {RELATION}&#xA;Marshal controversy: {CHANGE}&#xA;Influence: {INFLUENCE}" />
+    <string id="BC_MarshalQuest_Defend" text="See to the defence of our towns and castles. When peace comes, not one of them should remain in enemy hands." />
+    <string id="BC_MarshalQuest_Duty" text="It was my duty." />
+    <string id="BC_MarshalQuest_Free" text="We have bowed to foreign masters long enough. See that we emerge from this war a free people." />
+    <string id="BC_MarshalQuest_Further" text="A messenger brings fresh orders from {RULER}:&#xA;&#xA;&quot;{ORDERS} I give you {DAYS} days to see it done.&quot;&#xA;&#xA;Due by {DATE}." />
+    <string id="BC_MarshalQuest_FurtherTitle" text="Fresh Orders from the Crown" />
+    <string id="BC_MarshalQuest_Goal" text="Campaign objective" />
+    <string id="BC_MarshalQuest_Lost" text="Peace has been made with {ENEMY}, yet the task I entrusted to you remains unfinished. I expected better of my Marshal, as did many of the lords of this realm. I trust you will give us greater cause for satisfaction when next we go to war." />
+    <string id="BC_MarshalQuest_Memory" text="Service as Marshal" />
+    <string id="BC_MarshalQuest_Opening" text="A messenger arrives bearing a letter from {RULER}.&#xA;&#xA;&quot;{?FEMALE}My lady{?}My lord{\?}, as Marshal of the realm, I entrust the conduct of this campaign to you. {ORDERS}&#xA;&#xA;I am counting on you.&quot;" />
+    <string id="BC_MarshalQuest_Peace" text="Peace has been concluded. You await word from the Crown." />
+    <string id="BC_MarshalQuest_Praise" text="A Campaign Well Fought" />
+    <string id="BC_MarshalQuest_Raid" text="Lead your men into the enemy's lands and plunder the villages that supply their stronghold. I expect you to lead the raids in person." />
+    <string id="BC_MarshalQuest_Reclaim" text="Our claim to these lands has gone unanswered long enough. Secure the strongholds listed below and hold your gains until we treat for peace." />
+    <string id="BC_MarshalQuest_Recovery" text="The loss of {SITE} weighs heavily upon us. See that it is brought back under our banners." />
+    <string id="BC_MarshalQuest_Relief" text="Our people at {SITE} are besieged. See that the siege is lifted before the garrison is forced to yield." />
+    <string id="BC_MarshalQuest_Rescue" text="I have received word that {CAPTIVE} is in enemy hands. Lead your men to the rescue." />
+    <string id="BC_MarshalQuest_Retaliate" text="Our villages have suffered greatly. Lead your men in raids upon two of the enemy's villages in return." />
+    <string id="BC_MarshalQuest_Take" text="See that {TARGET} is in our hands when the time comes to treat for peace." />
+    <string id="BC_MarshalQuest_Targets" text="{ORDERS}&#xA;&#xA;Required: {COUNT} of the following: {NAMES}." />
+    <string id="BC_MarshalQuest_TaskLost" text="You have failed to carry out the Crown's latest orders. Your conduct is questioned at court." />
+    <string id="BC_MarshalQuest_TaskWon" text="You have carried out the Crown's latest orders. Your standing at court has improved." />
+    <string id="BC_MarshalQuest_Title" text="The Campaign Against {ENEMY}" />
+    <string id="BC_MarshalQuest_Victories" text="Our recent defeats have emboldened the enemy. Lead our men to two victories in the field and restore their confidence." />
+    <string id="BC_MarshalQuest_Withdrawn" text="Circumstances have changed. The Crown has withdrawn its latest orders." />
+    <string id="BC_MarshalQuest_Won" text="You have done all I asked of you in the war against {ENEMY}. Before the assembled court I gave you command of our armies, and before that same court I shall speak of your service with pride. You have my gratitude." />
   </strings>
 </base>

@@ -1961,6 +1961,17 @@ namespace BellumCivile.Behaviors
 
         private bool ApplyTreatyCore(WarScoreRecord war, TreatyProposalRecord proposal, Kingdom winner, Kingdom loser)
         {
+            var marshal = Campaign.Current?.GetCampaignBehavior<MarshalCampaignBehavior>();
+            try
+            {
+                marshal?.BeforeTreaty(war);
+                return SettleTreaty(war, proposal, winner, loser);
+            }
+            finally { marshal?.AfterTreaty(); }
+        }
+
+        private bool SettleTreaty(WarScoreRecord war, TreatyProposalRecord proposal, Kingdom winner, Kingdom loser)
+        {
             if (!HasSettlementBudget(proposal, out _))
                 return false;
             if (TryCancelAllianceRestrictedProposal(war, proposal, out _))

@@ -27,6 +27,8 @@ namespace BellumCivile.WarPeace
         public WarTargetMotiveType Type { get; set; }
         public float Score { get; set; }
         public TextObject Subject { get; set; }
+        // Title, settlement or culture ID, according to the motive. Never resolve a translated name back to an object.
+        public string SubjectId { get; set; }
     }
 
     internal sealed class WarTargetScore

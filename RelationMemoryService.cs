@@ -14,6 +14,7 @@ namespace BellumCivile
         public const string ChancellorAppeasement = "chancellor_appeasement";
         public const string ChancellorDiplomacy = "chancellor_diplomacy";
         public const string SidelinedFromCouncil = "sidelined_from_council";
+        public const string MarshalCampaign = "marshal_campaign";
         public const string CivilWarLoyalty = "civil_war_loyalty";
         public const string CivilWarApathy = "civil_war_apathy";
         public const string CourtNeutrality = "court_neutrality";
@@ -158,6 +159,7 @@ namespace BellumCivile
                 case ChancellorAppeasement: text = new TextObject("{=BC_RelationMemory_ChancellorAppeasement}Appeased by the Chancellor"); break;
                 case ChancellorDiplomacy: text = new TextObject("{=BC_RelationMemory_ChancellorDiplomacy}Goodwill fostered by the Chancellor"); break;
                 case SidelinedFromCouncil: text = new TextObject("{=BC_RelationMemory_SidelinedFromCouncil}Left me without council duties"); break;
+                case MarshalCampaign: text = new TextObject("{=BC_MarshalQuest_Memory}Service as Marshal"); break;
                 case CivilWarLoyalty: text = new TextObject("{=BC_RelationMemory_CivilWarLoyalty}Recognized loyalty during the civil war"); break;
                 case CivilWarApathy: text = new TextObject("{=BC_RelationMemory_CivilWarApathy}Resented apathy during the civil war"); break;
                 case CourtNeutrality: text = new TextObject("{=BC_RelationMemory_CourtNeutrality}Distrusted my neutrality at court"); break;

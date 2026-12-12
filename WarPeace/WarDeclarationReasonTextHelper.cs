@@ -97,11 +97,16 @@ namespace BellumCivile.WarPeace
 
             return valid
                 .GroupBy(motive => motive.Type)
-                .Select(group => new WarTargetMotive
+                .Select(group =>
                 {
-                    Type = group.Key,
-                    Score = group.Sum(motive => motive.Score),
-                    Subject = group.OrderByDescending(motive => motive.Score).First().Subject
+                    var primary = group.OrderByDescending(motive => motive.Score).First();
+                    return new WarTargetMotive
+                    {
+                        Type = group.Key,
+                        Score = group.Sum(motive => motive.Score),
+                        Subject = primary.Subject,
+                        SubjectId = primary.SubjectId
+                    };
                 })
                 .OrderByDescending(motive => motive.Score)
                 .ThenByDescending(motive => GetTiePriority(motive.Type))

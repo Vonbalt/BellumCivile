@@ -201,7 +201,7 @@ namespace BellumCivile.WarPeace
             {
                 result.Score += cultureScore;
                 result.Reasons.Add($"same-culture fortifications +{cultureScore:0}");
-                AddMotive(result, WarTargetMotiveType.CulturalUnification, cultureScore);
+                AddMotive(result, WarTargetMotiveType.CulturalUnification, cultureScore, subjectId: clan.Culture.StringId);
             }
 
             float predatoryWeight = CalculateFrontierPredationWeight(clan);
@@ -255,7 +255,7 @@ namespace BellumCivile.WarPeace
                         ? WarTargetMotiveType.RichFrontierPrize
                         : WarTargetMotiveType.RealmPlunderOpportunity,
                     frontierProsperityScore,
-                    frontierPrize.Name);
+                    frontierPrize.Name, frontierPrize.StringId);
             }
 
             float powerScore = CalculatePowerScore(sourceKingdom, targetKingdom);
@@ -382,7 +382,8 @@ namespace BellumCivile.WarPeace
                 {
                     Type = type,
                     Score = value,
-                    Subject = new TextObject(name ?? string.Empty)
+                    Subject = new TextObject(name ?? string.Empty),
+                    SubjectId = claim.Title.TitleId
                 });
             }
             return Math.Min(100f, score);
@@ -561,7 +562,8 @@ namespace BellumCivile.WarPeace
             WarTargetScore target,
             WarTargetMotiveType type,
             float score,
-            TextObject subject = null)
+            TextObject subject = null,
+            string subjectId = null)
         {
             if (target == null || score <= 0f)
                 return;
@@ -570,7 +572,8 @@ namespace BellumCivile.WarPeace
             {
                 Type = type,
                 Score = score,
-                Subject = subject
+                Subject = subject,
+                SubjectId = subjectId
             });
         }
 

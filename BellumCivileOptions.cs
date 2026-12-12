@@ -136,6 +136,7 @@ namespace BellumCivile
         public static bool EnableRebelliousArmyRefusal => Settings?.EnableRebelliousArmyRefusal ?? true;
         public static float ArmyRefusalMoodThreshold => Settings?.ArmyRefusalMoodThreshold ?? C.ArmyMoodFurious;
         public static bool EnableFeudalArmySummons => Settings?.EnableFeudalArmySummons ?? true;
+        public static bool EnableRoyalArmyCommands => Settings?.EnableRoyalArmyCommands ?? true;
         public static int ArmyPersonalFriendRelationThreshold =>
             Settings?.ArmyPersonalFriendRelationThreshold ?? C.ArmyPersonalFriendRelationThreshold;
 

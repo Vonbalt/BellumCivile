@@ -30,6 +30,8 @@ namespace BellumCivile
             AddClassDefinition(typeof(CivilWarRestitutionDemand), 161);
             AddClassDefinition(typeof(RebelFiefAllocationRecord), 162);
             AddClassDefinition(typeof(CourtClientMotionRecord), 166);
+            AddClassDefinition(typeof(RoyalArmyOrder), 167);
+            AddClassDefinition(typeof(MarshalCampaignQuest), 168);
             AddClassDefinition(typeof(CourtClientMotionDecision), 164);
             AddClassDefinition(typeof(CourtClientMotionDecision.MotionOutcome), 165);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);
@@ -305,6 +307,7 @@ namespace BellumCivile
             ConstructContainerDefinition(typeof(Dictionary<string, double>));
             ConstructContainerDefinition(typeof(List<PendingMarriageProspect>));
             ConstructContainerDefinition(typeof(List<BetrothalRecord>));
+            ConstructContainerDefinition(typeof(List<RoyalArmyOrder>));
             ConstructContainerDefinition(typeof(List<RealmUnionClanRecord>));
             ConstructContainerDefinition(typeof(List<RealmUnionTitleRecord>));
             ConstructContainerDefinition(typeof(List<CrownPartitionPromotionRecord>));

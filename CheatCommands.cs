@@ -14,6 +14,8 @@
 * civilwars.set_ideology_mood [Kingdom Name] [FactionType] [Value]
 * civilwars.force_faction_meeting [FactionType]
 * civilwars.trigger_council_incident
+* civilwars.appoint_council [office] (defaults to Marshal)
+* civilwars.marshal_campaign [status/advance]
 * civilwars.marry [Hero One] | [Hero Two]
 * civilwars.force_marriage_offer [matrilineal/patrilineal/any] [player hero ID or name]
 * civilwars.force_betrothal_offer [matrilineal/patrilineal/any] [player hero ID or name]
@@ -264,6 +266,38 @@ namespace BellumCivile
             return RegencyBehavior.Instance?.RepairFormerGeneratedRegent(hero) == true
                 ? "Caretaker identity restored. Reopen the succession panel. The ward and current regent are unchanged."
                 : "No living hero with that ID in a house with an active regency, or the ID belongs to its ward.";
+        }
+
+        [CommandLineFunctionality.CommandLineArgumentFunction("appoint_council", "civilwars")]
+        public static string AppointCouncil(List<string> args)
+        {
+            string name = args == null || args.Count == 0 ? "Marshal" : string.Concat(args);
+            if (!Enum.TryParse(name, true, out PrivyCouncilOffice office)
+                || !Enum.IsDefined(typeof(PrivyCouncilOffice), office)
+                || !string.Equals(name, office.ToString(), StringComparison.OrdinalIgnoreCase))
+                return "Usage: civilwars.appoint_council [Marshal/Chancellor/Seneschal/Spymaster/FirstAdvisor/SecondAdvisor]";
+
+            var council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
+            if (council == null)
+                return "No active campaign with a Privy Council.";
+
+            Clan clan = Clan.PlayerClan;
+            Kingdom realm = clan?.Kingdom;
+            if (realm == null || realm.RulingClan == clan || clan.IsUnderMercenaryService
+                || clan.Leader != Hero.MainHero || !council.IsOfficeUnlocked(realm, PrivyCouncilOffice.Marshal))
+                return "You must lead a vassal clan in a permanent kingdom.";
+            if (!council.IsOfficeUnlocked(realm, office))
+                return $"{office} is not unlocked in this realm.";
+            if (council.GetOfficeHolder(realm, office) == clan)
+                return $"You already hold the office of {office}.";
+            if (CouncilAppointmentDeliberationBehavior.Current?.HasPendingAppointment(realm, office) == true)
+                return $"Wait for the pending {office} appointment to conclude.";
+            if (council.GetOfficeRecords(realm).Any(record => record?.HolderClanId == clan.StringId))
+                return "Resign your current council office first.";
+
+            return council.TryAppointOffice(realm, office, clan)
+                ? $"Appointed {office} of {realm.Name}."
+                : $"You are not currently eligible for appointment as {office}.";
         }
 
         [CommandLineFunctionality.CommandLineArgumentFunction("trigger_council_incident", "civilwars")]
@@ -1244,6 +1278,16 @@ namespace BellumCivile
 
             WarPeaceRevampBehavior behavior = Campaign.Current?.GetCampaignBehavior<WarPeaceRevampBehavior>();
             return behavior?.BuildKingdomDebugReport(kingdom) ?? "Error: WarPeaceRevampBehavior not found.";
+        }
+
+        [CommandLineFunctionality.CommandLineArgumentFunction("marshal_campaign", "civilwars")]
+        public static string MarshalCampaign(List<string> args)
+        {
+            var mode = args?.FirstOrDefault()?.ToLowerInvariant() ?? "status";
+            if ((mode != "status" && mode != "advance") || args?.Count > 1)
+                return "Usage: civilwars.marshal_campaign [status/advance]";
+            return Campaign.Current?.GetCampaignBehavior<MarshalCampaignBehavior>()?.DebugCampaign(mode == "advance")
+                ?? "No campaign is running.";
         }
 
         [CommandLineFunctionality.CommandLineArgumentFunction("war_score", "civilwars")]

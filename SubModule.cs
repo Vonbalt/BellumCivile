@@ -322,6 +322,7 @@ namespace BellumCivile
                 campaignStarter.AddBehavior(new IdeologyEventShockBehavior());
                 campaignStarter.AddBehavior(new ComradesInArmsBehavior());
                 campaignStarter.AddBehavior(new ArmySummonsConversationBehavior());
+                campaignStarter.AddBehavior(new RoyalArmyOrdersBehavior());
                 campaignStarter.AddBehavior(new ProxyWarBehavior());
                 campaignStarter.AddBehavior(new FeudalTitleBehavior());
                 campaignStarter.AddBehavior(new FeudalServiceBehavior());
@@ -349,6 +350,7 @@ namespace BellumCivile
                 campaignStarter.AddBehavior(new WarPeaceRevampBehavior());
                 campaignStarter.AddBehavior(new WarPeaceYearlySummaryBehavior());
                 campaignStarter.AddBehavior(new ForeignPolicyBehavior());
+                campaignStarter.AddBehavior(new MarshalCampaignBehavior());
                 campaignStarter.AddBehavior(new DiplomacyCompatibilityBehavior());
                 campaignStarter.AddBehavior(new RegencyBehavior());
                 campaignStarter.AddBehavior(new LordshipBehavior());

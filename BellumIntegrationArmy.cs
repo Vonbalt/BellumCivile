@@ -6,6 +6,13 @@ namespace BellumCivile
 {
     public static partial class BellumIntegration
     {
+        /// <summary>True while a royal directive reserves this formation, including gathering and resupply.</summary>
+        public static bool HasActiveRoyalOrders(Army army)
+        {
+            BellumIntegrationBehavior.RequireCampaignThread();
+            return Campaign.Current.GetCampaignBehavior<RoyalArmyOrdersBehavior>()?.HasOrder(army) == true;
+        }
+
         /// <summary>Bellum's political permission only. Check native readiness, range and cost separately.</summary>
         public static bool CanSummonArmyParty(MobileParty leaderParty, MobileParty candidateParty)
         {

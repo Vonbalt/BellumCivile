@@ -982,6 +982,7 @@ Additive API extensions keep version 1; probe for the particular method/event wh
 
 | API | Contract |
 | --- | --- |
+| `HasActiveRoyalOrders(Army army)` | Whether a ruler's order is active, including assembly and resupply. Royal orders currently defer to BannerlordMilitaryAIOverhaul when loaded. |
 | `CanSummonArmyParty(MobileParty leaderParty, MobileParty candidateParty)` | Bellum's political permission for two distinct parties with different leaders in the same active realm. Uses the actual caller, including the player-only personal friendship exception. |
 | `HasRealmArmyCommand(Clan clan)` | Ruling house or a Marshal able to serve. Does not override individual refusals. |
 | `IsRealmMarshal(Clan clan)` | Holds the office, even during captivity. |

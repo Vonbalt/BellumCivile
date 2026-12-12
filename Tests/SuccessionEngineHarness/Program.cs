@@ -62,7 +62,8 @@ internal static class Program
             }
             else if (args.Contains("--army-api"))
             {
-                ArmyApiTests.Run(Check);
+                ArmyApiTests.Run(Check, _game);
+                MarshalCampaignTests.Run(Check);
                 Console.WriteLine($"{_checks} army API checks passed.");
             }
             else if (args.Contains("--personal-relation-integration"))

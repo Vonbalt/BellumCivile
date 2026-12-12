@@ -266,6 +266,16 @@ internal static class WarTargetPerformanceTests
             check(_legacyVisits == _allTitles.Count * 53, "Legacy scoring visits the entire registry once for every eligible target realm");
             Console.WriteLine($"Large-map fixture (55 realms, {_allTitles.Count} titles): full registry title visits {_legacyVisits} -> 0 per clan ranking.");
             object First(int i) => indexed.Single(score => Target(score) == Realms[i]);
+            var reasonHelper = mod.GetType("BellumCivile.WarPeace.WarDeclarationReasonTextHelper", true);
+            var primary = AccessTools.Method(reasonHelper, "SelectPrimaryMotive", new[] { scoreType })
+                .Invoke(null, new[] { First(1) });
+            var marshalWarRecord = Blank<ActiveForeignWarRecord>();
+            var subjectId = AccessTools.PropertyGetter(typeof(ActiveForeignWarRecord), "PublicDeclarationSubjectId");
+            check((string)subjectId.Invoke(marshalWarRecord, null) == "", "Older war records have no assumed Marshal target");
+            _motiveType.GetProperty("Subject").SetValue(primary, new TextObject("A translated title"));
+            AccessTools.Method(typeof(ActiveForeignWarRecord), "SetPublicDeclarationMotive").Invoke(marshalWarRecord, new[] { primary });
+            check((string)subjectId.Invoke(marshalWarRecord, null) == "occupied_before_claim" && marshalWarRecord.TargetTitleIds.Count == 0,
+                "Grouped declaration keeps the first tied de jure target ID independently of its name and peace objectives");
             check(Flag(First(1), "IsClaimTarget") && !Flag(First(1), "IsNeighboringRealm") && (float)Read(First(1), "Score") == 100f
                 && Reasons(First(1)).SequenceEqual(new[] { "strong claim to distant_claim +45", "weak claim to another_weak +25",
                     "legal title occupied: occupied_before_claim +35", "legal title occupied: also_occupied +35" }),
