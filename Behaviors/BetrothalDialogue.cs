@@ -321,9 +321,10 @@ namespace BellumCivile.Behaviors
         }
 
         internal static TextObject BetrothalDepositText(BetrothalRecord p) =>
-            new TextObject("{=BC_Betrothal_DepositTerms}{PAYER} will put {DEPOSIT} denars in escrow now and pay the remaining {BALANCE} to {PAYEE} at the wedding.")
+            new TextObject("{=BC_Betrothal_DepositTerms}{PAYER} will pledge {DEPOSIT} denars as security for the betrothal. {PAYEE} will receive the full dowry of {TOTAL} denars at the wedding.")
                 .SetTextVariable("PAYER", p.Destination.Name).SetTextVariable("PAYEE", p.SendingHouse.Name)
-                .SetTextVariable("DEPOSIT", p.Deposit).SetTextVariable("BALANCE", p.Dowry - p.Deposit);
+                .SetTextVariable("DEPOSIT", p.Deposit).SetTextVariable("TOTAL", p.Dowry)
+                .SetTextVariable("BALANCE", p.Dowry - p.Deposit);
 
         internal static TextObject PlayerBarterDepositText(BetrothalRecord p) =>
             new TextObject("{=BC_Betrothal_PlayerDepositTerms}I ask {TOTAL} denars for the match, with at least {DEPOSIT} in gold or goods now and the rest due at the wedding.")

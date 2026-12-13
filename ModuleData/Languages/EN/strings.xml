@@ -8136,7 +8136,7 @@
     <string id="BC_Betrothal_OfferTerms" text="Very good. Let us discuss the terms." />
     <string id="BC_Betrothal_Agreed" text="Then our houses have given their word. May this pledge bring us closer." />
     <string id="BC_Betrothal_BarterCancelled" text="Then we shall leave the matter for another day." />
-    <string id="BC_Betrothal_DepositTerms" text="{PAYER} will put {DEPOSIT} denars in escrow now and pay the remaining {BALANCE} to {PAYEE} at the wedding." />
+    <string id="BC_Betrothal_DepositTerms" text="{PAYER} will pledge {DEPOSIT} denars as security for the betrothal. {PAYEE} will receive the full dowry of {TOTAL} denars at the wedding." />
     <string id="BC_Betrothal_PlayerDepositTerms" text="I ask {TOTAL} denars for the match, with at least {DEPOSIT} in gold or goods now and the rest due at the wedding." />
     <string id="BC_Betrothal_BarterMinimum" text="Betrothal of {FIRST} and {SECOND}: {DEPOSIT} denar deposit" />
     <string id="BC_Betrothal_AdultRetainerWait" text="{OTHER} is already of age. You can discuss marriage once {HERO} comes of age." />
