@@ -113,6 +113,20 @@ internal static class CourtSubjugationEngineTests
             check(Score(draft, false) + PreferenceScore(terms.ToArray()) < Score(originalDraft, true),
                 "Actual package formula does not sacrifice another side's acceptance for +80");
             check(Score(draft, true) == Score(originalDraft, true), "Identical ordinary and objective packages have identical base score");
+            _relation = 0;
+            foreach (bool punitive in new[] { false, true })
+            {
+                var former = new WarScoreRecord("crown|target", punitive ? "crown" : "target", punitive ? "target" : "crown", 10, null);
+                AccessTools.Method(typeof(WarScoreRecord), "RecordClientWar").Invoke(former, new object[] { "crown", "target", punitive });
+                object Demand(int budget, int spend)
+                {
+                    var p = new TreatyProposalRecord(former.WarKey, "crown", "target", "crown", 20, budget, false);
+                    var stance = AccessTools.Method(draftService, "DeterminePosture").Invoke(null, new object[] { p, winner, loser, winner });
+                    return clientage.Invoke(null, new object[] { p, winner, loser, winner, stance, spend, false, null, former });
+                }
+                check(Demand(79, 79) == null && Demand(80, 80) != null && Demand(80, 74) == null,
+                    "Former overlord considers restoration at 80, subject to spend limit, punitive=" + punitive);
+            }
         }
         finally
         {

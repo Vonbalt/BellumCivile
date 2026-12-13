@@ -235,6 +235,8 @@ namespace BellumCivile.Behaviors
                 record.MarkStarted(CurrentDay, GetKingdomStrength(attacker), GetKingdomStrength(defender));
             }
 
+            if (ClientKingdomBehavior.Instance?.IsPunitiveDeclaration(attacker, defender) == true)
+                record.SetPublicDeclarationMotive(new WarTargetMotive { Type = WarTargetMotiveType.PunitiveExpedition });
             _activeWars.RemoveAll(candidate => candidate == null || candidate.WarKey == key);
             _activeWars.Add(record);
             ForeignPolicyEvaluationService.InvalidateCache();

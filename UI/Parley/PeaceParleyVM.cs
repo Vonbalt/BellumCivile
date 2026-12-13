@@ -267,7 +267,7 @@ namespace BellumCivile.UI.Parley
                     DraftTerms.Add(new TreatyTermVM(
                         proposal.Terms[index],
                         proposal.WinnerKingdomId,
-                        termImpacts[index]));
+                        termImpacts[index], war));
                 UpdateThreatForecast(war, proposal, winner, loser, playerSide, opponent);
 
                 Kingdom sourceRealm = IsDemandsMode ? opponent : playerSide;
@@ -405,12 +405,18 @@ namespace BellumCivile.UI.Parley
                             .SetTextVariable("VICTOR_REALM", receivingRealm.Name)));
                 }
                 if (TreatyDraftService.TryGetClientKingdomCandidate(receivingRealm, sourceRealm,
-                    out TreatyClientKingdomCandidate clientCandidate, out _, proposal.Terms))
+                    out TreatyClientKingdomCandidate clientCandidate, out _, proposal.Terms, war))
                 {
                     bool selected = proposal.Terms.Any(term => term?.Type == TreatyTermType.MakeClientKingdom
                         && term.FromKingdomId == sourceRealm.StringId
                         && term.ToKingdomId == receivingRealm.StringId);
-                    TextObject clientLabel = IsOfferingsMode
+                    bool restoring = war.RestoresClientage(receivingRealm.StringId, sourceRealm.StringId);
+                    TextObject clientLabel = restoring
+                        ? new TextObject(IsOfferingsMode
+                            ? "{=BC_Parley_ReturnToClientage}Renew our allegiance to {SUZERAIN_REALM}"
+                            : "{=BC_Parley_RestoreClientage}Restore the clientage of {REALM_NAME}")
+                            .SetTextVariable("SUZERAIN_REALM", receivingRealm.Name)
+                        : IsOfferingsMode
                         ? new TextObject("{=BC_Parley_Politics_OfferClientKingdomOption}Enter the clientage of {REALM_NAME}")
                         : new TextObject("{=BC_Parley_Politics_MakeClientKingdomOption}Make {REALM_NAME} a client kingdom");
                     AvailablePoliticsTerms.Add(new TreatyClaimDraftOptionVM(
@@ -420,10 +426,13 @@ namespace BellumCivile.UI.Parley
                         selected,
                         IsDraftEditingDisabled,
                         ToggleStructuralPoliticalTerm,
-                        new TextObject(IsOfferingsMode
+                        new TextObject(restoring
+                                ? "{=BC_Parley_RestoreHint}{REALM_NAME} will once more follow {SUZERAIN_REALM} in war and yield control of foreign affairs. Restoring this allegiance costs the usual value of the realm's holdings, up to {CAP} War Score."
+                                : IsOfferingsMode
                                 ? "{=BC_Parley_Politics_OfferClientKingdomHint}{REALM_NAME} offers to become a client of {SUZERAIN_REALM}, retaining its internal realm while surrendering independent foreign policy."
                                 : "{=BC_Parley_Politics_MakeClientKingdomHint}Forces {REALM_NAME} into clientage under {SUZERAIN_REALM}. The client retains its internal realm but follows its suzerain's wars and cannot conduct independent alliances or trade agreements.")
                             .SetTextVariable("REALM_NAME", sourceRealm.Name)
+                            .SetTextVariable("CAP", WarScoreRecord.RestorationCap)
                             .SetTextVariable("SUZERAIN_REALM", receivingRealm.Name)));
                 }
                 bool concedeSelected = proposal.Terms.Any(term => term?.Type == TreatyTermType.ConcedeDefeat);

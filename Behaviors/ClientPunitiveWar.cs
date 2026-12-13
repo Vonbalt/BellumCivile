@@ -9,6 +9,10 @@ namespace BellumCivile.Behaviors
         private CourtClientMotionRecord _punitiveAuthorization;
         private bool _punitiveAuthorizationUsed;
 
+        internal bool IsPunitiveDeclaration(Kingdom attacker, Kingdom defender) =>
+            _punitiveAuthorizationUsed && _punitiveAuthorization?.Client == defender
+            && _punitiveAuthorization.OverlordRuler == attacker.Leader;
+
         // Only the approved ballot's exact declaration gets past the own-client guard.
         internal bool TryAuthorizePunitiveDeclaration(Kingdom overlord, Kingdom client, DeclareWarAction.DeclareWarDetail detail)
         {

@@ -392,6 +392,7 @@ namespace BellumCivile.Behaviors
             var record = GetClientRecord(client);
             // Keep the record available for reconciliation if agreement cleanup throws.
             bool punitive = _punitiveAuthorization?.Clientage == record && _punitiveAuthorizationUsed;
+            Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>()?.TrackClientWar(suzerain, client, punitive);
             EndProtectedAgreements(client, suzerain, punitive ? "punitive expedition confirmed" : "liberation war confirmed");
             if (!_clients.Remove(record)) return false;
             AdvanceRuntimeRevision();

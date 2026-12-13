@@ -32,6 +32,9 @@ namespace BellumCivile
         [SaveableField(25)] private int _goalEntry;
 
         internal MarshalGoal Goal => (MarshalGoal)_goal;
+        internal bool Political => Goal == MarshalGoal.Liberation || Goal == MarshalGoal.Restore;
+        internal bool EntireDomainHeldBy(Kingdom victor) => _targets.Count > 0
+            && _targets.All(id => Settlement.Find(id)?.MapFaction == victor);
         internal bool AwaitingLetter => LetterDay > 0;
         public override bool IsRemainingTimeHidden => true;
         // The native quest manager otherwise cancels quests without an associated Issue on reload.
@@ -65,6 +68,10 @@ namespace BellumCivile
             TextObject text;
             switch (Goal)
             {
+                case MarshalGoal.Punish:
+                    return new TextObject("{=BC_MarshalQuest_Punish}These lords have mistaken our forbearance for weakness. Lead our men to victory against their host and see that we hold at least one of their strongholds when we come to terms.");
+                case MarshalGoal.Restore:
+                    return new TextObject("{=BC_MarshalQuest_Restore}They swore us allegiance and now take up arms against us. Bring them to heel, that they may once more answer to our Crown.");
                 case MarshalGoal.Defend:
                     text = new TextObject("{=BC_MarshalQuest_Defend}See to the defence of our towns and castles. When peace comes, not one of them should remain in enemy hands.");
                     break;
@@ -90,7 +97,7 @@ namespace BellumCivile
                     text = new TextObject("{=BC_MarshalQuest_Battle}Seek out the enemy in the field. Lead our men to victory in three major engagements before this war is over.");
                     break;
             }
-            if (Goal == MarshalGoal.Defend || _targets.Count == 0 ||
+            if (Political || Goal == MarshalGoal.Defend || _targets.Count == 0 ||
                 (_targets.Count == 1 && (Goal == MarshalGoal.Take || Goal == MarshalGoal.Reclaim))) return text;
             return new TextObject("{=BC_MarshalQuest_Targets}{ORDERS}\n\nRequired: {COUNT} of the following: {NAMES}.")
                 .SetTextVariable("ORDERS", text).SetTextVariable("COUNT", _required)
@@ -115,18 +122,28 @@ namespace BellumCivile
         private TextObject Objective()
         {
             if (Goal == MarshalGoal.Battle) return BattleObjective(false);
+            if (Goal == MarshalGoal.Punish)
+                return new TextObject("{=BC_MarshalQuest_PunishGoal}Personally win a major engagement ({COUNT}+ enemies) against {ENEMY} and hold at least one of their towns or castles when peace is negotiated.")
+                    .SetTextVariable("COUNT", MarshalCampaignBehavior.MajorEnemyCount).SetTextVariable("ENEMY", Enemy.Name);
+            if (Goal == MarshalGoal.Restore)
+                return new TextObject("{=BC_MarshalQuest_RestoreGoal}Restore {ENEMY} to our clientage or bring the realm under our direct rule.").SetTextVariable("ENEMY", Enemy.Name);
             if (Goal == MarshalGoal.Raid && _plunderSite != null)
                 return new TextObject("{=BC_MarshalQuest_Plunder}Raid every village bound to {SITE}, or capture and pillage or devastate the stronghold.")
                     .SetTextVariable("SITE", _plunderSite.Name);
             if (Goal == MarshalGoal.Defend)
                 return new TextObject("{=BC_MarshalQuest_Defence}Hold or recover all our original strongholds before peace is made.");
             if (Goal == MarshalGoal.Liberation)
-                return new TextObject("{=BC_MarshalQuest_Independence}Win independence from {ENEMY}.").SetTextVariable("ENEMY", Enemy.Name);
+                return new TextObject("{=BC_MarshalQuest_Independence}Secure a peace that preserves our independence from {ENEMY}.").SetTextVariable("ENEMY", Enemy.Name);
             return new TextObject("{=BC_MarshalQuest_Hold}Strongholds to hold when peace is negotiated: {COUNT}.").SetTextVariable("COUNT", _required);
         }
 
         private TextObject Outstanding()
         {
+            if (Goal == MarshalGoal.Punish && !Achieved)
+            {
+                if (_credit > 0) return new TextObject("{=BC_MarshalQuest_PunishHold}\nWe have won the battle. We must still hold a stronghold.");
+                if (Progress() > 0) return new TextObject("{=BC_MarshalQuest_PunishFight}\nWe hold a stronghold. You must still win a major engagement.");
+            }
             if (_spared || Achieved || (Goal != MarshalGoal.Defend && Goal != MarshalGoal.Raid)) return TextObject.GetEmpty();
             var names = _targets.Where(id => Goal == MarshalGoal.Raid ? !_raided.Contains(id) : Settlement.Find(id)?.MapFaction != Realm)
                 .Select(id => Settlement.Find(id)?.Name?.ToString() ?? id);
@@ -151,8 +168,9 @@ namespace BellumCivile
 
         internal int Progress()
         {
-            if (Goal == MarshalGoal.Liberation)
-                return ClientKingdomBehavior.Instance?.GetSuzerain(Realm) == null ? 1 : 0;
+            if (Political) return AwaitingLetter && Successful ? 1 : 0;
+            if (Goal == MarshalGoal.Punish)
+                return (_credit > 0 ? 1 : 0) + (_targets.Any(id => Settlement.Find(id)?.MapFaction == Realm) ? 1 : 0);
             if (Goal == MarshalGoal.Battle || Goal == MarshalGoal.Raid) return Math.Min(_credit, _required);
             return Math.Min(_required, _targets.Count(id => Settlement.Find(id)?.MapFaction == Realm));
         }
@@ -160,10 +178,10 @@ namespace BellumCivile
         internal bool Achieved => Progress() >= _required;
         internal void Refresh()
         {
-            if (!IsOngoing || JournalEntries.Count == 0 || (AwaitingLetter && Goal != MarshalGoal.Liberation)) return;
+            if (!IsOngoing || JournalEntries.Count == 0 || (AwaitingLetter && !Political)) return;
             int progress = Progress();
             var entry = JournalEntries[_goalEntry];
-            if (Goal == MarshalGoal.Defend || Goal == MarshalGoal.Raid)
+            if (Goal == MarshalGoal.Defend || Goal == MarshalGoal.Raid || Goal == MarshalGoal.Punish)
                 entry.LogText.SetTextVariable("REMAINING", Outstanding());
             if (entry.CurrentProgress != progress) entry.UpdateCurrentProgress(progress);
         }
@@ -171,7 +189,7 @@ namespace BellumCivile
         internal void Victory()
         {
             if (Task == TaskKind.Battle) CreditTask();
-            if (Goal != MarshalGoal.Battle) return;
+            if (Goal != MarshalGoal.Battle && Goal != MarshalGoal.Punish) return;
             _credit++;
             Refresh();
         }

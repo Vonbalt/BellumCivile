@@ -950,3 +950,6 @@ Claim feuds now wait for foreign wars and pending fief distribution votes to fin
 Enforce Peace motion now applies the full relation penalty to houses fighting private wars, half to houses involved only in unarmed feuds, and none to uninvolved houses.
 Adjusted punitive expedition motion to react better to agitation in a client state with real chances of pursuing independence.
 Extended Bellum's public API with military command and army summons eligibility checks for compatibility with other mods.
+Added in the armies menu orders to allied armies than can be issued by the player as ruler or marshal of the realm.
+Added a marshal questline the player received during war time when occupies the position with what the npc ruler expects of him during that campaign, with a main objective and dynamic minor objectives as the war progress.
+Former overlords can now restore clientage through peace negotiations at a reduced maximum War Score cost.

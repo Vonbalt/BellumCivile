@@ -318,9 +318,11 @@ namespace BellumCivile
             bool mayOfferSubmission = drafter == loser
                 && CalculateRealmWarWill(loser,war) <= 15f
                 && (proposal?.WarScoreBudget ?? 0) >= 80;
-            bool mayDemandSubmission = posture == TreatyNegotiationPosture.TotalVictory && drafter != loser;
+            bool restoration = war?.RestoresClientage(winner.StringId, loser.StringId) == true;
+            bool mayDemandSubmission = drafter != loser && (posture == TreatyNegotiationPosture.TotalVictory
+                || (restoration && proposal.WarScoreBudget >= WarScoreRecord.RestorationCap));
             if ((mayOfferSubmission || mayDemandSubmission)
-                && TreatyDraftService.TryGetClientKingdomCandidate(winner, loser, out TreatyClientKingdomCandidate client, out _)
+                && TreatyDraftService.TryGetClientKingdomCandidate(winner, loser, out TreatyClientKingdomCandidate client, out _, war: war)
                 && client.WarScoreCost <= targetSpend)
             {
                 float score = 45f
@@ -331,6 +333,8 @@ namespace BellumCivile
                     + Math.Max(0f, -GetRulerRelation(winner, loser)) * 0.25f;
                 if (mayOfferSubmission)
                     score += 45f;
+                else if (restoration)
+                    score += war.PunitiveExpedition ? 40f : 60f;
                 var term = new TreatyTermRecord(TreatyTermType.MakeClientKingdom, client.WarScoreCost,
                     fromKingdomId: loser.StringId, toKingdomId: winner.StringId, wasVoluntaryOffering: voluntaryOffering);
                 if (preference?.Matches(term) == true && drafter == winner)
@@ -341,7 +345,8 @@ namespace BellumCivile
                         term,
                         score,
                         preference?.Matches(term) == true ? preference.Reason
-                            : mayOfferSubmission ? "offer clientage to preserve the defeated realm" : "impose client kingdom status");
+                            : mayOfferSubmission ? "offer clientage to preserve the defeated realm"
+                            : restoration ? "restore clientage" : "impose client kingdom status");
                 }
             }
 

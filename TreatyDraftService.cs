@@ -368,7 +368,7 @@ namespace BellumCivile
             Kingdom clientRealm,
             out TreatyClientKingdomCandidate candidate,
             out string reason,
-            IEnumerable<TreatyTermRecord> projectedTerms = null)
+            IEnumerable<TreatyTermRecord> projectedTerms = null, WarScoreRecord war = null)
         {
             candidate = null;
             reason = "the client-kingdom system is unavailable";
@@ -380,6 +380,7 @@ namespace BellumCivile
                 && (settlement.IsTown || settlement.IsCastle)
                 && settlement.OwnerClan?.Kingdom == clientRealm);
             int cost = TreatyTermCostModel.GetProjectedRealmStructuralCost(clientRealm, projectedTerms);
+            if (war != null) cost = war.ClientageCost(suzerainRealm.StringId, clientRealm.StringId, cost);
             candidate = new TreatyClientKingdomCandidate(clientRealm, suzerainRealm, fiefCount, cost);
             reason = "client kingdom status is available";
             return true;
@@ -897,7 +898,7 @@ namespace BellumCivile
                         Kingdom clientRealm = ResolveKingdom(term.FromKingdomId);
                         Kingdom suzerainRealm = ResolveKingdom(term.ToKingdomId);
                         if (!TryGetClientKingdomCandidate(suzerainRealm, clientRealm,
-                            out TreatyClientKingdomCandidate candidate, out string eligibilityReason, requested))
+                            out TreatyClientKingdomCandidate candidate, out string eligibilityReason, requested, war))
                         {
                             if (repairStateDrift)
                             {

@@ -19,6 +19,7 @@ namespace BellumCivile.Behaviors
         private float _appointment;
         private double _issueDay;
         private bool? _beforeTreaty;
+        private bool _politicalPeace;
         private static double Now => CampaignTime.Now.ToDays;
         private static PrivyCouncilBehavior Council => Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
         private static WarScoreBehavior Scores => Campaign.Current.GetCampaignBehavior<WarScoreBehavior>();
@@ -112,6 +113,12 @@ namespace BellumCivile.Behaviors
                     if (Now >= _quest.LetterDay && realm.Leader != null) Assess();
                     return;
                 }
+                if (_quest.Enemy.IsEliminated && Serving() && _quest.Goal == MarshalGoal.Restore)
+                {
+                    if (_quest.EntireDomainHeldBy(realm)) FinishCampaign(true);
+                    else Cancel();
+                    return;
+                }
                 var current = Scores.GetActiveWar(realm, _quest.Enemy);
                 if (!Serving() || current == null || current.StartedDay != _quest.WarStart ||
                     current.ConflictType != WarScoreConflictType.ForeignWar || !realm.IsAtWarWith(_quest.Enemy))
@@ -156,9 +163,9 @@ namespace BellumCivile.Behaviors
         {
             bool defender = war.DefenderKingdomId == realm.StringId;
             var motive = Declaration(realm, Scores.GetOpposingKingdom(war, realm))?.PublicDeclarationMotiveType;
-            var goal = MarshalCampaignPlan.GoalFor(defender, motive);
+            var goal = MarshalCampaignPlan.CampaignGoal(war, realm.StringId, motive);
             return MarshalCampaignPlan.Priority(goal == MarshalGoal.Liberation, defender, war.OccupationScore > 0,
-                defender ? -war.Score : war.Score, goal == MarshalGoal.Take || goal == MarshalGoal.Reclaim || goal == MarshalGoal.Ancestral);
+                defender ? -war.Score : war.Score, goal == MarshalGoal.Take || goal == MarshalGoal.Reclaim || goal == MarshalGoal.Ancestral || goal == MarshalGoal.Punish);
         }
 
         private bool Active => _quest?.IsOngoing == true && !_quest.AwaitingLetter && Serving();
@@ -206,26 +213,44 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        internal void AfterTreaty()
+        internal void AfterTreaty(bool absorbed)
         {
             if (!_beforeTreaty.HasValue) return;
             _beforeTreaty = null;
+            bool settled = _politicalPeace;
+            _politicalPeace = false;
             if (_quest == null) return;
-            if (_quest.AwaitingLetter && _quest.Goal == MarshalGoal.Liberation)
+            if (settled)
             {
-                _quest.Successful = _quest.Achieved;
-                _quest.Refresh();
+                if (Active) FinishCampaign(PoliticalResult(absorbed));
             }
             else _quest.Refresh();
+        }
+
+        private bool PoliticalResult(bool absorbed)
+        {
+            var clients = ClientKingdomBehavior.Instance;
+            if (_quest.Goal == MarshalGoal.Liberation)
+                return !absorbed && !_quest.Realm.IsEliminated && clients != null && clients.GetSuzerain(_quest.Realm) == null
+                    && (_quest.Realm.Fiefs.Count != 0 || !_quest.EntireDomainHeldBy(_quest.Enemy));
+            if (absorbed || clients?.IsClientOf(_quest.Enemy, _quest.Realm) == true) return true;
+            return _quest.Enemy.Fiefs.Count == 0 && _quest.EntireDomainHeldBy(_quest.Realm);
         }
 
         private void OnPeace(IFaction first, IFaction second, MakePeaceAction.MakePeaceDetail detail)
         {
             if (!Active || !((_quest.Realm == first && _quest.Enemy == second) ||
                 (_quest.Realm == second && _quest.Enemy == first))) return;
-            bool success = _beforeTreaty ?? _quest.Achieved;
+            // MakePeace precedes the execution of political terms. Do not judge a pledge from the draft.
+            if (_quest.Political && _beforeTreaty.HasValue) { _politicalPeace = true; return; }
+            FinishCampaign(_quest.Political ? PoliticalResult(false) : _beforeTreaty ?? _quest.Achieved);
+        }
+
+        private void FinishCampaign(bool success)
+        {
             if (!success && Now - _quest.Issued < 3) { Cancel(); return; }
             _quest.Seal(success, Now + RoyalMessenger.TravelDays(_quest.Realm.Leader));
+            if (_quest.Political) _quest.Refresh();
         }
 
         private void Assess()

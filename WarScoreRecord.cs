@@ -38,6 +38,28 @@ namespace BellumCivile
         [SaveableField(29)] private Dictionary<string, float> _prisonerCustody;
         [SaveableField(30)] private List<string> _attackerRaidedVillages;
         [SaveableField(31)] private List<string> _defenderRaidedVillages;
+        [SaveableField(38)] private string _formerOverlord;
+        [SaveableField(39)] private bool _punitiveExpedition;
+
+        internal const int RestorationCap = 80;
+        internal bool PunitiveExpedition => _punitiveExpedition;
+
+        internal void RecordClientWar(string overlord, string client, bool punitive)
+        {
+            if (_conflictType != WarScoreConflictType.ForeignWar || !string.IsNullOrEmpty(_formerOverlord)
+                || string.IsNullOrEmpty(overlord) || string.IsNullOrEmpty(client) || overlord == client
+                || !((overlord == AttackerKingdomId && client == DefenderKingdomId)
+                    || (overlord == DefenderKingdomId && client == AttackerKingdomId))) return;
+            _formerOverlord = overlord;
+            _punitiveExpedition = punitive;
+        }
+
+        internal bool RestoresClientage(string overlord, string client) =>
+            !string.IsNullOrEmpty(_formerOverlord) && overlord == _formerOverlord &&
+            client == (overlord == AttackerKingdomId ? DefenderKingdomId : AttackerKingdomId);
+
+        internal int ClientageCost(string overlord, string client, int cost) =>
+            RestoresClientage(overlord, client) ? System.Math.Min(RestorationCap, cost) : cost;
 
         public string WarKey => _warKey;
         public string OriginalWarKey => _originalWarKey ?? _warKey;

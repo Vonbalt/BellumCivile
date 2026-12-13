@@ -13,8 +13,11 @@ namespace BellumCivile.UI.Parley
         private int _rowHeight;
 
         public TreatyTermVM(TreatyTermRecord term, string favoredKingdomId = "", int? effectiveImpact = null)
+            : this(term, favoredKingdomId, effectiveImpact, null) { }
+
+        internal TreatyTermVM(TreatyTermRecord term, string favoredKingdomId, int? effectiveImpact, WarScoreRecord war)
         {
-            Name = BuildName(term);
+            Name = BuildName(term, war);
             RowHeight = 32;
             int impact = effectiveImpact ?? term?.GetWarScoreImpact(favoredKingdomId) ?? 0;
             CostText = new TextObject("{=BC_Parley_WarScoreCost}{VALUE} WS")
@@ -30,7 +33,7 @@ namespace BellumCivile.UI.Parley
         [DataSourceProperty]
         public int RowHeight { get => _rowHeight; set { if (value != _rowHeight) { _rowHeight = value; OnPropertyChangedWithValue(value, nameof(RowHeight)); } } }
 
-        private static string BuildName(TreatyTermRecord term)
+        private static string BuildName(TreatyTermRecord term, WarScoreRecord war)
         {
             if (term == null)
                 return string.Empty;
@@ -107,7 +110,9 @@ namespace BellumCivile.UI.Parley
                         .SetTextVariable("TO_REALM", ResolveKingdomName(term.ToKingdomId))
                         .ToString();
                 case TreatyTermType.MakeClientKingdom:
-                    TextObject clientTemplate = term.WasVoluntaryOffering
+                    TextObject clientTemplate = war?.RestoresClientage(term.ToKingdomId, term.FromKingdomId) == true
+                        ? new TextObject("{=BC_Parley_RestoredTerm}{FROM_REALM} renews its allegiance to {TO_REALM}")
+                        : term.WasVoluntaryOffering
                         ? new TextObject("{=BC_Parley_Term_OfferClientKingdom}{FROM_REALM} voluntarily enters the clientage of {TO_REALM}")
                         : new TextObject("{=BC_Parley_Term_MakeClientKingdom}{FROM_REALM} submits as a client kingdom of {TO_REALM}");
                     return clientTemplate

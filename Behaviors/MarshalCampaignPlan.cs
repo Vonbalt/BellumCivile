@@ -8,7 +8,7 @@ using TaleWorlds.CampaignSystem.Settlements;
 
 namespace BellumCivile.Behaviors
 {
-    internal enum MarshalGoal { Battle = 0, Defend = 1, Liberation = 2, Take = 3, Reclaim = 4, Raid = 5, Ancestral = 6 }
+    internal enum MarshalGoal { Battle = 0, Defend = 1, Liberation = 2, Take = 3, Reclaim = 4, Raid = 5, Ancestral = 6, Punish = 7, Restore = 8 }
 
     internal sealed class MarshalCampaignPlan
     {
@@ -23,6 +23,7 @@ namespace BellumCivile.Behaviors
         internal static int RequiredCount(MarshalGoal goal, int count)
         {
             if (goal == MarshalGoal.Battle) return 3;
+            if (goal == MarshalGoal.Punish) return 2;
             if (goal == MarshalGoal.Reclaim) return Math.Min(3, count / 2 + 1);
             if (goal == MarshalGoal.Ancestral) return Math.Min(3, count);
             if (goal == MarshalGoal.Raid) return count;
@@ -35,6 +36,7 @@ namespace BellumCivile.Behaviors
             switch (motive)
             {
                 case WarTargetMotiveType.Liberation: return MarshalGoal.Liberation;
+                case WarTargetMotiveType.PunitiveExpedition: return MarshalGoal.Punish;
                 case WarTargetMotiveType.StrongClaim:
                 case WarTargetMotiveType.WeakClaim:
                 case WarTargetMotiveType.DeJureReclamation: return MarshalGoal.Reclaim;
@@ -49,13 +51,31 @@ namespace BellumCivile.Behaviors
             }
         }
 
+        internal static MarshalGoal CampaignGoal(WarScoreRecord war, string realm, WarTargetMotiveType? motive)
+        {
+            bool defending = war.DefenderKingdomId == realm;
+            string enemy = defending ? war.AttackerKingdomId : war.DefenderKingdomId;
+            if (war.RestoresClientage(realm, enemy))
+                return war.PunitiveExpedition ? MarshalGoal.Punish : MarshalGoal.Restore;
+            if (war.RestoresClientage(enemy, realm))
+                return war.PunitiveExpedition ? MarshalGoal.Defend : MarshalGoal.Liberation;
+            return GoalFor(defending, motive);
+        }
+
         internal static MarshalCampaignPlan Choose(Kingdom realm, Kingdom enemy, WarScoreRecord war,
             WarTargetMotiveType? motive, string subject)
         {
-            var plan = new MarshalCampaignPlan { Goal = GoalFor(war.DefenderKingdomId == realm.StringId, motive) };
+            var plan = new MarshalCampaignPlan { Goal = CampaignGoal(war, realm.StringId, motive) };
             var battle = new MarshalCampaignPlan { Goal = MarshalGoal.Battle, Required = RequiredCount(MarshalGoal.Battle, 0) };
             if (plan.Goal == MarshalGoal.Battle) return battle;
-            if (plan.Goal == MarshalGoal.Liberation) { plan.Required = 1; return plan; }
+            if (plan.Goal == MarshalGoal.Liberation || plan.Goal == MarshalGoal.Restore)
+            {
+                string client = plan.Goal == MarshalGoal.Liberation ? realm.StringId : enemy.StringId;
+                plan.Targets = war.FiefSnapshots.Where(s => s?.OriginalOwnerKingdomId == client)
+                    .Select(s => s.SettlementId).Distinct().ToList();
+                plan.Required = 1;
+                return plan;
+            }
 
             // Include occupied objectives when the player takes office partway through the war.
             var original = plan.Goal == MarshalGoal.Defend ? realm : enemy;

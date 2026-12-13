@@ -477,13 +477,12 @@ internal static class ClientOccupationTreatyTests
                 pledges.Add(new HostagePactRecord { FirstRealm = Realms["a"], SecondRealm = Realms["stranger"], Phase = HostagePactPhase.Active });
                 check(Additional(0) == 0f, "A protected agreement prevents an ineligible signatory from inflating defensive strength");
                 pledges.Clear();
-                Hostilities.Add(Pair(Realms["a"], Realms["b"]));
                 var maintenance = new DefensivePactBehavior();
                 AccessTools.Field(pactBehaviorType, "_frontierRealms").SetValue(maintenance, new Dictionary<string, Kingdom>(Realms));
                 var membersByRealm = (System.Collections.IDictionary)AccessTools.Field(pactBehaviorType, "_activeByMember").GetValue(maintenance);
                 var checkMember = AccessTools.Method(pactBehaviorType, "CheckMembership");
                 void Recheck(double day) => checkMember.Invoke(maintenance,
-                    new object[] { "b", membersByRealm["b"], assessmentThreat, hostageBehavior, _clients, day });
+                    new object[] { "b", membersByRealm["b"], assessmentThreat, hostageBehavior, _clients, day, true });
                 join.Invoke(maintenance, JoinArguments("b"));
                 Hostilities.Add(Pair(Realms["b"], Realms["stranger"]));
                 Recheck(0);
@@ -514,10 +513,10 @@ internal static class ClientOccupationTreatyTests
                     AccessTools.Field(pactBehaviorType, "_frontierRealms").SetValue(playerPact, new Dictionary<string, Kingdom>(Realms));
                     var playerMembers = (System.Collections.IDictionary)AccessTools.Field(pactBehaviorType, "_activeByMember").GetValue(playerPact);
                     join.Invoke(playerPact, JoinArguments("b"));
-                    checkMember.Invoke(playerPact, new object[] { "b", playerMembers["b"], assessmentThreat, hostageBehavior, _clients, 400d });
+                    checkMember.Invoke(playerPact, new object[] { "b", playerMembers["b"], assessmentThreat, hostageBehavior, _clients, 400d, true });
                     check(playerMembers.Contains("b"), "The player realm stays in the pact after threat falls until a departure vote succeeds");
                     _allied = true;
-                    checkMember.Invoke(playerPact, new object[] { "b", playerMembers["b"], assessmentThreat, hostageBehavior, _clients, 0d });
+                    checkMember.Invoke(playerPact, new object[] { "b", playerMembers["b"], assessmentThreat, hostageBehavior, _clients, 0d, true });
                     _allied = false;
                     check(!playerMembers.Contains("b"), "A conflicting alliance still ends the player realm's membership automatically");
                 }
@@ -531,6 +530,7 @@ internal static class ClientOccupationTreatyTests
                 Hostilities.Remove(Pair(Realms["a"], Realms["stranger"]));
                 Hostilities.Add(Pair(Realms["b"], Realms["stranger"]));
                 _rateDay = 20; _declaredWars = 0;
+                Hostilities.Add(Pair(Realms["a"], Realms["b"]));
                 AccessTools.Method(pactBehaviorType, "OnWarDeclared").Invoke(pactBehavior,
                     new object[] { Realms["a"], Realms["b"], DeclareWarAction.DeclareWarDetail.CausedByKingdomDecision });
                 AccessTools.Method(pactBehaviorType, "ProcessPendingCalls").Invoke(pactBehavior, null);

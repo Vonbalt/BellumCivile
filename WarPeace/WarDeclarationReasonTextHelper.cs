@@ -33,6 +33,9 @@ namespace BellumCivile.WarPeace
             TextObject result;
             switch (motiveType)
             {
+                case WarTargetMotiveType.PunitiveExpedition:
+                    result = new TextObject("{=BC_WarDeclaration_Punitive}The Crown has called for a punitive expedition against a defiant client.");
+                    break;
                 case WarTargetMotiveType.Liberation:
                     result = new TextObject("{=BC_WarDeclarationReason_Liberation}The declaration invokes the right to cast off foreign domination.");
                     break;

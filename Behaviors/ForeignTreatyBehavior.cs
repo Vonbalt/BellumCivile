@@ -1464,7 +1464,7 @@ namespace BellumCivile.Behaviors
             }
 
             if (TreatyDraftService.TryGetClientKingdomCandidate(winner, loser,
-                out TreatyClientKingdomCandidate clientCandidate, out _)
+                out TreatyClientKingdomCandidate clientCandidate, out _, war: war)
                 && clientCandidate.WarScoreCost <= budget)
             {
                 draft.Add(new TreatyTermRecord(
@@ -1962,15 +1962,21 @@ namespace BellumCivile.Behaviors
         private bool ApplyTreatyCore(WarScoreRecord war, TreatyProposalRecord proposal, Kingdom winner, Kingdom loser)
         {
             var marshal = Campaign.Current?.GetCampaignBehavior<MarshalCampaignBehavior>();
+            var rallyDelivered = new HashSet<TreatyTermRecord>();
             try
             {
                 marshal?.BeforeTreaty(war);
-                return SettleTreaty(war, proposal, winner, loser);
+                return SettleTreaty(war, proposal, winner, loser, rallyDelivered);
             }
-            finally { marshal?.AfterTreaty(); }
+            finally
+            {
+                marshal?.AfterTreaty(rallyDelivered.Any(t => t.Type == TreatyTermType.ForceVassalization
+                    && war.RestoresClientage(t.ToKingdomId, t.FromKingdomId)));
+            }
         }
 
-        private bool SettleTreaty(WarScoreRecord war, TreatyProposalRecord proposal, Kingdom winner, Kingdom loser)
+        private bool SettleTreaty(WarScoreRecord war, TreatyProposalRecord proposal, Kingdom winner, Kingdom loser,
+            HashSet<TreatyTermRecord> rallyDelivered)
         {
             if (!HasSettlementBudget(proposal, out _))
                 return false;
@@ -1991,7 +1997,6 @@ namespace BellumCivile.Behaviors
             }
             CourtAgendaBehavior.Current?.BeginRallySettlement(war);
             var rallyGold = new Dictionary<TreatyTermRecord,int>();
-            var rallyDelivered = new HashSet<TreatyTermRecord>();
             int signedDailyTribute = 0;
             int tributeDurationDays = 0;
             TreatyPrisonerReleaseTally prisonerReleases = new TreatyPrisonerReleaseTally();

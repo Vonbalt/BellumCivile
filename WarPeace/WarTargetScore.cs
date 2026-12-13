@@ -19,7 +19,8 @@ namespace BellumCivile.WarPeace
         RealmPlunderOpportunity,
         MilitaryVulnerability,
         HostileRuler,
-        ForeignRival
+        ForeignRival,
+        PunitiveExpedition
     }
 
     internal sealed class WarTargetMotive

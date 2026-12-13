@@ -8675,7 +8675,7 @@
     <string id="BC_MarshalQuest_FreeNamed" text="Personally rescue {CAPTIVE} through battle or siege." />
     <string id="BC_MarshalQuest_Hold" text="Strongholds to hold when peace is negotiated: {COUNT}." />
     <string id="BC_MarshalQuest_Household" text="A messenger brings urgent word from the royal household:&#xA;&#xA;&quot;{ORDERS} You have {DAYS} days to see it done.&quot;&#xA;&#xA;Due by {DATE}." />
-    <string id="BC_MarshalQuest_Independence" text="Win independence from {ENEMY}." />
+    <string id="BC_MarshalQuest_Independence" text="Secure a peace that preserves our independence from {ENEMY}." />
     <string id="BC_MarshalQuest_Journal" text="{ORDERS}&#xA;&#xA;Objective: {OBJECTIVE}{REMAINING}" />
     <string id="BC_MarshalQuest_Missing" text="&#xA;Strongholds to recover: {NAMES}." />
     <string id="BC_MarshalQuest_OneBattle" text="Personally win 1 major engagement ({MIN}+ enemies) against {ENEMY}." />
@@ -8688,5 +8688,17 @@
     <string id="BC_MarshalQuest_TaskJournal" text="{LETTER}&#xA;&#xA;Objective: {OBJECTIVE}{CAPTIVES}" />
     <string id="BC_MarshalQuest_ThreeBattles" text="Personally win 3 major engagements ({MIN}+ enemies) against {ENEMY}." />
     <string id="BC_MarshalQuest_TwoRaids" text="Personally raid 2 different villages belonging to {ENEMY}." />
+    <string id="BC_MarshalQuest_Punish" text="These lords have mistaken our forbearance for weakness. Lead our men to victory against their host and see that we hold at least one of their strongholds when we come to terms." />
+    <string id="BC_MarshalQuest_PunishGoal" text="Personally win a major engagement ({COUNT}+ enemies) against {ENEMY} and hold at least one of their towns or castles when peace is negotiated." />
+    <string id="BC_MarshalQuest_Restore" text="They swore us allegiance and now take up arms against us. Bring them to heel, that they may once more answer to our Crown." />
+    <string id="BC_MarshalQuest_RestoreGoal" text="Restore {ENEMY} to our clientage or bring the realm under our direct rule." />
+    <string id="BC_MarshalQuest_PunishFight" text="&#xA;We hold a stronghold. You must still win a major engagement." />
+    <string id="BC_MarshalQuest_PunishHold" text="&#xA;We have won the battle. We must still hold a stronghold." />
+    <string id="BC_WarDeclaration_Punitive" text="The Crown has called for a punitive expedition against a defiant client." />
+    <string id="BC_Parley_RestoreReason" text="We must hold them to their former oath of allegiance." />
+    <string id="BC_Parley_ReturnToClientage" text="Renew our allegiance to {SUZERAIN_REALM}" />
+    <string id="BC_Parley_RestoreClientage" text="Restore the clientage of {REALM_NAME}" />
+    <string id="BC_Parley_RestoredTerm" text="{FROM_REALM} renews its allegiance to {TO_REALM}" />
+    <string id="BC_Parley_RestoreHint" text="{REALM_NAME} will once more follow {SUZERAIN_REALM} in war and yield control of foreign affairs. Restoring this allegiance costs the usual value of the realm's holdings, up to {CAP} War Score." />
   </strings>
 </base>

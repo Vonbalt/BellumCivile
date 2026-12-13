@@ -84,6 +84,7 @@ namespace BellumCivile
                 ["Foreign realm submits to the crown"] = "{=BC_Parley_Reason_RealmSubmitsToCrown}A foreign realm will submit to my crown.",
                 ["Client realm enlarges the realm's influence"] = "{=BC_Parley_Reason_ClientRealmInfluence}This client will extend our realm's influence.",
                 ["Rightful suzerainty restored"] = "{=BC_Parley_Reason_RightfulSuzerainty}This restores a rightful bond of suzerainty.",
+                ["Restoration of clientage"] = "{=BC_Parley_RestoreReason}We must hold them to their former oath of allegiance.",
                 ["Foreign-culture suzerainty"] = "{=BC_Parley_Reason_ForeignCultureSuzerainty}I will not bow easily to a foreign court.",
                 ["Foreign royal spouse joins the dynasty"] = "{=BC_Parley_Reason_RoyalSpouseJoins}A foreign royal will join my dynasty.",
                 ["Royal marriage cements the peace"] = "{=BC_Parley_Reason_RoyalMarriagePeace}This marriage will secure the peace.",
@@ -562,6 +563,11 @@ namespace BellumCivile
                 {
                     Add(reasons, ref utility, clan == suzerainRealm?.RulingClan ? 60f : 25f,
                         clan == suzerainRealm?.RulingClan ? "Foreign realm submits to the crown" : "Client realm enlarges the realm's influence");
+                    if (war?.RestoresClientage(term.ToKingdomId, term.FromKingdomId) == true)
+                    {
+                        float bonus = war.PunitiveExpedition ? 10f : 15f;
+                        Add(reasons, ref utility, clan == suzerainRealm.RulingClan ? bonus * 2 : bonus, "Restoration of clientage");
+                    }
                 }
 
                 ClientKingdomBehavior clients = ClientKingdomBehavior.Instance;

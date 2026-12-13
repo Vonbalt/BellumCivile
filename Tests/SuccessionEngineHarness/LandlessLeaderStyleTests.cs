@@ -44,7 +44,7 @@ internal static class LandlessLeaderStyleTests
         AccessTools.Method(config, "MergeStyle").Invoke(null, new[] { style, Parse("nobleRank='Noble'") });
         check(Resolve(rank, false) == "Patriarch" && Resolve(rank, true) == "Dame", "Unrelated patches retain landless settings");
 
-        var selection = AccessTools.GetDeclaredMethods(display).Single(m => m.Name == "TryGetDisplayStyle" && m.GetParameters().Length == 4);
+        var selection = AccessTools.GetDeclaredMethods(display).Single(m => m.Name == "TryGetDisplayStyle" && m.GetParameters().Length == 5);
         var calls = PatchProcessor.GetCurrentInstructions(selection).Select(i => i.operand as System.Reflection.MethodInfo).Where(m => m != null).Select(m => m.Name).ToList();
         foreach (string name in new[] { "TryGetHolderDisplayStyle", "TryGetSpouseDisplayStyle", "TryGetCrownHeirDisplayStyle", "TryGetRulerChildDisplayStyle" })
             check(calls.IndexOf(name) >= 0 && calls.IndexOf(name) < calls.IndexOf("TryGetNobleDisplayStyle"), "Landless fallback preserves priority of " + name);

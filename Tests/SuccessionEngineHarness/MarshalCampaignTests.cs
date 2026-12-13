@@ -31,6 +31,23 @@ internal static class MarshalCampaignTests
                 check(Goal(false, parts[i]) == parts[0] && Goal(true, parts[i]) == "Defend", "Marshal motive " + parts[i]);
         }
         check(Goal(false, null) == "Battle" && Goal(true, null) == "Defend", "Unknown declaration fallback");
+        foreach (bool punitive in new[] { false, true })
+        {
+            var war = new WarScoreRecord("a|b", punitive ? "a" : "b", punitive ? "b" : "a", 1, null);
+            typeof(WarScoreRecord).GetMethod("RecordClientWar", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(war, new object[] { "a", "b", punitive });
+            string Campaign(string realm) => Call(plan, "CampaignGoal", war, realm, null).ToString();
+            check(Campaign("a") == (punitive ? "Punish" : "Restore") && Campaign("b") == (punitive ? "Defend" : "Liberation"),
+                "Marshal objectives for both sides, punitive=" + punitive);
+            int Price(WarScoreRecord record, string from, string to, int price) =>
+                (int)typeof(WarScoreRecord).GetMethod("ClientageCost", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(record, new object[] { to, from, price });
+            check(Price(war, "b", "a", 45) == 45 && Price(war, "b", "a", 80) == 80 && Price(war, "b", "a", 135) == 80,
+                "Restore clientage caps rather than replaces the normal price");
+            check(Price(war, "a", "b", 135) == 135 && Price(war, "c", "a", 135) == 135
+                && Price(new WarScoreRecord("a|b", "a", "b", 50, null), "b", "a", 135) == 135,
+                "No discount for reverse, unrelated or later wars");
+        }
         int Required(string name, int count) => (int)Call(plan, "RequiredCount", Enum.Parse(goal, name), count);
         check(Required("Reclaim", 1) == 1 && Required("Reclaim", 2) == 2 && Required("Reclaim", 3) == 2
             && Required("Reclaim", 20) == 3, "Majority of disputed territory capped at three");
@@ -62,6 +79,16 @@ internal static class MarshalCampaignTests
         entries.SetValue(empty, Activator.CreateInstance(entries.FieldType));
         void Set(string field, object value) => quest.GetField(field, fields).SetValue(empty, value);
         object Act(string method, params object[] values) => quest.GetMethod(method, fields).Invoke(empty, values);
+        foreach (string name in new[] { "Restore", "Liberation" })
+        {
+            Set("_goal", (int)Enum.Parse(goal, name));
+            Set("Successful", true);
+            check((int)Act("Progress") == 0, name + " remains pending during hostilities");
+            Set("LetterDay", 100d);
+            check((int)Act("Progress") == 1, name + " credits the final settlement");
+            Set("LetterDay", 0d);
+        }
+        Set("_goal", (int)Enum.Parse(goal, "Battle"));
         Set("_required", Required("Battle", 0));
         foreach (int size in new[] { 199, 200, 900 })
             if (Major(size)) Act("Victory");

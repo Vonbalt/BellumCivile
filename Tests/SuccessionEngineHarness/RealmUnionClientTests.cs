@@ -47,7 +47,7 @@ internal static class RealmUnionClientTests
         string blocked = null;
         bool Prepare()
         {
-            var args = new object[] { original, "source", "destination", (Func<string, bool>)(id => id == blocked), null, null };
+            var args = new object[] { original, "source", "destination", (Func<string, bool>)(id => id == blocked), null, null, null };
             bool ok = (bool)prepare.Invoke(null, args);
             result = (List<ClientKingdomRecord>)args[4];
             check(ok || result == null && !string.IsNullOrEmpty(args[5] as string), "Clientage planning failure leaves no partial replacement");

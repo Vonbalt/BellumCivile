@@ -493,6 +493,14 @@ namespace BellumCivile.Behaviors
                 restitution == null ? "war declared" : "reunification restitution refused", restitution?.Holdings);
         }
 
+        internal void TrackClientWar(Kingdom overlord, Kingdom client, bool punitive)
+        {
+            // Clientage can end before our WarDeclared listener runs. Registration reuses an existing record.
+            var war = RegisterConflict(WarScoreConflictType.ForeignWar, punitive ? overlord : client,
+                punitive ? client : overlord, string.Empty, punitive ? "punitive expedition" : "war of liberation");
+            war?.RecordClientWar(overlord.StringId, client.StringId, punitive);
+        }
+
         internal bool EnsureProtectionInterventionTracked(Kingdom protector, Kingdom threat, bool declarationAttempted)
         {
             if (!protector.IsAtWarWith(threat)) return false;
