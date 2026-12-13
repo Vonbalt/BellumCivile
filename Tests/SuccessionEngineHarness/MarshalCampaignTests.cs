@@ -9,7 +9,7 @@ using BellumCivile.Behaviors;
 
 internal static class MarshalCampaignTests
 {
-    private sealed class Store : IDataStore
+    internal sealed class Store : IDataStore
     {
         internal readonly Dictionary<string, object> Values = new Dictionary<string, object>();
         public bool IsLoading { get; set; }

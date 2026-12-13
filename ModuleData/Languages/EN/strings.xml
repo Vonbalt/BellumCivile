@@ -1453,9 +1453,11 @@
     <string id="BC_FactionManager_DisbandReason_LeaderAscended" text="their leader ascended to the throne" />
     <string id="BC_FactionManager_LeftReason_Ascended" text="they ascended to the throne" />
     <string id="BC_FactionManager_SuccessionChaos" text="Seizing the chaos of succession, the {FACTION_NAME} has issued their demands!" />
-    <string id="BC_FactionManager_FuryLoyal" text="{RULER_NAME} recognizes your loyalty during the ongoing civil war. (+{RELATION_CHANGE} Relation)" />
-    <string id="BC_FactionManager_FuryNeutral" text="{RULER_NAME} sends angry letters demanding you fulfill your feudal contract and fight the rebels! ({RELATION_CHANGE} Relation)" />
-    <string id="BC_FactionManager_FuryTraitor" text="{RULER_NAME} considers your apathy during this civil war to be borderline treason. ({RELATION_CHANGE} Relation)" />
+    <string id="BC_FuryWarning" text="A messenger from {RULER} brings word that your house's absence from the campaign against the rebels has not gone unnoticed." />
+    <string id="BC_FuryVictory" text="{RULER} has praised your house for its part in the victory over the rebels. (+{VALUE} Relation)" />
+    <string id="BC_FuryService" text="{RULER} recognizes the service of your house in the struggle against the rebels. (+{VALUE} Relation)" />
+    <string id="BC_FuryDisloyal" text="{RULER} has begun to question your loyalty. While others shed blood in defence of the realm, your house stands idle. ({VALUE} Relation)" />
+    <string id="BC_FuryNeglect" text="{RULER} grows impatient with your house's failure to take up arms against the rebellion. ({VALUE} Relation)" />
 
     <!-- IdeologyBehavior.cs Strings -->
     <string id="BC_Ideology_LeaderChange" text="Following a council meeting in {KINGDOM_NAME}, {CLAN_NAME} has officially taken over leadership of the {FACTION_NAME}." />

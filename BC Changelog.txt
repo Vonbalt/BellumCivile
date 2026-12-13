@@ -953,3 +953,4 @@ Extended Bellum's public API with military command and army summons eligibility 
 Added in the armies menu orders to allied armies than can be issued by the player as ruler or marshal of the realm.
 Added a marshal questline the player received during war time when occupies the position with what the npc ruler expects of him during that campaign, with a main objective and dynamic minor objectives as the war progress.
 Former overlords can now restore clientage through peace negotiations at a reduced maximum War Score cost.
+Reworked King's Fury to reward actual military service during civil wars and punish prolonged negligence, accounting for ruler personality, court faction loyalty and military circumstances.

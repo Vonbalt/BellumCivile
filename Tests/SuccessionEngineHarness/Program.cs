@@ -64,6 +64,7 @@ internal static class Program
             {
                 ArmyApiTests.Run(Check, _game);
                 MarshalCampaignTests.Run(Check);
+                FuryTests.Run(Check);
                 Console.WriteLine($"{_checks} army API checks passed.");
             }
             else if (args.Contains("--personal-relation-integration"))

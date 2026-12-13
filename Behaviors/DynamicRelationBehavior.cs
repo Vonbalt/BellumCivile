@@ -901,6 +901,18 @@ namespace BellumCivile.Behaviors
             _queuedVisibleKeys.Clear();
         }
 
+        internal int LimitFuryChange(Hero lord, Hero ruler, int change)
+        {
+            if (!IsCampaignThread || !BellumCivileOptions.EnableDynamicRelationDrift || !ShouldAffectPair(lord, ruler))
+                return change;
+
+            GetRelationForRead(lord, ruler, GetRawRelation(lord, ruler));
+            string source = change > 0 ? RelationMemorySources.CivilWarLoyalty : RelationMemorySources.CivilWarApathy;
+            int existing = GetActiveMemories(lord, ruler).Where(m => m.SourceId == source)
+                .Sum(m => m.GetCurrentValue(CurrentDay));
+            return FuryService.Limit(change, existing);
+        }
+
         internal int LimitClientGrantGain(Hero firstHero, Hero secondHero)
         {
             if (!IsCampaignThread || !BellumCivileOptions.EnableDynamicRelationDrift || !ShouldAffectPair(firstHero, secondHero))

@@ -57,7 +57,8 @@ namespace BellumCivile.Behaviors
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, MaintainCivilWarGrace);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ProcessSuccessionOpportunities);
-            CampaignEvents.WeeklyTickEvent.AddNonSerializedListener(this, OnWeeklyTick);
+            CampaignEvents.MapEventEnded.AddNonSerializedListener(this, RecordFuryBattle);
+            CampaignEvents.WarDeclared.AddNonSerializedListener(this, StartFuryReview);
             CampaignEvents.OnClanChangedKingdomEvent.AddNonSerializedListener(this, OnClanChangedKingdom);
             CampaignEvents.OnClanDestroyedEvent.AddNonSerializedListener(this, OnClanDestroyed);
             CampaignEvents.OnSettlementOwnerChangedEvent.AddNonSerializedListener(this, ObserveCrownClaimFiefChange);
@@ -72,6 +73,8 @@ namespace BellumCivile.Behaviors
         {
             Instance = this;
             dataStore.SyncData("BellumCivile_ActiveFactions", ref _activeFactions);
+            dataStore.SyncData("BC_KingsFuryService", ref _furyService);
+            if (_furyService == null) _furyService = new Dictionary<Clan, FuryService>();
             SyncOpeningCivilWars(dataStore);
             dataStore.SyncData("BellumCivile_PacifiedClans", ref _pacifiedClans);
             dataStore.SyncData("BellumCivile_SettlementSyncStamps", ref _settlementSyncStamps);
@@ -128,6 +131,7 @@ namespace BellumCivile.Behaviors
             RestorePlayerCourtAffiliation();
             AuditRulingClanTransitions("daily tick pre-repair audit");
             ReconcileTrackedRebelKingdoms();
+            ReviewFuryService();
             RepairLeaderlessBellumKingdoms();
             CivilWarResolutionBehavior resolutionBehavior = Campaign.Current.GetCampaignBehavior<CivilWarResolutionBehavior>();
             ClearTemporaryKingdomRepairContexts();
@@ -719,6 +723,7 @@ namespace BellumCivile.Behaviors
 
         private void OnClanChangedKingdom(Clan clan, Kingdom oldKingdom, Kingdom newKingdom, ChangeKingdomAction.ChangeKingdomActionDetail detail, bool showNotification)
         {
+            if (clan != null && oldKingdom != newKingdom) _furyService.Remove(clan);
             TrackPlayerCourtTransfer(clan, oldKingdom, newKingdom);
             foreach (FactionObject faction in _activeFactions.ToList())
             {
@@ -1315,107 +1320,10 @@ namespace BellumCivile.Behaviors
             InvalidateFactionLookupCache();
         }
 
-        private void OnWeeklyTick()
-        {
-            ApplyKingsFury();
-        }
-
-        private void ApplyKingsFury()
-        {
-            var kingdomsWithRebellions = new Dictionary<Kingdom, int>();
-            foreach (var faction in _activeFactions)
-            {
-                if (!faction.IsIdeology && TryGetLiveRebelKingdom(faction, out Kingdom rebelKingdom) && faction.ParentKingdom != null && rebelKingdom.IsAtWarWith(faction.ParentKingdom))
-                {
-                    if (!kingdomsWithRebellions.ContainsKey(faction.ParentKingdom))
-                    {
-                        kingdomsWithRebellions[faction.ParentKingdom] = 0;
-                    }
-                    kingdomsWithRebellions[faction.ParentKingdom]++;
-                }
-            }
-
-            foreach (var kvp in kingdomsWithRebellions)
-            {
-                Kingdom kingdom = kvp.Key;
-                int numRebellions = kvp.Value;
-
-                if (numRebellions > 0)
-                {
-                    Hero ruler = kingdom.RulingClan?.Leader;
-                    if (ruler == null) continue;
-
-                    float paranoiaMultiplier = 1.0f;
-
-                    int calcLevel = ruler.GetTraitLevel(DefaultTraits.Calculating);
-                    if (calcLevel < 0) paranoiaMultiplier += C.KingsFuryHotheadAdd; 
-                    else if (calcLevel > 0) paranoiaMultiplier -= C.KingsFuryCalcReduce; 
-
-                    int mercyLevel = ruler.GetTraitLevel(DefaultTraits.Mercy);
-                    if (mercyLevel > 0) paranoiaMultiplier -= C.KingsFuryMercifulReduce; 
-                    else if (mercyLevel < 0) paranoiaMultiplier += C.KingsFuryCruelAdd; 
-
-                    if (numRebellions > 1) paranoiaMultiplier += C.KingsFuryMultiRebellionAdd; 
-
-                    paranoiaMultiplier = MathF.Clamp(paranoiaMultiplier, C.KingsFuryParanoiaMin, C.KingsFuryParanoiaMax);
-
-                    foreach (Clan clan in kingdom.Clans.Where(c => c != kingdom.RulingClan && NobleClanEligibilityHelper.IsLiveNobleClan(c)))
-                    {
-                        if (clan.Leader == null) continue;
-
-                        FactionObject ideology = GetIdeologicalFaction(clan);
-                        if (ideology == null) continue;
-
-                        int relationChange = 0;
-                        string playerMsg = "";
-                        Color msgColor = BellumNotificationColors.Neutral;
-
-                        if (ideology.Mood > C.MoodThresholdHappy)
-                        {
-                            relationChange = C.KingsFuryLoyalistBonus;
-                            TextObject text = new TextObject("{=BC_FactionManager_FuryLoyal}{RULER_NAME} recognizes your loyalty during the ongoing civil war. (+{RELATION_CHANGE} Relation)");
-                            text.SetTextVariable("RULER_NAME", ruler.Name);
-                            text.SetTextVariable("RELATION_CHANGE", C.KingsFuryLoyalistBonus);
-                            playerMsg = text.ToString();
-                            msgColor = BellumNotificationColors.Success;
-                        }
-                        else if (ideology.Mood >= C.MoodThresholdUnhappy && ideology.Mood <= C.MoodThresholdHappy)
-                        {
-                            relationChange = MathF.Round(-C.KingsFuryNeutralBase * paranoiaMultiplier);
-                            TextObject text = new TextObject("{=BC_FactionManager_FuryNeutral}{RULER_NAME} sends angry letters demanding you fulfill your feudal contract and fight the rebels! ({RELATION_CHANGE} Relation)");
-                            text.SetTextVariable("RULER_NAME", ruler.Name);
-                            text.SetTextVariable("RELATION_CHANGE", relationChange);
-                            playerMsg = text.ToString();
-                            msgColor = BellumNotificationColors.Warning;
-                        }
-                        else if (ideology.Mood < C.MoodThresholdUnhappy)
-                        {
-                            relationChange = MathF.Round(-C.KingsFuryTraitorBase * paranoiaMultiplier);
-                            TextObject text = new TextObject("{=BC_FactionManager_FuryTraitor}{RULER_NAME} considers your apathy during this civil war to be borderline treason. ({RELATION_CHANGE} Relation)");
-                            text.SetTextVariable("RULER_NAME", ruler.Name);
-                            text.SetTextVariable("RELATION_CHANGE", relationChange);
-                            playerMsg = text.ToString();
-                            msgColor = BellumNotificationColors.Danger;
-                        }
-
-                        if (relationChange != 0)
-                        {
-                            RelationMemoryService.ApplyChangeWithDefaultDuration(clan.Leader, ruler, relationChange, false,
-                                relationChange > 0 ? RelationMemorySources.CivilWarLoyalty : RelationMemorySources.CivilWarApathy,
-                                RelationMemoryScope.Personal);
-
-                            if (clan == Clan.PlayerClan)
-                            {
-                                BellumCivileNotifications.ShowPersonal(playerMsg, msgColor);
-                            }
-                        }
-                    }
-                }
-            }
-        }
         
         private void OnMakePeace(IFaction faction1, IFaction faction2, MakePeaceAction.MakePeaceDetail detail)
         {
+            EndFuryReview(faction1 as Kingdom, faction2 as Kingdom);
             if (CivilWarResolutionBehavior.IsPeaceHandlingSuppressed) return;
 
             CivilWarResolutionBehavior resolutionBehavior = Campaign.Current.GetCampaignBehavior<CivilWarResolutionBehavior>();

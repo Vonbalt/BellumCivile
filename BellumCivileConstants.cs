@@ -1172,7 +1172,7 @@ namespace BellumCivile
         public const float CivilWarVictoryLeaderInfluenceReward = 150f;
 
         // ------------------------------------------------------------
-        // KING'S FURY  (FactionManagerBehavior.ApplyKingsFury)
+        // KING'S FURY  (FactionManagerBehavior.ReviewFuryService)
         // ------------------------------------------------------------
         public const float KingsFuryHotheadAdd        =  0.5f;
         public const float KingsFuryCalcReduce        =  0.2f;
@@ -1181,7 +1181,6 @@ namespace BellumCivile
         public const float KingsFuryMultiRebellionAdd =  0.5f;
         public const float KingsFuryParanoiaMin       =  0.5f;
         public const float KingsFuryParanoiaMax       =  2.5f;
-        public const int   KingsFuryLoyalistBonus     =    2;
         public const float KingsFuryNeutralBase       =   2f;  // * paranoiaMultiplier -> relation penalty
         public const float KingsFuryTraitorBase       =   5f;  // * paranoiaMultiplier -> relation penalty
 

@@ -250,6 +250,9 @@ namespace BellumCivile.Behaviors
         internal const int MajorEnemyCount = 200;
         internal static bool MajorEngagement(int enemies) => enemies >= MajorEnemyCount;
 
+        internal bool HasCivilAssignment(Kingdom realm) => _fronts.Any(f =>
+            f.Quest?.Civil == true && f.Quest.Realm == realm && !f.Quest.AwaitingLetter && Serving(f.Quest));
+
         private MarshalCampaignEntry Find(Kingdom enemy) => enemy == null ? null : _fronts.FirstOrDefault(f =>
             f.Quest?.Enemy == enemy && !f.Quest.AwaitingLetter && Serving(f.Quest));
 

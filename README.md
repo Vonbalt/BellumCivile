@@ -342,6 +342,14 @@ NPC rulers review wartime intervention at most once every 30 days, weighing all 
 
 Close war stances before deleting feud records or temporary kingdoms. A legitimate realm destroyed by a third party during civil war uses a separate successor-recovery path.
 
+### King's Fury
+
+[KingsFury.cs](Behaviors/KingsFury.cs) tracks loyalist noble houses during armed rebellions, independently of the War and Peace Revamp. A house shares one saved 15-day review across all concurrent rebellions against its sovereign. Joining mid-war starts a fresh clock. Peace with the last rebel realm discards unfinished reviews. Private feuds do not trigger reviews.
+
+Only the best service in a period earns relations: **+3** for a stronghold capture or major victory (200+ enemies), **+2** for battle participation or siege service, **+1** for serving in an army campaigning against rebels. Service resets inactivity. A severity of 1.5 or more withholds the army-only reward. An active player Marshal civil assignment replaces this assessment; NPC Marshals remain subject to review.
+
+[FuryService.cs](Behaviors/FuryService.cs) counts inactive days separately from the review clock. Foreign duty, active orders, no fit commander and seven days of recovery after a major defeat or failed siege assault pause inactivity. Happy, neutral (including unaffiliated) and unhappy houses receive one warning at **15/15/7** inactive days, face negligence at **30/30/15** days and persistent negligence at **60/45/30** days. The base penalties of **-2/-5** scale with Calculating, Mercy and concurrent rebellions. Active personal loyalty and apathy memories are capped separately at **+30/-50** per pair.
+
 ### Post-War Tribunals
 
 Eligible victors receive a tribunal; player judgment is deferred until the correct ruler has authority. Abdication waits for succession. Successful independence does not grant jurisdiction over the former liege: departing houses instead receive a -25 **War of independence** house memory lasting 15 years at the default multiplier.
