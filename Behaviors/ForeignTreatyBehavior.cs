@@ -1970,7 +1970,7 @@ namespace BellumCivile.Behaviors
             }
             finally
             {
-                marshal?.AfterTreaty(rallyDelivered.Any(t => t.Type == TreatyTermType.ForceVassalization
+                marshal?.AfterTreaty(war, rallyDelivered.Any(t => t.Type == TreatyTermType.ForceVassalization
                     && war.RestoresClientage(t.ToKingdomId, t.FromKingdomId)));
             }
         }

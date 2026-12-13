@@ -1,11 +1,31 @@
 using System;
 using System.Reflection;
+using System.Collections.Generic;
+using System.Collections;
+using TaleWorlds.CampaignSystem;
 using System.Runtime.Serialization;
 using BellumCivile;
 using BellumCivile.Behaviors;
 
 internal static class MarshalCampaignTests
 {
+    private sealed class Store : IDataStore
+    {
+        internal readonly Dictionary<string, object> Values = new Dictionary<string, object>();
+        public bool IsLoading { get; set; }
+        public bool IsSaving => !IsLoading;
+        public bool SyncData<T>(string key, ref T value)
+        {
+            if (IsLoading)
+            {
+                if (!Values.TryGetValue(key, out var saved)) return false;
+                value = (T)saved;
+            }
+            else Values[key] = value;
+            return true;
+        }
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         var quest = typeof(MarshalCampaignQuest);
@@ -53,11 +73,20 @@ internal static class MarshalCampaignTests
             && Required("Reclaim", 20) == 3, "Majority of disputed territory capped at three");
         check(Required("Ancestral", 1) == 1 && Required("Ancestral", 6) == 3, "Ancestral objectives respect available land");
         check(Required("Raid", 1) == 1 && Required("Raid", 5) == 5, "Plunder requires the entire region");
-        int Priority(bool free, bool defending, bool occupied, float score, bool land)
-            => (int)Call(plan, "Priority", free, defending, occupied, score, land);
-        check(Priority(true,false,false,0,false) > Priority(false,true,true,-50,false)
-            && Priority(false,true,true,0,false) > Priority(false,false,false,-25,true)
-            && Priority(false,false,false,-25,false) > Priority(false,false,false,0,true), "Campaign priority");
+        int Count(int n) => (int)Call(plan, "Occupations", n);
+        check(Count(1) == 1 && Count(2) == 1 && Count(3) == 2 && Count(4) == 2 && Count(5) == 3 && Count(18) == 3,
+            "Independence scales to three objectives");
+        int[] Weights(FactionType kind, int mercy = 0, bool busy = false) =>
+            (int[])Call(plan, "Weights", kind, mercy, 0, 0, 0, busy);
+        check(Weights(FactionType.InstallRuler)[0] == 70 && Weights(FactionType.Independence)[1] == 65
+            && Weights(FactionType.Abdication)[2] == 45 && Weights(FactionType.CrownTitleClaim)[4] == 65,
+            "Cause determines preferred objective");
+        check(Weights(FactionType.Abdication, 1)[2] == 0 && Weights(FactionType.Abdication, -1)[2] == 90
+            && Weights(FactionType.Abdication, 0, true)[3] < 25, "Mercy, cruelty and competing personal duties");
+        int Urgency(string name, bool royal = false) => (int)Call(quest, "Urgency", Enum.Parse(task, name), royal);
+        check(Urgency("Rescue", true) > Urgency("Relief") && Urgency("Relief") > Urgency("Recovery")
+            && Urgency("Recovery") > Urgency("Rescue") && Urgency("Rescue") > Urgency("Battle")
+            && Urgency("Battle") > Urgency("Raid"), "Cross-front urgency");
         bool Major(int troops) => (bool)Call(typeof(MarshalCampaignBehavior), "MajorEngagement", troops);
         check(!Major(199) && Major(200) && Major(1000), "Major engagement begins at 200 enemies");
         int Rank(bool ruler, bool heir, bool family) => (int)Call(quest, "RescuePriority", ruler, heir, family);
@@ -75,10 +104,59 @@ internal static class MarshalCampaignTests
         var empty = (MarshalCampaignQuest)FormatterServices.GetUninitializedObject(quest);
         check(empty.IsSpecialQuest && empty.IsRemainingTimeHidden, "Standalone campaign quest survives native issue check without a fixed expiry");
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var store = new Store { IsLoading = true };
+        var scheduler = new MarshalCampaignBehavior();
+        var first = new WarScoreRecord("a|b", "a", "b", 1, null);
+        store.Values["BC_MarshalPendingWar"] = first;
+        store.Values["BC_MarshalIssueDay"] = 5d;
+        scheduler.SyncData(store);
+        var schedulerType = scheduler.GetType();
+        IList Fronts(MarshalCampaignBehavior instance) => (IList)schedulerType.GetField("_fronts", fields).GetValue(instance);
+        var fronts = Fronts(scheduler);
+        object Next(double day) => schedulerType.GetMethod("NextLetter", fields).Invoke(scheduler, new object[] { day });
+        bool Review(double day) => (bool)schedulerType.GetMethod("ReviewDue", fields).Invoke(scheduler, new object[] { day });
+        check(fronts.Count == 1 && Next(4) == null && Next(5) == fronts[0], "Legacy messenger retains arrival day");
+        var entry = fronts[0].GetType();
+        var second = Activator.CreateInstance(entry, true);
+        entry.GetField("War", fields).SetValue(second, new WarScoreRecord("a|c", "c", "a", 1, null, WarScoreConflictType.CivilWar));
+        entry.GetField("Arrival", fields).SetValue(second, 3d);
+        fronts.Add(second);
+        check(Next(5) == second && !Review(5), "Earliest letter first without choosing one war over another");
+        entry.GetField("Quest", fields).SetValue(second, empty);
+        check(Next(5) == fronts[0] && Review(5), "An issued campaign leaves the other messenger pending");
+        quest.GetField("_task", fields).SetValue(empty, (int)Enum.Parse(task, "Battle"));
+        check(!Review(5), "One outstanding assignment blocks another across all fronts");
+        quest.GetField("_task", fields).SetValue(empty, 0);
+        store.IsLoading = false;
+        scheduler.SyncData(store);
+        store.IsLoading = true;
+        scheduler = new MarshalCampaignBehavior();
+        scheduler.SyncData(store);
+        check(Fronts(scheduler).Count == 2 && Next(5) == fronts[0], "Multiple saved entries supersede legacy data");
+        var otherQuest = (MarshalCampaignQuest)FormatterServices.GetUninitializedObject(quest);
+        entry.GetField("Quest", fields).SetValue(fronts[0], otherQuest);
+        quest.GetField("LetterDay", fields).SetValue(empty, 8d);
+        check(Next(7) == null && Next(8) == second && Review(8), "Only the settled campaign receives a verdict");
+        Fronts(scheduler).Remove(Next(8));
+        check(Fronts(scheduler).Count == 1 && entry.GetField("Quest", fields).GetValue(Fronts(scheduler)[0]) == otherQuest
+            && Next(9) == null && Review(9), "Delivering a verdict preserves the other active campaign");
+        quest.GetField("LetterDay", fields).SetValue(empty, 0d);
+        store.Values.Clear();
+        store.Values["BC_MarshalQuest"] = empty;
+        scheduler = new MarshalCampaignBehavior();
+        scheduler.SyncData(store);
+        check(Fronts(scheduler).Count == 1 && entry.GetField("Quest", fields).GetValue(Fronts(scheduler)[0]) == empty,
+            "Old issued quest keeps its saved progress");
         var entries = quest.BaseType.GetField("_journalEntries", fields);
         entries.SetValue(empty, Activator.CreateInstance(entries.FieldType));
         void Set(string field, object value) => quest.GetField(field, fields).SetValue(empty, value);
         object Act(string method, params object[] values) => quest.GetMethod(method, fields).Invoke(empty, values);
+        Set("_goal", (int)Enum.Parse(goal, "Capture"));
+        Set("_required", 1);
+        Act("Captured");
+        Act("Captured");
+        check((int)Act("Progress") == 1, "Repeated captures only credit the rebel leader once");
+        Set("_credit", 0);
         foreach (string name in new[] { "Restore", "Liberation" })
         {
             Set("_goal", (int)Enum.Parse(goal, name));

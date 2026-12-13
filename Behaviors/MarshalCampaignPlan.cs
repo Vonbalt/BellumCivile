@@ -4,11 +4,13 @@ using System.Linq;
 using BellumCivile.WarPeace;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.Core;
 using TaleWorlds.CampaignSystem.Settlements;
 
 namespace BellumCivile.Behaviors
 {
-    internal enum MarshalGoal { Battle = 0, Defend = 1, Liberation = 2, Take = 3, Reclaim = 4, Raid = 5, Ancestral = 6, Punish = 7, Restore = 8 }
+    internal enum MarshalGoal { Battle = 0, Defend = 1, Liberation = 2, Take = 3, Reclaim = 4, Raid = 5, Ancestral = 6, Punish = 7, Restore = 8, Capture = 9, Occupy = 10, Guard = 11 }
 
     internal sealed class MarshalCampaignPlan
     {
@@ -17,8 +19,96 @@ namespace BellumCivile.Behaviors
         internal int Required;
         internal List<string> Targets = new List<string>();
 
-        internal static int Priority(bool liberation, bool defending, bool occupied, float score, bool territorial)
-            => liberation ? 5 : defending && occupied ? 4 : score <= -25 ? 3 : territorial ? 2 : 1;
+        internal Hero Wanted;
+        internal string Disputed;
+        internal bool CivilWar;
+
+        internal static int Occupations(int count) => Math.Min(3, (count + 1) / 2);
+
+        internal static MarshalCampaignPlan Delegable(Kingdom enemy, WarScoreRecord war)
+        {
+            var holdings = war.FiefSnapshots.Where(s => s.OriginalOwnerKingdomId == enemy.StringId)
+                .Select(s => Settlement.Find(s.SettlementId)).Where(s => s?.IsFortification == true && s.MapFaction == enemy)
+                .Select(s => s.StringId).Distinct().ToList();
+            return holdings.Count == 0 ? null : new MarshalCampaignPlan { Goal = MarshalGoal.Occupy, Required = 1,
+                Targets = holdings };
+        }
+
+        internal static int[] Weights(FactionType type, int mercy, int calculation, int valor, int honor, bool busy)
+        {
+            // Capture, occupation, plunder, battle, defence.
+            int[] w = type == FactionType.InstallRuler ? new[] { 70, 15, 5, 10, 0 } :
+                type == FactionType.Independence ? new[] { 10, 65, 10, 15, 0 } :
+                type == FactionType.Abdication ? new[] { 20, 10, 45, 25, 0 } : new[] { 25, 0, 0, 10, 65 };
+            if (calculation < 0 || honor > 0) w[0] *= 2;
+            if (calculation > 0) w[1] *= 2;
+            if (mercy != 0) w[2] *= mercy > 0 ? 0 : 2;
+            if (valor > 0 || mercy > 0) w[3] *= 2;
+            if (busy) w[3] /= 4;
+            if (honor > 0) w[4] *= 2;
+            return w;
+        }
+
+        internal static MarshalCampaignPlan Civil(Kingdom realm, Kingdom enemy, WarScoreRecord war, FactionObject faction, bool busy)
+        {
+            var ruler = realm.Leader;
+            var w = Weights(faction.Type, ruler.GetTraitLevel(DefaultTraits.Mercy), ruler.GetTraitLevel(DefaultTraits.Calculating),
+                ruler.GetTraitLevel(DefaultTraits.Valor), ruler.GetTraitLevel(DefaultTraits.Honor), busy);
+            var leader = faction.Leader;
+            var wanted = SuccessionChallengeBehavior.Instance?.GetWarRecord(faction)?.Challenger ?? leader?.Leader;
+            if (wanted?.IsAlive != true || wanted.IsPrisoner || wanted.Clan?.Kingdom != enemy || wanted.IsChild) w[0] = 0;
+
+            var holdings = war.FiefSnapshots.Where(s => s.OriginalOwnerKingdomId == enemy.StringId)
+                .Select(s => Settlement.Find(s.SettlementId)).Where(s => s?.IsFortification == true &&
+                    (s.MapFaction == realm || s.MapFaction == enemy)).Distinct().ToList();
+            var seat = holdings.Where(s => s.MapFaction == enemy && s.OwnerClan == leader)
+                .OrderByDescending(s => s.IsTown).ThenByDescending(s => s.Town.Prosperity).FirstOrDefault();
+            if (holdings.Count == 0 || (faction.Type == FactionType.InstallRuler && seat == null)) w[1] = 0;
+            if (seat == null || !seat.BoundVillages.Any()) w[2] = 0;
+            var guard = new List<string>();
+            if (w[4] > 0 && faction.CrownClaimTitle is FeudalTitleRecord title)
+            {
+                var ids = new HashSet<string>(FeudalTitleBehavior.Instance.GetDescendantBaronyTitles(title).Select(t => t.CapitalSettlementId));
+                if (title.TitleType == FeudalTitleType.Barony) ids.Add(title.CapitalSettlementId);
+                guard = war.FiefSnapshots.Where(s => s.OriginalOwnerKingdomId == realm.StringId && ids.Contains(s.SettlementId))
+                    .Select(s => Settlement.Find(s.SettlementId)).Where(s => s?.IsFortification == true &&
+                        (s.MapFaction == realm || s.MapFaction == enemy)).Select(s => s.StringId).Distinct().ToList();
+            }
+            if (guard.Count == 0) w[4] = 0;
+            var plan = new MarshalCampaignPlan { CivilWar = true, Required = 1 };
+            int roll = MBRandom.RandomInt(w.Sum());
+            if ((roll -= w[0]) < 0) { plan.Goal = MarshalGoal.Capture; plan.Wanted = wanted; }
+            else if ((roll -= w[1]) < 0)
+            {
+                if (faction.Type == FactionType.InstallRuler)
+                {
+                    plan.Goal = MarshalGoal.Take;
+                    plan.Targets.Add(seat.StringId);
+                }
+                else
+                {
+                    plan.Goal = MarshalGoal.Occupy;
+                    plan.Targets = holdings.Select(s => s.StringId).ToList();
+                    plan.Required = Occupations(holdings.Count);
+                }
+            }
+            else if ((roll -= w[2]) < 0)
+            {
+                plan.Goal = MarshalGoal.Raid;
+                plan.PlunderSite = seat;
+                plan.Targets = seat.BoundVillages.Select(v => v.Settlement.StringId).ToList();
+                plan.Required = plan.Targets.Count;
+            }
+            else if (roll < w[3]) { plan.Goal = MarshalGoal.Battle; plan.Required = 2; }
+            else
+            {
+                plan.Goal = MarshalGoal.Guard;
+                plan.Disputed = faction.CrownClaimTitleId;
+                plan.Targets = guard;
+                plan.Required = guard.Count;
+            }
+            return plan;
+        }
 
         internal static int RequiredCount(MarshalGoal goal, int count)
         {

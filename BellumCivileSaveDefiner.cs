@@ -32,6 +32,7 @@ namespace BellumCivile
             AddClassDefinition(typeof(CourtClientMotionRecord), 166);
             AddClassDefinition(typeof(RoyalArmyOrder), 167);
             AddClassDefinition(typeof(MarshalCampaignQuest), 168);
+            AddClassDefinition(typeof(Behaviors.MarshalCampaignEntry), 169);
             AddClassDefinition(typeof(CourtClientMotionDecision), 164);
             AddClassDefinition(typeof(CourtClientMotionDecision.MotionOutcome), 165);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);
@@ -255,6 +256,7 @@ namespace BellumCivile
             ConstructContainerDefinition(typeof(Dictionary<string, FeudalServiceRecord>));
             ConstructContainerDefinition(typeof(List<WarWillPressureRecord>));
             ConstructContainerDefinition(typeof(List<WarScoreRecord>));
+            ConstructContainerDefinition(typeof(List<Behaviors.MarshalCampaignEntry>));
             ConstructContainerDefinition(typeof(List<WarScoreFiefSnapshotRecord>));
             ConstructContainerDefinition(typeof(List<WarScoreEventRecord>));
             ConstructContainerDefinition(typeof(List<TreatyTermRecord>));

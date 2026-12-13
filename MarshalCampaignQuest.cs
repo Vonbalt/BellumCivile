@@ -31,6 +31,18 @@ namespace BellumCivile
         [SaveableField(24)] private bool _spared;
         [SaveableField(25)] private int _goalEntry;
 
+        [SaveableField(27)] internal bool Civil;
+        [SaveableField(28)] internal Hero Wanted;
+        [SaveableField(29)] private string _disputed;
+        [SaveableField(30)] internal bool ReducedPenalty;
+        [SaveableField(31)] private int _civilSnapshot;
+        internal bool? CivilSnapshot
+        {
+            get => _civilSnapshot == 0 ? (bool?)null : _civilSnapshot > 0;
+            set => _civilSnapshot = value == null ? 0 : value.Value ? 1 : -1;
+        }
+
+        internal bool PersonalCommitment => !AwaitingLetter && (Goal == MarshalGoal.Battle || Goal == MarshalGoal.Punish) && !Achieved;
         internal MarshalGoal Goal => (MarshalGoal)_goal;
         internal bool Political => Goal == MarshalGoal.Liberation || Goal == MarshalGoal.Restore;
         internal bool EntireDomainHeldBy(Kingdom victor) => _targets.Count > 0
@@ -51,6 +63,9 @@ namespace BellumCivile
             Marshal = Hero.MainHero;
             Appointment = appointment;
             WarStart = war.StartedDay;
+            Civil = plan.CivilWar;
+            Wanted = plan.Wanted;
+            _disputed = plan.Disputed;
             _goal = (int)plan.Goal;
             _targets = plan.Targets;
             _plunderSite = plan.PlunderSite;
@@ -66,6 +81,28 @@ namespace BellumCivile
         private TextObject Instructions()
         {
             TextObject text;
+            if (!Civil && Goal == MarshalGoal.Occupy)
+                return new TextObject("{=BC_MarshalQuest_Delegate}While you attend to the other fronts, send one of our commanders to seize a foothold in enemy lands.");
+            if (Civil)
+            {
+                switch (Goal)
+                {
+                    case MarshalGoal.Capture:
+                        return new TextObject("{=BC_MarshalQuest_Capture}So long as {REBEL} rides free, there will be those willing to rally to the rebel cause. Have our men bring me this traitor in chains.").SetTextVariable("REBEL", Wanted.Name);
+                    case MarshalGoal.Occupy:
+                        return new TextObject("{=BC_MarshalQuest_Occupy}The rebels believe themselves beyond my reach. Seize their strongholds and they may yet remember the oaths they swore.");
+                    case MarshalGoal.Guard:
+                        return new TextObject("{=BC_MarshalQuest_Guard}I shall not surrender {TITLE} to those who take up arms against me. Defend these lands and recover what has been lost.")
+                            .SetTextVariable("TITLE", DisputedName());
+                    case MarshalGoal.Raid:
+                        return new TextObject("{=BC_MarshalQuest_RebelRaid}Let the ringleaders pay dearly for their defiance. Lay waste to the villages of {SITE}, or take the stronghold and give it over to plunder.")
+                            .SetTextVariable("SITE", _plunderSite.Name);
+                    case MarshalGoal.Battle:
+                        return new TextObject("{=BC_MarshalQuest_RebelBattle}Break the rebel host in the field. I would have you lead our men to victory in person.");
+                    case MarshalGoal.Take:
+                        return new TextObject("{=BC_MarshalQuest_Seat}Strike at the very seat of this rebellion. Take {SITE} and hold it for the Crown.").SetTextVariable("SITE", Settlement.Find(_targets[0]).Name);
+                }
+            }
             switch (Goal)
             {
                 case MarshalGoal.Punish:
@@ -113,14 +150,26 @@ namespace BellumCivile
             ShowLetter(Title, text, new TextObject("{=BC_MarshalQuest_Accept}It shall be done."));
         }
 
+        private string DisputedName() => FeudalTitleBehavior.Instance?.GetTitle(_disputed) is FeudalTitleRecord title
+            ? FeudalTitleDisplayHelper.FormatTitleName(title) : _disputed;
+
         private TextObject BattleObjective(bool secondary) =>
             (secondary
                 ? new TextObject("{=BC_MarshalQuest_OneBattle}Personally win 1 major engagement ({MIN}+ enemies) against {ENEMY}.")
+                : Civil ? new TextObject("{=BC_MarshalQuest_TwoBattles}Personally win 2 major engagements ({MIN}+ enemies) against {ENEMY}.")
                 : new TextObject("{=BC_MarshalQuest_ThreeBattles}Personally win 3 major engagements ({MIN}+ enemies) against {ENEMY}."))
                 .SetTextVariable("MIN", MarshalCampaignBehavior.MajorEnemyCount).SetTextVariable("ENEMY", Enemy.Name);
 
         private TextObject Objective()
         {
+            if (Goal == MarshalGoal.Capture)
+                return new TextObject("{=BC_MarshalQuest_CaptureGoal}Have any loyalist force capture {REBEL}.").SetTextVariable("REBEL", Wanted.Name);
+            if (!Civil && Goal == MarshalGoal.Occupy)
+                return new TextObject("{=BC_MarshalQuest_Foothold}Hold one enemy town or castle when peace is negotiated.");
+            if (Goal == MarshalGoal.Occupy)
+                return new TextObject("{=BC_MarshalQuest_OccupyGoal}Hold at least {COUNT} of the rebels' original strongholds when the rebellion ends.").SetTextVariable("COUNT", _required);
+            if (Goal == MarshalGoal.Guard)
+                return new TextObject("{=BC_MarshalQuest_GuardGoal}Hold all the Crown's original strongholds in {TITLE} when the rebellion ends.").SetTextVariable("TITLE", DisputedName());
             if (Goal == MarshalGoal.Battle) return BattleObjective(false);
             if (Goal == MarshalGoal.Punish)
                 return new TextObject("{=BC_MarshalQuest_PunishGoal}Personally win a major engagement ({COUNT}+ enemies) against {ENEMY} and hold at least one of their towns or castles when peace is negotiated.")
@@ -144,6 +193,9 @@ namespace BellumCivile
                 if (_credit > 0) return new TextObject("{=BC_MarshalQuest_PunishHold}\nWe have won the battle. We must still hold a stronghold.");
                 if (Progress() > 0) return new TextObject("{=BC_MarshalQuest_PunishFight}\nWe hold a stronghold. You must still win a major engagement.");
             }
+            if (Civil && (Goal == MarshalGoal.Occupy || Goal == MarshalGoal.Guard))
+                return new TextObject("{=BC_MarshalQuest_RebelLands}\nStrongholds: {NAMES}.").SetTextVariable("NAMES",
+                    string.Join(", ", _targets.OrderBy(id => Settlement.Find(id)?.MapFaction == Realm).Select(id => Settlement.Find(id)?.Name?.ToString() ?? id)));
             if (_spared || Achieved || (Goal != MarshalGoal.Defend && Goal != MarshalGoal.Raid)) return TextObject.GetEmpty();
             var names = _targets.Where(id => Goal == MarshalGoal.Raid ? !_raided.Contains(id) : Settlement.Find(id)?.MapFaction != Realm)
                 .Select(id => Settlement.Find(id)?.Name?.ToString() ?? id);
@@ -168,6 +220,7 @@ namespace BellumCivile
 
         internal int Progress()
         {
+            if (Goal == MarshalGoal.Capture) return _credit;
             if (Political) return AwaitingLetter && Successful ? 1 : 0;
             if (Goal == MarshalGoal.Punish)
                 return (_credit > 0 ? 1 : 0) + (_targets.Any(id => Settlement.Find(id)?.MapFaction == Realm) ? 1 : 0);
@@ -184,6 +237,13 @@ namespace BellumCivile
             if (Goal == MarshalGoal.Defend || Goal == MarshalGoal.Raid || Goal == MarshalGoal.Punish)
                 entry.LogText.SetTextVariable("REMAINING", Outstanding());
             if (entry.CurrentProgress != progress) entry.UpdateCurrentProgress(progress);
+        }
+
+        internal void Captured()
+        {
+            if (Goal != MarshalGoal.Capture || _credit != 0) return;
+            _credit = 1;
+            Refresh();
         }
 
         internal void Victory()
@@ -225,17 +285,39 @@ namespace BellumCivile
         }
 
         // Wait for the siege aftermath before replacing an order on ownership change.
-        private void ReviewPlunder()
+        internal bool ReviewObjective()
         {
-            if (Goal != MarshalGoal.Raid || _plunderSite == null || _plunderSite.MapFaction == Enemy || _spared || Achieved) return;
-            _goal = (int)MarshalGoal.Battle;
-            _targets.Clear();
-            _required = MarshalCampaignPlan.RequiredCount(Goal, 0);
-            _credit = 0;
+            if (CivilSnapshot.HasValue) return false;
+            if (Goal == MarshalGoal.Capture && !Achieved)
+            {
+                if (Wanted?.IsPrisoner == true && RetainedTreatyPrisonerBehavior.GetCaptorKingdom(Wanted) == Realm)
+                { Captured(); return false; }
+                if (Wanted?.IsAlive == true && !Wanted.IsPrisoner && Wanted.Clan?.Kingdom == Enemy &&
+                    Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.GetFactionByRebelKingdom(Enemy)?.Leader?.Leader == Wanted) return false;
+                Wanted = null;
+                RedirectToBattle();
+                var message = new TextObject("{=BC_MarshalQuest_WithdrawHunt}The Crown has called off the hunt for the rebel. {ORDERS}").SetTextVariable("ORDERS", Instructions());
+                LogObjective(message);
+                ShowLetter(Title, message,
+                    new TextObject("{=BC_MarshalQuest_Accept}It shall be done."));
+                return true;
+            }
+            if (Goal != MarshalGoal.Raid || _plunderSite == null || _plunderSite.MapFaction == Enemy || _spared || Achieved) return false;
+            RedirectToBattle();
             var orders = new TextObject("{=BC_MarshalQuest_Redirect}{SITE} has changed hands. The Crown withdraws its orders to plunder the region. {ORDERS}")
                 .SetTextVariable("SITE", _plunderSite.Name).SetTextVariable("ORDERS", Instructions());
             LogObjective(orders);
             ShowLetter(Title, orders, new TextObject("{=BC_MarshalQuest_Accept}It shall be done."));
+            return true;
+        }
+
+        private void RedirectToBattle()
+        {
+            if (Task == TaskKind.Battle) FinishTask(null);
+            _goal = (int)MarshalGoal.Battle;
+            _targets.Clear();
+            _required = Civil ? 2 : MarshalCampaignPlan.RequiredCount(Goal, 0);
+            _credit = 0;
         }
 
         internal void Seal(bool success, double delivery)

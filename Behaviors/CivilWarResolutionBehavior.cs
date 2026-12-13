@@ -1679,6 +1679,7 @@ namespace BellumCivile.Behaviors
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.LoyalistVictory);
 
             CaptureReunificationRestitution(rebelKingdom, faction.ParentKingdom);
+            MarshalCampaignBehavior.CivilResult(rebelKingdom, false, loyalistVictory: true);
             CompleteCivilWarTracker(faction, rebelKingdom, "loyalist victory");
 
             ApplyCivilWarPeaceIfNeeded(faction.ParentKingdom, rebelKingdom);
@@ -1819,6 +1820,7 @@ namespace BellumCivile.Behaviors
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.RebelVictory);
             if (faction.Type != FactionType.Independence)
                 CaptureReunificationRestitution(rebelKingdom, faction.ParentKingdom);
+            MarshalCampaignBehavior.CivilResult(rebelKingdom, faction.Type != FactionType.Independence);
             CompleteCivilWarTracker(faction, rebelKingdom, "rebel victory", ratifyRebelFiefs: true);
             ApplyCivilWarPeaceIfNeeded(faction.ParentKingdom, rebelKingdom);
 
@@ -3547,6 +3549,7 @@ namespace BellumCivile.Behaviors
             if (SuccessionChallengeBehavior.Instance?.PrepareWarOutcome(faction, SuccessionChallengeOutcome.WhitePeace, faction.ParentKingdom) == false) return;
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.WhitePeace);
             CaptureReunificationRestitution(rebelKingdom, faction.ParentKingdom);
+            MarshalCampaignBehavior.CivilResult(rebelKingdom, cause != null || demandSatisfied);
             CompleteCivilWarTracker(faction, rebelKingdom, "white peace");
 
             ApplyCivilWarPeaceIfNeeded(faction.ParentKingdom, rebelKingdom);
@@ -3594,6 +3597,7 @@ namespace BellumCivile.Behaviors
             var resultNotice = ConflictOutcomeBehavior.Current?.BeginCivil(faction, rebelKingdom);
             if (!PrepareMercenarySettlement(faction, rebelKingdom, MercenaryIndependence, parentDestroyed)) return;
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.RecognizedIndependence);
+            MarshalCampaignBehavior.CivilResult(rebelKingdom, parentDestroyed);
             CompleteCivilWarTracker(faction, rebelKingdom, parentDestroyed
                 ? "independence recognized after parent realm destruction"
                 : "independence recognized", ratifyRebelFiefs: true);

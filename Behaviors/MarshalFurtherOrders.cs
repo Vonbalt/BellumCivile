@@ -7,6 +7,7 @@ using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.Localization;
 using TaleWorlds.SaveSystem;
 
@@ -34,10 +35,10 @@ namespace BellumCivile
         private static double Today => CampaignTime.Now.ToDays;
         private void ScheduleReview() => ReviewDay = Today + MBRandom.RandomInt(5, 9);
 
-        internal string DebugStatus()
+        internal string DebugStatus(double review)
         {
             if (AwaitingLetter) return $"{Title}: success={Successful}; letter in {LetterDay - Today:0.0} days.";
-            var task = Task == TaskKind.None ? $"review in {ReviewDay - Today:0.0} days"
+            var task = Task == TaskKind.None ? $"shared review in {Math.Max(0, review - Today):0.0} days"
                 : $"{Task} {_taskProgress}/{TaskCount}, {_due - Today:0.0} days left";
             return $"{Title}: {Goal} {Progress()}/{_required}; {task}.";
         }
@@ -105,9 +106,20 @@ namespace BellumCivile
             return TaskKind.None;
         }
 
-        internal void Review(WarScoreRecord war)
+        internal bool HasTask => Task != TaskKind.None;
+        internal sealed class TaskOffer
         {
-            ReviewPlunder();
+            internal int Priority;
+            internal Action Issue;
+        }
+
+        internal static int Urgency(TaskKind kind, bool royal) =>
+            kind == TaskKind.Rescue && royal ? 6 : kind == TaskKind.Relief ? 5 :
+            kind == TaskKind.Recovery ? 4 : kind == TaskKind.Rescue ? 3 :
+            kind == TaskKind.Battle ? 2 : kind == TaskKind.Raid ? 1 : 0;
+
+        internal void MaintainTask()
+        {
             if (Task != TaskKind.None)
             {
                 if ((Task == TaskKind.Recovery && _site.MapFaction == Realm) ||
@@ -119,27 +131,40 @@ namespace BellumCivile
                     FinishTask(null);
                 else if (Today >= _due || (Task == TaskKind.Relief && _site.MapFaction == Enemy))
                     FinishTask(false);
-                return;
             }
-            if (Today < ReviewDay || war.ParleyPending || war.TerminalResolutionQueued || Realm.Leader == null) return;
-            ScheduleReview();
+        }
+
+        internal TaskOffer ProposeTask(WarScoreRecord war)
+        {
             int sign = war.AttackerKingdomId == Realm.StringId ? 1 : -1;
             var siege = Realm.Settlements.FirstOrDefault(s => s.IsFortification && s.SiegeEvent?.BesiegerCamp?.MapFaction == Enemy);
             var lost = war.FiefSnapshots.Where(s => s.OriginalOwnerKingdomId == Realm.StringId)
                 .Select(s => Settlement.Find(s.SettlementId)).FirstOrDefault(s => s?.MapFaction == Enemy);
-            TaskKind Pick(bool rescue) => SelectTask((TaskKind)_lastTask, siege != null, lost != null, rescue,
-                war.BattleScore * sign, war.RaidScore * sign);
-            var kind = Pick(sign * war.PrisonerScore <= -15);
-            if (kind == TaskKind.Rescue)
-            {
-                SelectCaptive();
-                if (_captive == null && _rescuable.Count == 0)
-                {
-                    _rescuable = null;
-                    kind = Pick(false);
-                }
-            }
+            var skip = (TaskKind)_lastTask;
             _lastTask = 0;
+            if (skip != TaskKind.Rescue && sign * war.PrisonerScore <= -15) SelectCaptive();
+            var named = _captive;
+            var pool = _rescuable;
+            _captive = null;
+            _rescuable = null;
+            bool canRaid = Goal != MarshalGoal.Raid && (!Civil || Realm.Leader.GetTraitLevel(DefaultTraits.Mercy) <= 0);
+            var kind = named != null ? TaskKind.Rescue : SelectTask(skip, siege != null, lost != null, pool?.Count > 0,
+                PersonalCommitment ? 0 : war.BattleScore * sign, canRaid ? war.RaidScore * sign : 0);
+            if (kind == TaskKind.None || (kind == TaskKind.Raid && (!Marshal.CanRaid ||
+                Enemy.Settlements.Count(s => s.IsVillage && RoyalArmyOrdersBehavior.RaidAvailable(s.Village, Enemy)) < 2))) return null;
+            return new TaskOffer
+            {
+                Priority = Urgency(kind, named != null),
+                Issue = () =>
+                {
+                    if (kind == TaskKind.Rescue) { _captive = named; _rescuable = pool; }
+                    IssueTask(kind, siege, lost);
+                }
+            };
+        }
+
+        private void IssueTask(TaskKind kind, Settlement siege, Settlement lost)
+        {
             TextObject order;
             switch (kind)
             {
@@ -163,7 +188,6 @@ namespace BellumCivile
                     order = new TextObject("{=BC_MarshalQuest_Victories}Our recent defeats have emboldened the enemy. Lead our men to victory in a major engagement and restore their confidence.");
                     break;
                 case TaskKind.Raid:
-                    if (!Marshal.CanRaid || Enemy.Settlements.Count(s => s.IsVillage && RoyalArmyOrdersBehavior.RaidAvailable(s.Village, Enemy)) < 2) return;
                     _villages = new List<string>();
                     order = new TextObject("{=BC_MarshalQuest_Retaliate}Our villages have suffered greatly. Lead your men in raids upon two of the enemy's villages in return.");
                     break;
@@ -177,7 +201,7 @@ namespace BellumCivile
                 : new TextObject("{=BC_MarshalQuest_Further}A messenger brings fresh orders from {RULER}:\n\n\"{ORDERS} I give you {DAYS} days to see it done.\"\n\nDue by {DATE}."))
                 .SetTextVariable("RULER", Realm.Leader.Name).SetTextVariable("ORDERS", order)
                 .SetTextVariable("DAYS", TaskDays).SetTextVariable("DATE", CampaignTime.Days((float)_due).ToString());
-            var title = new TextObject("{=BC_MarshalQuest_FurtherTitle}Fresh Orders from the Crown");
+            var title = new TextObject("{=BC_MarshalQuest_FrontOrders}Fresh Orders: {FRONT}").SetTextVariable("FRONT", Title);
             _taskEntry = JournalEntries.Count;
             TextObject objective = null;
             if (kind == TaskKind.Battle) objective = BattleObjective(true);
@@ -251,6 +275,7 @@ namespace BellumCivile
             _personalSiege = _releasedAt = null;
             _villages = null;
             ScheduleReview();
+            Campaign.Current.GetCampaignBehavior<MarshalCampaignBehavior>()?.DeferReview(ReviewDay);
             if (!success.HasValue || Realm.Leader == null)
             {
                 AddLog(new TextObject("{=BC_MarshalQuest_Withdrawn}Circumstances have changed. The Crown has withdrawn its latest orders."));

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using BellumCivile.WarPeace;
+using TaleWorlds.SaveSystem;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.MapEvents;
@@ -12,24 +12,42 @@ using TaleWorlds.Localization;
 
 namespace BellumCivile.Behaviors
 {
+    internal sealed class MarshalCampaignEntry
+    {
+        [SaveableField(1)] internal WarScoreRecord War;
+        [SaveableField(2)] internal MarshalCampaignQuest Quest;
+        [SaveableField(3)] internal float Appointment;
+        [SaveableField(4)] internal double Arrival;
+        [SaveableField(5)] internal Kingdom Realm;
+        internal bool? BeforeTreaty;
+        internal bool PoliticalPeace;
+    }
+
     public sealed class MarshalCampaignBehavior : CampaignBehaviorBase
     {
-        private MarshalCampaignQuest _quest;
-        private WarScoreRecord _pending;
-        private float _appointment;
-        private double _issueDay;
-        private bool? _beforeTreaty;
-        private bool _politicalPeace;
+        private List<MarshalCampaignEntry> _fronts = new List<MarshalCampaignEntry>();
+        private double _nextLetter;
+        private double _nextReview;
         private static double Now => CampaignTime.Now.ToDays;
         private static PrivyCouncilBehavior Council => Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
         private static WarScoreBehavior Scores => Campaign.Current.GetCampaignBehavior<WarScoreBehavior>();
 
         public override void SyncData(IDataStore store)
         {
-            store.SyncData("BC_MarshalQuest", ref _quest);
-            store.SyncData("BC_MarshalPendingWar", ref _pending);
-            store.SyncData("BC_MarshalAppointment", ref _appointment);
-            store.SyncData("BC_MarshalIssueDay", ref _issueDay);
+            store.SyncData("BC_MarshalFronts", ref _fronts);
+            store.SyncData("BC_MarshalNextLetter", ref _nextLetter);
+            store.SyncData("BC_MarshalNextReview", ref _nextReview);
+            if (!store.IsLoading) return;
+            _fronts = _fronts ?? new List<MarshalCampaignEntry>();
+            if (_fronts.Count != 0) return;
+
+            // Old saves contain either an issued quest or a messenger, never both.
+            var old = new MarshalCampaignEntry();
+            store.SyncData("BC_MarshalQuest", ref old.Quest);
+            store.SyncData("BC_MarshalPendingWar", ref old.War);
+            store.SyncData("BC_MarshalAppointment", ref old.Appointment);
+            store.SyncData("BC_MarshalIssueDay", ref old.Arrival);
+            if (old.Quest != null || old.War != null) _fronts.Add(old);
         }
 
         public override void RegisterEvents()
@@ -41,20 +59,31 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnSiegeAftermathAppliedEvent.AddNonSerializedListener(this, Aftermath);
             CampaignEvents.HeroPrisonerTaken.AddNonSerializedListener(this, (party, hero) =>
             {
-                if (_quest?.Rescuing == true && Active) _quest.TrackCaptive(hero);
+                foreach (var front in _fronts)
+                {
+                    var q = front.Quest;
+                    if (q == null || q.AwaitingLetter) continue;
+                    if (q.Rescuing) q.TrackCaptive(hero);
+                    if (q.Wanted == hero && party?.MapFaction == q.Realm && Serving(q)) q.Captured();
+                }
             });
             CampaignEvents.HeroPrisonerReleased.AddNonSerializedListener(this, (hero, party, captor, detail, show) =>
             {
-                if (_quest?.Rescuing == true && Active) _quest.Released(hero, party, captor, detail);
+                foreach (var front in _fronts)
+                    if (front.Quest?.Rescuing == true && Serving(front.Quest)) front.Quest.Released(hero, party, captor, detail);
             });
             CampaignEvents.OnSettlementOwnerChangedEvent.AddNonSerializedListener(this,
                 (s, open, owner, old, capturer, detail) =>
                 {
-                    if (_beforeTreaty.HasValue || s?.IsFortification != true || _quest == null) return;
-                    if (detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege &&
-                        old?.Clan?.Kingdom == _quest.Enemy && capturer == Hero.MainHero)
-                        _quest.PersonalSiege(s);
-                    _quest.Refresh();
+                    if (s?.IsFortification != true) return;
+                    foreach (var front in _fronts)
+                    {
+                        var q = front.Quest;
+                        if (front.BeforeTreaty.HasValue || q == null || q.AwaitingLetter) continue;
+                        if (detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege &&
+                            old?.Clan?.Kingdom == q.Enemy && capturer == Hero.MainHero) q.PersonalSiege(s);
+                        q.Refresh();
+                    }
                 });
         }
 
@@ -62,207 +91,257 @@ namespace BellumCivile.Behaviors
         {
             var clan = Clan.PlayerClan;
             if (realm == null || realm.IsEliminated || clan?.Kingdom != realm || clan.Leader != Hero.MainHero ||
-                realm.RulingClan == clan || Council?.HoldsExistingOffice(clan, PrivyCouncilOffice.Marshal) != true)
+                realm.RulingClan == clan || Council?.HoldsExistingOffice(clan, PrivyCouncilOffice.Marshal) != true ||
+                BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(realm))
                 return null;
             return Council.GetOfficeRecord(realm, PrivyCouncilOffice.Marshal);
         }
 
-        private bool Serving() => _quest.Marshal == Hero.MainHero && Office(_quest.Realm)?.AppointedDay == _quest.Appointment;
+        private static bool Serving(MarshalCampaignQuest q) => q.IsOngoing && q.Marshal == Hero.MainHero
+            && Office(q.Realm)?.AppointedDay == q.Appointment;
 
         internal string DebugCampaign(bool advance)
         {
             if (!WarPeaceRevampBehavior.IsRevampEnabled()) return "War & Peace revamp is disabled.";
-            if (_quest == null && Office(Clan.PlayerClan?.Kingdom) == null) return "You are not Marshal.";
+            if (_fronts.Count == 0 && Office(Clan.PlayerClan?.Kingdom) == null) return "You are not Marshal.";
             if (advance)
             {
-                if (_quest == null && _pending == null) Tick();
-                if (_quest == null) _issueDay = Now;
-                else if (_quest.AwaitingLetter) _quest.LetterDay = Now;
-                else _quest.ReviewDay = Now;
-                Tick();
+                _nextLetter = _nextReview = 0;
+                foreach (var f in _fronts)
+                {
+                    f.Arrival = Now;
+                    if (f.Quest?.AwaitingLetter == true) f.Quest.LetterDay = Now;
+                }
+                Update(true);
             }
-            if (_quest != null) return _quest.DebugStatus();
-            return _pending == null ? "No campaign pending." :
-                $"Pending {_pending.WarKey}; orders due in {Math.Max(0, _issueDay - Now):0.0} days.";
+            return _fronts.Count == 0 ? "No campaign pending." : string.Join("\n", _fronts.Select(f =>
+                f.Quest?.DebugStatus(_nextReview) ?? $"Pending {f.War.WarKey}; orders due in {Math.Max(0, f.Arrival - Now):0.0} days."));
         }
 
-        private void Cancel()
+        private void Cancel(MarshalCampaignEntry front)
         {
-            _pending = null;
-            var old = _quest;
-            _quest = null;
-            if (old?.IsOngoing == true)
-                old.CompleteQuestWithCancel(new TextObject("{=BC_MarshalQuest_Cancel}The Crown has released you from these orders."));
+            _fronts.Remove(front);
+            if (front.Quest?.IsOngoing == true)
+                front.Quest.CompleteQuestWithCancel(new TextObject("{=BC_MarshalQuest_Cancel}The Crown has released you from these orders."));
         }
 
-        private void Tick()
+        private static FactionObject Rebellion(Kingdom enemy) =>
+            Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.GetFactionByRebelKingdom(enemy);
+
+        private static bool Eligible(WarScoreRecord war, Kingdom realm, Kingdom enemy)
+        {
+            if (enemy == null || enemy.IsEliminated || !realm.IsAtWarWith(enemy)) return false;
+            if (war.ConflictType == WarScoreConflictType.ForeignWar)
+                return !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(enemy);
+            return war.ConflictType == WarScoreConflictType.CivilWar && war.DefenderKingdomId == realm.StringId
+                && Rebellion(enemy)?.ParentKingdom == realm;
+        }
+
+        private void Tick() => Update(false);
+
+        private void Update(bool advance)
         {
             var realm = Clan.PlayerClan?.Kingdom;
-            if (!WarPeaceRevampBehavior.IsRevampEnabled())
+            var office = WarPeaceRevampBehavior.IsRevampEnabled() ? Office(realm) : null;
+            if (office == null)
             {
-                if (_pending != null || _quest != null) Cancel();
-                return;
-            }
-            if (_quest != null)
-            {
-                if (!_quest.IsOngoing || _quest.Marshal != Hero.MainHero || realm == null ||
-                    realm != _quest.Realm || realm.IsEliminated || realm.Leader == Hero.MainHero)
-                { Cancel(); return; }
-                if (_quest.AwaitingLetter)
-                {
-                    if (Now >= _quest.LetterDay && realm.Leader != null) Assess();
-                    return;
-                }
-                if (_quest.Enemy.IsEliminated && Serving() && _quest.Goal == MarshalGoal.Restore)
-                {
-                    if (_quest.EntireDomainHeldBy(realm)) FinishCampaign(true);
-                    else Cancel();
-                    return;
-                }
-                var current = Scores.GetActiveWar(realm, _quest.Enemy);
-                if (!Serving() || current == null || current.StartedDay != _quest.WarStart ||
-                    current.ConflictType != WarScoreConflictType.ForeignWar || !realm.IsAtWarWith(_quest.Enemy))
-                { Cancel(); return; }
-                _quest.Review(current);
+                while (_fronts.Count > 0) Cancel(_fronts[_fronts.Count - 1]);
+                _nextReview = _nextLetter = 0;
                 return;
             }
 
-            var office = Office(realm);
-            if (office == null) { _pending = null; return; }
-            if (_pending != null && (!_pending.IsActive || _appointment != office.AppointedDay ||
-                _pending.ConflictType != WarScoreConflictType.ForeignWar || Scores.GetOpposingKingdom(_pending, realm) == null))
-                _pending = null;
-            if (_pending == null)
+            foreach (var f in _fronts.ToArray())
             {
-                if (realm.FactionsAtWarWith.Count == 0) return;
-                _pending = Scores.GetDisplayableWars(realm).Where(w => w.ConflictType == WarScoreConflictType.ForeignWar &&
-                    !w.TerminalResolutionQueued && !w.ParleyPending && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(Scores.GetOpposingKingdom(w, realm)))
-                    .OrderByDescending(w => Priority(realm, w)).FirstOrDefault();
-                if (_pending == null) return;
-                _appointment = office.AppointedDay;
-                _issueDay = Now + RoyalMessenger.TravelDays(realm.Leader);
+                var q = f.Quest;
+                if (q != null && (!Serving(q) || q.Realm != realm || (q.Civil && q.QuestGiver != realm.Leader)))
+                { Cancel(f); continue; }
+                if (q?.AwaitingLetter == true) continue;
+                if (q?.Enemy?.IsEliminated == true && q.Goal == MarshalGoal.Restore && q.EntireDomainHeldBy(realm))
+                { FinishCampaign(f, true); continue; }
+                if (q != null && f.War == null)
+                {
+                    var old = Scores.GetActiveWar(realm, q.Enemy);
+                    if (old?.StartedDay == q.WarStart) f.War = old;
+                    _nextReview = q.ReviewDay;
+                }
+                var enemy = f.War == null ? null : Scores.GetOpposingKingdom(f.War, realm);
+                if (f.War?.IsActive != true || !Eligible(f.War, realm, enemy)
+                    || (q == null && (f.Appointment != office.AppointedDay || (f.Realm != null && f.Realm != realm)))
+                    || (q != null && q.Enemy != enemy))
+                { Cancel(f); continue; }
+                if (q == null) continue;
+                q.MaintainTask();
+                if (!f.War.ParleyPending && !f.War.TerminalResolutionQueued && Now >= _nextLetter && q.ReviewObjective()) SpaceLetters();
             }
-            if (Now < _issueDay || realm.Leader == null || _pending.ParleyPending || _pending.TerminalResolutionQueued) return;
-            var war = _pending;
-            _pending = null;
-            var enemy = Scores.GetOpposingKingdom(war, realm);
-            if (enemy == null || enemy.IsEliminated || !realm.IsAtWarWith(enemy)) return;
-            var context = Declaration(realm, enemy);
-            var plan = MarshalCampaignPlan.Choose(realm, enemy, war, context?.PublicDeclarationMotiveType, context?.PublicDeclarationSubjectId);
-            _quest = new MarshalCampaignQuest(realm, enemy, _appointment, war, plan, Now);
-            _quest.StartQuest();
+
+            if (realm.FactionsAtWarWith.Count != 0)
+                foreach (var war in Scores.GetDisplayableWars(realm))
+                {
+                    if (war.TerminalResolutionQueued || war.ParleyPending || _fronts.Any(f => f.War == war)
+                        || !Eligible(war, realm, Scores.GetOpposingKingdom(war, realm))) continue;
+                    _fronts.Add(new MarshalCampaignEntry { War = war, Realm = realm, Appointment = office.AppointedDay,
+                        Arrival = Now + (advance ? 0 : RoyalMessenger.TravelDays(realm.Leader)) });
+                }
+
+            if (_fronts.Count == 0 || realm.Leader == null || Now < _nextLetter) return;
+            var due = NextLetter(Now);
+            if (due != null)
+            {
+                if (due.Quest == null) Issue(due, realm);
+                else { _fronts.Remove(due); Assess(due.Quest); }
+                SpaceLetters();
+                return;
+            }
+            if (!ReviewDue(Now)) return;
+            var candidates = _fronts.Where(f => f.Quest != null && !f.Quest.AwaitingLetter && !f.War.TerminalResolutionQueued && !f.War.ParleyPending)
+                .Select(f => f.Quest.ProposeTask(f.War)).Where(p => p != null).OrderByDescending(p => p.Priority).ToList();
+            _nextReview = Now + MBRandom.RandomInt(5, 9);
+            if (candidates.Count > 0) { candidates[0].Issue(); SpaceLetters(); }
         }
 
-        private static ActiveForeignWarRecord Declaration(Kingdom realm, Kingdom enemy)
+        private MarshalCampaignEntry NextLetter(double day) => _fronts.Where(f => f.Quest == null
+            ? !f.War.ParleyPending && !f.War.TerminalResolutionQueued && f.Arrival <= day
+            : f.Quest.AwaitingLetter && f.Quest.LetterDay <= day).OrderBy(f => f.Quest?.LetterDay ?? f.Arrival).FirstOrDefault();
+
+        private bool ReviewDue(double day) => day >= _nextReview && !_fronts.Any(f => f.Quest?.HasTask == true)
+            && _fronts.Any(f => f.Quest?.AwaitingLetter == false);
+
+        private void SpaceLetters() => _nextLetter = Now + MBRandom.RandomInt(6, 13) / 24d;
+
+        internal void DeferReview(double day) => _nextReview = day;
+
+        private void Issue(MarshalCampaignEntry f, Kingdom realm)
         {
-            var record = Campaign.Current.GetCampaignBehavior<ForeignPolicyBehavior>()?.GetActiveWar(realm, enemy);
-            return record?.HasPublicDeclarationMotive == true && record.AttackerKingdomId == realm.StringId ? record : null;
+            var enemy = Scores.GetOpposingKingdom(f.War, realm);
+            bool busy = _fronts.Any(other => other.Quest?.PersonalCommitment == true);
+            MarshalCampaignPlan plan;
+            if (f.War.ConflictType == WarScoreConflictType.CivilWar)
+                plan = MarshalCampaignPlan.Civil(realm, enemy, f.War, Rebellion(enemy), busy);
+            else
+            {
+                var record = Campaign.Current.GetCampaignBehavior<ForeignPolicyBehavior>()?.GetActiveWar(realm, enemy);
+                if (record?.HasPublicDeclarationMotive != true || record.AttackerKingdomId != realm.StringId) record = null;
+                plan = MarshalCampaignPlan.Choose(realm, enemy, f.War, record?.PublicDeclarationMotiveType, record?.PublicDeclarationSubjectId);
+                if (busy && plan.Goal == MarshalGoal.Battle)
+                    plan = MarshalCampaignPlan.Delegable(enemy, f.War) ?? plan;
+            }
+            bool first = !_fronts.Any(x => x.Quest?.AwaitingLetter == false);
+            f.Quest = new MarshalCampaignQuest(realm, enemy, f.Appointment, f.War, plan, Now);
+            if (first) _nextReview = f.Quest.ReviewDay;
+            f.Quest.StartQuest();
         }
-
-        private static int Priority(Kingdom realm, WarScoreRecord war)
-        {
-            bool defender = war.DefenderKingdomId == realm.StringId;
-            var motive = Declaration(realm, Scores.GetOpposingKingdom(war, realm))?.PublicDeclarationMotiveType;
-            var goal = MarshalCampaignPlan.CampaignGoal(war, realm.StringId, motive);
-            return MarshalCampaignPlan.Priority(goal == MarshalGoal.Liberation, defender, war.OccupationScore > 0,
-                defender ? -war.Score : war.Score, goal == MarshalGoal.Take || goal == MarshalGoal.Reclaim || goal == MarshalGoal.Ancestral || goal == MarshalGoal.Punish);
-        }
-
-        private bool Active => _quest?.IsOngoing == true && !_quest.AwaitingLetter && Serving();
 
         private void Battle(MapEvent battle)
         {
-            if (battle?.Winner == null || !Active || !battle.Winner.Parties.Any(p => p.Party == PartyBase.MainParty)) return;
-            if (battle.IsSiegeAssault && battle.Winner == battle.AttackerSide)
-                _quest.PersonalSiege(battle.MapEventSettlement);
-            if (!battle.IsFieldBattle && !battle.IsSiegeOutside) return;
+            if (_fronts.Count == 0 || battle?.Winner == null || !battle.Winner.Parties.Any(p => p.Party == PartyBase.MainParty)) return;
             var losers = battle.Winner == battle.AttackerSide ? battle.DefenderSide : battle.AttackerSide;
-            int troops = losers.Parties.Where(p => p.Party?.MapFaction == _quest.Enemy).Sum(p => p.HealthyManCountAtStart);
-            if (MajorEngagement(troops)) _quest.Victory();
+            foreach (var f in _fronts)
+            {
+                var q = f.Quest;
+                if (q == null || q.AwaitingLetter || !Serving(q)) continue;
+                if (battle.IsSiegeAssault && battle.Winner == battle.AttackerSide && losers.Parties.Any(p => p.Party?.MapFaction == q.Enemy))
+                    q.PersonalSiege(battle.MapEventSettlement);
+                if ((battle.IsFieldBattle || battle.IsSiegeOutside) &&
+                    MajorEngagement(losers.Parties.Where(p => p.Party?.MapFaction == q.Enemy).Sum(p => p.HealthyManCountAtStart)))
+                    q.Victory();
+            }
         }
 
         internal const int MajorEnemyCount = 200;
         internal static bool MajorEngagement(int enemies) => enemies >= MajorEnemyCount;
 
+        private MarshalCampaignEntry Find(Kingdom enemy) => enemy == null ? null : _fronts.FirstOrDefault(f =>
+            f.Quest?.Enemy == enemy && !f.Quest.AwaitingLetter && Serving(f.Quest));
+
         private void Raid(Village village, Village.VillageStates previous, Village.VillageStates state, MobileParty attacker)
         {
-            if (state != Village.VillageStates.Looted || !Active || village?.Settlement?.MapFaction != _quest.Enemy ||
-                attacker?.MapFaction != _quest.Realm) return;
-            _quest.Raid(village.Settlement.StringId, attacker == MobileParty.MainParty ||
+            if (state != Village.VillageStates.Looted || _fronts.Count == 0) return;
+            var q = Find(village?.Settlement?.MapFaction as Kingdom)?.Quest;
+            if (q == null || attacker?.MapFaction != q.Realm) return;
+            q.Raid(village.Settlement.StringId, attacker == MobileParty.MainParty ||
                 attacker.MapEvent?.AttackerSide?.Parties.Any(p => p.Party == PartyBase.MainParty) == true);
         }
 
         private void Aftermath(MobileParty attacker, Settlement site, SiegeAftermathAction.SiegeAftermath choice,
             Clan previous, Dictionary<MobileParty, float> contributions)
         {
-            if (!Active || previous?.Kingdom != _quest.Enemy || attacker?.MapFaction != _quest.Realm) return;
+            var q = Find(previous?.Kingdom)?.Quest;
+            if (q == null || attacker?.MapFaction != q.Realm) return;
             bool commanded = attacker == MobileParty.MainParty;
-            if (commanded || contributions?.ContainsKey(MobileParty.MainParty) == true)
-                _quest.PersonalSiege(site);
-            _quest.Plunder(site, choice, commanded);
+            if (commanded || contributions?.ContainsKey(MobileParty.MainParty) == true) q.PersonalSiege(site);
+            q.Plunder(site, choice, commanded);
         }
 
-        // The treaty returns unratified occupations before MakePeace fires. Only consume
-        // this snapshot if that same peace actually goes through.
+        // Return unratified occupations only after taking the military snapshot.
         internal void BeforeTreaty(WarScoreRecord war)
         {
-            if (Active && Scores.GetActiveWar(_quest.Realm, _quest.Enemy) == war)
-            {
-                _quest.Refresh();
-                _beforeTreaty = _quest.Achieved;
-            }
+            var f = _fronts.FirstOrDefault(x => x.War == war && x.Quest?.AwaitingLetter == false && Serving(x.Quest));
+            if (f == null) return;
+            f.Quest.Refresh();
+            f.BeforeTreaty = f.Quest.Achieved;
         }
 
-        internal void AfterTreaty(bool absorbed)
+        internal void AfterTreaty(WarScoreRecord war, bool absorbed)
         {
-            if (!_beforeTreaty.HasValue) return;
-            _beforeTreaty = null;
-            bool settled = _politicalPeace;
-            _politicalPeace = false;
-            if (_quest == null) return;
-            if (settled)
-            {
-                if (Active) FinishCampaign(PoliticalResult(absorbed));
-            }
-            else _quest.Refresh();
+            var f = _fronts.FirstOrDefault(x => x.War == war && x.BeforeTreaty.HasValue);
+            if (f == null) return;
+            f.BeforeTreaty = null;
+            if (f.PoliticalPeace && Serving(f.Quest)) FinishCampaign(f, PoliticalResult(f.Quest, absorbed));
+            else f.Quest.Refresh();
+            f.PoliticalPeace = false;
         }
 
-        private bool PoliticalResult(bool absorbed)
+        private static bool PoliticalResult(MarshalCampaignQuest q, bool absorbed)
         {
             var clients = ClientKingdomBehavior.Instance;
-            if (_quest.Goal == MarshalGoal.Liberation)
-                return !absorbed && !_quest.Realm.IsEliminated && clients != null && clients.GetSuzerain(_quest.Realm) == null
-                    && (_quest.Realm.Fiefs.Count != 0 || !_quest.EntireDomainHeldBy(_quest.Enemy));
-            if (absorbed || clients?.IsClientOf(_quest.Enemy, _quest.Realm) == true) return true;
-            return _quest.Enemy.Fiefs.Count == 0 && _quest.EntireDomainHeldBy(_quest.Realm);
+            if (q.Goal == MarshalGoal.Liberation)
+                return !absorbed && !q.Realm.IsEliminated && clients != null && clients.GetSuzerain(q.Realm) == null
+                    && (q.Realm.Fiefs.Count != 0 || !q.EntireDomainHeldBy(q.Enemy));
+            if (absorbed || clients?.IsClientOf(q.Enemy, q.Realm) == true) return true;
+            return q.Enemy.Fiefs.Count == 0 && q.EntireDomainHeldBy(q.Realm);
         }
 
         private void OnPeace(IFaction first, IFaction second, MakePeaceAction.MakePeaceDetail detail)
         {
-            if (!Active || !((_quest.Realm == first && _quest.Enemy == second) ||
-                (_quest.Realm == second && _quest.Enemy == first))) return;
-            // MakePeace precedes the execution of political terms. Do not judge a pledge from the draft.
-            if (_quest.Political && _beforeTreaty.HasValue) { _politicalPeace = true; return; }
-            FinishCampaign(_quest.Political ? PoliticalResult(false) : _beforeTreaty ?? _quest.Achieved);
+            var realm = Clan.PlayerClan?.Kingdom;
+            var f = Find((first == realm ? second : second == realm ? first : null) as Kingdom);
+            if (f == null || f.Quest.Civil) return;
+            var q = f.Quest;
+            if (q.Political && f.BeforeTreaty.HasValue) { f.PoliticalPeace = true; return; }
+            FinishCampaign(f, q.Political ? PoliticalResult(q, false) : f.BeforeTreaty ?? q.Achieved);
         }
 
-        private void FinishCampaign(bool success)
+        internal static void CivilResult(Kingdom rebels, bool withdraw, bool loyalistVictory = false)
         {
-            if (!success && Now - _quest.Issued < 3) { Cancel(); return; }
-            _quest.Seal(success, Now + RoyalMessenger.TravelDays(_quest.Realm.Leader));
-            if (_quest.Political) _quest.Refresh();
+            var behavior = Campaign.Current?.GetCampaignBehavior<MarshalCampaignBehavior>();
+            var f = behavior?.Find(rebels);
+            if (f?.Quest?.Civil != true) return;
+            if (withdraw || f.Quest.QuestGiver != f.Quest.Realm.Leader) { behavior.Cancel(f); return; }
+            f.Quest.ReducedPenalty = loyalistVictory;
+            behavior.FinishCampaign(f, f.Quest.CivilSnapshot ?? f.Quest.Achieved);
         }
 
-        private void Assess()
+        internal static void SnapshotClaim(Kingdom rebels)
         {
-            var quest = _quest;
-            bool sameOffice = Serving();
-            _quest = null;
+            var q = Campaign.Current?.GetCampaignBehavior<MarshalCampaignBehavior>()?.Find(rebels)?.Quest;
+            if (q?.Civil == true && !q.CivilSnapshot.HasValue) q.CivilSnapshot = q.Achieved;
+        }
+
+        private void FinishCampaign(MarshalCampaignEntry f, bool success)
+        {
+            var q = f.Quest;
+            if (!success && Now - q.Issued < 3) { Cancel(f); return; }
+            q.Seal(success, Now + RoyalMessenger.TravelDays(q.Realm.Leader));
+            if (q.Political) q.Refresh();
+        }
+
+        private static void Assess(MarshalCampaignQuest quest)
+        {
             var ruler = quest.Realm.Leader;
-            int relation = quest.Successful ? 10 : -5;
+            int relation = quest.Successful ? 10 : quest.ReducedPenalty ? -2 : -5;
             int influence = quest.Successful ? 100 : 0;
-            float controversy = sameOffice ? Council.AddControversyWithLimit(quest.Realm, PrivyCouncilOffice.Marshal,
-                quest.Successful ? -15 : 10, "marshal campaign", float.MaxValue) : 0;
+            float controversy = Council.AddControversyWithLimit(quest.Realm, PrivyCouncilOffice.Marshal,
+                quest.Successful ? -15 : quest.ReducedPenalty ? 5 : 10, "marshal campaign", float.MaxValue);
             if (ruler != quest.Marshal)
                 RelationMemoryService.ApplyChangeWithDefaultDuration(ruler, quest.Marshal, relation, false,
                     RelationMemorySources.MarshalCampaign, RelationMemoryScope.Personal);

@@ -16,6 +16,7 @@ namespace BellumCivile.Behaviors
             if (titles == null || !_applyingCrownClaimTerms.Add(faction)) return false;
             try
             {
+                MarshalCampaignBehavior.SnapshotClaim(rebel);
                 foreach (var entry in faction.CrownClaimOccupiedFiefs())
                 {
                     if (entry.SettlementId == excludedHolding) continue;
@@ -77,6 +78,7 @@ namespace BellumCivile.Behaviors
             CaptureCurrentCivilWarFiefSnapshot(faction, rebel);
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.RebelVictory);
             CaptureReunificationRestitution(rebel, realm);
+            MarshalCampaignBehavior.CivilResult(rebel, false);
             CompleteCivilWarTracker(faction, rebel, "Crown title claim enforced");
             ApplyCivilWarPeaceIfNeeded(realm, rebel);
             Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.RemoveFaction(faction);
