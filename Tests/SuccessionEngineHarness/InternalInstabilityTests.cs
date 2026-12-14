@@ -71,8 +71,8 @@ internal static class InternalInstabilityTests
                 check((int)slider.ConstructorArguments[1].Value == spec.Item2 && (int)slider.ConstructorArguments[2].Value == spec.Item3,
                     spec.Item1 + " exposes the intended MCM bounds");
                 string hint = (string)slider.NamedArguments.Single(a => a.MemberName == "HintText").TypedValue.Value;
-                check(hint.Contains("Bellum default:") && hint.Contains("Increasing") && hint.ToLowerInvariant().Contains("decreasing"),
-                    spec.Item1 + " documents default and both adjustment directions");
+                check(hint.Contains("Default: " + spec.Item4) && hint.Contains(". Default:"),
+                    spec.Item1 + " explains the setting and lists the actual default");
                 Set(spec.Item1, -9999); check(Option(spec.Item1) == spec.Item2, spec.Item1 + " clamps below range");
                 Set(spec.Item1, 9999); check(Option(spec.Item1) == spec.Item3, spec.Item1 + " clamps above range");
                 Set(spec.Item1, spec.Item4);

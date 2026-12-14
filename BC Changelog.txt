@@ -957,6 +957,7 @@ Reworked King's Fury to reward actual military service during civil wars and pun
 Revamped subterfuge with smarter diplomatic targeting, delayed NPC missions and improved political considerations, also fixed a bug to prevent rulers from inadvertently supporting rebellions against themselves.
 Added clickable titles, claims and inheritance entries to hero encyclopedia pages, allowing direct navigation to their position in the title hierarchy.
 Improvement to minor heirs in the succession laws tab, now they show a baby portrait until the game gives them a 3d model instead of being blank.
+Revised MCM options description for shorter and better explanations.
 
 1.1.0 DADG patch CHANGELOG
 

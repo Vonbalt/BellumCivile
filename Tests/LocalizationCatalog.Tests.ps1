@@ -156,8 +156,15 @@ foreach ($file in @('BellumCivileSettings.cs', 'CourtInstitutionDisplayHelper.cs
 }
 
 $settings = [System.IO.File]::ReadAllText((Join-Path $root 'BellumCivileSettings.cs'))
-$settingHints = [regex]::Matches($settings, 'HintText = "\{=(BC_MCM_\w+)\}([^"\r\n]*)"')
+$settingHints = [regex]::Matches($settings, 'HintText = "\{=(BC_\w+)\}([^"\r\n]*)"')
 foreach ($hint in $settingHints) {
+    # MCM prepends the option name. Leave room for both in the help area.
+    $lineStart = $settings.LastIndexOf([char]10, $hint.Index) + 1
+    $label = [regex]::Match($settings.Substring($lineStart, $hint.Index - $lineStart), '\{=[^}]+\}([^"]+)').Groups[1].Value
+    if (!$label -or ($label + ': ' + $hint.Groups[2].Value).Length -gt 160) {
+        throw "Check MCM label and description length: $($hint.Groups[1].Value)"
+    }
+    Check-Fallback $hint.Groups[1].Value $hint.Groups[2].Value 'MCM' $true
     if ($hint.Groups[2].Value -notmatch 'Default(?: values)?:') {
         throw "MCM description omits its default: $($hint.Groups[1].Value)"
     }

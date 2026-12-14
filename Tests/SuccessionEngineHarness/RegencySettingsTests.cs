@@ -121,8 +121,8 @@ internal static class RegencySettingsTests
             var setting = metadata.Single(a => a.GetType().Name == "SettingPropertyBoolAttribute");
             check(!(bool)AccessTools.Property(setting.GetType(), "RequireRestart").GetValue(setting), "Regency toggle does not require a restart");
             string hint = (string)AccessTools.Property(setting.GetType(), "HintText").GetValue(setting);
-            check(hint.Contains("Bellum: On") && hint.Contains("Vanilla:") && hint.Contains("player's campaign may end"),
-                "Tooltip states both defaults, continuation behavior and player risk");
+            check(hint.Contains("Default: On") && hint.Contains("Existing regents stay") && hint.Contains("your campaign may end"),
+                "Tooltip states the default, continuation behavior and player risk");
 
             var regencies = new RegencyBehavior();
             var crowns = new CrownAccessionBehavior();

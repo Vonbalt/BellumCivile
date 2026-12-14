@@ -42,7 +42,7 @@ $matches = [regex]::Matches($section, 'HintText = "\{=([^}]+)\}([^"]+)"')
 Check ($matches.Count -eq 10) 'Internal Instability contains the nine existing controls and the civil-war grace period.'
 foreach ($match in $matches) {
     $id = $match.Groups[1].Value; $text = $match.Groups[2].Value
-    Check ($text -ceq $entries[$id] -and $text.Contains('Bellum default:') -and
-        $text.Contains('Increasing') -and $text.ToLowerInvariant().Contains('decreasing')) "$id matches localization and explains default and both directions."
+    Check ($text -ceq $entries[$id] -and $text.Contains('Default:') -and
+        $text -match 'Higher values|lower|below|0%|0 removes') "$id matches localization and explains the default and slider effect."
 }
 'Source contracts only; run SuccessionEngineHarness --internal-instability and --client-liberation for compiled behavior checks.'

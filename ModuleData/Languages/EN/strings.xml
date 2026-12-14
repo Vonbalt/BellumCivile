@@ -5,9 +5,9 @@
   </tags>
   <strings>
     <string id="BC_MCM_AllowNewRegencies" text="Allow New Regencies" />
-    <string id="BC_MCM_AllowNewRegencies_Hint" text="Allows new regencies and replacement regents for underage heirs, including the player clan. When disabled, existing regencies continue until adulthood or the regent's death or departure, but no new regent is appointed. Without an eligible adult successor, clans may become extinct and the player's campaign may end. Crown succession falls back to an eligible successor or an emergency election. Other succession laws and adulthood settings remain unchanged. Default values: Bellum: On; Vanilla: no minor-heir regency protection." />
+    <string id="BC_MCM_AllowNewRegencies_Hint" text="Allow regents for underage heirs. If off, your campaign may end without an adult heir. Existing regents stay. Default: On." />
     <string id="BC_MCM_RealmNameDisplay" text="Realm Name Display" />
-    <string id="BC_MCM_RealmNameDisplay_Hint" text="Native keeps the original realm names. Realm Identity combines the current sovereign rank with the realm's established name, using bellum_realm_names.xml for configured realms. Sovereign Title uses the current sovereign title's territorial name and rank. Cultural terminology applies to both Bellum modes. Temporary rebellion and feud names remain unchanged. Default values: Bellum: Sovereign Title; Vanilla: Native." />
+    <string id="BC_MCM_RealmNameDisplay_Hint" text="Keep original names, add rank to each realm's name, or use the ruler's sovereign title. Default: Sovereign Title." />
     <string id="BC_MCM_RealmNameNative" text="Native" />
     <string id="BC_MCM_RealmNameIdentity" text="Realm Identity" />
     <string id="BC_MCM_RealmNameSovereign" text="Sovereign Title" />
@@ -93,7 +93,7 @@
     <string id="BC_MCM_Group_Succession" text="Succession" />
     <string id="BC_MCM_Group_FeudalTitles" text="Feudal Titles" />
     <string id="BC_MCM_TitleStylePreset" text="Title Terminology Preset" />
-    <string id="BC_MCM_TitleStylePreset_Hint" text="Selects the cultural rank and landed-title terminology loaded from bellum_title_styles_*.xml. The selected preset is applied after the main hierarchy file, while compatibility patches still apply last. Additional preset files are discovered when the game starts. Default: Anglicized." />
+    <string id="BC_MCM_TitleStylePreset_Hint" text="Choose how noble ranks and landed titles are named across cultures. Restart to apply. Default: Anglicized." />
     <string id="BC_MCM_UseSovereignRealmNames" text="Use Sovereign Titles as Realm Names" />
     <string id="BC_MCM_UseSovereignRealmNames_Hint" text="When enabled, realm names follow the current sovereign title. When disabled, configured and Bellum title-founded realms retain their identity while their rank updates. Unknown realm names remain unchanged unless configured. Cultural title presets apply in both modes. Temporary rebellion and feud names are unchanged. Default: Off." />
     <string id="BC_TitleStylePreset_Anglicized" text="Anglicized" />
@@ -105,9 +105,9 @@
     <string id="BC_MCM_Group_Economy" text="Political Economy" />
     <string id="BC_MCM_Group_Debugging" text="Debugging" />
     <string id="BC_MCM_ShowDebug" text="Show Debug Messages In Game" />
-    <string id="BC_MCM_ShowDebug_Hint" text="Shows Bellum Civile debug traces in the in-game message feed when those traces request visible output. Default: Off." />
+    <string id="BC_MCM_ShowDebug_Hint" text="Show extra messages in chat to help investigate problems with Bellum. Default: Off." />
     <string id="BC_MCM_RebellionThreshold" text="Rebellious Intent Threshold" />
-    <string id="BC_MCM_RebellionThreshold_Hint" text="Intent needed to form or join a rebel conspiracy. Increasing this value reduces conspiracy instability; decreasing it increases instability. Existing leaders disband and members reconsider below half this threshold. Does not control court coalitions, heir challenges, election disputes or private feuds. Bellum default: 100." />
+    <string id="BC_MCM_RebellionThreshold_Hint" text="Intent needed to form or join a rebel faction. Higher values make rebellions rarer. Default: 100." />
     <string id="BC_MCM_DiscontentGain" text="Rebellious Intent Gain" />
     <string id="BC_MCM_DiscontentGain_Hint" text="Base daily gain while a rebel faction is strong enough to pressure the crown. Default: 2." />
     <string id="BC_MCM_DiscontentDecay" text="Rebellious Intent Decay" />
@@ -115,23 +115,23 @@
     <string id="BC_MCM_RivalryThreshold" text="Rebel Leader Rivalry Threshold" />
     <string id="BC_MCM_RivalryThreshold_Hint" text="Minimum relation required to join or remain with a cause-driven rebel leader. More negative values make lords tolerate worse rivals. Default: -50." />
     <string id="BC_MCM_EnableWarPeaceLogicRevamp" text="Enable War &amp; Peace Logic Revamp" />
-    <string id="BC_MCM_EnableWarPeaceLogicRevamp_Hint" text="When enabled, Bellum uses its War Will, target-ranking, War Score, and peace-parley systems to control war and peace politics. Disable this to return war and peace proposals and vote support to vanilla Bannerlord. Default: On." />
+    <string id="BC_MCM_EnableWarPeaceLogicRevamp_Hint" text="Use War Enthusiasm, War Score and peace parleys. Turn off for Bannerlord's usual war and peace votes. Default: On." />
     <string id="BC_MCM_EnableWarScoreMapWidget" text="Enable Campaign Map War Score Widget" />
-    <string id="BC_MCM_EnableWarScoreMapWidget_Hint" text="Shows every active conflict involving the player's current realm at the top-right of the campaign map, using the opposing realm's banner and Bellum War Score. This includes foreign wars, civil wars, and claim feuds in which the player is a participant. Requires the War &amp; Peace Logic Revamp. Default: On." />
+    <string id="BC_MCM_EnableWarScoreMapWidget_Hint" text="Show War Score for your realm's conflicts on the map. Requires the War &amp; Peace revamp. Default: On." />
     <string id="BC_MCM_EnableClientStateMapWidget" text="Enable Campaign Map Client State Widget" />
-    <string id="BC_MCM_EnableClientStateMapWidget_Hint" text="When the player rules a suzerain realm, shows its client kingdoms at the top-left of the campaign map with their current Liberty Desire. Requires the War &amp; Peace Logic Revamp. Default: On." />
+    <string id="BC_MCM_EnableClientStateMapWidget_Hint" text="As ruler, see each client's Liberty Desire on the map. Requires the War &amp; Peace revamp. Default: On." />
     <string id="BC_MCM_WarDurationReluctance" text="Early-War Reluctance (Strength and Days)" />
-    <string id="BC_MCM_WarDurationReluctance_Hint" text="Sets both the initial peace-utility penalty and its duration: 50 starts at -50 and decays by one point daily to zero on day 50. Increasing makes resistance stronger and longer; decreasing makes it weaker and shorter. Enthusiasm below 10 proportionally softens the penalty. After this period, enthusiasm below 10 grants +30 peace support. In civil wars and private feuds, a side at zero enthusiasm can then concede to an opponent with at least 40 War Score. This never blocks peace proposals. Bellum default: 50 strength/days." />
+    <string id="BC_MCM_WarDurationReluctance_Hint" text="At 50, support for peace starts 50 points lower and recovers by 1 each day. You can still propose peace. Default: 50." />
     <string id="BC_MCM_HostageMinimumDuration" text="Minimum Hostage Pact Duration (Days)" />
-    <string id="BC_MCM_HostageMinimumDuration_Hint" text="Minimum and starting duration for new hostage pacts, rounded up to the next ten days. Increasing makes new pacts start longer; decreasing makes them start shorter. NPC rulers negotiate from this baseline. Each extra ten days costs 1 War Score; council duration penalties and recovery benefits count only time beyond the saved baseline. Existing pacts and pending negotiations retain their recorded rules, prices and durations. Bellum default: 50 days." />
+    <string id="BC_MCM_HostageMinimumDuration_Hint" text="Minimum length of new pacts, rounded up to 10-day steps. Each extra 10 days costs 1 War Score. Default: 50 days." />
     <string id="BC_MCM_MinimumPeaceBeforeRenewedWar" text="Minimum Peace Before Renewed War" />
-    <string id="BC_MCM_MinimumPeaceBeforeRenewedWar_Hint" text="Minimum number of days two realms must remain at peace before Bellum&apos;s AI will consider another offensive against the same realm. A value of 0 disables this waiting period. Client liberation wars remain exempt. Default: 20." />
+    <string id="BC_MCM_MinimumPeaceBeforeRenewedWar_Hint" text="Days before rulers consider attacking the same realm again. Excludes wars of liberation. 0 removes the wait. Default: 20." />
     <string id="BC_MCM_DefensivePactThreatDecay" text="Weekly Threat Decay" />
-    <string id="BC_MCM_DefensivePactThreatDecay_Hint" text="Base threat lost every seven campaign days before realm size and council effects. Increasing makes threat fall faster and defensive pacts less likely; decreasing makes threat last longer. Zero disables base decay. Bellum default: 1 threat per seven days." />
+    <string id="BC_MCM_DefensivePactThreatDecay_Hint" text="Threat lost each week before changes from realm size and council duties. Set to 0 for no base loss. Default: 1." />
     <string id="BC_MCM_EnableDefensivePacts" text="Enable Defensive Pacts" />
-    <string id="BC_MCM_EnableDefensivePacts_Hint" text="Enables threat accumulation and defensive pacts against threatening realms. When disabled, no new threat is gained and pacts do not form or answer new attacks. Existing threat and pacts are preserved; threat continues to decay and pacts are checked when re-enabled. Pending votes may be cancelled. Requires the War &amp; Peace Logic Revamp. Bellum default: On." />
+    <string id="BC_MCM_EnableDefensivePacts_Hint" text="Let realms unite against threats. Turning this off stops threat gain and suspends pacts. Requires War &amp; Peace. Default: On." />
     <string id="BC_MCM_TreatyThreatGain" text="Treaty Threat Gain Multiplier (%)" />
-    <string id="BC_MCM_TreatyThreatGain_Hint" text="Scales threat gained from peace treaty terms. Increasing makes defensive pacts against expanding realms more likely; decreasing makes them less likely. At 0%, treaties generate no new threat. Threat lost by conceding territory and threat from other actions are unchanged. The existing maximum gain of 50 threat per treaty still applies. Changes affect new treaty settlements, not already committed settlements. Bellum default: 100%." />
+    <string id="BC_MCM_TreatyThreatGain_Hint" text="Peace treaties can add up to 50 threat each. Set to 0% to stop threat gain from treaties alone. Default: 100%." />
     <string id="BC_Council_AssignmentReassureRealms" text="Reassure Other Realms" />
     <string id="BC_Council_AssignmentReassureRealmsHint" text="The chancellor reassures other realms of your peaceful intentions, increasing threat decay by up to 100% according to competence. This bonus applies after the realm-size adjustment. At average competence, this creates 1 {OFFICE} controversy each week. The assignment is suspended while the chancellor is captive." />
     <string id="BC_Council_AssignmentStatusReassureRealms" text="Threat decays {BONUS}% faster after the realm-size adjustment. Generates {CONTROVERSY} {OFFICE} controversy each week." />
@@ -156,9 +156,9 @@
     <string id="BC_Parley_Reason_LengthyPact" text="This pact would bind our hands for too long." />
     <string id="BC_Parley_Reason_PactRecovery" text="Our realm needs time to recover." />
     <string id="BC_MCM_TreatyReparationsPerWarScore" text="Reparations per War Score" />
-    <string id="BC_MCM_TreatyReparationsPerWarScore_Hint" text="Denars paid as immediate reparations for each War Score spent on the treaty term. A value of 0 disables reparations. Default: 5,000 denars per War Score." />
+    <string id="BC_MCM_TreatyReparationsPerWarScore_Hint" text="Denars paid up front for each point of War Score spent. Set to 0 to disable reparations. Default: 5,000." />
     <string id="BC_MCM_TreatyTributePerWarScore" text="Daily Tribute per War Score" />
-    <string id="BC_MCM_TreatyTributePerWarScore_Hint" text="Denars paid each day for 100 days for every War Score spent on the treaty term. A value of 0 disables tribute. Default: 250 denars per day per War Score." />
+    <string id="BC_MCM_TreatyTributePerWarScore_Hint" text="Denars paid daily for 100 days per point of War Score spent. Set to 0 to disable tribute. Default: 250." />
     <string id="BC_MCM_WarWillInitial" text="Initial War Will" />
     <string id="BC_MCM_WarWillInitial_Hint" text="Starting War Will assigned to clans when Bellum first evaluates them. Default: 85." />
     <string id="BC_MCM_WarWillClanInterval" text="Clan Evaluation Interval" />
@@ -208,9 +208,9 @@
     <string id="BC_MCM_WarWillCaptivityMultiplier" text="Captivity Shock Multiplier" />
     <string id="BC_MCM_WarWillCaptivityMultiplier_Hint" text="Multiplier applied to War Will shocks from captured nobles, heirs, and rulers. Default: 1." />
     <string id="BC_MCM_RetainedPrisonerDungeonEscape" text="Retained Prisoner Dungeon Escape Chance" />
-    <string id="BC_MCM_RetainedPrisonerDungeonEscape_Hint" text="Base daily escape chance for nobles retained after a Bellum peace treaty, in a settlement dungeon or a party staying in a settlement. The vanilla 50% player-captor reduction and relevant perks still apply. Vanilla normally releases nobles at peace. Default values: Bellum: 1%; Vanilla: 4% before modifiers." />
+    <string id="BC_MCM_RetainedPrisonerDungeonEscape_Hint" text="Base daily escape chance for nobles kept after peace in dungeons or parties in settlements. Default: 1%." />
     <string id="BC_MCM_RetainedPrisonerMobileEscape" text="Retained Prisoner Mobile Escape Chance" />
-    <string id="BC_MCM_RetainedPrisonerMobileEscape_Hint" text="Base daily escape chance for nobles retained after a Bellum peace treaty, in a travelling party. The vanilla 50% player-captor reduction and relevant perks still apply. Vanilla normally releases nobles at peace. Default values: Bellum: 3%; Vanilla: 8-20% depending on healthy party members, before modifiers." />
+    <string id="BC_MCM_RetainedPrisonerMobileEscape_Hint" text="Base daily escape chance for nobles kept after peace in travelling parties. Default: 3%." />
     <!-- Household ransom broker -->
     <string id="BC_HouseholdRansom_BrokerRefusal" text="{BC_HOUSEHOLD_RANSOM_REFUSAL}" />
     <string id="BC_HouseholdRansom_Finished" text="Very well. Let me know if you need my services again." />
@@ -320,7 +320,7 @@
     <string id="BC_WarWill_Reason_FormalAlliance" text="Formal alliance" />
     <string id="BC_WarWill_Reason_TradeAgreement" text="Trade agreement" />
     <string id="BC_MCM_EnableNpcSubterfuge" text="Enable NPC Subterfuge Missions" />
-    <string id="BC_MCM_EnableNpcSubterfuge_Hint" text="When enabled, AI rulers can spend gold on covert subterfuge against neighboring realms and active rebellions. Player subterfuge missions remain available either way. Default: On." />
+    <string id="BC_MCM_EnableNpcSubterfuge_Hint" text="Let other rulers fund covert missions abroad. You can still send agents if this is off. Default: On." />
     <string id="BC_MCM_MeetingBase" text="Court Meeting Minimum Interval" />
     <string id="BC_MCM_MeetingBase_Hint" text="Minimum days between court faction meetings. Default: 14." />
     <string id="BC_MCM_MeetingRandom" text="Court Meeting Random Extra Days" />
@@ -328,11 +328,11 @@
     <string id="BC_MCM_CourtAgendaCost" text="Court Motion Override Cost" />
     <string id="BC_MCM_CourtAgendaCost_Hint" text="Influence paid by a court faction leader to block or replace a faction motion. AI rulers who lead a dissatisfied faction use this cost to protect the realm from its hostile motions. Default: 100." />
     <string id="BC_MCM_CourtTerm" text="Court Term Length (Years)" />
-    <string id="BC_MCM_CourtTerm_Hint" text="Time between public court agendas. Changes apply to the next term, not announced sessions or existing policy reconsideration dates. Default: 1 year." />
+    <string id="BC_MCM_CourtTerm_Hint" text="How often the court sets new agendas. The current term keeps its end date. Default: 1 year." />
     <string id="BC_MCM_MandateDays" text="Policy Mandate Days" />
     <string id="BC_MCM_MandateDays_Hint" text="Days a player faction leader has to propose an aligned policy after forcing a policy mandate. Default: 5." />
     <string id="BC_MCM_DeliberationDays" text="Political Deliberation Days" />
-    <string id="BC_MCM_DeliberationDays_Hint" text="Days of deliberation before Bellum submits policy, fief, and expulsion votes. The separate vanilla decision response window is 48 hours. Default values: Bellum: 5 days; Vanilla: no added deliberation period." />
+    <string id="BC_MCM_DeliberationDays_Hint" text="Days to sway lords before votes on policies, fiefs, expulsions and punitive expeditions. Default: 5." />
     <string id="BC_MCM_RebellionSuppressMin" text="Rebellion Suppression Minimum Cost" />
     <string id="BC_MCM_RebellionSuppressMin_Hint" text="Influence needed to restrain a faction at the start of rebellious mood. Default: 100." />
     <string id="BC_MCM_RebellionSuppressMax" text="Rebellion Suppression Maximum Cost" />
@@ -340,23 +340,23 @@
     <string id="BC_MCM_GrandCoalitionJoinMood" text="Grand Coalition Join Mood Threshold" />
     <string id="BC_MCM_GrandCoalitionJoinMood_Hint" text="Court factions at or below this mood can be swept into another faction's grand coalition. For reference, -21 or worse is angry enough for obstruction and negative court actions, while -60 or worse is considered openly rebellious. Default: -60." />
     <string id="BC_MCM_BribeMultiplier" text="Political Bribe Cost Multiplier" />
-    <string id="BC_MCM_BribeMultiplier_Hint" text="Multiplier applied to Bellum Civile policy, fief, and expulsion vote bribe costs. Default: 1." />
+    <string id="BC_MCM_BribeMultiplier_Hint" text="How much it costs to buy a lord's vote. At 2, bribes cost twice as much. Default: 1." />
     <string id="BC_MCM_PostWarExecution" text="Post-War Execution Chance" />
-    <string id="BC_MCM_PostWarExecution_Hint" text="Base chance that a defeated clan leader is executed during post-war tribunal logic. Default: 10%. If execution fails, confiscation is checked next; if both fail, the clan is pardoned." />
+    <string id="BC_MCM_PostWarExecution_Hint" text="Chance a tribunal executes a defeated clan leader. Those spared may still lose a title. Default: 10%." />
     <string id="BC_MCM_PostWarConfiscation" text="Post-War Confiscation Chance" />
-    <string id="BC_MCM_PostWarConfiscation_Hint" text="Base chance of confiscating one title from a defeated landed clan spared execution. The highest eligible title is taken first. Sovereign titles are exempt. Default: 20%." />
+    <string id="BC_MCM_PostWarConfiscation_Hint" text="Chance a spared house loses its highest eligible title at trial. Sovereign titles are safe. Default: 20%." />
     <string id="BC_MCM_EnableAutomaticTreasonIndictments" text="Enable Indictments of Treason" />
-    <string id="BC_MCM_TermTreason_Hint" text="Enables new automatic Crown treason agendas from -60 relations and scheduled royal decree cases at -100. Turning this off does not cancel existing agendas or deferred decree cases, or change their saved dates. Existing proceedings remain subject to normal validity checks. Manual player nominations remain available. Default: On." />
+    <string id="BC_MCM_TermTreason_Hint" text="Rulers may bring charges at -60 relations or rule by decree at -100. You can bring charges either way. Default: On." />
     <string id="BC_MCM_EnablePartitionSuccession" text="Enable Partition Succession" />
-    <string id="BC_MCM_EnablePartitionSuccession_Hint" text="When enabled, large noble clans, including the player clan, can split spare inherited fiefs into cadet branches after clan succession. Default: On." />
+    <string id="BC_MCM_EnablePartitionSuccession_Hint" text="Let younger heirs of large houses, including yours, form cadet branches with inherited fiefs. Default: On." />
     <string id="BC_MCM_PartitionMainHeirFiefs" text="Main Heir Reserved Personal Holdings" />
-    <string id="BC_MCM_PartitionMainHeirFiefs_Hint" text="Number of personal barony-level holdings the main heir keeps after the primary title chain is preserved. Spare title packages and fiefs can split into cadet branches. Default: 1." />
+    <string id="BC_MCM_PartitionMainHeirFiefs_Hint" text="Baronies reserved for the main heir before dividing spare lands among cadet branches. Default: 1." />
     <string id="BC_MCM_FeudalTitleMinimumChildren" text="Minimum Titles to Form Higher Title" />
-    <string id="BC_MCM_FeudalTitleMinimumChildren_Hint" text="Minimum number of contiguous same-rank titles needed to form a higher title. Lower values create denser title hierarchies that better fit Calradia's map density. Default: 2." />
+    <string id="BC_MCM_FeudalTitleMinimumChildren_Hint" text="How many adjoining titles of the same rank you need to form a higher title. Default: 2." />
     <string id="BC_MCM_FeudalClaimFabricationYears" text="Claim Fabrication Baseline Years" />
-    <string id="BC_MCM_FeudalClaimFabricationYears_Hint" text="Baseline number of in-game years required to fabricate a claim before the fabricator's Stewardship, Roguery, and personality traits modify progress. Default: 3 years." />
+    <string id="BC_MCM_FeudalClaimFabricationYears_Hint" text="Time to fabricate a claim before Stewardship, Roguery and personality affect progress. Default: 3 years." />
     <string id="BC_MCM_FeudalClaimFabricationDiscovery" text="Fabricated Claim Discovery Chance" />
-    <string id="BC_MCM_FeudalClaimFabricationDiscovery_Hint" text="Base risk at each milestone before skills and council modifiers. Early failures cause recoverable setbacks; only the final failure exposes the forgery. Default: 10%." />
+    <string id="BC_MCM_FeudalClaimFabricationDiscovery_Hint" text="Risk at each stage of a forgery. Early failures delay the claim. Only the last can expose it. Default: 10%." />
     <string id="BC_TitlePenalty_ContestedLegalTitle" text="Contested legal title" />
     <string id="BC_TitlePenalty_ContestedLegalTitleIncome" text="{FIEF_NAME}: contested legal title" />
     <string id="BC_TitlePenalty_ContestedLegalTitlesIncome" text="Contested legal titles" />
@@ -423,31 +423,31 @@
     <string id="BC_CadetName_Numbered" text="{BASE_NAME} {NUMBER}" />
     <string id="BC_DynasticHeiress_CadetName" text="{DYNASTY_NAME}-{BRANCH_NAME}" />
     <string id="BC_MCM_EnableArmyRefusal" text="Enable Rebellious Army Refusal" />
-    <string id="BC_MCM_EnableArmyRefusal_Hint" text="When enabled, openly rebellious court factions and vassals with very poor relations refuse calls to arms. Default: On." />
+    <string id="BC_MCM_EnableArmyRefusal_Hint" text="Let hostile vassals and rebellious court factions refuse calls to arms. Default: On." />
     <string id="BC_MCM_ArmyRefusalMood" text="Army Refusal Threshold" />
-    <string id="BC_MCM_ArmyRefusalMood_Hint" text="Court faction mood or vassal relation at or below this value refuses calls to arms. Default: -60." />
+    <string id="BC_MCM_ArmyRefusalMood_Hint" text="Vassals refuse calls to arms if their relations or faction mood fall to this value or lower. Default: -60." />
     <string id="BC_MCM_EnableFeudalArmySummons" text="Restrict Army Calls to Vassals" />
-    <string id="BC_MCM_EnableFeudalArmySummons_Hint" text="When enabled, non-ruler nobles can only summon clans within their de facto title authority. Rulers and temporary Bellum war leaders can still summon their full side. Disable this to keep vanilla-style army pooling. Default: On." />
+    <string id="BC_MCM_EnableFeudalArmySummons_Hint" text="Most lords can only call vassals and friends. Rulers, Marshals and rebel leaders are exempt. Default: On." />
     <string id="BC_MCM_ArmyPersonalFriendRelation" text="Personal Army Favor Relation" />
-    <string id="BC_MCM_ArmyPersonalFriendRelation_Hint" text="Minimum relation at which a lord outside your de facto authority may answer your call for friendship's sake, either through the army menu or in person. Default: 60." />
+    <string id="BC_MCM_ArmyPersonalFriendRelation_Hint" text="Relations needed for a lord outside your authority to answer a call to arms as a favor. Default: 60." />
     <string id="BC_MCM_EnableBellumMarriage" text="Enable Strategic Marriage Logic" />
-    <string id="BC_MCM_EnableBellumMarriage_Hint" text="Enables Bellum's matchmaking, marriage negotiations, dowries and betrothals. Turn it off to use vanilla matchmaking, offers and barter for new marriages, subject to other mods. Existing agreements keep their terms. Bellum default: On." />
+    <string id="BC_MCM_EnableBellumMarriage_Hint" text="Use Bellum's matchmaking, dowries and betrothals. Turn off for Bannerlord's rules. Existing agreements stand. Default: On." />
     <string id="BC_MCM_MarriageAcceptance" text="Strategic Marriage Acceptance Threshold" />
-    <string id="BC_MCM_MarriageAcceptance_Hint" text="Higher values make houses pickier about automatic and court-backed matches. In direct negotiations, scores below this threshold worsen the dowry terms, and scores below half of it are refused. Does not change basic eligibility or existing agreements. Bellum default: 95." />
+    <string id="BC_MCM_MarriageAcceptance_Hint" text="Higher values make houses pickier. In person, expect worse terms below this score and refusal below half. Default: 95." />
     <string id="BC_MCM_MarriageCost" text="Marriage Cost Multiplier (%)" />
-    <string id="BC_MCM_MarriageCost_Hint" text="Lower values make new dowries and betrothal deposits cheaper; higher values make them more expensive. Applies to player and NPC marriages using Bellum's strategic marriage rules. Does not change existing offers or betrothals. Bellum default: 100%." />
+    <string id="BC_MCM_MarriageCost_Hint" text="Scales new dowries and betrothal deposits for all houses. At 50%, both cost half as much. Default: 100%." />
     <string id="BC_MCM_MarriageTruceYears" text="Marriage Truce Duration (Years)" />
-    <string id="BC_MCM_MarriageTruceYears_Hint" text="Blocks new private feuds between houses joined by a family marriage. Higher values extend the truce from the wedding date. 0 disables it; 100 lasts as long as the marriage alliance. Older marriages without a recorded date only count at 100. Existing feuds and claims are unchanged. Bellum default: 5 years." />
+    <string id="BC_MCM_MarriageTruceYears_Hint" text="Stops new feuds between houses after marriage. 0 disables it. 100 lasts the whole alliance. Default: 5 years." />
     <string id="BC_MCM_NpcBetrothalMinAge" text="Minimum NPC Betrothal Age" />
-    <string id="BC_MCM_NpcBetrothalMinAge_Hint" text="Sets the youngest age at which either person can be considered for a new betrothal between NPC houses. 0 removes this restriction. The effective maximum is one year below adulthood. Player betrothals and existing agreements are unchanged. Bellum default: 12 years." />
+    <string id="BC_MCM_NpcBetrothalMinAge_Hint" text="Minimum age for new betrothals between other houses. Always below adulthood. 0 removes the limit. Default: 12 years." />
     <string id="BC_MCM_MarriageMaleMinAge" text="Male Minimum Marriage Age" />
-    <string id="BC_MCM_MarriageMaleMinAge_Hint" text="Minimum age for male nobles to be considered by Bellum's strategic matchmaking. This cannot fall below the active adulthood age and does not change eligibility for player-arranged marriages. Default values: Bellum: 25 years; Vanilla: 18 years." />
+    <string id="BC_MCM_MarriageMaleMinAge_Hint" text="Youngest age for men in arranged matches, never below adulthood. Does not limit your own negotiations. Default: 25 years." />
     <string id="BC_MCM_MarriageFemaleMinAge" text="Female Minimum Marriage Age" />
-    <string id="BC_MCM_MarriageFemaleMinAge_Hint" text="Minimum age for female nobles to be considered by Bellum's strategic matchmaking. This cannot fall below the active adulthood age and does not change eligibility for player-arranged marriages. Default values: Bellum: 25 years; Vanilla: 18 years." />
+    <string id="BC_MCM_MarriageFemaleMinAge_Hint" text="Youngest age for women in arranged matches, never below adulthood. Does not limit your own negotiations. Default: 25 years." />
     <string id="BC_MCM_MarriageFemaleMaxAge" text="Female Maximum Marriage Age" />
-    <string id="BC_MCM_MarriageFemaleMaxAge_Hint" text="Maximum age for female nobles to be considered by Bellum's strategic matchmaking. This does not change fertility or eligibility for player-arranged marriages. Default values: Bellum: 41 years; Vanilla: no fixed maximum marriage age." />
+    <string id="BC_MCM_MarriageFemaleMaxAge_Hint" text="Oldest age for women in arranged matches. Does not affect fertility or your own negotiations. Default: 41 years." />
     <string id="BC_MCM_EnableDynamicRelationDrift" text="Enable Relationship Memory" />
-    <string id="BC_MCM_EnableDynamicRelationDrift_Hint" text="When enabled, noble relations combine a natural political baseline with lasting, timed memories of favors and grievances. Hero encyclopedia pages show the full breakdown. Default: On." />
+    <string id="BC_MCM_EnableDynamicRelationDrift_Hint" text="Nobles remember favors and grudges. See what shapes their opinions on their encyclopedia pages. Default: On." />
     <string id="BC_MCM_DynamicRelationWeeklyDrift" text="Legacy Relation Fade" />
     <string id="BC_MCM_DynamicRelationWeeklyDrift_Hint" text="Migration-only rate used to preserve the former weekly drift of relationship history stored in older saves." />
     <string id="BC_RelationThreshold_Label" text="Relation Threshold:" />
@@ -1772,11 +1772,11 @@
     <string id="BC_Pronoun_His" text="his" />
     <string id="BC_Pronoun_Her" text="her" />
     <string id="BC_MCM_EnforcePlayerSuccessionLaw" text="Respect Succession Law When Choosing Heir" />
-    <string id="BC_MCM_EnforcePlayerSuccessionLaw_Hint" text="When enabled, the playable heir selected after your character's death must follow your house's current gender and succession laws. Disable this to retain vanilla free heir selection without changing succession elsewhere. Default: On." />
+    <string id="BC_MCM_EnforcePlayerSuccessionLaw_Hint" text="Follow your house's succession laws when choosing whom to play next. Turn off to choose freely. Default: On." />
     <string id="BC_MCM_EnableCustomAdulthoodAge" text="Use Custom Adulthood Age" />
     <string id="BC_MCM_EnableCustomAdulthoodAge_Hint" text="When enabled, Bellum changes the global age at which heroes become adults and may assume clan leadership or marry. This affects the entire campaign and requires a restart. Default: On." />
     <string id="BC_MCM_AdulthoodAge" text="Adulthood Age" />
-    <string id="BC_MCM_AdulthoodAge_Hint" text="Global age at which heroes become adults, can leave regency, lead clans and parties, and become eligible for marriage. Used only when custom adulthood is enabled. Bellum's strategic matchmaking also applies its separate marriage age settings. Default values: Bellum: 16 years; Vanilla: 18 years." />
+    <string id="BC_MCM_AdulthoodAge_Hint" text="Age when heroes can rule, lead parties and marry. Matchmaking may wait longer. Restart to apply. Default: 16 years." />
     <string id="BC_SuccessionPanel_CrownHeir" text="Heir Apparent" />
     <string id="BC_SuccessionPanel_LawfulHeir" text="Crown Heir" />
     <string id="BC_SuccessionPanel_PretenderLine" text="Line of Succession and Pretenders" />
@@ -2915,7 +2915,7 @@
     <!-- Release localization audit additions -->
     <string id="BC_MCM_Group_Notifications" text="Notifications" />
     <string id="BC_MCM_Notifications" text="Bellum Civile Notifications" />
-    <string id="BC_MCM_Notifications_Hint" text="Disabled: hides optional Bellum Civile chat messages. Local &amp; Major Events: shows events involving your kingdom, rebel side, or clan, plus major events worldwide. Global: shows political events from all kingdoms. Personal messages remain visible. Default: Local &amp; Major Events." />
+    <string id="BC_MCM_Notifications_Hint" text="Choose which political news appears in chat. Personal messages always appear. Default: Local &amp; Major Events." />
     <string id="BC_MCM_NotifDisabled" text="Disabled" />
     <string id="BC_MCM_NotifKingdomOnly" text="Local &amp; Major Events" />
     <string id="BC_MCM_NotifGlobal" text="Global" />
@@ -4432,13 +4432,13 @@
     <string id="BC_Fief_Delib_SovereignSeparationAnnouncement" text="Following the peaceful separation of the {CLAN_NAME}, {SETTLEMENT_NAME} has returned to the Crown. The court will deliberate on its new holder and call for a vote within {DAYS} days." />
     <string id="BC_MCM_Group_Mercenaries" text="Mercenary Companies" />
     <string id="BC_MCM_DynamicMercenaryCompanyLimit" text="Maximum Dynamic Mercenary Companies" />
-    <string id="BC_MCM_DynamicMercenaryCompanyLimit_Hint" text="Maximum number of Bellum-created mercenary companies that may be active at once. A value of 0 disables new mercenary departures and formations. Existing companies are not destroyed if the limit is reduced. Default: 10." />
+    <string id="BC_MCM_DynamicMercenaryCompanyLimit_Hint" text="Caps new mercenary companies. 0 stops new ones without disbanding existing companies. Default: 10." />
     <string id="BC_MCM_DynamicMercenaryEvaluationYears" text="Noble Evaluation Interval" />
-    <string id="BC_MCM_DynamicMercenaryEvaluationYears_Hint" text="Years between evaluations of each noble house for potential mercenary departures. Evaluations are distributed across the interval to avoid a single large campaign pulse. Default: 5 years." />
+    <string id="BC_MCM_DynamicMercenaryEvaluationYears_Hint" text="How often nobles in each house consider leaving to become mercenaries. Default: 5 years." />
     <string id="BC_MCM_DynamicMercenaryMaximumOfficers" text="Maximum Company Nobles" />
-    <string id="BC_MCM_DynamicMercenaryMaximumOfficers_Hint" text="Maximum number of adult runaway nobles accepted by each dynamic company. Dependants are not counted. Default: 3." />
+    <string id="BC_MCM_DynamicMercenaryMaximumOfficers_Hint" text="How many adult nobles can leave their houses to join each company. Dependants do not count. Default: 3." />
     <string id="BC_MCM_DynamicMercenaryStartingTier" text="Starting Company Tier" />
-    <string id="BC_MCM_DynamicMercenaryStartingTier_Hint" text="Clan tier assigned to a newly founded dynamic mercenary company. Lower tiers limit its initial number of parties and campaign cost. Default: 2." />
+    <string id="BC_MCM_DynamicMercenaryStartingTier_Hint" text="Clan tier of new mercenary companies. Lower tiers can field fewer parties. Default: 2." />
     <string id="BC_DynamicMercenaryCompanyFounded" text="Seeking {?HERO.GENDER}her{?}his{\?} own fortune, {HERO.NAME} has left the {SOURCE_CLAN} to found the {COMPANY}." />
     <string id="BC_DynamicMercenaryCompanyJoined" text="Seeking adventure and riches, {HERO.NAME} has left the {SOURCE_CLAN} to sign with the {COMPANY}." />
     <string id="BC_DynamicMercenaryDeparture_Opening" text="{KIN_ADDRESS}, I wanted to speak with you. I have made up my mind to seek my own fortune as a mercenary. I would not leave without speaking to you first. I hope you can understand." />
@@ -4497,19 +4497,19 @@
     <string id="BC_Fabrication_CurrentStageValue" text="{STAGE} ({CHANCE}% success)" />
     <string id="BC_Relation_HouseMemberPrisoner" text="Holding a member of the other house prisoner: {DELTA}" />
     <string id="BC_MCM_Group_Childhood" text="Custom Adulthood and Education" />
-    <string id="BC_MCM_CustomEducationToggle_Hint" text="Customize adulthood and the six childhood education ages. When disabled, vanilla adulthood and education ages are restored. Requires a restart. Default: On." />
+    <string id="BC_MCM_CustomEducationToggle_Hint" text="Set custom ages for adulthood and education. Turn off to restore Bannerlord's ages. Restart to apply. Default: On." />
     <string id="BC_MCM_EducationAge1" text="Education Milestone 1 Age" />
-    <string id="BC_MCM_EducationAge1_Hint" text="Age for childhood education stage 1. Ages are kept in increasing order and below adulthood; conflicting values are adjusted automatically. Choices and rewards remain unchanged. Requires a restart. Default values: Bellum: 2 years; Vanilla: 2 years." />
+    <string id="BC_MCM_EducationAge1_Hint" text="Education ages adjust automatically to stay in order and below adulthood. Restart to apply. Default: 2 years." />
     <string id="BC_MCM_EducationAge2" text="Education Milestone 2 Age" />
-    <string id="BC_MCM_EducationAge2_Hint" text="Age for childhood education stage 2. Ages are kept in increasing order and below adulthood; conflicting values are adjusted automatically. Choices and rewards remain unchanged. Requires a restart. Default values: Bellum: 5 years; Vanilla: 5 years." />
+    <string id="BC_MCM_EducationAge2_Hint" text="Education ages adjust automatically to stay in order and below adulthood. Restart to apply. Default: 5 years." />
     <string id="BC_MCM_EducationAge3" text="Education Milestone 3 Age" />
-    <string id="BC_MCM_EducationAge3_Hint" text="Age for childhood education stage 3. Ages are kept in increasing order and below adulthood; conflicting values are adjusted automatically. Choices and rewards remain unchanged. Requires a restart. Default values: Bellum: 8 years; Vanilla: 8 years." />
+    <string id="BC_MCM_EducationAge3_Hint" text="Education ages adjust automatically to stay in order and below adulthood. Restart to apply. Default: 8 years." />
     <string id="BC_MCM_EducationAge4" text="Education Milestone 4 Age" />
-    <string id="BC_MCM_EducationAge4_Hint" text="Age for childhood education stage 4. Ages are kept in increasing order and below adulthood; conflicting values are adjusted automatically. Choices and rewards remain unchanged. Requires a restart. Default values: Bellum: 10 years; Vanilla: 11 years." />
+    <string id="BC_MCM_EducationAge4_Hint" text="Education ages adjust automatically to stay in order and below adulthood. Restart to apply. Default: 10 years." />
     <string id="BC_MCM_EducationAge5" text="Education Milestone 5 Age" />
-    <string id="BC_MCM_EducationAge5_Hint" text="Age for childhood education stage 5. Ages are kept in increasing order and below adulthood; conflicting values are adjusted automatically. Choices and rewards remain unchanged. Requires a restart. Default values: Bellum: 13 years; Vanilla: 14 years." />
+    <string id="BC_MCM_EducationAge5_Hint" text="Education ages adjust automatically to stay in order and below adulthood. Restart to apply. Default: 13 years." />
     <string id="BC_MCM_EducationAge6" text="Education Milestone 6 Age" />
-    <string id="BC_MCM_EducationAge6_Hint" text="Age for childhood education stage 6. Ages are kept in increasing order and below adulthood; conflicting values are adjusted automatically. Choices and rewards remain unchanged. Requires a restart. Default values: Bellum: 15 years; Vanilla: 16 years." />
+    <string id="BC_MCM_EducationAge6_Hint" text="Education ages adjust automatically to stay in order and below adulthood. Restart to apply. Default: 15 years." />
     <string id="BC_Education_BirthdayGift" text="When {CHILD.NAME} turned {EDUCATION_AGE}, you gave {?CHILD.GENDER}her{?}him{\?} a special present. You have seen {?CHILD.GENDER}her{?}him{\?} treasure it and believe it will shape who {?CHILD.GENDER}she{?}he{\?} is. You gave {?CHILD.GENDER}her{?}him{\?}..." />
     <string id="BC_RealmRoot_NorthernCalradia" text="Northern Calradia" />
     <string id="BC_RealmRoot_WesternCalradia" text="Western Calradia" />
@@ -4527,7 +4527,7 @@
     <string id="BC_MercenaryFounderDaughter" text="{NAME}, daughter of {PARENT}" />
     <string id="BC_MercenaryFounderSon" text="{NAME}, son of {PARENT}" />
     <string id="BC_MCM_MemoryDuration" text="Memory Duration Multiplier" />
-    <string id="BC_MCM_MemoryDuration_Hint" text="Scales the duration of positive and negative timed memories. Changes proportionally adjust the remaining time of active memories. Permanent memories and ongoing political conditions are unaffected. Default: 1x." />
+    <string id="BC_MCM_MemoryDuration_Hint" text="How long favors and grudges affect relations. Also changes the time left on existing memories. Default: 1x." />
     <string id="BC_RelationMemory_WarOfIndependence" text="War of independence" />
     <string id="BC_CourtPlayerCrisis" text="The {FACTION} of {REALM} demands that its agenda be replaced by a challenge to {RULER}'s authority. Its session remains scheduled for {DATE}. You may accept, or spend {COST} influence to restrain this ordinary crisis for the rest of the term and retain the current agenda. Restraint costs {RELATION} relation with member houses. Critical discontent at -100 can still provoke an emergency." />
     <string id="BC_CourtPlayerProposal" text="The {FACTION} of {REALM} proposes: {MOTION}. Deliberations are scheduled for {DATE}. Approve to publish this objective, substitute to nominate a policy through the kingdom menu within {DAYS} days (no later than the day before the session), or block it for {COST} influence and {RELATION} relation with member houses. Filing costs {FILING} influence, payable when deliberations begin, not now." />
@@ -7518,32 +7518,32 @@
     <string id="BC_EstateInheritance_More" text="{TITLES} and {COUNT} further estates" />
     <string id="BC_MCM_Group_InternalInstability" text="Internal Instability" />
     <string id="BC_MCM_InstabilityPreset" text="Instability Preset to Apply" />
-    <string id="BC_MCM_InstabilityPreset_Hint" text="Standard uses Bellum's normal instability values. Reduced makes new internal conflicts less likely; Increased makes them more likely. Selection alone changes nothing: use Apply Instability Preset. This is a template, not an active difficulty mode; sliders remain individually editable. Bellum default: Standard." />
+    <string id="BC_MCM_InstabilityPreset_Hint" text="Choose how often internal conflicts arise, then press Apply to change the sliders. Default: Standard." />
     <string id="BC_MCM_InstabilityStandard" text="Standard" />
     <string id="BC_MCM_InstabilityReduced" text="Reduced Instability" />
     <string id="BC_MCM_InstabilityIncreased" text="Increased Instability" />
     <string id="BC_MCM_ApplyInstabilityPreset" text="Apply Instability Preset" />
     <string id="BC_MCM_Apply" text="Apply" />
-    <string id="BC_MCM_ApplyInstabilityPreset_Hint" text="Updates only the ten Internal Instability sliders to the selected preset. Other settings and saved conflict assessments are unchanged. Sliders remain editable afterward; Done saves and Cancel discards the changes. Standard restores Bellum defaults for these ten sliders only. Bellum default: Standard." />
+    <string id="BC_MCM_ApplyInstabilityPreset_Hint" text="Adjust only the ten instability sliders. You can fine-tune them before pressing Done. Default: Standard." />
     <string id="BC_MCM_InstabilityPresetUnavailable" text="Unable to apply the instability preset. Check the Bellum log or adjust the sliders manually." />
     <string id="BC_MCM_CourtCrisisMood" text="AI Court Crisis Mood Threshold" />
-    <string id="BC_MCM_CourtCrisisMood_Hint" text="Court faction mood at or below which an AI faction may replace its ordinary agenda with a coalition challenge. Increasing the number toward zero increases instability; decreasing it toward -100 reduces instability. Emergency challenges at -100 use the separate per-term chance. Player choices and existing crises are unchanged. Bellum default: -60." />
+    <string id="BC_MCM_CourtCrisisMood_Hint" text="At this mood or lower, a court faction may challenge the Crown. Closer to 0 means more challenges. Default: -60." />
     <string id="BC_MCM_CourtChallengeChance" text="AI Court Challenge Chance per Term (%)" />
-    <string id="BC_MCM_CourtChallengeChance_Hint" text="Chance for an AI court faction to begin a new coalition challenge during a court term, shared by ordinary and -100 emergency routes. Increasing increases coalition instability; decreasing reduces it. Zero prevents new automatic challenges. The result is saved until the realm's scheduled next term, even after a settings change or reload. Term length therefore affects retry frequency. Player choices, announced crises and military requirements are unchanged. Bellum default: 100%." />
+    <string id="BC_MCM_CourtChallengeChance_Hint" text="Chance each term that an angry faction challenges the Crown. 0% stops automatic challenges. Default: 100%." />
     <string id="BC_MCM_HeirChallengeLoyalty" text="AI Heir Challenge Loyalty Threshold" />
-    <string id="BC_MCM_HeirChallengeLoyalty_Hint" text="Lawful heirs with loyalty below this value may initiate a hereditary succession challenge. Increasing increases heir instability; decreasing reduces it. Zero prevents new automatic heir challenges. Player challenges, existing appeals, military requirements and cooldowns are unchanged. Bellum default: 25." />
+    <string id="BC_MCM_HeirChallengeLoyalty_Hint" text="Heirs below this loyalty may challenge the succession. Set to 0 to stop automatic challenges. Default: 25." />
     <string id="BC_MCM_ElectionChallengeChance" text="AI Election Challenge Chance Multiplier (%)" />
-    <string id="BC_MCM_ElectionChallengeChance_Hint" text="Scales each losing AI candidate's existing chance to contest an election, capped at 100% probability. Increasing increases election instability; decreasing reduces it. Zero prevents automatic challenges for new election snapshots. Player choices, saved election assessments and decisions, and military requirements are unchanged. Bellum default: 100% (original chance)." />
+    <string id="BC_MCM_ElectionChallengeChance_Hint" text="At 50%, losing candidates are half as likely to contest elections. At 0%, they never do. Default: 100%." />
     <string id="BC_MCM_ClaimFeudThreshold" text="AI Private Feud Initiation Threshold" />
-    <string id="BC_MCM_ClaimFeudThreshold_Hint" text="Minimum claim and motivation score for an AI clan to begin or reactivate private feud agitation. Increasing reduces private feud instability; decreasing increases it. This is a threshold, not a percentage. Player claims, existing feuds, pressure growth and the political review schedule are unchanged. Bellum default: 65." />
+    <string id="BC_MCM_ClaimFeudThreshold_Hint" text="Higher values mean houses need a stronger reason to start or renew a feud over a title. Default: 65." />
     <string id="BC_MCM_ClaimedRevocationChance" text="AI Claimed-Title Revocation Chance Multiplier (%)" />
-    <string id="BC_MCM_ClaimedRevocationChance_Hint" text="Scales the chance that an eligible AI lord demands a claimed title back from its holder. Increasing increases opportunities for revocation conflicts; decreasing reduces them. Zero prevents new automatic claimed-title demands. Acceptance can still avoid war. Player demands, existing cases and other revocation systems are unchanged. Bellum default: 100% (original chance)." />
+    <string id="BC_MCM_ClaimedRevocationChance_Hint" text="Higher values make lords more likely to demand titles they claim. 0% stops these demands. Default: 100%." />
     <string id="BC_MCM_TreasonResistanceChance" text="AI Spontaneous Expulsion Resistance Multiplier (%)" />
-    <string id="BC_MCM_TreasonResistanceChance_Hint" text="Scales an expelled AI lord's chance to start a new rebellion against the judgment, after personality and backing checks. Increasing increases expulsion-related instability; decreasing reduces it. Zero prevents spontaneous resistance, but existing conspiracy leaders can still defy expulsion. Does not change indictment frequency, ongoing rebellions or player choices. Bellum default: 100% (original chance)." />
+    <string id="BC_MCM_TreasonResistanceChance_Hint" text="Higher values mean more revolts over expulsion. At 0%, rebel leaders can still resist. Default: 100%." />
     <string id="BC_MCM_ClientLiberationWillingness" text="AI Client Liberation Willingness Threshold" />
-    <string id="BC_MCM_ClientLiberationWillingness_Hint" text="War Will plus liberation resolve required for AI liberation proposals and Crown preparations. Increasing reduces client liberation instability; decreasing increases it. Zero removes only this willingness check, not liberty desire, power, influence, cooldown or voting requirements. Player actions, existing proposals and foreign-war thresholds are unchanged. Bellum default: 75." />
+    <string id="BC_MCM_ClientLiberationWillingness_Hint" text="Higher values discourage wars of liberation. At 0, other requirements still apply. Default: 75." />
     <string id="BC_MCM_CivilWarGrace" text="Post-Civil-War Grace Period (Years)" />
-    <string id="BC_MCM_CivilWarGrace_Hint" text="Realm-wide recovery after a civil war against the crown ends. Increasing reduces instability by delaying new rebellions; decreasing increases instability by shortening the delay. Zero disables new postwar grace periods. The duration is recorded when settlement begins; existing periods are unchanged. Applies to player and AI rebellions, including court coalitions and succession disputes. Private feuds, Enforce Peace, committed armed challenges and resistance to treason judgments are unaffected. Personal challenge cooldowns remain separate. New campaigns also receive one initial year of pacification, independently of this setting. Bellum default: 2 years." />
+    <string id="BC_MCM_CivilWarGrace_Hint" text="Time after a civil war when new rebellions are barred. Feuds are exempt. 0 removes the wait. Default: 2 years." />
     <string id="BC_CivilWarGrace_Settling" text="The realm is currently pacified. New rebellions against the crown are barred for {DAYS} days." />
     <string id="BC_CivilWarGrace_Blocked" text="The realm is currently pacified. New rebellions against the crown are barred for {DAYS} days." />
     <string id="BC_CivilWarGrace_FactionDisbanded" text="With peace restored in {REALM}, {FACTION} has disbanded. New rebellions against the Crown are barred for {DAYS} days." />
@@ -8559,7 +8559,7 @@
     <string id="BC_Orders_SupportCancelled" text="{COMMANDER} sends word that the two armies can no longer march together. {?FEMALE}Her{?}His{\?} army will continue the campaign independently until further orders." />
     <string id="BC_Orders_SupportEnded" text="{COMMANDER} reports that the escort is complete. {?FEMALE}Her{?}His{\?} army will continue the campaign independently until further orders." />
     <string id="BC_Orders_SupportLate" text="{COMMANDER} regrets to report that the two armies could not meet in the time allowed." />
-    <string id="BC_Orders_SettingHint" text="As ruler or Marshal, spend your clan's influence to direct the armies of your realm. Disabling this releases standing orders without refunding influence." />
+    <string id="BC_Orders_SettingHint" text="As ruler or Marshal, spend influence to direct armies. Turning this off cancels orders without a refund. Default: On." />
     <string id="BC_Orders_Ruler" text="Only the ruler or the serving Marshal may issue orders to the armies of the realm." />
     <string id="BC_Orders_RulerLed" text="The Marshal cannot issue orders to an army led by the ruler." />
     <string id="BC_Orders_Invalid" text="Select another commander serving your realm." />
@@ -8568,7 +8568,7 @@
     <string id="BC_Rider_Busy" text="{COMMANDER} is otherwise engaged. A reply may be delayed by up to three days.&#xA;{DUTY}" />
     <string id="BC_Rider_Cancelled" text="Your messenger returns. Circumstances have overtaken your orders to {COMMANDER}." />
     <string id="BC_Rider_Cap" text="Maximum Messenger Travel (Days)" />
-    <string id="BC_Rider_Hint" text="Army orders and Marshal campaign letters travel 120 map units per day. Set to 0 for instant delivery. Busy commanders may still need up to three days to respond. Default: 3 days." />
+    <string id="BC_Rider_Hint" text="Orders and Marshal letters arrive instantly at 0. Busy commanders may need 3 extra days. Default: 3 days." />
     <string id="BC_Rider_Pending" text="A reply is still expected. Recall the messenger before sending another order." />
     <string id="BC_Rider_Recall" text="Recall the latest orders and recover the influence set aside. Earlier orders remain in force." />
     <string id="BC_Rider_Sent" text="A messenger rides to {COMMANDER} with your orders." />

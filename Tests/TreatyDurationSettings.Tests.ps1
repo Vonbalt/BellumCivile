@@ -27,7 +27,11 @@ Check ((Read 'TreatyRatificationService.cs').Contains('GetDurationPenalty(negoti
 foreach ($id in @('BC_MCM_WarDurationReluctance_Hint', 'BC_MCM_HostageMinimumDuration_Hint')) {
     $entry = @($catalog.base.strings.string | Where-Object id -eq $id)
     Check ($entry.Count -eq 1 -and $settings.Contains(('{=' + $id + '}' + $entry[0].text)) -and
-        $entry[0].text.Contains('Increasing') -and $entry[0].text.Contains('decreasing') -and
-        $entry[0].text.Contains('Bellum default: 50')) "MCM hint explains defaults and both directions: $id"
+        $entry[0].text.Contains('Default: 50')) "MCM hint matches the setting and states its default: $id"
+    if ($id -eq 'BC_MCM_WarDurationReluctance_Hint') {
+        Check ($entry[0].text.Contains('1 each day') -and $entry[0].text.Contains('still propose peace')) 'Peace resistance fades without blocking proposals.'
+    } else {
+        Check ($entry[0].text.Contains('10-day steps') -and $entry[0].text.Contains('1 War Score')) 'Pact rounding and extension cost are explained.'
+    }
 }
 'Source contracts passed; run the hostage, treaty-balance, readiness and internal-peace compiled suites and verify the menu in-game.'
