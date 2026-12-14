@@ -23,9 +23,9 @@
                               <Children>
                                 <Widget DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="100" HorizontalAlignment="Center">
                                   <Children>
+                                    <Widget IsVisible="@ShowBabyPortrait" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="125" SuggestedHeight="93" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="3" Sprite="Encyclopedia\portrait_baby" />
                                     <MaskedTextureWidget DoNotAcceptEvents="true" DataSource="{BannerVisual}" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Bellum.Banner.Width.Scaled" SuggestedHeight="!Bellum.Banner.Height.Scaled" HorizontalAlignment="Right" VerticalAlignment="Top" ImageId="@Id" AdditionalArgs="@AdditionalArgs" TextureProviderName="@TextureProviderName" Brush="Flat.Tuple.Banner.Small.Hero" />
                                     <ImageIdentifierWidget DataSource="{Portrait}" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="125" SuggestedHeight="93" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="3" ImageId="@Id" AdditionalArgs="@AdditionalArgs" TextureProviderName="@TextureProviderName" />
-                                    <Widget IsVisible="@ShowBabyPortrait" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="125" SuggestedHeight="93" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="3" Sprite="Encyclopedia\portrait_baby" />
                                   </Children>
                                 </Widget>
                                 <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="47" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98" MarginLeft="4" MarginRight="4" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="24" Text="@Name" />
@@ -53,9 +53,9 @@
                                   <Children>
                                     <Widget DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="125" SuggestedHeight="80" HorizontalAlignment="Center">
                                       <Children>
+                                        <Widget IsVisible="@ShowBabyPortrait" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="100" SuggestedHeight="74" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="3" Sprite="Encyclopedia\portrait_baby" />
                                         <MaskedTextureWidget DoNotAcceptEvents="true" DataSource="{BannerVisual}" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Bellum.Banner.Width.Scaled" SuggestedHeight="!Bellum.Banner.Height.Scaled" HorizontalAlignment="Right" VerticalAlignment="Top" ImageId="@Id" AdditionalArgs="@AdditionalArgs" TextureProviderName="@TextureProviderName" Brush="Flat.Tuple.Banner.Small.Hero" />
                                         <ImageIdentifierWidget DataSource="{Portrait}" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="100" SuggestedHeight="74" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="3" ImageId="@Id" AdditionalArgs="@AdditionalArgs" TextureProviderName="@TextureProviderName" />
-                                        <Widget IsVisible="@ShowBabyPortrait" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="100" SuggestedHeight="74" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="3" Sprite="Encyclopedia\portrait_baby" />
                                       </Children>
                                     </Widget>
                                     <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="55" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="79" MarginLeft="4" MarginRight="4" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="24" Text="@Name" />
@@ -100,9 +100,9 @@
                               <Children>
                                 <Widget DataSource="{Person}" DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent">
                                   <Children>
+                                    <Widget IsVisible="@ShowBabyPortrait" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="82" HorizontalAlignment="Center" Sprite="Encyclopedia\portrait_baby" />
                                     <MaskedTextureWidget DataSource="{BannerVisual}" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Bellum.Banner.Width.Scaled" SuggestedHeight="!Bellum.Banner.Height.Scaled" HorizontalAlignment="Right" VerticalAlignment="Top" ImageId="@Id" AdditionalArgs="@AdditionalArgs" TextureProviderName="@TextureProviderName" Brush="Flat.Tuple.Banner.Small.Hero" />
                                     <ImageIdentifierWidget DataSource="{Portrait}" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="82" HorizontalAlignment="Center" ImageId="@Id" AdditionalArgs="@AdditionalArgs" TextureProviderName="@TextureProviderName" />
-                                    <Widget IsVisible="@ShowBabyPortrait" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="82" HorizontalAlignment="Center" Sprite="Encyclopedia\portrait_baby" />
                                   </Children>
                                 </Widget>
                               </Children>

@@ -51,6 +51,7 @@ $ids = $xml.SelectNodes('//*[@Id]') | Group-Object Id | Where-Object Count -gt 1
 Check ($xml.SelectNodes('//*[@DataSource="{BannerVisual}"]').Count -eq 3) 'Both hereditary portrait templates and elective portraits carry clan banners.'
 foreach ($portrait in $xml.SelectNodes('//ImageIdentifierWidget[@DataSource="{Portrait}"]')) {
     $baby = $portrait.ParentNode.SelectSingleNode('Widget[@IsVisible="@ShowBabyPortrait"]')
+    Check ($null -ne $baby.SelectSingleNode('following-sibling::MaskedTextureWidget[@DataSource="{BannerVisual}"]')) 'Clan banner renders over the opaque baby portrait.'
     Check ($baby.Sprite -eq 'Encyclopedia\portrait_baby' -and $baby.DoNotAcceptEvents -eq 'true' -and
         $baby.SuggestedWidth -eq $portrait.SuggestedWidth -and $baby.SuggestedHeight -eq $portrait.SuggestedHeight -and
         $baby.MarginTop -eq $portrait.MarginTop -and $baby.HorizontalAlignment -eq $portrait.HorizontalAlignment -and
