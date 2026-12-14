@@ -101,8 +101,8 @@ namespace BellumCivile
         public const float ForeignPolicyPersonalClaimPressureCap = 10f;
         public const float ForeignPolicyMinimumScoreScale = 1000f;
         public const float ForeignPolicyHardWarVetoScore = -9000000f;
-        public const int ProxyWarRulerCheckMinDays = 10;
-        public const int ProxyWarRulerCheckRandomExtraDays = 21;
+        public const int ProxyWarRulerCheckMinDays = 15;
+        public const int ProxyWarRulerCheckRandomExtraDays = 16;
         public const int ProxyWarRulerMaxChecksPerDailyTick = 3;
         public const float ForeignPolicyTributeAffordableBurden = 0.10f;
         public const float ForeignPolicyTributeCostlyBurden = 0.25f;

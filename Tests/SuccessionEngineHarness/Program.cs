@@ -214,6 +214,11 @@ internal static class Program
                 DynamicMercenaryPartyRepairTests.Run(Check);
                 Console.WriteLine($"{_checks} mercenary position repair checks passed.");
             }
+            else if (args.Contains("--subterfuge"))
+            {
+                SubterfugeTests.Run(Check);
+                Console.WriteLine($"{_checks} subterfuge checks passed.");
+            }
             else if (args.Contains("--highwaymen-cleanup"))
             {
                 HighwaymenCleanupTests.Run(Check);

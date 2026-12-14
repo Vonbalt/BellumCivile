@@ -2294,6 +2294,9 @@ namespace BellumCivile.Behaviors
         }
 
         public float GetIntrigueSkillModifier(Kingdom kingdom, bool actingSide)
+            => IntrigueModifier(kingdom, actingSide, null);
+
+        internal float IntrigueModifier(Kingdom kingdom, bool actingSide, Hero agent)
         {
             Clan spymaster = GetOfficeHolder(kingdom, PrivyCouncilOffice.Spymaster);
             if (!CanPerformCouncilDuties(spymaster))
@@ -2346,7 +2349,8 @@ namespace BellumCivile.Behaviors
                     "spymaster_sow_rumors") * rumorDefensePenalty;
             }
 
-            return (competence - 50f) * 0.5f + assignmentModifier;
+            // A spymaster acting in person already contributes their own Roguery.
+            return spymaster.Leader == agent ? assignmentModifier : (competence - 50f) * 0.5f + assignmentModifier;
         }
 
         public float GetDisgraceDaysRemaining(Kingdom kingdom, Clan clan)

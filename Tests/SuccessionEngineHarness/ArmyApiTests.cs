@@ -159,6 +159,9 @@ internal static class ArmyApiTests
             .Cast<System.Xml.XmlElement>().Select(n => n.GetAttribute("Command.Click")).Take(4);
         check(actions.SequenceEqual(new[] { "ExecuteBellumSupport", "ExecuteDisbandCurrentArmy", "ExecuteBellumOrders", "ExecuteBellumRelease" }),
             "Support, Disband, Orders and Release appear in order without duplicate buttons");
+        check(doc.SelectNodes("//Widget[@Id='KingdomArmyDisbandButton']/../../../ListPanel/Children/TextWidget" +
+            "[@HeightSizePolicy='Fixed' and @SuggestedHeight='48' and @Brush.TextVerticalAlignment='Bottom']").Count == 4,
+            "All four army captions reserve the same two-line space above the buttons");
         foreach (string action in new[] { "Support", "Orders", "Release" })
         {
             var column = doc.SelectSingleNode("//Widget[@Id='BellumArmy" + action + "']/../..");

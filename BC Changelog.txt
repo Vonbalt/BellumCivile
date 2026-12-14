@@ -951,6 +951,12 @@ Enforce Peace motion now applies the full relation penalty to houses fighting pr
 Adjusted punitive expedition motion to react better to agitation in a client state with real chances of pursuing independence.
 Extended Bellum's public API with military command and army summons eligibility checks for compatibility with other mods.
 Added in the armies menu orders to allied armies than can be issued by the player as ruler or marshal of the realm.
-Added a marshal questline the player received during war time when occupies the position with what the npc ruler expects of him during that campaign, with a main objective and dynamic minor objectives as the war progress.
+Added a marshal questline the player received during war time when he holds the position with what the npc ruler expects of him during that campaign, with a main objective and dynamic minor objectives as the war progress.
 Former overlords can now restore clientage through peace negotiations at a reduced maximum War Score cost.
 Reworked King's Fury to reward actual military service during civil wars and punish prolonged negligence, accounting for ruler personality, court faction loyalty and military circumstances.
+Revamped subterfuge with smarter diplomatic targeting, delayed NPC missions and improved political considerations, also fixed a bug to prevent rulers from inadvertently supporting rebellions against themselves.
+
+1.1.0 DADG patch CHANGELOG
+
+Restored encyclopedia articles from the mod that don't conflict with bellum systems, located under concepts > Dell'Arte Della Guerra
+Restored political map from the mod now wired for bellum rules, it shows kingdom, de jure and de facto views for the hierarchy.

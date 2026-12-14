@@ -20,7 +20,7 @@ namespace BellumCivile.Behaviors
     /// Why did I do this file?
     /// To introduce a subterfuge system where rulers can use their wealth to destabilize rivals or fund active rebellions. It handles the UI dialogue hooks, AI evaluation, and the math for discovery/execution.
     /// </summary>
-    public class ProxyWarBehavior : CampaignBehaviorBase
+    public partial class ProxyWarBehavior : CampaignBehaviorBase
     {
         internal const string HighwaymenPartyIdPrefix = "bellum_highwaymen_";
 
@@ -157,6 +157,7 @@ namespace BellumCivile.Behaviors
         public override void RegisterEvents()
         {
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
+            CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, RunDueAiEspionageEvaluations);
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, OnTick);
         }
@@ -175,6 +176,7 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_PlayerMissionDates", ref _playerMissionReturnDates);
             dataStore.SyncData("BellumCivile_PlayerMissionTargets", ref _playerMissionTargets);
             dataStore.SyncData("BellumCivile_PlayerMissionActions", ref _playerMissionActions);
+            SyncMissions(dataStore);
             EnsureCollectionsInitialized();
 
             if (legacyAiCooldowns != null)
@@ -309,7 +311,7 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private bool IsActionValid(int actionType, Kingdom targetKingdom, FactionObject activeRebellion)
+        private bool IsActionValid(int actionType, Kingdom targetKingdom, FactionObject activeRebellion, Kingdom sponsor = null)
         {
             Kingdom parentKingdom = activeRebellion?.ParentKingdom;
 
@@ -335,12 +337,10 @@ namespace BellumCivile.Behaviors
                 }
 
                 case ACTION_FUND_DISSENT:
-                    return targetKingdom.Clans.Any(c =>
-                        c != targetKingdom.RulingClan && !c.IsEliminated &&
-                        !c.IsUnderMercenaryService && !c.IsMinorFaction && c.Leader != null);
+                    return targetKingdom.Clans.Any(c => PotentialDissident(c, targetKingdom));
 
                 case ACTION_FOREIGN_ADVISORS:
-                    return targetKingdom.Armies.Count > 0;
+                    return targetKingdom.Armies.Any(a => a.Cohesion < 100f);
 
                 case ACTION_WAR_CHEST:
                     return activeRebellion?.Leader?.Leader != null;
@@ -350,20 +350,14 @@ namespace BellumCivile.Behaviors
                         && parentKingdom.Clans.Any(c => c.IsUnderMercenaryService);
 
                 case ACTION_EXPEDITIONARY_MERCENARIES:
-                    return targetKingdom.Clans
+                    return TroopSelectionHelper.GetCultureEliteTroops(sponsor?.Culture).Count > 0 && targetKingdom.Clans
                         .SelectMany(c => c.Heroes)
                         .Any(h => h.IsAlive && !h.IsDisabled
                             && h.PartyBelongedTo?.MemberRoster != null
-                            && h.PartyBelongedTo.IsLordParty);
+                            && h.PartyBelongedTo.IsLordParty && h.PartyBelongedTo.LeaderHero == h);
 
                 case ACTION_ORCHESTRATE_DEFECTION:
-                {
-                    Hero parentRuler = parentKingdom?.RulingClan?.Leader;
-                    return parentRuler != null
-                        && parentKingdom.Clans.Any(c =>
-                            c != parentKingdom.RulingClan && !c.IsUnderMercenaryService
-                            && c.Leader != null && c.Leader.GetRelation(parentRuler) < 0);
-                }
+                    return parentKingdom != null && Defector(parentKingdom) != null;
 
                 default:
                     return false;
@@ -391,7 +385,7 @@ namespace BellumCivile.Behaviors
 
             starter.AddPlayerLine("spymaster_start", "hero_main_options", "spymaster_response",
                 "{=BC_Proxy_StartMission}I need you to undertake a mission of subterfuge in a foreign realm.",
-                () => Clan.PlayerClan.Kingdom != null && Clan.PlayerClan.Kingdom.RulingClan == Clan.PlayerClan &&
+                () => Clan.PlayerClan.Kingdom?.RulingClan == Clan.PlayerClan && CanSponsor(Clan.PlayerClan.Kingdom) &&
                       Hero.OneToOneConversationHero != null && Hero.OneToOneConversationHero.Clan == Clan.PlayerClan,
                 null, 100,
                 (out TextObject explanation) =>
@@ -473,10 +467,13 @@ namespace BellumCivile.Behaviors
             List<InquiryElement> elements = new List<InquiryElement>();
             foreach (Kingdom k in Kingdom.All)
             {
-                if (k.IsEliminated || k == Clan.PlayerClan.Kingdom || k.IsMinorFaction) continue;
-                if (IsAlliedSafe(Clan.PlayerClan.Kingdom, k)) continue;
+                if (!TryTarget(Clan.PlayerClan.Kingdom, k, out _, out _)) continue;
                 elements.Add(new InquiryElement(k, k.Name.ToString(), null));
             }
+
+            if (elements.Count == 0)
+                elements.Add(new InquiryElement(ACTION_NO_SUBTERFUGE, new TextObject("{=BC_Proxy_Act_NoSubterfuge}No Subterfuge Available").ToString(),
+                    null, false, new TextObject("{=BC_Proxy_NoForeignRealm}There is no foreign realm against which we may plot.").ToString()));
 
             TextObject title = new TextObject("{=BC_Proxy_SelectTarget}Select Target Kingdom");
             TextObject desc = new TextObject("{=BC_Proxy_ChooseRealm}Choose a realm to subvert.");
@@ -491,69 +488,62 @@ namespace BellumCivile.Behaviors
         private void OnTargetSelected(List<InquiryElement> elements)
         {
             Kingdom target = elements[0].Identifier as Kingdom;
-            var factionManager = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
-
-            FactionObject activeRebellion = factionManager?.GetFactionByRebelKingdom(target);
+            if (!TryTarget(Clan.PlayerClan.Kingdom, target, out var activeRebellion, out _)) return;
             bool isRebelKingdom = activeRebellion != null;
-            bool isCivilWarActive = isRebelKingdom && target.IsAtWarWith(activeRebellion.ParentKingdom);
-
             List<InquiryElement> actions = new List<InquiryElement>();
+            void Offer(int action, TextObject name, TextObject description)
+            {
+                bool valid = IsActionValid(action, target, activeRebellion, Clan.PlayerClan.Kingdom);
+                string hint = BuildMissionTooltip(description, action, target, activeRebellion);
+                if (!valid)
+                    hint += "\n\n" + new TextObject("{=BC_Proxy_Unavailable}There is no suitable opportunity for this plot at present.");
+                actions.Add(new InquiryElement(action, name.ToString(), null,
+                    valid && Hero.MainHero.Gold >= GetCostForAction(action), hint));
+            }
 
             if (isRebelKingdom)
             {
-                if (isCivilWarActive)
-                {
-                    TextObject act5 = new TextObject("{=BC_Proxy_Act_5}Foreign Advisors ({COST} Denars)"); act5.SetTextVariable("COST", COST_FOREIGN_ADVISORS.ToString("N0"));
-                    TextObject desc5 = new TextObject("{=BC_Proxy_MenuDesc_5}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Grants +40 cohesion to all rebel armies.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Keeps rebel hosts together longer in the field.\n<a style=\"Tooltip.Value.Text\"><b>Best used for</b></a>: rebellions that already have armies but risk falling apart.");
-                    actions.Add(new InquiryElement(ACTION_FOREIGN_ADVISORS, act5.ToString(), null, Hero.MainHero.Gold >= COST_FOREIGN_ADVISORS, BuildMissionTooltip(desc5, ACTION_FOREIGN_ADVISORS, target, activeRebellion)));
+                TextObject act5 = new TextObject("{=BC_Proxy_Act_5}Foreign Advisors ({COST} Denars)"); act5.SetTextVariable("COST", COST_FOREIGN_ADVISORS.ToString("N0"));
+                TextObject desc5 = new TextObject("{=BC_Proxy_MenuDesc_5}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Grants +40 cohesion to all rebel armies.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Keeps rebel hosts together longer in the field.\n<a style=\"Tooltip.Value.Text\"><b>Best used for</b></a>: rebellions that already have armies but risk falling apart.");
+                Offer(ACTION_FOREIGN_ADVISORS, act5, desc5);
 
-                    TextObject act6 = new TextObject("{=BC_Proxy_Act_6}The War Chest ({COST} Denars)"); act6.SetTextVariable("COST", COST_WAR_CHEST.ToString("N0"));
-                    TextObject desc6 = new TextObject("{=BC_Proxy_MenuDesc_6}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Funnels 75,000 denars directly into the rebel treasury.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Helps rebels pay wages, raise parties, and survive attrition.\n<a style=\"Tooltip.Value.Text\"><b>Best used for</b></a>: poor rebellions with enough nobles to keep fighting.");
-                    actions.Add(new InquiryElement(ACTION_WAR_CHEST, act6.ToString(), null, Hero.MainHero.Gold >= COST_WAR_CHEST, BuildMissionTooltip(desc6, ACTION_WAR_CHEST, target, activeRebellion)));
+                TextObject act6 = new TextObject("{=BC_Proxy_Act_6}The War Chest ({COST} Denars)"); act6.SetTextVariable("COST", COST_WAR_CHEST.ToString("N0"));
+                TextObject desc6 = new TextObject("{=BC_Proxy_MenuDesc_6}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Funnels 75,000 denars directly into the rebel treasury.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Helps rebels pay wages, raise parties, and survive attrition.\n<a style=\"Tooltip.Value.Text\"><b>Best used for</b></a>: poor rebellions with enough nobles to keep fighting.");
+                Offer(ACTION_WAR_CHEST, act6, desc6);
 
-                    TextObject act7 = new TextObject("{=BC_Proxy_Act_7}Buy Out Contracts ({COST} Denars)"); act7.SetTextVariable("COST", COST_BUY_OUT_CONTRACTS.ToString("N0"));
-                    TextObject desc7 = new TextObject("{=BC_Proxy_MenuDesc_7}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Bribes mercenary clans to abandon the parent kingdom.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Strips hired swords away from the loyalist war effort.\n<a style=\"Tooltip.Value.Text\"><b>Best used against</b></a>: realms relying on mercenary contracts.");
-                    actions.Add(new InquiryElement(ACTION_BUY_OUT_CONTRACTS, act7.ToString(), null, Hero.MainHero.Gold >= COST_BUY_OUT_CONTRACTS, BuildMissionTooltip(desc7, ACTION_BUY_OUT_CONTRACTS, target, activeRebellion)));
+                TextObject act7 = new TextObject("{=BC_Proxy_Act_7}Buy Out Contracts ({COST} Denars)"); act7.SetTextVariable("COST", COST_BUY_OUT_CONTRACTS.ToString("N0"));
+                TextObject desc7 = new TextObject("{=BC_Proxy_MenuDesc_7}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Bribes mercenary clans to abandon the parent kingdom.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Strips hired swords away from the loyalist war effort.\n<a style=\"Tooltip.Value.Text\"><b>Best used against</b></a>: realms relying on mercenary contracts.");
+                Offer(ACTION_BUY_OUT_CONTRACTS, act7, desc7);
 
-                    TextObject act8 = new TextObject("{=BC_Proxy_Act_8}Expeditionary Mercenaries ({COST} Denars)"); act8.SetTextVariable("COST", COST_EXPEDITIONARY_MERCENARIES.ToString("N0"));
-                    TextObject desc8 = new TextObject("{=BC_Proxy_MenuDesc_8}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Smuggles 50 elite troops into the rebel leader's ranks.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Gives the rebellion a stronger field army immediately.\n<a style=\"Tooltip.Value.Text\"><b>Best used for</b></a>: fragile rebellions that need a hard military boost.");
-                    actions.Add(new InquiryElement(ACTION_EXPEDITIONARY_MERCENARIES, act8.ToString(), null, Hero.MainHero.Gold >= COST_EXPEDITIONARY_MERCENARIES, BuildMissionTooltip(desc8, ACTION_EXPEDITIONARY_MERCENARIES, target, activeRebellion)));
+                TextObject act8 = new TextObject("{=BC_Proxy_Act_8}Expeditionary Mercenaries ({COST} Denars)"); act8.SetTextVariable("COST", COST_EXPEDITIONARY_MERCENARIES.ToString("N0"));
+                TextObject desc8 = new TextObject("{=BC_Proxy_MenuDesc_8}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Smuggles 50 elite troops into the rebel leader's ranks.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Gives the rebellion a stronger field army immediately.\n<a style=\"Tooltip.Value.Text\"><b>Best used for</b></a>: fragile rebellions that need a hard military boost.");
+                Offer(ACTION_EXPEDITIONARY_MERCENARIES, act8, desc8);
 
-                    TextObject act9 = new TextObject("{=BC_Proxy_Act_9}Orchestrate Defection ({COST} Denars)"); act9.SetTextVariable("COST", COST_ORCHESTRATE_DEFECTION.ToString("N0"));
-                    TextObject desc9 = new TextObject("{=BC_Proxy_MenuDesc_9}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Bribes a loyalist clan to defect to the rebels.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Shifts manpower, fiefs, and legitimacy in one dangerous stroke.\n<a style=\"Tooltip.Value.Text\"><b>Best used when</b></a>: a loyalist clan already dislikes the crown.");
-                    actions.Add(new InquiryElement(ACTION_ORCHESTRATE_DEFECTION, act9.ToString(), null, Hero.MainHero.Gold >= COST_ORCHESTRATE_DEFECTION, BuildMissionTooltip(desc9, ACTION_ORCHESTRATE_DEFECTION, target, activeRebellion)));
-                }
-                else
-                {
-                    actions.Add(new InquiryElement(ACTION_NO_SUBTERFUGE, new TextObject("{=BC_Proxy_Act_NoSubterfuge}No Subterfuge Available").ToString(), null, false, new TextObject("{=BC_Proxy_MenuDesc_NoSubterfuge}This rebellion is not currently fighting its parent kingdom.\nSubterfuge support is only available while the rebel state is actively at war with its parent realm.").ToString()));
-                }
+                TextObject act9 = new TextObject("{=BC_Proxy_Act_9}Orchestrate Defection ({COST} Denars)"); act9.SetTextVariable("COST", COST_ORCHESTRATE_DEFECTION.ToString("N0"));
+                TextObject desc9 = new TextObject("{=BC_Proxy_MenuDesc_9}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Bribes a loyalist clan to defect to the rebels.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Shifts manpower, fiefs, and legitimacy in one dangerous stroke.\n<a style=\"Tooltip.Value.Text\"><b>Best used when</b></a>: a loyalist house dislikes its ruler and has reached at least three quarters of the rebellious intent needed to rebel.");
+                Offer(ACTION_ORCHESTRATE_DEFECTION, act9, desc9);
             }
             else
             {
                 TextObject act0 = new TextObject("{=BC_Proxy_Act_0}Fund Highwaymen ({COST} Denars)"); act0.SetTextVariable("COST", COST_FUND_HIGHWAYMEN.ToString("N0"));
                 TextObject desc0 = new TextObject("{=BC_Proxy_MenuDesc_0}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Spawns large bandit parties near the enemy capital.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Harasses travel, caravans, and local security.\n<a style=\"Tooltip.Value.Text\"><b>Best used against</b></a>: neighboring realms already strained by war.");
-                actions.Add(new InquiryElement(ACTION_FUND_HIGHWAYMEN, act0.ToString(), null, Hero.MainHero.Gold >= COST_FUND_HIGHWAYMEN, BuildMissionTooltip(desc0, ACTION_FUND_HIGHWAYMEN, target, null)));
+                Offer(ACTION_FUND_HIGHWAYMEN, act0, desc0);
 
                 TextObject act1 = new TextObject("{=BC_Proxy_Act_1}Incite Peasant Revolt ({COST} Denars)"); act1.SetTextVariable("COST", COST_INCITE_REVOLT.ToString("N0"));
                 TextObject desc1 = new TextObject("{=BC_Proxy_MenuDesc_1}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Strikes the kingdom's most vulnerable town with a major loyalty shock.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Makes urban unrest and rebellion more likely.\n<a style=\"Tooltip.Value.Text\"><b>Best used against</b></a>: realms holding unstable or foreign-culture towns.");
-                actions.Add(new InquiryElement(ACTION_INCITE_REVOLT, act1.ToString(), null, Hero.MainHero.Gold >= COST_INCITE_REVOLT, BuildMissionTooltip(desc1, ACTION_INCITE_REVOLT, target, null)));
+                Offer(ACTION_INCITE_REVOLT, act1, desc1);
 
                 TextObject act2 = new TextObject("{=BC_Proxy_Act_2}The Court Scandal ({COST} Denars)"); act2.SetTextVariable("COST", COST_COURT_SCANDAL.ToString("N0"));
                 TextObject desc2 = new TextObject("{=BC_Proxy_MenuDesc_2}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Burns a large share of the target ruler's influence.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Weakens their ability to lead armies and dominate votes.\n<a style=\"Tooltip.Value.Text\"><b>Best used against</b></a>: powerful rulers holding the realm together personally.");
-                actions.Add(new InquiryElement(
-                    ACTION_COURT_SCANDAL,
-                    act2.ToString(),
-                    null,
-                    Hero.MainHero.Gold >= COST_COURT_SCANDAL && IsActionValid(ACTION_COURT_SCANDAL, target, null),
-                    BuildMissionTooltip(desc2, ACTION_COURT_SCANDAL, target, null)));
+                Offer(ACTION_COURT_SCANDAL, act2, desc2);
 
                 TextObject act3 = new TextObject("{=BC_Proxy_Act_3}Smear Campaign ({COST} Denars)"); act3.SetTextVariable("COST", COST_SMEAR_CAMPAIGN.ToString("N0"));
                 TextObject desc3 = new TextObject("{=BC_Proxy_MenuDesc_3}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Outrages one court faction with scandalous rumors.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Drives faction mood downward and feeds obstruction.\n<a style=\"Tooltip.Value.Text\"><b>Best used against</b></a>: realms already divided by court politics.");
-                actions.Add(new InquiryElement(ACTION_SMEAR_CAMPAIGN, act3.ToString(), null, Hero.MainHero.Gold >= COST_SMEAR_CAMPAIGN, BuildMissionTooltip(desc3, ACTION_SMEAR_CAMPAIGN, target, null)));
+                Offer(ACTION_SMEAR_CAMPAIGN, act3, desc3);
 
                 TextObject act4 = new TextObject("{=BC_Proxy_Act_4}Fund Dissent ({COST} Denars)"); act4.SetTextVariable("COST", COST_FUND_DISSENT.ToString("N0"));
                 TextObject desc4 = new TextObject("{=BC_Proxy_MenuDesc_4}<a style=\"Tooltip.Value.Text\"><b>Effect</b></a>: Bribes stable clans into seditious circles.\n<a style=\"Tooltip.Value.Text\"><b>Pressure</b></a>: Accelerates rebellious intent among vulnerable vassals.\n<a style=\"Tooltip.Value.Text\"><b>Best used against</b></a>: realms with disgruntled but hesitant nobles.");
-                actions.Add(new InquiryElement(ACTION_FUND_DISSENT, act4.ToString(), null, Hero.MainHero.Gold >= COST_FUND_DISSENT, BuildMissionTooltip(desc4, ACTION_FUND_DISSENT, target, null)));
+                Offer(ACTION_FUND_DISSENT, act4, desc4);
             }
 
             _selectedTarget = target;
@@ -628,19 +618,6 @@ namespace BellumCivile.Behaviors
                 ?? defendingKingdom.RulingClan?.Leader;
         }
 
-        private Kingdom GetDiscoveryFalloutKingdom(Kingdom targetKingdom, int actionType)
-        {
-            if (targetKingdom == null) return null;
-
-            if (actionType >= ACTION_FOREIGN_ADVISORS)
-            {
-                FactionObject activeRebellion = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.GetFactionByRebelKingdom(targetKingdom);
-                if (activeRebellion?.ParentKingdom != null && targetKingdom.IsAtWarWith(activeRebellion.ParentKingdom))
-                    return activeRebellion.ParentKingdom;
-            }
-
-            return targetKingdom;
-        }
 
         private static string FormatPercent(float value)
         {
@@ -656,7 +633,12 @@ namespace BellumCivile.Behaviors
         private void OnActionSelected(List<InquiryElement> elements)
         {
             int actionType = (int)elements[0].Identifier;
-            if (actionType == ACTION_NO_SUBTERFUGE) return;
+            var sponsor = Clan.PlayerClan.Kingdom;
+            if (actionType == ACTION_NO_SUBTERFUGE || !CanSponsor(sponsor) || sponsor.RulingClan != Clan.PlayerClan
+                || !TryTarget(sponsor, _selectedTarget, out var revolt, out var victim)
+                || (actionType >= ACTION_FOREIGN_ADVISORS) != (revolt != null)
+                || !IsActionValid(actionType, _selectedTarget, revolt, sponsor)
+                || Hero.MainHero.Gold < GetCostForAction(actionType)) return;
 
             int cost = GetCostForAction(actionType);
             GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, null, cost, true);
@@ -666,7 +648,10 @@ namespace BellumCivile.Behaviors
 
             DisableHeroAction.Apply(_activeCompanion);
 
-            _playerMissionReturnDates[_activeCompanion.StringId] = CampaignTime.Now + CampaignTime.Days(10);
+            _playerMissionReturnDates[_activeCompanion.StringId] = CampaignTime.Now + CampaignTime.Days(MissionDays);
+            _playerSponsors[_activeCompanion.StringId] = sponsor.StringId;
+            _playerVictims[_activeCompanion.StringId] = victim.StringId;
+            Trace(sponsor, _selectedTarget, victim, actionType, "player dispatched");
             _playerMissionTargets[_activeCompanion.StringId] = _selectedTarget.StringId;
             _playerMissionActions[_activeCompanion.StringId] = actionType;
 
@@ -684,24 +669,37 @@ namespace BellumCivile.Behaviors
             foreach (string heroId in completedMissions)
             {
                 Hero companion = Hero.AllAliveHeroes.FirstOrDefault(h => h.StringId == heroId) ?? Hero.DeadOrDisabledHeroes.FirstOrDefault(h => h.StringId == heroId);
-                Kingdom target = Kingdom.All.FirstOrDefault(k => k.StringId == _playerMissionTargets[heroId]);
+                string targetId = _playerMissionTargets[heroId];
+                Kingdom target = Kingdom.All.FirstOrDefault(k => k.StringId == targetId);
                 int action = _playerMissionActions[heroId];
 
-                if (companion != null)
+                var sponsor = Clan.PlayerClan.Kingdom;
+                _playerSponsors.TryGetValue(heroId, out string sponsorId);
+                _playerVictims.TryGetValue(heroId, out string victimId);
+                _playerSponsors.Remove(heroId);
+                _playerVictims.Remove(heroId);
+                if (companion == null || companion.IsDead || companion.IsPrisoner || companion.Clan != Clan.PlayerClan)
                 {
-                    if (target == null || target.IsEliminated || target.RulingClan?.Leader == null)
+                    GiveGoldAction.ApplyBetweenCharacters(null, Hero.MainHero, GetCostForAction(action), true);
+                    Trace(sponsor, target, null, action, "player agent unavailable; refunded");
+                }
+                else
+                {
+                    // Older saves lack the original parties. Recall rather than blame a new ruler.
+                    if (sponsor?.RulingClan != Clan.PlayerClan
+                        || !ValidMission(sponsor, target, action, victimId, sponsorId, sponsor.StringId, out Kingdom discoveryFalloutKingdom))
                     {
                         GiveGoldAction.ApplyBetweenCharacters(null, Hero.MainHero, GetCostForAction(action), true);
-                        TextObject abortFallen = new TextObject("{=BC_Proxy_TargetFallen}Upon returning, {AGENT_NAME} discovered the target realm had fallen. The mission was aborted and gold safely returned.");
-                        abortFallen.SetTextVariable("AGENT_NAME", companion.Name);
-                        BellumCivileNotifications.ShowPersonal(abortFallen, BellumNotificationColors.Warning);
+                        Trace(sponsor, target, null, action, "player recalled");
+                        TextObject recall = new TextObject("{=BC_Proxy_Recall}Circumstances have changed. {AGENT_NAME} has returned with the gold, and the plot has been abandoned.");
+                        recall.SetTextVariable("AGENT_NAME", companion.Name);
+                        BellumCivileNotifications.ShowPersonal(recall, BellumNotificationColors.Warning);
                         if (companion.HeroState == Hero.CharacterStates.Disabled) companion.ChangeState(Hero.CharacterStates.Active);
                         AddHeroToPartyAction.Apply(companion, MobileParty.MainParty);
                     }
                     else
                     {
                         Hero counterIntrigueRuler = GetCounterIntrigueRuler(target, action);
-                        Kingdom discoveryFalloutKingdom = GetDiscoveryFalloutKingdom(target, action);
                         bool isDiscovered = counterIntrigueRuler != null && RollForDiscovery(companion, counterIntrigueRuler, action);
 
                         if (isDiscovered)
@@ -709,6 +707,7 @@ namespace BellumCivile.Behaviors
                             string missionId = "player:" + heroId.Length + ":" + heroId + ":"
                                 + _playerMissionReturnDates[heroId].ToDays.ToString("R", CultureInfo.InvariantCulture);
                             ApplyDiscoveryFallout(Clan.PlayerClan.Kingdom, discoveryFalloutKingdom, action, null, missionId);
+                            Trace(sponsor, target, discoveryFalloutKingdom, action, "player exposed");
 
                             float deathChance = CalculateExecutionChance(companion);
 
@@ -733,6 +732,7 @@ namespace BellumCivile.Behaviors
                         else
                         {
                             EspionageOutcome outcome = ApplyEspionageEffects(Clan.PlayerClan.Kingdom, target, action);
+                            Trace(sponsor, target, discoveryFalloutKingdom, action, outcome.AbortMission ? "player aborted" : "player succeeded");
 
                             if (outcome.AbortMission)
                             {
@@ -763,236 +763,11 @@ namespace BellumCivile.Behaviors
                 _playerMissionActions.Remove(heroId);
             }
 
-            RunDueAiEspionageEvaluations();
-        }
-
-        private void RunDueAiEspionageEvaluations()
-        {
-            if (!BellumCivileOptions.EnableNpcSubterfugeMissions)
-                return;
-
             SeedMissingAiEvaluationSchedules();
-
-            int checksRemaining = Math.Max(1, C.ProxyWarRulerMaxChecksPerDailyTick);
-            foreach (Kingdom actingKingdom in Kingdom.All.ToList())
-            {
-                if (!IsValidAiSubterfugeKingdom(actingKingdom)) continue;
-
-                string kingdomId = actingKingdom.StringId;
-                if (string.IsNullOrEmpty(kingdomId)) continue;
-                if (!_nextAiEvaluationDates.TryGetValue(kingdomId, out CampaignTime dueDate))
-                {
-                    ScheduleNextAiEvaluation(actingKingdom, true);
-                    continue;
-                }
-                if (!dueDate.IsPast) continue;
-
-                if (checksRemaining <= 0) break;
-                checksRemaining--;
-
-                if (_aiCooldowns.TryGetValue(kingdomId, out CampaignTime cooldown) && !cooldown.IsPast)
-                {
-                    _nextAiEvaluationDates[kingdomId] = cooldown + CampaignTime.Days(1 + MBRandom.RandomInt(3));
-                    continue;
-                }
-
-                EvaluateEspionageTarget(actingKingdom);
-
-                if (_aiCooldowns.TryGetValue(kingdomId, out CampaignTime newCooldown) && !newCooldown.IsPast)
-                {
-                    _nextAiEvaluationDates[kingdomId] = newCooldown + CampaignTime.Days(1 + MBRandom.RandomInt(3));
-                }
-                else
-                {
-                    ScheduleNextAiEvaluation(actingKingdom, false);
-                }
-            }
         }
 
-        private void SeedMissingAiEvaluationSchedules()
+        private static bool AreNeighboringKingdoms(List<Settlement> firstFiefs, Kingdom secondKingdom)
         {
-            if (!BellumCivileOptions.EnableNpcSubterfugeMissions)
-                return;
-
-            foreach (Kingdom kingdom in Kingdom.All.ToList())
-            {
-                if (!IsValidAiSubterfugeKingdom(kingdom)) continue;
-                if (string.IsNullOrEmpty(kingdom.StringId)) continue;
-                if (_nextAiEvaluationDates.ContainsKey(kingdom.StringId)) continue;
-                ScheduleNextAiEvaluation(kingdom, true);
-            }
-        }
-
-        private static bool IsValidAiSubterfugeKingdom(Kingdom kingdom)
-        {
-            return kingdom != null
-                && !kingdom.IsEliminated
-                && !kingdom.IsMinorFaction
-                && kingdom.RulingClan?.Leader != null
-                && kingdom.RulingClan != Clan.PlayerClan;
-        }
-
-        private void ScheduleNextAiEvaluation(Kingdom kingdom, bool initialSchedule)
-        {
-            if (kingdom == null || string.IsNullOrEmpty(kingdom.StringId)) return;
-
-            int delayDays = initialSchedule
-                ? GetStableInitialEvaluationDelayDays(kingdom)
-                : C.ProxyWarRulerCheckMinDays + MBRandom.RandomInt(Math.Max(1, C.ProxyWarRulerCheckRandomExtraDays));
-
-            _nextAiEvaluationDates[kingdom.StringId] = CampaignTime.Now + CampaignTime.Days(delayDays);
-        }
-
-        private static int GetStableInitialEvaluationDelayDays(Kingdom kingdom)
-        {
-            int window = Math.Max(1, C.ProxyWarRulerCheckMinDays + C.ProxyWarRulerCheckRandomExtraDays - 1);
-            int hash = 17;
-            string id = kingdom?.StringId ?? string.Empty;
-            for (int i = 0; i < id.Length; i++)
-                hash = unchecked(hash * 31 + id[i]);
-
-            return 1 + Math.Abs(hash % window);
-        }
-
-        private void EvaluateEspionageTarget(Kingdom actingKingdom)
-        {
-            Hero actingRuler = actingKingdom.RulingClan.Leader;
-            if (_aiCooldowns.TryGetValue(actingKingdom.StringId, out CampaignTime cooldown) && !cooldown.IsPast) return;
-
-            int calcTrait  = actingRuler.GetTraitLevel(DefaultTraits.Calculating);
-            int honorTrait = actingRuler.GetTraitLevel(DefaultTraits.Honor);
-            int mercyTrait = actingRuler.GetTraitLevel(DefaultTraits.Mercy);
-
-            foreach (Kingdom targetKingdom in Kingdom.All.ToList())
-            {
-                if (targetKingdom == actingKingdom || targetKingdom.IsEliminated || targetKingdom.RulingClan?.Leader == null || targetKingdom.IsMinorFaction) continue;
-                if (IsAlliedSafe(actingKingdom, targetKingdom)) continue;
-
-                var factionManager = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
-                FactionObject activeRebellion = factionManager?.GetFactionByRebelKingdom(targetKingdom);
-                bool isRebelKingdom = activeRebellion != null;
-
-                if (!IsNeighboringSubterfugeTarget(actingKingdom, targetKingdom, activeRebellion)) continue;
-
-                Hero targetRulerToCheck = isRebelKingdom ? activeRebellion.ParentKingdom?.RulingClan?.Leader : targetKingdom.RulingClan.Leader;
-                if (targetRulerToCheck == null) continue;
-
-                int relationWithTarget = actingRuler.GetRelation(targetRulerToCheck);
-
-                float actChance = AI_ACT_BASE_CHANCE;
-
-                if      (calcTrait >= 1)   actChance += AI_ACT_CALC_BONUS;
-                else if (calcTrait <= -1)  actChance -= AI_ACT_IMPULSIVE_PENALTY;
-
-                if      (honorTrait <= -1) actChance += AI_ACT_DISHONORABLE_BONUS;
-                else if (honorTrait >= 1)  actChance -= AI_ACT_HONOR_PENALTY;
-
-                if      (mercyTrait <= -1) actChance += AI_ACT_CRUEL_BONUS;
-                else if (mercyTrait >= 1)  actChance -= AI_ACT_MERCY_PENALTY;
-
-                StanceLink stance = actingKingdom.GetStanceWith(isRebelKingdom ? activeRebellion.ParentKingdom : targetKingdom);
-                if (stance != null && stance.IsAtWar) actChance += AI_ACT_AT_WAR_BONUS;
-
-                if      (relationWithTarget < -40) actChance += AI_ACT_VERY_LOW_REL_BONUS;
-                else if (relationWithTarget < -20) actChance += AI_ACT_LOW_REL_BONUS;
-
-                actChance = MathF.Clamp(actChance, AI_ACT_MIN_CHANCE, AI_ACT_MAX_CHANCE);
-
-                if (MBRandom.RandomFloat > actChance) continue;
-
-                var actionIds     = new List<int>();
-                var actionWeights = new List<int>();
-
-                if (isRebelKingdom && activeRebellion != null && targetKingdom.IsAtWarWith(activeRebellion.ParentKingdom))
-                {
-                    if (IsActionValid(ACTION_FOREIGN_ADVISORS,          targetKingdom, activeRebellion)) { actionIds.Add(ACTION_FOREIGN_ADVISORS);          actionWeights.Add(WEIGHT_FOREIGN_ADVISORS); }
-                    if (IsActionValid(ACTION_WAR_CHEST,                 targetKingdom, activeRebellion)) { actionIds.Add(ACTION_WAR_CHEST);                 actionWeights.Add(WEIGHT_WAR_CHEST); }
-                    if (IsActionValid(ACTION_BUY_OUT_CONTRACTS,         targetKingdom, activeRebellion)) { actionIds.Add(ACTION_BUY_OUT_CONTRACTS);         actionWeights.Add(WEIGHT_BUY_OUT_CONTRACTS); }
-                    if (IsActionValid(ACTION_EXPEDITIONARY_MERCENARIES, targetKingdom, activeRebellion)) { actionIds.Add(ACTION_EXPEDITIONARY_MERCENARIES); actionWeights.Add(WEIGHT_EXPEDITIONARY_MERCS); }
-                    if (IsActionValid(ACTION_ORCHESTRATE_DEFECTION,     targetKingdom, activeRebellion)) { actionIds.Add(ACTION_ORCHESTRATE_DEFECTION);     actionWeights.Add(WEIGHT_ORCHESTRATE_DEFECTION); }
-                }
-                else if (!isRebelKingdom)
-                {
-                    if (IsActionValid(ACTION_FUND_HIGHWAYMEN,  targetKingdom, null)) { actionIds.Add(ACTION_FUND_HIGHWAYMEN);  actionWeights.Add(WEIGHT_FUND_HIGHWAYMEN); }
-                    if (IsActionValid(ACTION_INCITE_REVOLT,    targetKingdom, null)) { actionIds.Add(ACTION_INCITE_REVOLT);    actionWeights.Add(WEIGHT_INCITE_REVOLT); }
-                    if (IsActionValid(ACTION_COURT_SCANDAL,    targetKingdom, null)) { actionIds.Add(ACTION_COURT_SCANDAL);    actionWeights.Add(WEIGHT_COURT_SCANDAL); }
-                    if (IsActionValid(ACTION_SMEAR_CAMPAIGN,   targetKingdom, null)) { actionIds.Add(ACTION_SMEAR_CAMPAIGN);   actionWeights.Add(WEIGHT_SMEAR_CAMPAIGN); }
-                    if (IsActionValid(ACTION_FUND_DISSENT,     targetKingdom, null)) { actionIds.Add(ACTION_FUND_DISSENT);     actionWeights.Add(WEIGHT_FUND_DISSENT); }
-                }
-
-                if (actionIds.Count == 0) continue;
-
-                for (int i = actionIds.Count - 1; i >= 0; i--)
-                {
-                    if (actingRuler.Gold < GetCostForAction(actionIds[i]) + AI_MIN_RESERVE_GOLD)
-                    {
-                        actionIds.RemoveAt(i);
-                        actionWeights.RemoveAt(i);
-                    }
-                }
-
-                if (actionIds.Count == 0) continue;
-
-                int rolledAction = PickWeightedAction(actionIds, actionWeights);
-                int cost = GetCostForAction(rolledAction);
-
-                GiveGoldAction.ApplyBetweenCharacters(actingRuler, null, cost, true);
-
-                Hero actingAgent = Campaign.Current?
-                    .GetCampaignBehavior<PrivyCouncilBehavior>()?
-                    .GetIntrigueProxy(actingKingdom)
-                    ?? actingRuler;
-                Hero counterIntrigue = GetCounterIntrigueRuler(targetKingdom, rolledAction, activeRebellion);
-                bool isDiscovered = RollForDiscovery(actingAgent, counterIntrigue, rolledAction);
-
-                if (isDiscovered)
-                {
-                    string missionId = "ai:" + actingKingdom.StringId.Length + ":" + actingKingdom.StringId + ":"
-                        + CampaignTime.Now.ToDays.ToString("R", CultureInfo.InvariantCulture);
-                    ApplyDiscoveryFallout(actingKingdom, isRebelKingdom ? activeRebellion.ParentKingdom : targetKingdom, rolledAction, null, missionId);
-                    _aiCooldowns[actingKingdom.StringId] = CampaignTime.Now + CampaignTime.Days(GetCooldownForAction(rolledAction));
-                    return;
-                }
-                else
-                {
-                    EspionageOutcome outcome = ApplyEspionageEffects(actingKingdom, targetKingdom, rolledAction);
-
-                    if (outcome.AbortMission)
-                    {
-                        GiveGoldAction.ApplyBetweenCharacters(null, actingRuler, cost, true);
-                    }
-                    else
-                    {
-                        _aiCooldowns[actingKingdom.StringId] = CampaignTime.Now + CampaignTime.Days(GetCooldownForAction(rolledAction));
-                        if (rolledAction >= ACTION_FOREIGN_ADVISORS && outcome.SpecificTarget != null && !outcome.SpecificTarget.IsDead && !outcome.SpecificTarget.IsDisabled)
-                            RelationMemoryService.ApplyChangeWithDefaultDuration(actingRuler, outcome.SpecificTarget, REBEL_ASSIST_RELATION_BONUS, false,
-                                RelationMemorySources.SupportedMyRebellion, RelationMemoryScope.Personal);
-
-                        TryShowUndetectedImpactToPlayer(targetKingdom, rolledAction, outcome);
-                    }
-                    return;
-                }
-            }
-        }
-
-        private static bool IsNeighboringSubterfugeTarget(Kingdom actingKingdom, Kingdom targetKingdom, FactionObject activeRebellion)
-        {
-            if (AreNeighboringKingdoms(actingKingdom, targetKingdom)) return true;
-
-            Kingdom parentKingdom = activeRebellion?.ParentKingdom;
-            return parentKingdom != null
-                && parentKingdom != targetKingdom
-                && AreNeighboringKingdoms(actingKingdom, parentKingdom);
-        }
-
-        private static bool AreNeighboringKingdoms(Kingdom firstKingdom, Kingdom secondKingdom)
-        {
-            if (firstKingdom == null || secondKingdom == null || firstKingdom == secondKingdom)
-                return false;
-
-            List<Settlement> firstFiefs = firstKingdom.Settlements
-                .Where(IsStrategicFief)
-                .ToList();
             List<Settlement> secondFiefs = secondKingdom.Settlements
                 .Where(IsStrategicFief)
                 .ToList();
@@ -1094,12 +869,13 @@ namespace BellumCivile.Behaviors
                             List<CharacterObject> eliteTroops = TroopSelectionHelper.GetCultureEliteTroops(actingKingdom.Culture);
 
                             Hero troopTarget = null;
-                            if (outcome.SpecificTarget?.PartyBelongedTo?.MemberRoster != null)
+                            if (outcome.SpecificTarget?.PartyBelongedTo?.IsLordParty == true
+                                && outcome.SpecificTarget.PartyBelongedTo.LeaderHero == outcome.SpecificTarget)
                                 troopTarget = outcome.SpecificTarget;
                             else
                                 troopTarget = targetKingdom.Clans
                                     .SelectMany(c => c.Heroes)
-                                    .FirstOrDefault(h => h.IsAlive && !h.IsDisabled && h.PartyBelongedTo?.MemberRoster != null && h.PartyBelongedTo.IsLordParty);
+                                    .FirstOrDefault(h => h.IsAlive && !h.IsDisabled && h.PartyBelongedTo?.MemberRoster != null && h.PartyBelongedTo.IsLordParty && h.PartyBelongedTo.LeaderHero == h);
 
                             if (troopTarget == null)
                             {
@@ -1121,13 +897,10 @@ namespace BellumCivile.Behaviors
                             }
                             else
                             {
-                                var potentialDefectors = outcome.VictimKingdom.Clans.Where(c => c != outcome.VictimKingdom.RulingClan && !c.IsUnderMercenaryService && c.Leader != null && c.Leader.GetRelation(victimRuler) < 0).ToList();
-
-                                if (potentialDefectors.Count > 0)
+                                Clan defector = Defector(outcome.VictimKingdom);
+                                if (defector != null)
                                 {
-                                    Clan defector = potentialDefectors.OrderBy(c => c.Leader.GetRelation(victimRuler)).First();
                                     ChangeKingdomAction.ApplyByJoinToKingdom(defector, targetKingdom, showNotification: true);
-                                    outcome.SpecificTarget = defector.Leader;
                                     outcome.AffectedClan = defector;
                                 }
                                 else { outcome.AbortMission = true; outcome.AbortReason = new TextObject("{=BC_Proxy_AbortReason_NoDefectors}there were no disloyal lords willing to defect"); }
@@ -1205,7 +978,7 @@ namespace BellumCivile.Behaviors
                         var ideologies = factionManager?.GetFactionsInKingdom(targetKingdom).Where(f => f.IsIdeology).ToList();
                         if (ideologies != null && ideologies.Count > 0)
                         {
-                            FactionObject targetIdeologyFaction = ideologies[MBRandom.RandomInt(ideologies.Count)];
+                            FactionObject targetIdeologyFaction = ideologies.OrderBy(f => f.Mood).First();
                             Campaign.Current.GetCampaignBehavior<IdeologyEventShockBehavior>()?.RecordAgitation(targetIdeologyFaction);
                             outcome.SpecificTarget = targetIdeologyFaction.Leader?.Leader;
                             outcome.AffectedFaction = targetIdeologyFaction;
@@ -1214,10 +987,10 @@ namespace BellumCivile.Behaviors
                     }
                     else if (actionType == ACTION_FUND_DISSENT)
                     {
-                        var validClans = targetKingdom.Clans.Where(c => c != targetKingdom.RulingClan && !c.IsEliminated && !c.IsUnderMercenaryService && !c.IsMinorFaction && c.Leader != null).ToList();
+                        var validClans = targetKingdom.Clans.Where(c => PotentialDissident(c, targetKingdom)).ToList();
                         if (validClans.Count > 0)
                         {
-                            Clan ringLeader = validClans[MBRandom.RandomInt(validClans.Count)];
+                            Clan ringLeader = validClans.OrderByDescending(c => RebellionIntentCalculator.Assess(c).Total).First();
                             _activeAgitationTimers[ringLeader.StringId] = CampaignTime.Now + CampaignTime.Days(60);
 
                             int spreadCount = MBRandom.RandomInt(1, 3);
@@ -1314,29 +1087,11 @@ namespace BellumCivile.Behaviors
             return MathF.Clamp(baseChance + chanceModifier, DISCOVERY_MIN_CHANCE, DISCOVERY_MAX_CHANCE);
         }
 
-        private static float GetActingIntrigueModifier(Hero actingAgent)
-        {
-            Kingdom kingdom = actingAgent?.Clan?.Kingdom;
-            PrivyCouncilBehavior council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
-            Clan spymaster = council?.GetOfficeHolder(kingdom, PrivyCouncilOffice.Spymaster);
-            if (kingdom == null || spymaster?.Leader == null || spymaster.Leader == actingAgent)
-                return 0f;
+        private static float GetActingIntrigueModifier(Hero agent) =>
+            Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>()?.IntrigueModifier(agent?.Clan?.Kingdom, true, agent) ?? 0f;
 
-            return council.GetIntrigueSkillModifier(kingdom, actingSide: true);
-        }
-
-        private static float GetDefendingIntrigueModifier(Hero defender)
-        {
-            Kingdom kingdom = defender?.Clan?.Kingdom;
-            PrivyCouncilBehavior council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
-            if (kingdom == null || council == null)
-                return 0f;
-
-            Clan spymaster = council.GetOfficeHolder(kingdom, PrivyCouncilOffice.Spymaster);
-            return PrivyCouncilBehavior.CanPerformCouncilDuties(spymaster) && spymaster.Leader == defender
-                ? 0f
-                : council.GetIntrigueSkillModifier(kingdom, actingSide: false);
-        }
+        private static float GetDefendingIntrigueModifier(Hero agent) =>
+            Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>()?.IntrigueModifier(agent?.Clan?.Kingdom, false, agent) ?? 0f;
 
         private float CalculateExecutionChance(Hero actingAgent)
         {
@@ -1356,7 +1111,8 @@ namespace BellumCivile.Behaviors
         {
             Hero actingRuler = actingKingdom?.RulingClan?.Leader;
             Hero targetRuler = targetKingdom?.RulingClan?.Leader;
-            if (actingRuler == null || actingRuler.IsDead || targetRuler == null || targetRuler.IsDead) return;
+            if (actingRuler == null || actingRuler.IsDead || targetRuler == null || targetRuler.IsDead
+                || actingRuler == targetRuler || actingKingdom == targetKingdom) return;
 
             Campaign.Current?.GetCampaignBehavior<DefensivePactThreatBehavior>()?
                 .RecordExposedSubterfuge(actingKingdom, targetKingdom, missionId);
@@ -1436,10 +1192,6 @@ namespace BellumCivile.Behaviors
             return spawned;
         }
 
-        private static bool IsAlliedSafe(Kingdom kingdom1, Kingdom kingdom2)
-        {
-            return kingdom1 != null && kingdom2 != null && kingdom1.IsAllyWith(kingdom2);
-        }
 
         public (int Spawned, string FailReason) ForceFundHighwaymen(Kingdom targetKingdom)
         {

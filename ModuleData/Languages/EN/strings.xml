@@ -1937,9 +1937,10 @@
     <string id="BC_Proxy_Act_8" text="Expeditionary Mercenaries ({COST} Denars)" />
     <string id="BC_Proxy_MenuDesc_8" text="&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Effect&lt;/b&gt;&lt;/a&gt;: Smuggles 50 elite troops into the rebel leader's ranks.&#xA;&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Pressure&lt;/b&gt;&lt;/a&gt;: Gives the rebellion a stronger field army immediately.&#xA;&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Best used for&lt;/b&gt;&lt;/a&gt;: fragile rebellions that need a hard military boost." />
     <string id="BC_Proxy_Act_9" text="Orchestrate Defection ({COST} Denars)" />
-    <string id="BC_Proxy_MenuDesc_9" text="&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Effect&lt;/b&gt;&lt;/a&gt;: Bribes a loyalist clan to defect to the rebels.&#xA;&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Pressure&lt;/b&gt;&lt;/a&gt;: Shifts manpower, fiefs, and legitimacy in one dangerous stroke.&#xA;&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Best used when&lt;/b&gt;&lt;/a&gt;: a loyalist clan already dislikes the crown." />
+    <string id="BC_Proxy_MenuDesc_9" text="&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Effect&lt;/b&gt;&lt;/a&gt;: Bribes a loyalist clan to defect to the rebels.&#xA;&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Pressure&lt;/b&gt;&lt;/a&gt;: Shifts manpower, fiefs, and legitimacy in one dangerous stroke.&#xA;&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Best used when&lt;/b&gt;&lt;/a&gt;: a loyalist house dislikes its ruler and has reached at least three quarters of the rebellious intent needed to rebel." />
     <string id="BC_Proxy_Act_NoSubterfuge" text="No Subterfuge Available" />
-    <string id="BC_Proxy_MenuDesc_NoSubterfuge" text="This rebellion is not currently fighting its parent kingdom.&#xA;Subterfuge support is only available while the rebel state is actively at war with its parent realm." />
+    <string id="BC_Proxy_NoForeignRealm" text="There is no foreign realm against which we may plot." />
+    <string id="BC_Proxy_Unavailable" text="There is no suitable opportunity for this plot at present." />
     <string id="BC_Proxy_Act_0" text="Fund Highwaymen ({COST} Denars)" />
     <string id="BC_Proxy_MenuDesc_0" text="&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Effect&lt;/b&gt;&lt;/a&gt;: Spawns large bandit parties near the enemy capital.&#xA;&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Pressure&lt;/b&gt;&lt;/a&gt;: Harasses travel, caravans, and local security.&#xA;&lt;a style=&quot;Tooltip.Value.Text&quot;&gt;&lt;b&gt;Best used against&lt;/b&gt;&lt;/a&gt;: neighboring realms already strained by war." />
     <string id="BC_Proxy_Act_1" text="Incite Peasant Revolt ({COST} Denars)" />
@@ -1958,7 +1959,7 @@
     <string id="BC_Proxy_DispatchAgent" text="Dispatch Agent" />
     <string id="BC_Proxy_Return" text="Return" />
     <string id="BC_Proxy_Departed" text="{AGENT_NAME} has departed on a clandestine mission. They will return in 10 days." />
-    <string id="BC_Proxy_TargetFallen" text="Upon returning, {AGENT_NAME} discovered the target realm had fallen. The mission was aborted and gold safely returned." />
+    <string id="BC_Proxy_Recall" text="Circumstances have changed. {AGENT_NAME} has returned with the gold, and the plot has been abandoned." />
     <string id="BC_Proxy_AgentExecuted" text="{AGENT_NAME} was captured by {RULER_NAME} during the failed plot and executed for high treason!" />
     <string id="BC_Proxy_AgentEscaped" text="{AGENT_NAME} barely escaped {TARGET_KINGDOM} with their life. The plot was exposed, the gold was confiscated, and the mission failed." />
     <string id="BC_Proxy_ArrivedAborted" text="Upon arriving at his destination, {AGENT_NAME} discovered {ABORT_REASON}. The mission was aborted, and the gold safely returned." />

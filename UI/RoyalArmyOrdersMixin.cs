@@ -28,10 +28,16 @@ namespace BellumCivile.ViewModelMixin
             var source = document.SelectSingleNode("//Widget[@Id='KingdomArmyDisbandButton']");
             var panel = source?.SelectSingleNode("parent::Children/parent::ListPanel[@DataSource='{CurrentSelectedArmy}']");
             if (panel?.ParentNode?.Name != "Children") return;
-            if (panel.SelectSingleNode("Children/TextWidget[@Text='@DisbandActionExplanationText']") == null
+            var caption = panel.SelectSingleNode("Children/TextWidget[@Text='@DisbandActionExplanationText']") as XmlElement;
+            if (caption == null
                 || panel.SelectSingleNode("Children/ListPanel/Children/TextWidget[@IntText='@DisbandCost']") == null
                 || source.SelectSingleNode("Children/ButtonWidget/Children/TextWidget") == null
                 || source.SelectSingleNode("Children/HintWidget") == null) return;
+
+            // Reserve two lines before cloning so wrapped captions never shift individual buttons.
+            caption.SetAttribute("HeightSizePolicy", "Fixed");
+            caption.SetAttribute("SuggestedHeight", "48");
+            caption.SetAttribute("Brush.TextVerticalAlignment", "Bottom");
 
             XmlElement Column(string action)
             {
