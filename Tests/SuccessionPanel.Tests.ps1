@@ -49,6 +49,13 @@ Check ([int]$xml.SelectSingleNode('//*[@DataSource="{ElectionCandidates}"]').Sug
     [int]$xml.SelectSingleNode('//*[@Id="ElectiveSuccessionHeader"]').SuggestedHeight) 'Expanded elective rows fit inside the reserved header.'
 $ids = $xml.SelectNodes('//*[@Id]') | Group-Object Id | Where-Object Count -gt 1
 Check ($xml.SelectNodes('//*[@DataSource="{BannerVisual}"]').Count -eq 3) 'Both hereditary portrait templates and elective portraits carry clan banners.'
+foreach ($portrait in $xml.SelectNodes('//ImageIdentifierWidget[@DataSource="{Portrait}"]')) {
+    $baby = $portrait.ParentNode.SelectSingleNode('Widget[@IsVisible="@ShowBabyPortrait"]')
+    Check ($baby.Sprite -eq 'Encyclopedia\portrait_baby' -and $baby.DoNotAcceptEvents -eq 'true' -and
+        $baby.SuggestedWidth -eq $portrait.SuggestedWidth -and $baby.SuggestedHeight -eq $portrait.SuggestedHeight -and
+        $baby.MarginTop -eq $portrait.MarginTop -and $baby.HorizontalAlignment -eq $portrait.HorizontalAlignment -and
+        $baby.VerticalAlignment -eq $portrait.VerticalAlignment) 'Child portrait matches the hero slot without intercepting clicks.'
+}
 $factions = [xml](Get-Content -Raw (Join-Path $root 'GUI/Prefabs/KingdomManagement/Factions/BellumFactionsPanel.xml'))
 foreach ($constant in $xml.SelectNodes('/Prefab/Constants/Constant')) {
     Check ($constant.OuterXml -eq $factions.SelectSingleNode("/Prefab/Constants/Constant[@Name='$($constant.Name)']").OuterXml) "Succession defines its own matching faction banner constant: $($constant.Name)."

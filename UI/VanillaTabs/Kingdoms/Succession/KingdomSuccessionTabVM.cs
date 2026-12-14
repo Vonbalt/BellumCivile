@@ -326,13 +326,12 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Succession
             positionText.SetTextVariable("POSITION", GetOrdinal(position));
             positionText.SetTextVariable("KINSHIP", GetKinship(hero, ruler));
             PositionText = pretender.HasValue ? SuccessionPretender.Label(pretender.Value) : positionText.ToString();
-            if (hero?.CharacterObject != null)
-            {
+            ShowBabyPortrait = BellumCivile.UI.PortraitAppearance.NeedsBabyPortrait(hero);
+            if (!ShowBabyPortrait && hero?.CharacterObject != null)
                 Portrait = new CharacterImageIdentifierVM(
                     BellumCivile.UI.PortraitAppearance.Create(hero.CharacterObject));
-                if (hero.Clan?.Banner != null)
-                    BannerVisual = new BannerImageIdentifierVM(hero.Clan.Banner, true);
-            }
+            if (hero?.Clan?.Banner != null)
+                BannerVisual = new BannerImageIdentifierVM(hero.Clan.Banner, true);
             Hint = new BasicTooltipViewModel(BuildTooltip);
         }
 
@@ -353,6 +352,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Succession
         }
         [DataSourceProperty] public Color LoyaltyColor => SuccessionDisposition.Color(
             IsPlayerHeir ? (double?)null : HereditaryLoyaltyBehavior.Instance?.Get(_loyaltyRealm, _hero)?.Total);
+        [DataSourceProperty] public bool ShowBabyPortrait { get; }
         [DataSourceProperty] public CharacterImageIdentifierVM Portrait { get; }
         [DataSourceProperty] public BannerImageIdentifierVM BannerVisual { get; }
         [DataSourceProperty] public BasicTooltipViewModel Hint { get; }

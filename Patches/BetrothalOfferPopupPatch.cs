@@ -92,7 +92,7 @@ namespace BellumCivile.Patches
             _opening = opening;
             try
             {
-                if (NeedsPortrait(offer.First) || NeedsPortrait(offer.Second))
+                if (PortraitAppearance.NeedsBabyPortrait(offer.First) || PortraitAppearance.NeedsBabyPortrait(offer.Second))
                     UIResourceManager.LoadSpriteCategory("ui_encyclopedia");
                 Hero groom = offer.First.IsFemale ? offer.Second : offer.First;
                 Hero bride = groom == offer.First ? offer.Second : offer.First;
@@ -186,7 +186,7 @@ namespace BellumCivile.Patches
         }
 
         internal static bool ShowsChildPortrait(MarriageOfferPopupHeroVM vm) => vm != null
-            && Portraits.TryGetValue(vm, out _) && NeedsPortrait(vm.Hero);
+            && Portraits.TryGetValue(vm, out _) && PortraitAppearance.NeedsBabyPortrait(vm.Hero);
 
         internal static bool CanAccept(MarriageOfferPopupVM vm)
         {
@@ -194,8 +194,5 @@ namespace BellumCivile.Patches
             var marriage = PlayerMarriageAgreementBehavior.Instance?.Active;
             return marriage == null || PlayerMarriageAgreementBehavior.CanFund(marriage);
         }
-
-        private static bool NeedsPortrait(Hero hero) => hero != null
-            && FaceGen.GetMaturityTypeWithAge(hero.Age) <= BodyMeshMaturityType.Child;
     }
 }

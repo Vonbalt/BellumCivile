@@ -5,6 +5,9 @@ namespace BellumCivile.UI
 {
     internal static class PortraitAppearance
     {
+        public static bool NeedsBabyPortrait(Hero hero) => hero != null
+            && FaceGen.GetMaturityTypeWithAge(hero.Age) <= BodyMeshMaturityType.Child;
+
         public static CharacterCode Create(CharacterObject character)
         {
             if (character == null) return CharacterCode.CreateEmpty();
