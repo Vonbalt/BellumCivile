@@ -45,14 +45,12 @@ namespace BellumCivile
 
         public void ExecuteBeginTitleHint()
         {
-            OnPropertyChangedWithValue(Color.ConvertStringToColor("#FFF2C4FF"), nameof(LinkColor));
-            Hint.ExecuteBeginHint();
+            if (CanNavigate) OnPropertyChangedWithValue(Color.ConvertStringToColor("#FFF2C4FF"), nameof(LinkColor));
         }
 
         public void ExecuteEndTitleHint()
         {
             OnPropertyChangedWithValue(LinkColor, nameof(LinkColor));
-            Hint.ExecuteEndHint();
         }
 
         public void ExecuteOpenTitle()

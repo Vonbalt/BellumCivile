@@ -29,12 +29,12 @@ namespace BellumCivile.ViewModelMixin
                               <ItemTemplate>
                                 <ListPanel WidthSizePolicy='Fixed' SuggestedWidth='295' HeightSizePolicy='CoverChildren' MarginLeft='15' MarginRight='15' MarginTop='3' MarginBottom='5'>
                                   <Children>
-                                    <TextWidget DoNotAcceptEvents='false' WidthSizePolicy='StretchToParent' HeightSizePolicy='CoverChildren' Brush='Encyclopedia.Stat.DefinitionText' Brush.TextHorizontalAlignment='Left' Brush.FontColor='@LinkColor' Text='@Definition'>
+                                    <ButtonWidget WidthSizePolicy='StretchToParent' HeightSizePolicy='CoverChildren' Brush='Encyclopedia.NoAudioButton' Command.Click='ExecuteOpenTitle' Command.HoverBegin='ExecuteBeginTitleHint' Command.HoverEnd='ExecuteEndTitleHint'>
                                       <Children>
-                                        <HintWidget DataSource='{Hint}' WidthSizePolicy='StretchToParent' HeightSizePolicy='StretchToParent' Command.HoverBegin='ExecuteBeginHint' Command.HoverEnd='ExecuteEndHint'/>
-                                        <ButtonWidget IsVisible='@CanNavigate' WidthSizePolicy='StretchToParent' HeightSizePolicy='StretchToParent' Brush='Encyclopedia.NoAudioButton' Command.Click='ExecuteOpenTitle' Command.HoverBegin='ExecuteBeginTitleHint' Command.HoverEnd='ExecuteEndTitleHint'/>
+                                        <TextWidget DoNotAcceptEvents='true' WidthSizePolicy='StretchToParent' HeightSizePolicy='CoverChildren' Brush='Encyclopedia.Stat.DefinitionText' Brush.TextHorizontalAlignment='Left' Brush.FontColor='@LinkColor' Text='@Definition'/>
+                                        <HintWidget DataSource='{Hint}' WidthSizePolicy='Fixed' HeightSizePolicy='Fixed' SuggestedWidth='0' SuggestedHeight='0' Command.HoverBegin='ExecuteBeginHint' Command.HoverEnd='ExecuteEndHint'/>
                                       </Children>
-                                    </TextWidget>
+                                    </ButtonWidget>
                                     <AutoHideRichTextWidget HeightSizePolicy='CoverChildren' WidthSizePolicy='CoverChildren' VerticalAlignment='Bottom' Brush='Encyclopedia.Stat.ValueText' Text='@Value' />
                                   </Children>
                                 </ListPanel>
@@ -56,12 +56,12 @@ namespace BellumCivile.ViewModelMixin
                                 <ListPanel WidthSizePolicy='Fixed' SuggestedWidth='295' HeightSizePolicy='CoverChildren' MarginLeft='15' MarginRight='15' MarginTop='3' MarginBottom='5'>
                                   <Children>
                                     <AutoHideRichTextWidget HeightSizePolicy='CoverChildren' WidthSizePolicy='CoverChildren' VerticalAlignment='Bottom' Brush='Encyclopedia.Stat.DefinitionText' Text='@Definition' MarginRight='5'/>
-                                    <TextWidget DoNotAcceptEvents='false' WidthSizePolicy='StretchToParent' HeightSizePolicy='CoverChildren' Brush='Encyclopedia.Stat.ValueText' Brush.TextHorizontalAlignment='Left' Brush.FontColor='@LinkColor' Text='@Value'>
+                                    <ButtonWidget WidthSizePolicy='StretchToParent' HeightSizePolicy='CoverChildren' Brush='Encyclopedia.NoAudioButton' Command.Click='ExecuteOpenTitle' Command.HoverBegin='ExecuteBeginTitleHint' Command.HoverEnd='ExecuteEndTitleHint'>
                                       <Children>
-                                        <HintWidget DataSource='{Hint}' WidthSizePolicy='StretchToParent' HeightSizePolicy='StretchToParent' Command.HoverBegin='ExecuteBeginHint' Command.HoverEnd='ExecuteEndHint'/>
-                                        <ButtonWidget IsVisible='@CanNavigate' WidthSizePolicy='StretchToParent' HeightSizePolicy='StretchToParent' Brush='Encyclopedia.NoAudioButton' Command.Click='ExecuteOpenTitle' Command.HoverBegin='ExecuteBeginTitleHint' Command.HoverEnd='ExecuteEndTitleHint'/>
+                                        <TextWidget DoNotAcceptEvents='true' WidthSizePolicy='StretchToParent' HeightSizePolicy='CoverChildren' Brush='Encyclopedia.Stat.ValueText' Brush.TextHorizontalAlignment='Left' Brush.FontColor='@LinkColor' Text='@Value'/>
+                                        <HintWidget DataSource='{Hint}' WidthSizePolicy='Fixed' HeightSizePolicy='Fixed' SuggestedWidth='0' SuggestedHeight='0' Command.HoverBegin='ExecuteBeginHint' Command.HoverEnd='ExecuteEndHint'/>
                                       </Children>
-                                    </TextWidget>
+                                    </ButtonWidget>
                                   </Children>
                                 </ListPanel>
                               </ItemTemplate>
@@ -81,12 +81,12 @@ namespace BellumCivile.ViewModelMixin
                                 <!-- GridWidget premeasures dynamic-height cells at zero width; constrain text before that pass. -->
                                 <Widget WidthSizePolicy='Fixed' SuggestedWidth='295' HeightSizePolicy='CoverChildren' VerticalAlignment='Top' MarginLeft='15' MarginRight='15' MarginTop='3' MarginBottom='5'>
                                   <Children>
-                                    <TextWidget DoNotAcceptEvents='false' WidthSizePolicy='StretchToParent' HeightSizePolicy='CoverChildren' Brush='Encyclopedia.Stat.DefinitionText' Brush.TextHorizontalAlignment='Left' Brush.FontColor='@LinkColor' Text='@Definition'>
+                                    <ButtonWidget WidthSizePolicy='StretchToParent' HeightSizePolicy='CoverChildren' Brush='Encyclopedia.NoAudioButton' Command.Click='ExecuteOpenTitle' Command.HoverBegin='ExecuteBeginTitleHint' Command.HoverEnd='ExecuteEndTitleHint'>
                                       <Children>
-                                        <HintWidget DataSource='{Hint}' WidthSizePolicy='StretchToParent' HeightSizePolicy='StretchToParent' Command.HoverBegin='ExecuteBeginHint' Command.HoverEnd='ExecuteEndHint'/>
-                                        <ButtonWidget IsVisible='@CanNavigate' WidthSizePolicy='StretchToParent' HeightSizePolicy='StretchToParent' Brush='Encyclopedia.NoAudioButton' Command.Click='ExecuteOpenTitle' Command.HoverBegin='ExecuteBeginTitleHint' Command.HoverEnd='ExecuteEndTitleHint'/>
+                                        <TextWidget DoNotAcceptEvents='true' WidthSizePolicy='StretchToParent' HeightSizePolicy='CoverChildren' Brush='Encyclopedia.Stat.DefinitionText' Brush.TextHorizontalAlignment='Left' Brush.FontColor='@LinkColor' Text='@Definition'/>
+                                        <HintWidget DataSource='{Hint}' WidthSizePolicy='Fixed' HeightSizePolicy='Fixed' SuggestedWidth='0' SuggestedHeight='0' Command.HoverBegin='ExecuteBeginHint' Command.HoverEnd='ExecuteEndHint'/>
                                       </Children>
-                                    </TextWidget>
+                                    </ButtonWidget>
                                   </Children>
                                 </Widget>
                               </ItemTemplate>

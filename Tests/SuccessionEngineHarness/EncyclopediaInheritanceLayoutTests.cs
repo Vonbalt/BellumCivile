@@ -22,9 +22,12 @@ internal static class EncyclopediaInheritanceLayoutTests
         foreach (string section in new[] { "BellumTitles", "BellumClaims", "BellumInheritance" })
         {
             var grid = document.SelectSingleNode("//GridWidget[@DataSource='{" + section + "}']");
-            var link = grid.SelectSingleNode(".//ButtonWidget[@Command.Click='ExecuteOpenTitle' and @IsVisible='@CanNavigate']");
-            check(link?.ParentNode.ParentNode.Attributes["Text"].Value == (section == "BellumClaims" ? "@Value" : "@Definition")
+            var link = grid.SelectSingleNode(".//ButtonWidget[@Command.Click='ExecuteOpenTitle']");
+            check(link?.SelectSingleNode("Children/TextWidget")?.Attributes["Text"].Value == (section == "BellumClaims" ? "@Value" : "@Definition")
                 && grid.SelectNodes(".//ButtonWidget").Count == 1, section + " links only the title, not its status or claim strength");
+            check(link.Attributes["HeightSizePolicy"].Value == "CoverChildren"
+                && grid.SelectNodes("ItemTemplate//*[@HeightSizePolicy='StretchToParent']").Count == 0,
+                section + " measures wrapped text without feeding the previous row height back into the grid");
         }
         check(inheritance.GetAttribute("ColumnCount") == "2"
             && inheritance.GetAttribute("ColumnCount") == titles.GetAttribute("ColumnCount"),
@@ -52,19 +55,20 @@ internal static class EncyclopediaInheritanceLayoutTests
         check(item.GetAttribute("VerticalAlignment") == "Top",
             "Short inheritance entries remain aligned with the top of their row");
         CheckNativePremeasurement(item, check);
-        var text = (XmlElement)item.SelectSingleNode("Children/TextWidget[@Text='@Definition']");
+        var button = (XmlElement)item.SelectSingleNode("Children/ButtonWidget");
+        var text = (XmlElement)button.SelectSingleNode("Children/TextWidget[@Text='@Definition']");
         check(text != null && text.GetAttribute("WidthSizePolicy") == "StretchToParent"
             && text.GetAttribute("HeightSizePolicy") == "CoverChildren",
             "Inheritance title text wraps within its column");
         check(inheritance.SelectNodes(".//TextWidget").Count == 1 && inheritance.SelectSingleNode(".//*[@Text='@Value']") == null,
             "Provenance no longer occupies a second visible text row");
-        var hint = (XmlElement)text.SelectSingleNode("Children/HintWidget[@DataSource='{Hint}']");
-        check(hint != null && hint.GetAttribute("WidthSizePolicy") == "StretchToParent"
-            && hint.GetAttribute("HeightSizePolicy") == "StretchToParent"
+        var hint = (XmlElement)button.SelectSingleNode("Children/HintWidget[@DataSource='{Hint}']");
+        check(hint != null && hint.GetAttribute("HeightSizePolicy") == "Fixed"
+            && hint.GetAttribute("SuggestedHeight") == "0" && text.GetAttribute("DoNotAcceptEvents") == "true"
             && hint.GetAttribute("Command.HoverBegin") == "ExecuteBeginHint"
             && hint.GetAttribute("Command.HoverEnd") == "ExecuteEndHint",
             "Hovering the title opens its native hint and leaving closes it");
-        CheckNativeHoverRouting(text, hint, check);
+        CheckNativeHoverRouting(button, hint, check);
 
         check(document.SelectSingleNode("//*[@Text='@BellumInheritanceCaveat']") == null,
             "Hero page no longer repeats the successor tooltip caveat");
@@ -84,11 +88,11 @@ internal static class EncyclopediaInheritanceLayoutTests
         var context = FormatterServices.GetUninitializedObject(contextType);
         AccessTools.Property(contextType, "EventManager").SetValue(context,
             FormatterServices.GetUninitializedObject(ui.GetType("TaleWorlds.GauntletUI.EventManager", true)));
-        var textType = ui.GetType("TaleWorlds.GauntletUI.BaseTypes.TextWidget", true);
+        var textType = ui.GetType("TaleWorlds.GauntletUI.BaseTypes.ButtonWidget", true);
         var widgetType = ui.GetType("TaleWorlds.GauntletUI.BaseTypes.Widget", true);
         check(AccessTools.Method(textType, "OnPreviewMouseMove").DeclaringType == widgetType,
-            "Title text inherits the native Widget hover preview used by the renderless fixture");
-        // Exercise the inherited input behavior without requiring TextWidget font and brush resources.
+            "Title button inherits the native Widget hover preview used by the renderless fixture");
+        // Exercise inherited input behavior without requiring button brush resources.
         var title = Activator.CreateInstance(widgetType, context);
         if (text.HasAttribute("DoNotAcceptEvents"))
             AccessTools.Property(widgetType, "DoNotAcceptEvents").SetValue(title, bool.Parse(text.GetAttribute("DoNotAcceptEvents")));
