@@ -98,19 +98,11 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
         // Resolve by ID, never by localized name. A claimant's realm need not contain the title.
         internal static Kingdom Destination(string titleId, out FeudalHierarchyMode mode)
         {
-            mode = FeudalHierarchyMode.DeFacto;
+            mode = FeudalHierarchyMode.DeJure;
             var titles = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
             var title = titles?.GetTitle(titleId);
             if (title?.IsActive != true || title.IsDeliberatelyDissolved) return null;
             var manager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
-            if (!string.IsNullOrEmpty(title.DeFactoHolderClanId))
-            {
-                var realm = Clan.All.FirstOrDefault(c => c.StringId == title.DeFactoHolderClanId)?.Kingdom;
-                if (IsCurrentRealm(realm, manager) && ResolveDisplayRoot(titles, realm, mode) != null)
-                    return realm;
-            }
-
-            mode = FeudalHierarchyMode.DeJure;
             var path = new HashSet<string>();
             for (var current = title; current?.IsActive == true && path.Add(current.TitleId); current = titles.GetTitle(current.ParentTitleId))
                 if (string.IsNullOrEmpty(current.ParentTitleId)) break;
@@ -126,12 +118,33 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 if (realm.IsEliminated && path.Contains(titles.GetHistoricalRealmSovereignTitle(realm)?.TitleId)
                     && IsHistoricalHierarchyKingdom(realm, titles, manager))
                     return realm;
-            return null;
+            mode = FeudalHierarchyMode.DeFacto;
+            return PoliticalDestination(title, titles, manager);
+        }
+
+        private static Kingdom PoliticalDestination(FeudalTitleRecord title, FeudalTitleBehavior titles, FactionManagerBehavior manager)
+        {
+            if (string.IsNullOrEmpty(title?.DeFactoHolderClanId)) return null;
+            var realm = Clan.All.FirstOrDefault(c => c.StringId == title.DeFactoHolderClanId)?.Kingdom;
+            return IsCurrentRealm(realm, manager) && ResolveDisplayRoot(titles, realm, FeudalHierarchyMode.DeFacto) != null
+                ? realm : null;
         }
 
         internal bool FocusTitle(string titleId, string villageId)
         {
             var realm = Destination(titleId, out var mode);
+            if (realm == null) return false;
+            if (TryFocusTitle(realm, mode, titleId, villageId)) return true;
+            if (mode != FeudalHierarchyMode.DeJure) return false;
+
+            // A legal root can exist even when the displayed branch omits the requested node.
+            var titles = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
+            var fallback = PoliticalDestination(titles?.GetTitle(titleId), titles, Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>());
+            return fallback != null && TryFocusTitle(fallback, FeudalHierarchyMode.DeFacto, titleId, villageId);
+        }
+
+        private bool TryFocusTitle(Kingdom realm, FeudalHierarchyMode mode, string titleId, string villageId)
+        {
             var item = Kingdoms.FirstOrDefault(k => k.Kingdom == realm);
             if (item == null) return false;
             ClearInteractionState();

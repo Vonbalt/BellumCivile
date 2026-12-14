@@ -198,15 +198,15 @@ internal static class HierarchyPerformanceTests
                 && split.FormationHint.HintText.ToString().Contains("both de jure and de facto"),
                 "Split legal and political ownership retains its tenure and formation restriction");
             child.SetDeJureHolder(_player.StringId);
-            check(splitTab.FocusTitle(child.TitleId, null) && splitTab.IsDeFactoMode
+            check(splitTab.FocusTitle(child.TitleId, null) && splitTab.IsDeJureMode
                 && splitTab.SelectedTitle.Title == child && splitTab.SelectedTitle.FocusRequested,
-                "Encyclopedia selects a controlled barony by ID in the political tree");
+                "Encyclopedia prefers the legal tree even for a controlled barony");
             var focused = splitTab.SelectedTitle;
             splitTab.ExecuteClearSelection();
             check(!focused.FocusRequested, "Clearing selection clears link focus");
             child.SetDeFactoHolder("");
             check(splitTab.FocusTitle(child.TitleId, null) && splitTab.IsDeJureMode
-                && splitTab.SelectedTitle.Title == child, "Unoccupied title falls back to the legal hierarchy");
+                && splitTab.SelectedTitle.Title == child, "Unoccupied title opens in the legal hierarchy");
             child.SetDeFactoHolder(_player.StringId);
             check(!splitTab.FocusTitle("missing_title", null), "Missing link does not select another title");
             var center = AccessTools.Method(mod.GetType("BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy.HierarchyTitleTreeNodeWidget"), "CenterOffset");
@@ -244,9 +244,15 @@ internal static class HierarchyPerformanceTests
             var fallback = new KingdomHierarchyTabVM(_realm);
             check(!fallback.IsDeJureAvailable && fallback.IsDeFactoAvailable && fallback.IsDeFactoMode,
                 "A realm without legal descendants still falls back to its political hierarchy");
+            var linkedTab = new KingdomHierarchyTabVM(_realm);
+            check(linkedTab.FocusTitle(child.TitleId, null) && linkedTab.IsDeFactoMode
+                && linkedTab.SelectedTitle.Title == child, "Encyclopedia falls back to political control without a legal hierarchy");
             legal[root.TitleId].Add(child.TitleId); fallback.RefreshValues();
             check(fallback.IsDeJureAvailable && fallback.IsDeJureMode,
                 "Refreshing after a legal hierarchy appears updates the cached toggle state");
+            linkedTab.RefreshValues();
+            check(linkedTab.FocusTitle(child.TitleId, null) && linkedTab.IsDeJureMode
+                && linkedTab.SelectedTitle.Title == child, "A fresh link prefers the restored legal tree over the previous political view");
 
             var history = Field<Dictionary<string, string>>(titles, "_historicalRealmSovereignTitleByKingdomId");
             var old = Blank<Kingdom>(); old.StringId = "old_realm"; DeadRealms.Add(old); history[old.StringId] = root.TitleId;
