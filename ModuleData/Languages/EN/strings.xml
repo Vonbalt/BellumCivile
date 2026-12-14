@@ -365,6 +365,10 @@
     <string id="BC_ServiceOwed_Payments" text="Service owed" />
     <string id="BC_ServiceOwed_Receipts" text="Service received" />
     <string id="BC_HeroTitles_Header" text="Titles" />
+    <string id="BC_Hierarchy_Link" text="Click to view this title in the realm hierarchy." />
+    <string id="BC_Hierarchy_JoinRealm" text="You must belong to a kingdom to consult the realm hierarchy." />
+    <string id="BC_Hierarchy_Blocked" text="The realm hierarchy cannot be opened at present." />
+    <string id="BC_Hierarchy_NoEntry" text="This title is not presently represented in any realm hierarchy." />
     <string id="BC_HeroTitles_CouncilOffice" text="{OFFICE} of {KINGDOM_NAME}" />
     <string id="BC_HeroClaims_Header" text="Claims" />
     <string id="BC_TitleDisplay_DeJureOnly" text="de jure only" />

@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $source = Get-Content (Join-Path $root 'UI/VanillaTabs/Kingdoms/Hierarchy/KingdomHierarchyTabVM.cs') -Raw
 $start = $source.IndexOf('        private static FeudalTitleRecord ResolveDisplayRoot(')
-$end = $source.IndexOf('        private bool HasDeJureHierarchy(Kingdom kingdom)', $start)
+$end = $source.IndexOf('        private static bool HasDeJureHierarchy(Kingdom kingdom)', $start)
 if ($start -lt 0 -or $end -le $start) { throw 'Display root helper missing.' }
 $helper = $source.Substring($start, $end - $start)
 $harness = @'

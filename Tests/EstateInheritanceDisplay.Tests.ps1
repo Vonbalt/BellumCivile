@@ -39,7 +39,7 @@ Check ($display.Contains('id == record.RealmCrownTitleId || id == politicalCrown
     $display.Contains('!share.DomesticOnly && record.PolicyVersion > 0')) 'Political crowns use realm succession while sovereign estate packages are distinctly labeled.'
 Check ($display.Contains('bool sovereign = crownEstate && id == share.RootTitleId') -and
     $display.Contains('sovereign ? AssetKind.Sovereign : crownEstate ? AssetKind.CrownEstate : AssetKind.Ordinary') -and
-    $display.Contains('new Asset(text.ToString(), crownEstate ? AssetKind.CrownEstate : AssetKind.Ordinary)') -and
+    $display.Contains('new Asset(text.ToString(), crownEstate ? AssetKind.CrownEstate : AssetKind.Ordinary, barony?.TitleId)') -and
     $display.Contains('Select(asset => asset.Label)')) 'Structured asset kinds distinguish sovereign roots from Crown estates while retaining clan tooltip labels.'
 Check ($display -match '(?s)pending.Any\(record => record.PolicyVersion == 0\)\s*\? new TextObject\("\{=BC_EstatePreview_LegacyPending\}.*?: new TextObject\("\{=BC_EstatePreview_SameRealm\}') 'Legacy pending allocations use a preservation caveat instead of a contradictory current-rule statement.'
 Check ($display.Contains('private const int TooltipAssetLimit = 5;') -and
@@ -47,7 +47,7 @@ Check ($display.Contains('private const int TooltipAssetLimit = 5;') -and
     $display.Contains('group.SelectMany(share => GetAssets(record, share, pending))')) 'Tooltips cap combined beneficiary packages at five assets plus a remaining count.'
 $heroShares = [regex]::Match($display, '(?s)private static void AddHeroShares\(.*?(?=private static void AddClanShares)').Value
 Check ($heroShares.Contains('foreach (Asset asset in assets)') -and $heroShares -notmatch 'SummarizeAssets|\.Take\(') 'Hero-page inheritance retains every asset.'
-Check ($display.Contains('new StringPairItemVM(asset.Name, string.Empty, new BasicTooltipViewModel(() => hint))') -and
+Check ($display.Contains('new HeroTitleLinkVM(asset.Name, string.Empty, asset.TitleId, context: hint)') -and
     $display.Contains('{=BC_EstatePreview_HeroHint}{KIND} - {SOURCE}')) 'Hero entries show bare title names with context in a native hover hint.'
 Check ($display.Contains('BC_EstatePreview_SameRealm') -and $display.Contains('BC_EstatePreview_Caveat')) 'Same-realm ordinary-land restrictions and current-circumstances caveats are present.'
 Check ($display -notmatch 'DailyTick|HourlyTick|RegisterEvents|\.Shares\.Add\(|share\.\w+\s*=(?!=)|record\.\w+\s*=(?!=)') 'Presentation has no scheduled scans or estate mutations.'

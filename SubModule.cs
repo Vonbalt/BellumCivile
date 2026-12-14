@@ -246,6 +246,7 @@ namespace BellumCivile
         protected override void OnApplicationTick(float dt)
         {
             base.OnApplicationTick(dt);
+            HierarchyNavigation.Tick();
             if (Behaviors.LordshipBehavior.Instance?.Ready == true)
                 Patches.LordshipMapBannerPatch.Initialize();
         }

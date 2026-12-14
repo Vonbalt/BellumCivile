@@ -955,6 +955,7 @@ Added a marshal questline the player received during war time when he holds the 
 Former overlords can now restore clientage through peace negotiations at a reduced maximum War Score cost.
 Reworked King's Fury to reward actual military service during civil wars and punish prolonged negligence, accounting for ruler personality, court faction loyalty and military circumstances.
 Revamped subterfuge with smarter diplomatic targeting, delayed NPC missions and improved political considerations, also fixed a bug to prevent rulers from inadvertently supporting rebellions against themselves.
+Added clickable titles, claims and inheritance entries to hero encyclopedia pages, allowing direct navigation to their position in the title hierarchy.
 
 1.1.0 DADG patch CHANGELOG
 

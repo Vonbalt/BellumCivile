@@ -53,11 +53,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             Kingdoms.Clear();
             List<Kingdom> allKingdoms = Kingdom.All.ToList();
             IEnumerable<Kingdom> validKingdoms = allKingdoms
-                .Where(kingdom => kingdom != null
-                    && !kingdom.IsEliminated
-                    && kingdom.RulingClan?.Leader != null
-                    && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom)
-                    && factionManager?.GetFactionByRebelKingdom(kingdom) == null)
+                .Where(kingdom => IsCurrentRealm(kingdom, factionManager))
                 .OrderByDescending(kingdom => kingdom == Clan.PlayerClan?.Kingdom)
                 .ThenBy(kingdom => kingdom.Name?.ToString());
             foreach (Kingdom kingdom in validKingdoms)
@@ -92,6 +88,67 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             HierarchyKingdomItemVM selected = Kingdoms.FirstOrDefault(item => item.Kingdom?.StringId == selectedKingdomId)
                 ?? Kingdoms.FirstOrDefault();
             SelectKingdom(selected);
+        }
+
+        private static bool IsCurrentRealm(Kingdom kingdom, FactionManagerBehavior manager) =>
+            kingdom?.RulingClan?.Leader != null && !kingdom.IsEliminated
+            && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom)
+            && manager?.GetFactionByRebelKingdom(kingdom) == null;
+
+        // Resolve by ID, never by localized name. A claimant's realm need not contain the title.
+        internal static Kingdom Destination(string titleId, out FeudalHierarchyMode mode)
+        {
+            mode = FeudalHierarchyMode.DeFacto;
+            var titles = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
+            var title = titles?.GetTitle(titleId);
+            if (title?.IsActive != true || title.IsDeliberatelyDissolved) return null;
+            var manager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
+            if (!string.IsNullOrEmpty(title.DeFactoHolderClanId))
+            {
+                var realm = Clan.All.FirstOrDefault(c => c.StringId == title.DeFactoHolderClanId)?.Kingdom;
+                if (IsCurrentRealm(realm, manager) && ResolveDisplayRoot(titles, realm, mode) != null)
+                    return realm;
+            }
+
+            mode = FeudalHierarchyMode.DeJure;
+            var path = new HashSet<string>();
+            for (var current = title; current?.IsActive == true && path.Add(current.TitleId); current = titles.GetTitle(current.ParentTitleId))
+                if (string.IsNullOrEmpty(current.ParentTitleId)) break;
+
+            foreach (var realm in Kingdom.All)
+            {
+                if (!IsCurrentRealm(realm, manager)) continue;
+                var root = ResolveDisplayRoot(titles, realm, mode);
+                if (root != null && path.Contains(root.TitleId) && HasDeJureHierarchy(realm))
+                    return realm;
+            }
+            foreach (var realm in Kingdom.All)
+                if (realm.IsEliminated && path.Contains(titles.GetHistoricalRealmSovereignTitle(realm)?.TitleId)
+                    && IsHistoricalHierarchyKingdom(realm, titles, manager))
+                    return realm;
+            return null;
+        }
+
+        internal bool FocusTitle(string titleId, string villageId)
+        {
+            var realm = Destination(titleId, out var mode);
+            var item = Kingdoms.FirstOrDefault(k => k.Kingdom == realm);
+            if (item == null) return false;
+            ClearInteractionState();
+            _hierarchyMode = mode;
+            if (item != _selectedKingdomItem || IsDeFactoMode != (mode == FeudalHierarchyMode.DeFacto))
+                SelectKingdom(item);
+            var node = _titleNodes.FirstOrDefault(n => n.Title?.TitleId == titleId);
+            if (node == null) return false;
+            SelectTitle(node);
+            if (villageId != null)
+            {
+                node = node.Branch.FirstOrDefault(n => n.LordshipVillage?.StringId == villageId);
+                if (node == null) return false;
+                SelectTitle(node);
+            }
+            node.RequestFocus();
+            return true;
         }
 
         private void SelectKingdom(HierarchyKingdomItemVM item)
@@ -364,7 +421,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             return root != null && root.IsActive ? root : null;
         }
 
-        private bool HasDeJureHierarchy(Kingdom kingdom)
+        private static bool HasDeJureHierarchy(Kingdom kingdom)
         {
             FeudalTitleBehavior titleBehavior = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
             if (titleBehavior == null || kingdom == null)

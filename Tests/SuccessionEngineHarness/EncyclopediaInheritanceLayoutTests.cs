@@ -19,6 +19,13 @@ internal static class EncyclopediaInheritanceLayoutTests
         var titles = (XmlElement)document.SelectSingleNode("//GridWidget[@DataSource='{BellumTitles}']");
         var inheritance = (XmlElement)document.SelectSingleNode("//GridWidget[@DataSource='{BellumInheritance}']");
         check(inheritance != null, "Inheritance uses a grid rather than a single-column list");
+        foreach (string section in new[] { "BellumTitles", "BellumClaims", "BellumInheritance" })
+        {
+            var grid = document.SelectSingleNode("//GridWidget[@DataSource='{" + section + "}']");
+            var link = grid.SelectSingleNode(".//ButtonWidget[@Command.Click='ExecuteOpenTitle' and @IsVisible='@CanNavigate']");
+            check(link?.ParentNode.ParentNode.Attributes["Text"].Value == (section == "BellumClaims" ? "@Value" : "@Definition")
+                && grid.SelectNodes(".//ButtonWidget").Count == 1, section + " links only the title, not its status or claim strength");
+        }
         check(inheritance.GetAttribute("ColumnCount") == "2"
             && inheritance.GetAttribute("ColumnCount") == titles.GetAttribute("ColumnCount"),
             "Inheritance matches the two-column Titles layout");

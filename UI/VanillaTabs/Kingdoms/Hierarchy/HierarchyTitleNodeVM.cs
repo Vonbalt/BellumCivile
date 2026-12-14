@@ -579,6 +579,14 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             MBInformationManager.ShowMultiSelectionInquiry(inquiry, true);
         }
 
+        [DataSourceProperty] public bool FocusRequested { get; private set; }
+
+        internal void RequestFocus()
+        {
+            FocusRequested = true;
+            OnPropertyChangedWithValue(true, nameof(FocusRequested));
+        }
+
         [DataSourceProperty]
         public bool IsSelected
         {
@@ -588,6 +596,11 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 if (value == _isSelected)
                     return;
                 _isSelected = value;
+                if (!value && FocusRequested)
+                {
+                    FocusRequested = false;
+                    OnPropertyChangedWithValue(false, nameof(FocusRequested));
+                }
                 OnPropertyChangedWithValue(value, nameof(IsSelected));
                 RefreshRightMargin();
                 if (value)

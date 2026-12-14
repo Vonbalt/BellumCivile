@@ -3,7 +3,6 @@ using Bannerlord.UIExtenderEx.ViewModels;
 using BellumCivile.Behaviors;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Encyclopedia.Pages;
-using TaleWorlds.Core.ViewModelCollection.Generic;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
@@ -24,9 +23,9 @@ namespace BellumCivile.ViewModelMixin
         public EncyclopediaHeroFeudalTitlesMixin(EncyclopediaHeroPageVM vm) : base(vm)
         {
             _hero = vm?.Obj as Hero;
-            BellumTitles = new MBBindingList<StringPairItemVM>();
-            BellumClaims = new MBBindingList<StringPairItemVM>();
-            BellumInheritance = new MBBindingList<StringPairItemVM>();
+            BellumTitles = new MBBindingList<HeroTitleLinkVM>();
+            BellumClaims = new MBBindingList<HeroTitleLinkVM>();
+            BellumInheritance = new MBBindingList<HeroTitleLinkVM>();
             _bellumTitlesText = new TextObject("{=BC_HeroTitles_Header}Titles").ToString();
             _bellumClaimsText = new TextObject("{=BC_HeroClaims_Header}Claims").ToString();
             _bellumInheritanceText = new TextObject("{=BC_EstatePreview_Header}Inheritance").ToString();
@@ -60,9 +59,9 @@ namespace BellumCivile.ViewModelMixin
             }
         }
 
-        [DataSourceProperty] public MBBindingList<StringPairItemVM> BellumTitles { get; set; }
-        [DataSourceProperty] public MBBindingList<StringPairItemVM> BellumClaims { get; set; }
-        [DataSourceProperty] public MBBindingList<StringPairItemVM> BellumInheritance { get; set; }
+        [DataSourceProperty] public MBBindingList<HeroTitleLinkVM> BellumTitles { get; set; }
+        [DataSourceProperty] public MBBindingList<HeroTitleLinkVM> BellumClaims { get; set; }
+        [DataSourceProperty] public MBBindingList<HeroTitleLinkVM> BellumInheritance { get; set; }
 
         [DataSourceProperty]
         public string BellumInheritanceText
@@ -146,7 +145,7 @@ namespace BellumCivile.ViewModelMixin
             HasBellumClaims = false;
             HasBellumTitleOrClaimSection = false;
 
-            foreach (StringPairItemVM entry in EstateInheritanceDisplay.BuildHeroEntries(_hero))
+            foreach (HeroTitleLinkVM entry in EstateInheritanceDisplay.BuildHeroEntries(_hero))
                 BellumInheritance.Add(entry);
             HasBellumInheritance = BellumInheritance.Count > 0;
             HasBellumTitleOrClaimSection = HasBellumInheritance;
@@ -154,7 +153,11 @@ namespace BellumCivile.ViewModelMixin
             var lordship = LordshipBehavior.Instance?.GetGrant(_hero);
             if (lordship != null)
             {
-                BellumTitles.Add(new StringPairItemVM(LordshipBehavior.Name(lordship.Village).ToString(), string.Empty, null));
+                var village = lordship.Village;
+                FeudalTitleRecord barony = null;
+                if (village?.Village?.Bound != null)
+                    FeudalTitleBehavior.Instance?.TryGetBarony(village.Village.Bound, out barony);
+                BellumTitles.Add(new HeroTitleLinkVM(LordshipBehavior.Name(village).ToString(), string.Empty, barony?.TitleId, village?.StringId));
                 HasBellumTitles = true;
                 HasBellumTitleOrClaimSection = true;
             }
@@ -165,13 +168,13 @@ namespace BellumCivile.ViewModelMixin
             foreach (FeudalTitleDisplayHelper.HeldTitleDisplayEntry entry in FeudalTitleDisplayHelper.GetHeldTitleEntries(_hero.Clan))
             {
                 string value = string.IsNullOrWhiteSpace(entry.Status) ? string.Empty : $"({entry.Status})";
-                BellumTitles.Add(new StringPairItemVM(entry.Name, value, null));
+                BellumTitles.Add(new HeroTitleLinkVM(entry.Name, value, entry.Title.TitleId));
             }
 
             AddCouncilOffices();
 
             foreach (FeudalTitleDisplayHelper.ClaimDisplayEntry entry in FeudalTitleDisplayHelper.GetClaimEntries(_hero.Clan))
-                BellumClaims.Add(new StringPairItemVM(entry.Strength, entry.TitleName, null));
+                BellumClaims.Add(new HeroTitleLinkVM(entry.Strength, entry.TitleName, entry.Title.TitleId));
 
             HasBellumTitles = BellumTitles.Count > 0;
             HasBellumClaims = BellumClaims.Count > 0;
@@ -210,7 +213,7 @@ namespace BellumCivile.ViewModelMixin
                     new TextObject("{=!}" + (string.IsNullOrWhiteSpace(conciseKingdomName)
                         ? kingdom.StringId ?? string.Empty
                         : conciseKingdomName)));
-                BellumTitles.Add(new StringPairItemVM(officeTitle.ToString(), string.Empty, null));
+                BellumTitles.Add(new HeroTitleLinkVM(officeTitle.ToString(), string.Empty, null));
             }
         }
     }

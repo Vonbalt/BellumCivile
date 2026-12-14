@@ -198,6 +198,21 @@ internal static class HierarchyPerformanceTests
                 && split.FormationHint.HintText.ToString().Contains("both de jure and de facto"),
                 "Split legal and political ownership retains its tenure and formation restriction");
             child.SetDeJureHolder(_player.StringId);
+            check(splitTab.FocusTitle(child.TitleId, null) && splitTab.IsDeFactoMode
+                && splitTab.SelectedTitle.Title == child && splitTab.SelectedTitle.FocusRequested,
+                "Encyclopedia selects a controlled barony by ID in the political tree");
+            var focused = splitTab.SelectedTitle;
+            splitTab.ExecuteClearSelection();
+            check(!focused.FocusRequested, "Clearing selection clears link focus");
+            child.SetDeFactoHolder("");
+            check(splitTab.FocusTitle(child.TitleId, null) && splitTab.IsDeJureMode
+                && splitTab.SelectedTitle.Title == child, "Unoccupied title falls back to the legal hierarchy");
+            child.SetDeFactoHolder(_player.StringId);
+            check(!splitTab.FocusTitle("missing_title", null), "Missing link does not select another title");
+            var center = AccessTools.Method(mod.GetType("BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy.HierarchyTitleTreeNodeWidget"), "CenterOffset");
+            float Offset(float value, float position) => (float)center.Invoke(null, new object[] { value, position, 500f, 700f });
+            check(Offset(100, 400) == 250 && Offset(0, 20) == 0 && Offset(600, 450) == 700,
+                "Centering clamps to both edges of the scrollable tree");
 
             var mixinType = mod.GetType("BellumCivile.ViewModelMixin.KingdomManagementVMMixin");
             var vmProperty = AccessTools.Property(mixinType, "ViewModel");
@@ -242,6 +257,8 @@ internal static class HierarchyPerformanceTests
             check(historicalTab.Kingdoms.Any(k => k.IsHistorical) && _successorScans == 0, "An unrepresented historical crown remains visible using the refresh snapshot");
             historicalTab.Kingdoms.Single(k => k.IsHistorical).ExecuteSelect();
             check(historicalTab.IsDeJureMode && !historicalTab.IsDeFactoAvailable, "Historical trees remain legal-only");
+            check(historicalTab.FocusTitle(child.TitleId, null) && historicalTab.SelectedTitle.Title == child
+                && historicalTab.IsDeJureMode && !historicalTab.IsDeFactoAvailable, "Links can locate a surviving historical title");
             Crowns[_realm] = root;
 
             var contextType = mod.GetType("BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy.HierarchyBuildContext");

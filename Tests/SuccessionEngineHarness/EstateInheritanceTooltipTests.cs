@@ -65,6 +65,8 @@ internal static class EstateInheritanceTooltipTests
             }
 
             var ordinary = Entries().Single();
+            check(ordinary is HeroTitleLinkVM link && link.TitleId == barony.TitleId,
+                "Inheritance carries the original title ID rather than parsing its localized name");
             check(ordinary.Definition == "Baronatus Sargot" && ordinary.Value == string.Empty,
                 "Ordinary inheritance shows only the full title name and deduplicates its fief");
             check(Hint(ordinary) == "Expected from Rex Derthert of Dey Meroc",

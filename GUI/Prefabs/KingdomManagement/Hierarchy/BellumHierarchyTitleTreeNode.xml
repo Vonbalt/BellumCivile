@@ -7,7 +7,7 @@
     <Constant Name="Bellum.Hierarchy.Tree.Line.Height" BrushLayer="Default" BrushName="Encyclopedia.CharacterTree.Line" BrushValueType="Height" />
   </Constants>
   <Window>
-    <HierarchyTitleTreeNodeWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MarginLeft="16" MarginRight="@RightMargin" ButtonContainer="ButtonContainer" ChildContainer="ChildContainer" LineContainer="LineContainer" LineBrush="Encyclopedia.CharacterTree.Line" AlternateLineBrush="Encyclopedia.CharacterTree.Line.Alternative">
+    <HierarchyTitleTreeNodeWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MarginLeft="16" MarginRight="@RightMargin" FocusRequested="@FocusRequested" ChildContainer="ChildContainer" LineContainer="LineContainer" LineBrush="Encyclopedia.CharacterTree.Line" AlternateLineBrush="Encyclopedia.CharacterTree.Line.Alternative">
       <Children>
         <Widget Id="ButtonContainer" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedHeight="150" SuggestedWidth="128" HorizontalAlignment="Center" MarginRight="8">
           <Children>
@@ -18,6 +18,7 @@
                     <MaskedTextureWidget DoNotAcceptEvents="true" DataSource="{BannerVisual}" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Bellum.Hierarchy.Tree.Banner.Width.Scaled" SuggestedHeight="!Bellum.Hierarchy.Tree.Banner.Height.Scaled" HorizontalAlignment="Right" VerticalAlignment="Top" ImageId="@Id" AdditionalArgs="@AdditionalArgs" TextureProviderName="@TextureProviderName" Brush="Flat.Tuple.Banner.Small.Hero" />
                     <ImageIdentifierWidget DataSource="{PortraitVisual}" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="100" SuggestedHeight="74" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="6" AdditionalArgs="@AdditionalArgs" ImageId="@Id" TextureProviderName="@TextureProviderName" />
                     <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="42" VerticalAlignment="Bottom" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="18" Brush.FontColor="@TitleColor" Text="@Name" />
+                    <Widget Id="TitleLinkHighlight" DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteSquare_9" Color="#FFD16AFF" AlphaFactor="0" />
                     <Widget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="SelectionBorder@2x_9" IsVisible="@IsSelected" />
                   </Children>
                 </ButtonWidget>

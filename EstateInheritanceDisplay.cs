@@ -22,7 +22,9 @@ namespace BellumCivile
             internal string Label => Kind == AssetKind.Sovereign ? SovereignTitle(Name)
                 : Kind == AssetKind.CrownEstate ? CrownEstateAsset(Name) : Name;
 
-            internal Asset(string name, AssetKind kind = AssetKind.Ordinary) { Name = name; Kind = kind; }
+            internal string TitleId { get; }
+            internal Asset(string name, AssetKind kind = AssetKind.Ordinary, string titleId = null)
+            { Name = name; Kind = kind; TitleId = titleId; }
         }
 
         internal static string Caveat => new TextObject("{=BC_EstatePreview_Caveat}Expected inheritance reflects current circumstances, not a guarantee. Pending inheritance is recorded but not yet fully settled.").ToString();
@@ -60,7 +62,7 @@ namespace BellumCivile
                     || !TryGetCrownHeir(realm, out Hero heir, out FeudalTitleRecord title) || heir != hero)
                     continue;
                 entries.Add(HeroEntry(
-                    new Asset(title == null ? realm.Name.ToString() : FeudalTitleDisplayHelper.FormatTitleName(title, realm.RulingClan), AssetKind.Sovereign),
+                    new Asset(title == null ? realm.Name.ToString() : FeudalTitleDisplayHelper.FormatTitleName(title, realm.RulingClan), AssetKind.Sovereign, title?.TitleId),
                     FromPerson(sovereign, realm.RulingClan,
                         "{=BC_EstatePreview_ExpectedFrom}Expected from {PERSON} of {HOUSE}")));
             }
@@ -147,7 +149,7 @@ namespace BellumCivile
                 text.SetTextVariable("SOURCE", context);
                 hint = text.ToString();
             }
-            return new StringPairItemVM(asset.Name, string.Empty, new BasicTooltipViewModel(() => hint));
+            return new HeroTitleLinkVM(asset.Name, string.Empty, asset.TitleId, context: hint);
         }
 
         private static void AddClanShares(List<TooltipProperty> rows, CrossClanEstateRecord record, bool pending)
@@ -236,7 +238,7 @@ namespace BellumCivile
                 }
                 bool sovereign = crownEstate && id == share.RootTitleId
                     || share.SovereignTransfers?.Contains(id) == true;
-                assets.Add(new Asset(name, sovereign ? AssetKind.Sovereign : crownEstate ? AssetKind.CrownEstate : AssetKind.Ordinary));
+                assets.Add(new Asset(name, sovereign ? AssetKind.Sovereign : crownEstate ? AssetKind.CrownEstate : AssetKind.Ordinary, title?.TitleId));
             }
             foreach (string id in Outstanding(share.Fiefs, share.DeliveredFiefs, share.SupersededFiefs, pending))
             {
@@ -244,8 +246,11 @@ namespace BellumCivile
                 if (shownBaronySettlements.Contains(id))
                     continue;
                 var text = new TextObject("{=BC_EstatePreview_Fief}Fief: {FIEF}");
-                text.SetTextVariable("FIEF", Settlement.Find(id)?.Name?.ToString() ?? id);
-                assets.Add(new Asset(text.ToString(), crownEstate ? AssetKind.CrownEstate : AssetKind.Ordinary));
+                var fief = Settlement.Find(id);
+                text.SetTextVariable("FIEF", fief?.Name?.ToString() ?? id);
+                FeudalTitleRecord barony = null;
+                if (fief != null) titles?.TryGetBarony(fief, out barony);
+                assets.Add(new Asset(text.ToString(), crownEstate ? AssetKind.CrownEstate : AssetKind.Ordinary, barony?.TitleId));
             }
             return assets;
         }

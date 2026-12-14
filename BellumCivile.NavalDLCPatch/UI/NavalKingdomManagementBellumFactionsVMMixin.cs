@@ -58,6 +58,7 @@ namespace BellumCivile.NavalDLCPatch.ViewModelMixin
             FactionsLabel = new TextObject("{=BC_KingdomTab_Factions}Factions").ToString();
             HierarchyLabel = new TextObject("{=BC_KingdomTab_Hierarchy}Hierarchy").ToString();
             RefreshStandaloneTabVisibility();
+            HierarchyNavigation.Register(() => { SelectBellumHierarchy(); return BellumHierarchy; });
             BellumFactionsKingdomTabState.Register(
                 vm,
                 ClearBellumSelections,
