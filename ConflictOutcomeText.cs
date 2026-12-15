@@ -37,7 +37,11 @@ namespace BellumCivile
                 case "realm_royal_peace_interrupted": return new[] {
                     "{=BC_RealmPeaceInterruptedTitle}Royal Peace Settlement Interrupted",
                     "{=BC_RealmPeaceInterruptedChat}The Royal Peace decree in {REALM} took effect, but some private conflicts could not be safely settled.",
-                    "{=BC_RealmPeaceInterruptedBody}The decree's influence cost has been paid and its prohibition remains in force until {DATE}. Settlement was interrupted; no further automatic attempt will repeat a partially applied transfer. The remaining conflicts require investigation using the Bellum log." };
+                    "{=BC_RealmPeaceInterruptedBody}The Crown could not recall every house. The cost of the decree has been paid. Its ban on new feuds runs until {DATE}." };
+                case "realm_royal_peace_mixed": return new[] {
+                    "{=BC_Result_RoyalPeaceTitle}The Crown Imposes Peace",
+                    "{=BC_RealmPeaceResultChat}{RULER} has imposed Royal Peace throughout {REALM} until {DATE}.",
+                    "{=BC_RealmPeaceMixedBody}The Crown has recalled the feuding houses still under its authority. Disputes settled before the summons reached them stand as decided. Royal Peace forbids new private conflicts until {DATE}." };
                 case "realm_royal_peace": return new[] {
                     "{=BC_Result_RoyalPeaceTitle}The Crown Imposes Peace",
                     "{=BC_RealmPeaceResultChat}{RULER} has imposed Royal Peace throughout {REALM} until {DATE}.",

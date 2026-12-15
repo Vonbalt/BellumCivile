@@ -5281,6 +5281,7 @@
     <string id="BC_RoyalPeaceAgenda" text="Enforce peace over {TITLE}" />
     <string id="BC_RoyalPeaceDispute" text="the disputed title" />
     <string id="BC_RoyalPeaceDate" text="Peace to be imposed {DATE}" />
+    <string id="BC_RoyalPeaceWaiting" text="Royal Peace: The Crown awaits a lull in the fighting before recalling the feuding houses." />
     <string id="BC_RoyalPeaceStatus" text="The Crown has ordered the feuding houses to lay down their private banners on {DATE}." />
     <string id="BC_RoyalPeaceWarningTitle" text="The Crown Demands Unity" />
     <string id="BC_RoyalPeaceWarningChat" text="With {ENEMY} threatening {REALM}, {RULER} has commanded {CLAIMANT_HOUSE} and {HOLDER_HOUSE} to prepare to lay down their private banners." />
@@ -7557,7 +7558,9 @@
     <string id="BC_RoyalPeaceAgendaBusy" text="The Crown cannot announce this decree while its other proceedings are committed." />
     <string id="BC_RealmPeaceAgenda" text="Enforce peace throughout {REALM}" />
     <string id="BC_RealmPeaceCancelledReason" text="The Crown, conflicts, price or wartime conditions of the announced decree have changed, or settlement could not safely proceed. No payment is taken for this cancelled decree." />
-    <string id="BC_RealmPeaceConfirm" text="{DETAIL}&#xA;&#xA;The decree covers every private dispute in the realm, not just a selected title. It will take effect on {DATE}, subject to safe settlement. No council vote is held. If the price increases or the realm's wartime status changes, it will be cancelled without payment; a new decree must be confirmed." />
+    <string id="BC_RealmPeaceConfirm" text="{DETAIL}&#xA;&#xA;From {DATE}, the Crown will recall each house as soon as fighting permits. The full cost is paid when the first dispute can be settled. Until then, a higher price or a change between war and peace will cancel the decree. No council vote is held." />
+    <string id="BC_RoyalPeaceProgress" text="Royal Peace is in force. Disputes settled: {DONE} of {TOTAL}. The remaining houses will be recalled as soon as the fighting permits." />
+    <string id="BC_RealmPeaceMixedBody" text="The Crown has recalled the feuding houses still under its authority. Disputes settled before the summons reached them stand as decided. Royal Peace forbids new private conflicts until {DATE}." />
     <string id="BC_RoyalPeaceAnnounce" text="Announce Decree" />
     <string id="BC_RealmPeaceWarningChat" text="{RULER} has announced a decree ending all private feuds and private wars throughout {REALM}." />
     <string id="BC_RealmPeaceWarningBody" text="On {DATE}, the Crown intends to impose Royal Peace for one year. Private armies will return to the realm, pre-feud holdings will be restored, and claims will remain unresolved. New private conflicts and claimed-title revocations will be forbidden." />
@@ -7567,7 +7570,7 @@
     <string id="BC_RoyalPeace_FeudBusy" text="The feuding houses' parties and affected estates must be clear of battles and sieges before they can be recalled." />
     <string id="BC_RealmPeaceInterruptedTitle" text="Royal Peace Settlement Interrupted" />
     <string id="BC_RealmPeaceInterruptedChat" text="The Royal Peace decree in {REALM} took effect, but some private conflicts could not be safely settled." />
-    <string id="BC_RealmPeaceInterruptedBody" text="The decree's influence cost has been paid and its prohibition remains in force until {DATE}. Settlement was interrupted; no further automatic attempt will repeat a partially applied transfer. The remaining conflicts require investigation using the Bellum log." />
+    <string id="BC_RealmPeaceInterruptedBody" text="The Crown could not recall every house. The cost of the decree has been paid. Its ban on new feuds runs until {DATE}." />
     <string id="BC_Parley_VoteBalance" text="{YAY}% YAY / {NAY}% NAY" />
     <string id="BC_Parley_RulerDecisionBalance" text="Ruler decision" />
     <string id="BC_Parley_UncommittedBalance" text="Uncommitted" />

@@ -14,17 +14,18 @@ namespace BellumCivile.Behaviors
         private ClaimFeudWarRecord WithdrawalWar(string feudId) => _wars.FirstOrDefault(w => w != null && w.IsActive && w.FeudRecordId == feudId);
 
         private static List<KeyValuePair<Settlement, Clan>> WithdrawalEstates(ClaimFeudWarRecord war, Clan clan)
+            => SnapshotEstates(war).Where(e => e.Value == clan || e.Key.OwnerClan == clan).ToList();
+
+        private static IEnumerable<KeyValuePair<Settlement, Clan>> SnapshotEstates(ClaimFeudWarRecord war)
         {
-            var result = new List<KeyValuePair<Settlement, Clan>>();
             foreach (string entry in (war.FiefSnapshot ?? "").Split(';'))
             {
                 var parts = entry.Split(':');
                 if (parts.Length != 2) continue;
-                var settlement = Settlement.All.FirstOrDefault(s => s.StringId == parts[0]);
-                if (settlement != null && (parts[1] == clan.StringId || settlement.OwnerClan == clan))
-                    result.Add(new KeyValuePair<Settlement, Clan>(settlement, ResolveClan(parts[1])));
+                var settlement = Settlement.All.FirstOrDefault(s => s != null && s.StringId == parts[0]);
+                if (settlement != null)
+                    yield return new KeyValuePair<Settlement, Clan>(settlement, ResolveClan(parts[1]));
             }
-            return result;
         }
 
         public TextObject WithdrawalBlock(string feudId, Clan clan)

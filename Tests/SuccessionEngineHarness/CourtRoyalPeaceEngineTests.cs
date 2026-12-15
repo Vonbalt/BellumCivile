@@ -168,8 +168,11 @@ internal static class CourtRoyalPeaceEngineTests
             Due();
             check(!entry.Closed && !entry.Started && _executions == 0 && _charged == 0,
                 "Unsafe settlement defers without sealing an attempt or charging");
-            _ready = true; Advance();
-            check(entry.Result == "enforced" && _executions == 1, "Deferred decree executes once settlement becomes safe");
+            var hourly = AccessTools.Method(type, "ReviewDueRoyalPeace");
+            _ready = true; _day += 1d / 24;
+            hourly.Invoke(behavior, null);
+            hourly.Invoke(behavior, null);
+            check(entry.Result == "enforced" && _executions == 1, "Deferred decree executes once on the next safe hourly review");
             Reset("unsafe_timeout"); check(Assign(), "Unsafe timeout fixture announces"); _ready = false;
             int reviewDays = (int)AccessTools.Field(type.Assembly.GetType("BellumCivile.CourtRoyalPeaceRules"), "ReviewDays").GetRawConstantValue();
             _day = agenda.SessionDate.ToDays + reviewDays; Advance();

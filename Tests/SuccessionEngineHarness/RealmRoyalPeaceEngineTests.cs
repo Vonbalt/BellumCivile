@@ -94,7 +94,8 @@ internal static class RealmRoyalPeaceEngineTests
     private static bool Mercenary(Clan __instance, ref bool __result) { __result = __instance == _mercenary; return false; }
     private static bool Temporary(ref bool __result) { __result = _temporary; return false; }
     private static bool Wartime(ref bool __result) { __result = _wartime; return false; }
-    private static bool Ready(ref bool __result) { __result = _ready; return false; }
+    private static bool Ready(ClaimFeudRecord feud, ref bool __result)
+    { __result = _ready && feud.RecordId != _deferId; return false; }
     private static bool Afford(float cost, ref bool __result) { __result = _balance >= cost; return false; }
     private static bool Spend(Clan clan, float cost, string source, ref bool __result)
     {
@@ -252,12 +253,39 @@ internal static class RealmRoyalPeaceEngineTests
             check(!Preview().IsEnabled, "Leaderless Crowns cannot issue Royal Peace"); Leaders[_payer] = head;
             _wartime = false; check(Preview().InfluenceCost == 450 && Preview().IsEnabled, "Peacetime is enabled at triple the realm price");
             _balance = 449; check(!Preview().IsEnabled && !Execute() && _payments == 0, "Insufficient influence cannot create a paid decree");
-            _balance = 2000; _ready = false;
+            Reset(); AddFeud("blocked", _realm, true); _ready = false;
             check(Preview().IsEnabled && !Preview().SettlementReady && !Execute() && Journal.Count == 0 && _payments == 0,
                 "Unsafe armed settlements may be announced but cannot be charged");
             _ready = true; _denySpend = true;
             check(!Execute() && !_service.HasRoyalPeace(_realm) && !_service.HasTyrantsDebt(_payer) && Journal.Count == 0,
                 "Rejected payment leaves neither timer nor journal receipt");
+
+            Reset(); AddFeud("busy", _realm, true); AddFeud("free", _realm, true); AddFeud("quiet", _realm);
+            _deferId = "busy";
+            check(Execute() && Settlements.SequenceEqual(new[] { "free", "quiet" })
+                && Journal.Single().SettledFeudIds.Count == 2 && _payments == 1 && _notices == 0,
+                "A busy first war does not prevent another war and an unarmed feud from settling");
+            var partial = new Store(); _service.SyncData(partial);
+            partial.IsLoading = true; _service.SyncData(partial);
+            Resume();
+            check(_attempts == 2 && _payments == 1 && Penalties.Count > 0 && Penalties.Values.All(p => p.Count == 1),
+                "Reload keeps partial progress, payment and resentment without retrying a busy transfer");
+            _deferId = null; Resume(); Resume();
+            check(Settlements.SequenceEqual(new[] { "free", "quiet", "busy" }) && Journal.Single().Complete
+                && _payments == 1 && _notices == 1 && Penalties.Values.All(p => p.Count == 1),
+                "The last war settles once on the next safe hour with one final notice");
+
+            Reset(); var ended = AddFeud("ended", _realm, true); AddFeud("ready", _realm);
+            _ready = false;
+            check(Execute() && Settlements.SequenceEqual(new[] { "ready" }), "An unarmed dispute can settle alone");
+            ended.SetState(ClaimFeudState.Cooldown); activeWars.Clear(); Resume();
+            check(Journal.Single().Complete && Journal.Single().EndedElsewhere && _attempts == 1 && _payments == 1,
+                "Natural victory while waiting is not reversed by the decree");
+
+            Reset(); AddFeud("busy", _realm, true); AddFeud("other", _realm); _deferId = "busy";
+            Execute(); _day = Journal.Single().UntilDay; _deferId = null; Resume();
+            check(Journal.Single().Interrupted && !_service.HasRoyalPeace(_realm) && _attempts == 1,
+                "An expired decree never reaches into a later dispute");
 
             foreach (bool wartime in new[] { true, false })
             {

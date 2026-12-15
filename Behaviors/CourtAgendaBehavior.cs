@@ -88,6 +88,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, MaintainTradeObjectives);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, MaintainTitleGrants);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, MaintainRallies);
+            CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ReviewDueRoyalPeace);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, PrepareCourtTermsHourly);
             CampaignEvents.OnTradeAgreementSignedEvent.AddNonSerializedListener(this, OnCourtTradeSigned);
             CampaignEvents.KingdomDecisionAdded.AddNonSerializedListener(this, OnCourtTradeDecisionAdded);
@@ -233,7 +234,9 @@ namespace BellumCivile.Behaviors
             if (faction == null && realm?.RulingClan == Clan.PlayerClan)
             {
                 var proceedings = DisplayedPlayerCrownBusiness(realm);
+                var progress = RoyalExecutor?.SettlementProgress(realm);
                 var lines = proceedings.Select(a => DescribeAgendaEntry(realm, null, compact, a))
+                    .Concat(progress == null ? Array.Empty<string>() : new[] { progress.ToString() })
                     .Concat(CrownAllocationDescriptions(realm, proceedings)).ToArray();
                 if (lines.Length > 0) return string.Join("\n", lines);
             }
@@ -243,6 +246,8 @@ namespace BellumCivile.Behaviors
 
         private string DescribeAgendaEntry(Kingdom realm, FactionObject faction, bool compact, CourtAgendaRecord agenda)
         {
+            if (IsRoyalPeace(agenda) && agenda.IsUnopened && agenda.SessionDate.IsPast)
+                return RoyalPeaceWaiting().ToString();
             if (AwaitingTermAnnouncement(realm, faction, agenda))
                 return new TextObject("{=BC_CourtAgendaAnnouncementPending}Current agenda: To be announced in the following days.").ToString();
             if (agenda == null && faction == null && realm?.RulingClan == Clan.PlayerClan)
@@ -584,7 +589,13 @@ namespace BellumCivile.Behaviors
 
         private void Advance(CourtAgendaRecord agenda, IdeologyBehavior ideology)
         {
-            if (IsRoyalPeace(agenda)) { AdvanceRoyalPeace(agenda); return; }
+            if (IsRoyalPeace(agenda))
+            {
+                // Execution is hourly. Still retire orphaned announcements on the daily pass.
+                if (!agenda.ResultApplied && !_royalPeaceCases.Any(c => !c.Closed && c.Agenda == agenda))
+                    Cancel(agenda, "royal_peace_case_missing");
+                return;
+            }
             if (IsClientMotion(agenda)) { AdvanceClientMotion(agenda); return; }
             if (TryWithdrawChangedPolicyAgenda(agenda)) return;
             if (agenda.State == CourtAgendaState.AwaitingNomination && !UpdatePlayerAgenda(agenda)) return;

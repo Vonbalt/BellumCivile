@@ -165,8 +165,26 @@ namespace BellumCivile.Behaviors
             agenda.PlayerSelectionConfirmed = true;
             entry.Agenda = agenda;
             entry.Announced = true;
+            BellumCivileLogger.Log($"Royal peace announced; realm={entry.Realm.StringId}; case={entry.Id}; due={agenda.SessionDate.ToDays:0.###}; cost={entry.QuotedCost}; wartime={entry.Wartime}.");
             RoyalPeaceNotice(entry, "royal_peace_warning", "warning");
             return true;
+        }
+
+        private void ReviewDueRoyalPeace()
+        {
+            if (!_royalPeaceCases.Exists(c => !c.Closed && !c.Started && c.Agenda?.SessionDate.IsPast == true)) return;
+            // Execution can trigger realm changes and other court callbacks.
+            foreach (var entry in _royalPeaceCases.ToArray())
+            {
+                var agenda = entry.Agenda;
+                if (entry.Closed || entry.Started || agenda == null || !agenda.SessionDate.IsPast) continue;
+                if (!agenda.IsUnopened || !IsRoyalPeace(agenda) || agenda.ResultApplied)
+                {
+                    CloseRoyalPeace(entry, "agenda_replaced_or_cancelled");
+                    continue;
+                }
+                AdvanceRoyalPeace(agenda);
+            }
         }
 
         private void AdvanceRoyalPeace(CourtAgendaRecord agenda)
@@ -180,9 +198,17 @@ namespace BellumCivile.Behaviors
             var preview = RoyalExecutor?.GetRealmPreview(entry.Realm, entry.Realm.RulingClan);
             if (preview?.IsEnabled != true
                 || !CourtRoyalPeaceRules.QuoteStillValid(entry.Wartime, entry.QuotedCost, preview.Wartime, preview.InfluenceCost))
-            { CloseRoyalPeace(entry, "conditions_changed"); return; }
+            {
+                BellumCivileLogger.Log($"Royal peace no longer eligible; case={entry.Id}; reason={preview?.DisabledReason}; quoted={entry.QuotedCost}; current={preview?.InfluenceCost}; feuds={preview?.FeudCount}; wars={preview?.WarCount}.");
+                CloseRoyalPeace(entry, "conditions_changed"); return;
+            }
             if (!preview.SettlementReady)
             {
+                if (entry.LastDelay != preview.Delay)
+                {
+                    entry.LastDelay = preview.Delay;
+                    BellumCivileLogger.Log($"Royal peace deferred; realm={entry.Realm.StringId}; case={entry.Id}; {preview.Delay}.");
+                }
                 if (CampaignTime.Now.ToDays > agenda.SessionDate.ToDays + CourtRoyalPeaceRules.ReviewDays) CloseRoyalPeace(entry, "unsafe_settlement");
                 return;
             }
@@ -213,7 +239,7 @@ namespace BellumCivile.Behaviors
             entry.Result = reason;
             if (entry.Agenda != null && IsRoyalPeace(entry.Agenda) && !entry.Agenda.ResultApplied) Cancel(entry.Agenda, "royal_peace_" + reason);
             if (entry.Announced) RoyalPeaceNotice(entry, "royal_peace_cancelled", "cancelled");
-            BellumCivileLogger.Log($"Royal peace closed; case={entry.Id}; reason={reason}.");
+            BellumCivileLogger.Log($"Royal peace closed; case={entry.Id}; realm={entry.Realm?.StringId}; reason={reason}; last_delay={entry.LastDelay}.");
         }
 
         private static TextObject RoyalPeaceLabel(CourtAgendaRecord agenda) => new TextObject("{=BC_RealmPeaceAgenda}Enforce peace throughout {REALM}")

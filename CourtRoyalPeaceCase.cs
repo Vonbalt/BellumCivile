@@ -26,6 +26,7 @@ namespace BellumCivile
         [SaveableField(19)] public bool Wartime;
         [SaveableField(20)] public int QuotedCost;
         [SaveableField(21)] public bool PlayerInitiated;
+        internal string LastDelay; // Diagnostic only; not part of the save.
         internal bool TryBegin()
         {
             if (Closed || Started) return false;

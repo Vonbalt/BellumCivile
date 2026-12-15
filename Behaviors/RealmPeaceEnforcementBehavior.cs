@@ -91,7 +91,18 @@ namespace BellumCivile.Behaviors
             else if (!NpcInfluenceBudgetService.CanAfford(actingClan, cost, NpcInfluenceExpenseKind.CrownEmergency))
                 blocked = new TextObject("{=BC_RoyalPeace_ErrInfluence}The crown lacks the influence needed to impose peace. Required: {COST}.").SetTextVariable("COST", cost);
 
-            bool ready = feuds.All(f => !IsArmed(f) || wars != null && wars.CanEnforceRoyalPeace(f, actingClan, out _));
+            string delay = null;
+            bool Ready(ClaimFeudRecord f)
+            {
+                if (!IsArmed(f)) return true;
+                string reason = "missing war behavior";
+                if (wars != null && wars.CanEnforceRoyalPeace(f, actingClan, out reason)) return true;
+                delay = $"feud={f.RecordId}; reason={reason}";
+                return false;
+            }
+            // Do not charge until at least one dispute can be settled. The paid
+            // decree will recall the other houses as their battles end.
+            bool ready = blocked == null && (armed < feuds.Count || feuds.Any(Ready));
             var hint = blocked ?? new TextObject("{=BC_RealmPeacePreview_ParticipantRelations}End all {FEUDS} private feuds and {WARS} private wars in {REALM}. Cost: {COST} influence ({PRICING}). Royal Peace forbids new private conflicts for one year. Relations with the Crown: {ARMED} for houses fighting private wars, {UNARMED} for houses only in unarmed feuds. Uninvolved houses lose no relations. Tyrant's Debt halves positive daily influence gain for one year.")
                 .SetTextVariable("FEUDS", feuds.Count - armed).SetTextVariable("WARS", armed)
                 .SetTextVariable("REALM", kingdom?.Name ?? new TextObject("?"))
@@ -100,7 +111,7 @@ namespace BellumCivile.Behaviors
                 .SetTextVariable("ARMED", CourtRoyalPeaceRules.RelationPenalty(true, wartime))
                 .SetTextVariable("UNARMED", CourtRoyalPeaceRules.RelationPenalty(false, wartime));
             return new RoyalPeacePreview(kingdom, blocked == null, cost, hint, blocked?.ToString(), involved,
-                feuds.Count - armed, armed, wartime, ready) { ArmedClans = armedClans };
+                feuds.Count - armed, armed, wartime, ready) { ArmedClans = armedClans, Delay = delay };
         }
 
         // Legacy callers announce the same realm-wide decree instead of bypassing its notice period.
@@ -138,19 +149,38 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
+        internal TextObject SettlementProgress(Kingdom realm)
+        {
+            var decree = _decrees?.FirstOrDefault(d => d.Realm == realm && !d.Complete && !d.Interrupted);
+            if (decree == null) return null;
+            return new TextObject("{=BC_RoyalPeaceProgress}Royal Peace is in force. Disputes settled: {DONE} of {TOTAL}. The remaining houses will be recalled as soon as the fighting permits.")
+                .SetTextVariable("DONE", decree.SettledFeudIds.Count).SetTextVariable("TOTAL", decree.FeudIds.Count);
+        }
+
         private void ResumeDecrees()
         {
             EnsureCollectionsInitialized();
+            if (_executingRealm != null || _decrees.Count == 0) return;
             foreach (var decree in _decrees.Where(d => !d.Complete && !d.Interrupted).ToList()) ContinueDecree(decree);
             foreach (var decree in _decrees.Where(d => (d.Complete || d.Interrupted) && !d.NoticePublished).ToList()) PublishDecree(decree);
-            _decrees.RemoveAll(d => d.Complete && d.UntilDay < CurrentDay);
+            _decrees.RemoveAll(d => (d.Complete || (d.Interrupted && d.StartedFeudId == null && d.NoticePublished))
+                && d.UntilDay < CurrentDay);
+        }
+
+        private static void LogDelay(RoyalPeaceDecreeRecord decree, string id, string reason)
+        {
+            if (decree.Delays.TryGetValue(id, out var last) && last == reason) return;
+            decree.Delays[id] = reason;
+            BellumCivileLogger.Log($"Royal peace awaiting recall; realm={decree.Realm.StringId}; decree={decree.Id}; feud={id}; reason={reason}.");
         }
 
         private void ContinueDecree(RoyalPeaceDecreeRecord decree)
         {
-            if (decree.Realm == null || decree.Realm.IsEliminated || decree.Enforcer == null)
+            if (decree.Complete || decree.Interrupted) return;
+            if (decree.Realm == null || decree.Realm.IsEliminated || decree.Enforcer == null || CurrentDay >= decree.UntilDay)
             {
                 decree.Interrupted = true;
+                BellumCivileLogger.Log($"Royal peace recall stopped; decree={decree.Id}; realm={decree.Realm?.StringId}; until={decree.UntilDay}; day={CurrentDay}; in_flight={decree.StartedFeudId}.");
                 return;
             }
             if (decree.StartedFeudId != null)
@@ -161,23 +191,57 @@ namespace BellumCivile.Behaviors
                 return;
             }
             var behavior = Campaign.Current?.GetCampaignBehavior<ClaimFeudBehavior>();
-            if (behavior == null) return;
+            if (behavior == null || decree.Realm.RulingClan?.Leader == null)
+            {
+                LogDelay(decree, "", behavior == null ? "missing feud behavior" : "awaiting ruler");
+                return;
+            }
+            var wars = Campaign.Current?.GetCampaignBehavior<ClaimFeudWarBehavior>();
             _executingRealm = decree.Realm;
             try
             {
                 foreach (string id in decree.FeudIds.Where(id => !decree.SettledFeudIds.Contains(id)).ToList())
                 {
                     var feud = behavior.GetActiveFeuds().FirstOrDefault(f => f.RecordId == id);
-                    if (feud == null) { decree.SettledFeudIds.Add(id); continue; }
-                    var wars = Campaign.Current?.GetCampaignBehavior<ClaimFeudWarBehavior>();
-                    if ((feud.State == ClaimFeudState.WarActive || wars?.HasActiveWarForFeud(id) == true)
-                        && (wars == null || !wars.CanEnforceRoyalPeace(feud, decree.Realm.RulingClan, out _))) return;
+                    bool activeWar = wars?.HasActiveWarForFeud(id) == true;
+                    if (feud == null && activeWar)
+                    {
+                        LogDelay(decree, id, "active war without an active feud");
+                        continue;
+                    }
+                    if (feud == null || ResolveKingdomForFeud(feud) != decree.Realm)
+                    {
+                        decree.EndedElsewhere = true;
+                        decree.SettledFeudIds.Add(id);
+                        BellumCivileLogger.Log($"Royal peace skipped ended or transferred dispute; decree={decree.Id}; feud={id}.");
+                        continue;
+                    }
+                    string reason = "missing war behavior";
+                    if ((feud.State == ClaimFeudState.WarActive || activeWar)
+                        && (wars == null || !wars.CanEnforceRoyalPeace(feud, decree.Realm.RulingClan, out reason)))
+                    {
+                        LogDelay(decree, id, reason);
+                        continue;
+                    }
                     decree.StartedFeudId = id;
-                    if (!behavior.TrySuppressByRoyalPeace(id, decree.Realm.RulingClan, out _)) { decree.StartedFeudId = null; return; }
+                    if (!behavior.TrySuppressByRoyalPeace(id, decree.Realm.RulingClan, out reason))
+                    {
+                        decree.StartedFeudId = null;
+                        LogDelay(decree, id, reason);
+                        continue;
+                    }
                     decree.SettledFeudIds.Add(id);
                     decree.StartedFeudId = null;
+                    decree.Delays.Remove(id);
+                    BellumCivileLogger.Log($"Royal peace settled; decree={decree.Id}; feud={id}; progress={decree.SettledFeudIds.Count}/{decree.FeudIds.Count}.");
                 }
-                ApplyRelationPenalties(decree);
+                // Resentment is for imposing the decree, not for each hour of recall.
+                if (!decree.PenaltiesApplied && decree.Enforcer.Leader != null)
+                {
+                    ApplyRelationPenalties(decree);
+                    decree.PenaltiesApplied = true;
+                }
+                if (decree.FeudIds.Any(id => !decree.SettledFeudIds.Contains(id))) return;
                 decree.Complete = true;
                 PublishDecree(decree);
             }
@@ -216,7 +280,8 @@ namespace BellumCivile.Behaviors
                 ConflictOutcomeBehavior.Capture(notice, "REALM", decree.Realm.Name);
                 ConflictOutcomeBehavior.Capture(notice, "RULER", decree.Enforcer.Leader?.Name ?? decree.Enforcer.Name);
                 ConflictOutcomeBehavior.Capture(notice, "DATE", new TextObject("{=!}" + CampaignTime.Days(decree.UntilDay)));
-                behavior.Publish(notice, decree.Interrupted ? "realm_royal_peace_interrupted" : "realm_royal_peace",
+                behavior.Publish(notice, decree.Interrupted ? "realm_royal_peace_interrupted"
+                    : decree.EndedElsewhere ? "realm_royal_peace_mixed" : "realm_royal_peace",
                     string.Join("\n", decree.AffectedTitles.Where(t => !string.IsNullOrWhiteSpace(t)).Distinct()));
                 decree.NoticePublished = notice.Ready;
             }
@@ -283,5 +348,6 @@ namespace BellumCivile.Behaviors
         public int WarCount { get; }
         public bool Wartime { get; }
         public bool SettlementReady { get; }
+        internal string Delay { get; set; }
     }
 }

@@ -967,3 +967,4 @@ Restored political map from the mod now wired for bellum rules, it shows kingdom
 1.5.9 CHANGELOG
 
 Large batch of performance improvements courtesy of Erik Hammarström, all credits to him: Improved campaign performance by reducing repeated calculations across political, financial, diplomatic and title systems, and distributing additional processing across hourly ticks, particularly benefiting large overhaul mods.
+Improved Enforce Peace so private wars are settled individually as battles and sieges end, with hourly checks and clearer feedback on pending enforcement.

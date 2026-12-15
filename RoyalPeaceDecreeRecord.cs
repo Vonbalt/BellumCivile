@@ -24,5 +24,10 @@ namespace BellumCivile
         [SaveableField(16)] public List<string> AffectedTitles = new List<string>();
         // Null on older paid decrees, whose recorded participants were all quoted the full penalty.
         [SaveableField(17)] public List<string> ArmedClanIds;
+        [SaveableField(18)] public bool EndedElsewhere;
+        [SaveableField(19)] public bool PenaltiesApplied;
+
+        private Dictionary<string, string> _delays;
+        internal Dictionary<string, string> Delays => _delays ?? (_delays = new Dictionary<string, string>());
     }
 }

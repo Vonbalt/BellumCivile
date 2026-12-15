@@ -127,14 +127,18 @@ namespace BellumCivile.Behaviors
             report = "The armed feud cannot safely be recalled to the Crown at present.";
             if (feud == null || ruler == null) return false;
             var war = _wars.FirstOrDefault(w => w != null && w.IsActive && w.FeudRecordId == feud.RecordId);
+            report = "missing war or mismatched realm, ruler, leaders or title";
             var parent = ResolveKingdom(war?.ParentKingdomId);
             if (war == null || parent == null || parent.IsEliminated || parent.RulingClan != ruler
                 || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(parent)
                 || parent != RealmPeaceEnforcementBehavior.ResolveKingdomForFeud(feud)
-                || war.PendingResolutionOutcome != ClaimFeudWarOutcome.None
-                || !string.IsNullOrEmpty(war.PendingCaptureWinnerClanId)
                 || war.ClaimantLeaderClanId != feud.ClaimantClanId || war.HolderLeaderClanId != feud.HolderClanId
                 || war.TargetTitleId != feud.TargetTitleId) return false;
+            report = "pending war resolution";
+            if (war.PendingResolutionOutcome != ClaimFeudWarOutcome.None) return false;
+            report = "pending capture";
+            if (!string.IsNullOrEmpty(war.PendingCaptureWinnerClanId)) return false;
+            report = "invalid temporary kingdoms";
             var claimant = ResolveKingdom(war.ClaimantKingdomId);
             var holder = ResolveKingdom(war.HolderKingdomId);
             if (claimant == null || claimant.IsEliminated || holder == null || holder.IsEliminated
@@ -142,12 +146,20 @@ namespace BellumCivile.Behaviors
 
             var participants = new HashSet<Clan>(DecodeIds(war.ClaimantClanIds).Concat(DecodeIds(war.HolderClanIds))
                 .Select(ResolveClan).Concat(claimant.Clans).Concat(holder.Clans).Where(clan => clan != null));
-            if (MobileParty.All.Any(party => participants.Contains(party.ActualClan)
+            var busy = MobileParty.All.FirstOrDefault(party => participants.Contains(party.ActualClan)
                     && (party.MapEvent != null || party.SiegeEvent != null
-                        || party.Army?.LeaderParty?.MapEvent != null || party.Army?.LeaderParty?.SiegeEvent != null))
-                || participants.Any(clan => WithdrawalEstates(war, clan).Any(estate => estate.Key.SiegeEvent != null)))
+                    || party.Army?.LeaderParty?.MapEvent != null || party.Army?.LeaderParty?.SiegeEvent != null));
+            if (busy != null)
             {
-                report = new TextObject("{=BC_RoyalPeace_FeudBusy}The feuding houses' parties and affected estates must be clear of battles and sieges before they can be recalled.").ToString();
+                bool siege = busy.SiegeEvent != null || busy.Army?.LeaderParty?.SiegeEvent != null;
+                report = $"party={busy.StringId}; activity={(siege ? "siege" : "battle")}";
+                return false;
+            }
+            // White peace restores the whole snapshot, even if a house has since withdrawn.
+            var besieged = SnapshotEstates(war).FirstOrDefault(estate => estate.Key.SiegeEvent != null).Key;
+            if (besieged != null)
+            {
+                report = $"estate under siege={besieged.StringId}";
                 return false;
             }
 
@@ -157,7 +169,11 @@ namespace BellumCivile.Behaviors
 
         internal bool TryEnforceRoyalPeace(ClaimFeudRecord feud, Clan ruler, out string report)
         {
-            if (!CanEnforceRoyalPeace(feud, ruler, out report)) return false;
+            if (!CanEnforceRoyalPeace(feud, ruler, out report))
+            {
+                report = new TextObject("{=BC_RoyalPeace_FeudBusy}The feuding houses' parties and affected estates must be clear of battles and sieges before they can be recalled.").ToString();
+                return false;
+            }
             var war = _wars.First(w => w != null && w.IsActive && w.FeudRecordId == feud.RecordId);
             ResolveWar(war, ClaimFeudWarOutcome.WhitePeace, "peace imposed by the Crown", peaceEnforcer: ruler);
             report = new TextObject("{=BC_ClaimFeud_ReportSuppressed}The feud was suppressed by the realm's peace.").ToString();
@@ -1325,7 +1341,7 @@ namespace BellumCivile.Behaviors
 
                 Settlement settlement = Settlement.All.FirstOrDefault(s => s != null && s.StringId == settlementId);
                 Clan owner = ResolveClan(parts[1]);
-                if (settlement?.OwnerClan != owner && owner?.Leader != null)
+                if (settlement != null && settlement.OwnerClan != owner && owner?.Leader != null)
                     ChangeOwnerOfSettlementAction.ApplyByDefault(owner.Leader, settlement);
             }
         }
