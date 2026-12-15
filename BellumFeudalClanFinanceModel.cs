@@ -279,20 +279,28 @@ namespace BellumCivile
             if (titleBehavior == null || serviceBehavior == null)
                 return ledger;
 
-            Dictionary<string, int> taxableIncomeByTitle = new Dictionary<string, int>();
-            List<FeudalTitleRecord> titles = titleBehavior.GetAllTitles()
-                .Where(title => title != null && title.IsActive)
-                .OrderBy(title => title.TitleType)
-                .ToList();
+            var clans = new CampaignIdIndex<Clan>(Clan.All, c => c.StringId);
+            var settlements = new CampaignIdIndex<Settlement>(Settlement.All, s => s.StringId);
+            using (new ClanReadScope(clans))
+                return PopulateLedger(titleBehavior, serviceBehavior, ledger, clans, settlements);
+        }
 
-            foreach (FeudalTitleRecord title in titles.Where(title => title.TitleType == FeudalTitleType.Barony))
+        private FeudalServiceLedger PopulateLedger(FeudalTitleBehavior titleBehavior, FeudalServiceBehavior serviceBehavior,
+            FeudalServiceLedger ledger, CampaignIdIndex<Clan> clans, CampaignIdIndex<Settlement> settlements)
+        {
+            var taxableIncomeByTitle = new Dictionary<string, int>();
+            // Pass taxes upwards, preserving the registry order among peers.
+            var ranks = titleBehavior.GetAllTitles().Where(t => t != null && t.IsActive)
+                .ToLookup(t => t.TitleType);
+
+            foreach (FeudalTitleRecord title in ranks[FeudalTitleType.Barony])
             {
-                int income = CalculateEffectiveBaronyIncome(titleBehavior, title);
+                int income = CalculateEffectiveBaronyIncome(settlements.Find(title.CapitalSettlementId), clans.Find(title.DeFactoHolderClanId));
                 if (income > 0)
                     taxableIncomeByTitle[title.TitleId] = income;
             }
 
-            foreach (FeudalTitleRecord title in titles)
+            foreach (FeudalTitleRecord title in ranks.OrderBy(group => group.Key).SelectMany(group => group))
             {
                 taxableIncomeByTitle.TryGetValue(title.TitleId, out int titleIncome);
                 if (titleIncome <= 0)
@@ -302,8 +310,8 @@ namespace BellumCivile
                 if (parent == null || !parent.IsActive)
                     continue;
 
-                Clan childHolder = ResolveClan(title.DeFactoHolderClanId);
-                Clan parentHolder = ResolveClan(parent.DeFactoHolderClanId);
+                Clan childHolder = clans.Find(title.DeFactoHolderClanId);
+                Clan parentHolder = clans.Find(parent.DeFactoHolderClanId);
                 if (childHolder == null || parentHolder == null || childHolder.Kingdom == null || childHolder.Kingdom != parentHolder.Kingdom)
                     continue;
 
@@ -332,14 +340,13 @@ namespace BellumCivile
             return ledger;
         }
 
-        private int CalculateEffectiveBaronyIncome(FeudalTitleBehavior titleBehavior, FeudalTitleRecord title)
+        private int CalculateEffectiveBaronyIncome(Settlement settlement, Clan holder)
         {
-            Settlement settlement = ResolveSettlement(title?.CapitalSettlementId);
             Town town = settlement?.Town;
             if (town == null)
                 return 0;
 
-            Clan holder = ResolveClan(title.DeFactoHolderClanId) ?? town.OwnerClan;
+            holder = holder ?? town.OwnerClan;
             if (holder == null)
                 return 0;
 
@@ -386,19 +393,6 @@ namespace BellumCivile
             incomeByTitle[titleId] = current + amount;
         }
 
-        private static Settlement ResolveSettlement(string settlementId)
-        {
-            return string.IsNullOrWhiteSpace(settlementId)
-                ? null
-                : Settlement.All.FirstOrDefault(settlement => settlement != null && settlement.StringId == settlementId);
-        }
-
-        private static Clan ResolveClan(string clanId)
-        {
-            return string.IsNullOrWhiteSpace(clanId)
-                ? null
-                : Clan.All.FirstOrDefault(clan => clan != null && clan.StringId == clanId);
-        }
 
         private static void AddTownPenalty(Town town, ref ExplainedNumber result, bool includeDetails, ref int totalPenalty)
         {

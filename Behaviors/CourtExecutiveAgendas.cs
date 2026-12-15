@@ -53,18 +53,26 @@ namespace BellumCivile.Behaviors
             _decreeCases.RemoveAll(c => c.Realm == null || c.Realm.IsEliminated
                 || c.Realm == realm && (c.Ruler != ruler || !Eligible(c.Accused, realm)
                     || c.Closed && !ideology.CanScheduleTreasonDecree(realm, c.Accused)));
+            HashSet<string> openCases = null;
             foreach (var entry in _decreeCases.Where(c => c.Realm == realm && !c.Closed && c.Assigned))
-                if (!_agendas.Any(a => a.DecreeCaseId == entry.Id && (a.IsUnopened || a.IsFiled))) entry.Closed = true;
+            {
+                if (openCases == null)
+                    openCases = new HashSet<string>(_agendas.Where(a => a.IsUnopened || a.IsFiled).Select(a => a.DecreeCaseId));
+                if (!openCases.Contains(entry.Id)) entry.Closed = true;
+            }
             foreach (var entry in _decreeCases.Where(c => c.Realm == realm && !c.Closed && !c.Assigned))
                 if (!ideology.CanScheduleTreasonDecree(realm, entry.Accused)) entry.Closed = true;
 
             // The toggle gates new cases, never maintenance or execution of recorded proceedings.
             if (!BellumCivileOptions.EnableAutomaticTreasonIndictments) return;
-            foreach (var target in realm.Clans.Where(c => ideology.CanScheduleTreasonDecree(realm, c)).ToList())
+            var targets = realm.Clans.Where(c => ideology.CanScheduleTreasonDecree(realm, c)).ToList();
+            if (targets.Count == 0) return;
+            var existing = new HashSet<string>(_decreeCases.Select(c => c.Id));
+            foreach (var target in targets)
             {
                 if (!CourtRulerUnchanged(realm, house, ruler)) return;
                 string id = realm.StringId + "|" + ruler.StringId + "|" + target.StringId;
-                if (_decreeCases.Any(c => c.Id == id)) continue;
+                if (!existing.Add(id)) continue;
                 var entry = new CourtDecreeCase { Id = id, Realm = realm, Accused = target, Ruler = ruler };
                 _decreeCases.Add(entry);
                 var agenda = GetAgenda(realm, null);

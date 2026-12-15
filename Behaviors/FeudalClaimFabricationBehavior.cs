@@ -523,6 +523,12 @@ namespace BellumCivile.Behaviors
 
         private static List<AiFabricationCandidate> BuildAiFabricationCandidates(FeudalTitleBehavior titleBehavior, Clan clan)
         {
+            using (new ClanReadScope())
+                return BuildAiFabricationCandidatesCore(titleBehavior, clan);
+        }
+
+        private static List<AiFabricationCandidate> BuildAiFabricationCandidatesCore(FeudalTitleBehavior titleBehavior, Clan clan)
+        {
             if (titleBehavior == null || clan == null)
                 return new List<AiFabricationCandidate>();
 
@@ -1449,15 +1455,10 @@ namespace BellumCivile.Behaviors
                 return true;
             }
 
-            if (IsVassalTrackValid(titleBehavior, clan, targetTitle))
+            var subordinate = SubordinateTrack(titleBehavior, clan, targetTitle);
+            if (subordinate.HasValue)
             {
-                track = FeudalClaimFabricationTrack.Vassal;
-                return true;
-            }
-
-            if (IsReclamationTrackValid(titleBehavior, clan, targetTitle))
-            {
-                track = FeudalClaimFabricationTrack.Reclamation;
+                track = subordinate.Value;
                 return true;
             }
 
@@ -1496,8 +1497,7 @@ namespace BellumCivile.Behaviors
                 case FeudalClaimFabricationTrack.Reclamation:
                     // The legal basis is the same immediate parent title. Do not discard years
                     // of fabrication merely because the subordinate crosses a realm boundary.
-                    valid = IsVassalTrackValid(titleBehavior, clan, targetTitle)
-                        || IsReclamationTrackValid(titleBehavior, clan, targetTitle);
+                    valid = SubordinateTrack(titleBehavior, clan, targetTitle).HasValue;
                     break;
                 default:
                     valid = false;
@@ -1534,56 +1534,23 @@ namespace BellumCivile.Behaviors
                 .Any(heldTitle => heldTitle != null && heldTitle.ParentTitleId == targetTitle.TitleId);
         }
 
-        private static bool IsVassalTrackValid(
-            FeudalTitleBehavior titleBehavior,
-            Clan clan,
-            FeudalTitleRecord targetTitle)
+        private static FeudalClaimFabricationTrack? SubordinateTrack(
+            FeudalTitleBehavior titles, Clan clan, FeudalTitleRecord target)
         {
-            if (!TryGetImmediateSubordinateContext(
-                    titleBehavior,
-                    clan,
-                    targetTitle,
-                    out FeudalTitleRecord legalParent,
-                    out Clan currentHolder))
+            if (!TryGetImmediateSubordinateContext(titles, clan, target, out var parent, out var holder)
+                || clan.Kingdom == null || holder.Kingdom == null) return null;
+
+            if (clan.Kingdom != holder.Kingdom)
             {
-                return false;
+                if (BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(clan.Kingdom)
+                    || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(holder.Kingdom)) return null;
+                return FeudalClaimFabricationTrack.Reclamation;
             }
 
-            if (clan.Kingdom == null
-                || currentHolder.Kingdom != clan.Kingdom
-                || legalParent.DeFactoHolderClanId != clan.StringId)
-            {
-                return false;
-            }
-
-            FeudalTitleRecord effectiveParent = titleBehavior.GetParentTitle(targetTitle, FeudalHierarchyMode.DeFacto);
-            return effectiveParent != null
-                && effectiveParent.TitleId == legalParent.TitleId
-                && effectiveParent.DeFactoHolderClanId == clan.StringId;
-        }
-
-        private static bool IsReclamationTrackValid(
-            FeudalTitleBehavior titleBehavior,
-            Clan clan,
-            FeudalTitleRecord targetTitle)
-        {
-            if (!TryGetImmediateSubordinateContext(
-                    titleBehavior,
-                    clan,
-                    targetTitle,
-                    out _,
-                    out Clan currentHolder))
-            {
-                return false;
-            }
-
-            Kingdom claimantKingdom = clan.Kingdom;
-            Kingdom holderKingdom = currentHolder.Kingdom;
-            return claimantKingdom != null
-                && holderKingdom != null
-                && claimantKingdom != holderKingdom
-                && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(claimantKingdom)
-                && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(holderKingdom);
+            if (parent.DeFactoHolderClanId != clan.StringId) return null;
+            var actual = titles.GetParentTitle(target, FeudalHierarchyMode.DeFacto);
+            if (actual == null || actual.TitleId != parent.TitleId || actual.DeFactoHolderClanId != clan.StringId) return null;
+            return FeudalClaimFabricationTrack.Vassal;
         }
 
         private static bool TryGetImmediateSubordinateContext(
@@ -1751,12 +1718,7 @@ namespace BellumCivile.Behaviors
 
         private static float CurrentDay => (float)CampaignTime.Now.ToDays;
 
-        private static Clan ResolveClan(string clanId)
-        {
-            return string.IsNullOrWhiteSpace(clanId)
-                ? null
-                : Clan.All.FirstOrDefault(clan => clan != null && clan.StringId == clanId);
-        }
+        private static Clan ResolveClan(string clanId) => ClanReadScope.Find(clanId);
 
         private static Hero ResolveHero(string heroId)
         {

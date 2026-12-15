@@ -3154,6 +3154,12 @@ namespace BellumCivile.Behaviors
 
         private List<RevocationCandidate> BuildRevocationCandidates(FeudalTitleBehavior titleBehavior, Clan clan)
         {
+            using (new ClanReadScope())
+                return BuildRevocationCandidatesCore(titleBehavior, clan);
+        }
+
+        private List<RevocationCandidate> BuildRevocationCandidatesCore(FeudalTitleBehavior titleBehavior, Clan clan)
+        {
             List<RevocationCandidate> candidates = new List<RevocationCandidate>();
             if (titleBehavior == null || clan?.Leader == null)
                 return candidates;
@@ -3394,6 +3400,12 @@ namespace BellumCivile.Behaviors
         }
 
         private List<ClaimFeudCandidate> BuildFeudCandidates(FeudalTitleBehavior titleBehavior, Clan clan)
+        {
+            using (new ClanReadScope())
+                return BuildFeudCandidatesCore(titleBehavior, clan);
+        }
+
+        private List<ClaimFeudCandidate> BuildFeudCandidatesCore(FeudalTitleBehavior titleBehavior, Clan clan)
         {
             List<ClaimFeudCandidate> candidates = new List<ClaimFeudCandidate>();
             HashSet<string> seenTitles = new HashSet<string>();
@@ -3892,12 +3904,7 @@ namespace BellumCivile.Behaviors
             return $"bc_claim_feud_{claimant?.StringId ?? "none"}_{holder?.StringId ?? "none"}_{title?.TitleId ?? "none"}";
         }
 
-        private static Clan ResolveClan(string clanId)
-        {
-            return string.IsNullOrWhiteSpace(clanId)
-                ? null
-                : Clan.All?.FirstOrDefault(clan => clan != null && clan.StringId == clanId);
-        }
+        private static Clan ResolveClan(string clanId) => ClanReadScope.Find(clanId);
 
         private static Kingdom ResolveKingdom(string kingdomId)
         {

@@ -731,6 +731,7 @@ internal static class Program
             }
             else if (args.Contains("--treaty-balance"))
             {
+                TreatyDraftReadScopeTests.Run(Check);
                 PeaceCouncilReadinessTests.Run(Check);
                 PeaceTreatyQuorumTests.Run(Check);
                 TreatyWinnerLeverageTests.Run(Check);

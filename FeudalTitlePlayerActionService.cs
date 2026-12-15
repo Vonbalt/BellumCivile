@@ -799,12 +799,7 @@ namespace BellumCivile
             }
         }
 
-        private static Clan ResolveClan(string clanId)
-        {
-            return string.IsNullOrWhiteSpace(clanId)
-                ? null
-                : Clan.All.FirstOrDefault(clan => clan != null && clan.StringId == clanId);
-        }
+        private static Clan ResolveClan(string clanId) => ClanReadScope.Find(clanId);
 
         private static bool TryGetActiveClaimStrength(FeudalTitleBehavior titleBehavior, Clan clan, FeudalTitleRecord title, out FeudalClaimStrength strength)
         {

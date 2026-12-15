@@ -702,7 +702,8 @@ namespace BellumCivile
 
         private static Settlement ResolveSettlement(string settlementId)
         {
-            return Settlement.All.FirstOrDefault(settlement => settlement != null && settlement.StringId == settlementId);
+            return TreatyDraftReadScope.Read(settlementId, null, null,
+                () => Settlement.All.FirstOrDefault(settlement => settlement != null && settlement.StringId == settlementId));
         }
 
         private static Clan ResolveCaptorClan(Hero prisoner)

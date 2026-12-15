@@ -59,6 +59,17 @@ public static class ChangeOwnerOfSettlementAction {
     }
 }
 public class InheritedPossessionTests {
+    private class RepairLookups { public void Invalidate() {} }
+    private RepairLookups _repair = null;
+    private void RecordUpperTitleFootingLoss(FeudalTitleRecord title, string previous, Kingdom home, Kingdom enemy) {}
+    private class BellumWorldProfile {
+        public static readonly BellumWorldProfile Current = new BellumWorldProfile();
+        public bool IsConfiguredOpeningSide(string id) { return false; }
+    }
+    private class FactionManagerBehavior { public Kingdom GetOpeningCivilWarParent(Kingdom realm) { return null; } }
+    private static class TitleAcquisitionBehavior {
+        public static void Acquired(Clan clan, FeudalTitleRecord title, string legal, string actual) {}
+    }
     private string _deFactoOnlySettlementTransferTitleId;
     private Settlement _clientLandGrantInProgress = null;
     private readonly Dictionary<string, FeudalTitleRecord> _titlesById = new Dictionary<string, FeudalTitleRecord>();

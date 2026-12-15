@@ -94,6 +94,9 @@ namespace BellumCivile.Behaviors
         private bool _isShowingPlayerDismissal;
         private CouncilIncidentBehavior _incidentBehavior;
 
+        private readonly RealmReviewBatch _assignmentReviews = new RealmReviewBatch();
+        private float _assignmentReviewDay;
+
         public override void RegisterEvents()
         {
             _campaignThreadId = Thread.CurrentThread.ManagedThreadId;
@@ -102,6 +105,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.TickEvent.AddNonSerializedListener(this, OnTick);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.WeeklyTickEvent.AddNonSerializedListener(this, OnWeeklyTick);
+            CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ReviewAssignmentsHourly);
             CampaignEvents.RulingClanChanged.AddNonSerializedListener(this, OnRulingClanChanged);
             CampaignEvents.SettlementEntered.AddNonSerializedListener(this, OnSettlementEntered);
             CampaignEvents.HeroPrisonerTaken.AddNonSerializedListener(this, OnCouncillorCaptured);
@@ -118,6 +122,8 @@ namespace BellumCivile.Behaviors
         public override void SyncData(IDataStore dataStore)
         {
             dataStore.SyncData("BC_CouncilSalaryCredits", ref _salaryCredits);
+            _assignmentReviews.Sync(dataStore);
+            dataStore.SyncData("BC_CouncilReviewDay", ref _assignmentReviewDay);
             dataStore.SyncData("BC_CouncilPayrollDay", ref _payrollDay);
             _salaryCredits = _salaryCredits ?? new List<CouncilSalaryCredit>();
             _payrollDay = _payrollDay ?? new Dictionary<string, float>();
@@ -1695,7 +1701,8 @@ namespace BellumCivile.Behaviors
             if (kingdom?.RulingClan == null)
                 return;
 
-            float currentDay = (float)CampaignTime.Now.ToDays;
+            // A delayed review must not admit offices that became due after the weekly cutoff.
+            float currentDay = _assignmentReviewDay;
             List<PrivyCouncilOfficeRecord> dueRecords = GetOfficeRecords(kingdom)
                 .Where(record => record != null
                     && IsOfficeUnlocked(kingdom, record.Office)
@@ -2846,8 +2853,24 @@ namespace BellumCivile.Behaviors
             }
         }
 
+        private void ReviewAssignmentsHourly() => _assignmentReviews.Advance(ReviewAssignment);
+
+        private void ReviewAssignment(Kingdom kingdom)
+        {
+            try
+            {
+                if (IsEligiblePermanentRealm(kingdom)) TryReviewAiAssignment(kingdom);
+            }
+            catch (Exception ex)
+            {
+                BellumCivileLogger.Log($"Council assignment review failed for {kingdom.StringId}: {ex.Message}");
+            }
+        }
+
         private void OnWeeklyTick()
         {
+            _assignmentReviews.Advance(ReviewAssignment, finish: true);
+            _assignmentReviewDay = (float)CampaignTime.Now.ToDays;
             List<Kingdom> liveRealms = Kingdom.All.Where(IsEligiblePermanentRealm).ToList();
             foreach (Kingdom kingdom in liveRealms)
             {
@@ -2859,7 +2882,7 @@ namespace BellumCivile.Behaviors
                     ApplySeneschalPressures(kingdom);
                     ApplySpymasterPressures(kingdom);
                     ApplyWeeklyAssignmentEffects(kingdom);
-                    TryReviewAiAssignment(kingdom);
+                    _assignmentReviews.Enqueue(kingdom);
                 }
                 catch (Exception ex)
                 {

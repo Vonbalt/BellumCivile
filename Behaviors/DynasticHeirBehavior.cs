@@ -21,6 +21,7 @@ namespace BellumCivile.Behaviors
     {
         // These caches hold at most one entry per kingdom; the ceiling only guards malformed save data.
         private const int MaxDynasticCacheEnumeration = 4096;
+        private readonly RealmReviewBatch _heirReviews = new RealmReviewBatch();
 
         public static DynasticHeirBehavior Instance { get; private set; }
 
@@ -56,6 +57,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, RefreshChangedHouseholds);
+            CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ReviewHeirsHourly);
             CampaignEvents.OnGivenBirthEvent.AddNonSerializedListener(this, (mother, children, count) =>
             {
                 QueueHouseholdRefresh(mother);
@@ -253,7 +255,18 @@ namespace BellumCivile.Behaviors
             EnsureCollectionsInitialized();
             PruneDynasticStates();
             PruneCadetBranchOrigins();
-            RefreshDynasticHeirCacheForAllKingdoms();
+            _heirReviews.Advance(ReviewHeir, finish: true);
+            foreach (var realm in Kingdom.All)
+                if (realm?.RulingClan?.Leader != null && !realm.IsEliminated)
+                    _heirReviews.Enqueue(realm);
+        }
+
+        private void ReviewHeirsHourly() => _heirReviews.Advance(ReviewHeir);
+
+        private void ReviewHeir(Kingdom realm)
+        {
+            if (realm.RulingClan?.Leader != null && !realm.IsEliminated)
+                RecalculateHeirForKingdom(realm);
         }
 
         private void QueueHouseholdRefresh(Hero hero, Clan previousClan = null)
@@ -377,6 +390,8 @@ namespace BellumCivile.Behaviors
 
         private void RefreshDynasticHeirCacheForAllKingdoms()
         {
+            // Session launch refreshes every realm immediately, superseding pending work.
+            _heirReviews.Clear();
             _changedHouseholdHeroes.Clear();
             _changedHouseholdClans.Clear();
             foreach (Kingdom kingdom in Kingdom.All)

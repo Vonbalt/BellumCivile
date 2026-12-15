@@ -222,7 +222,7 @@ namespace BellumCivile
                 && GetTrait(winner.Leader, DefaultTraits.Honor) > 0 && GetTrait(winner.Leader, DefaultTraits.Mercy) > 0)
             {
                 int durationDays = TreatyHostageTerms.DurationForDraft(terms);
-                var pledge = TreatyHostageTerms.Available(winner, loser, durationDays).OrderByDescending(c => c.Tier).FirstOrDefault();
+                var pledge = Hostages(winner, loser, durationDays).OrderByDescending(c => c.Tier).FirstOrDefault();
                 if (pledge != null)
                 {
                     var source = terms.First(t => t.Type == TreatyTermType.HostagePeace);
@@ -473,6 +473,9 @@ namespace BellumCivile
                 .ToList();
         }
 
+        private static IReadOnlyList<TreatyHostageCandidate> Hostages(Kingdom from, Kingdom to, int? days = null)
+            => TreatyDraftReadScope.Read(from, to, days, () => TreatyHostageTerms.Available(from, to, days));
+
         private static List<TreatyAiTermCandidate> BuildPoliticalCandidates(
             Kingdom winner,
             Kingdom loser,
@@ -493,7 +496,7 @@ namespace BellumCivile
                 int[] durations = durationPriced ? HostagePactRules.GetAiDurations(enthusiasm, warDays, baseline)
                     : new[] { existingPact.DurationDays };
                 // Availability is independent of duration; scan the dynasty only once.
-                foreach (var hostage in TreatyHostageTerms.Available(loser, winner))
+                foreach (var hostage in Hostages(loser, winner))
                 {
                     float priority = 28 + GetTrait(ruler, DefaultTraits.Calculating) * 6
                         + GetTrait(ruler, DefaultTraits.Honor) * 4 + GetTrait(ruler, DefaultTraits.Mercy) * 4
@@ -509,7 +512,7 @@ namespace BellumCivile
                 }
             }
 
-            foreach (TreatyClaimRenunciationCandidate claim in TreatyDraftService.GetAvailableClaimRenunciations(loser, winner))
+            foreach (var claim in TreatyDraftReadScope.ForRealms(loser, winner, TreatyDraftService.GetAvailableClaimRenunciations))
             {
                 float priority = claim.Strength == FeudalClaimStrength.Strong ? 58f : 34f;
                 priority += (int)claim.Title.TitleType * 7f;
@@ -532,7 +535,9 @@ namespace BellumCivile
                 || posture == TreatyNegotiationPosture.TotalVictory;
             if (allowStructuralPolitics)
             {
-                foreach (TreatyVassalReleaseCandidate release in TreatyRealmTransitionService.GetReleaseCandidates(loser, war))
+                // Only this unconditioned search is reusable. Validation also considers the proposed terms.
+                foreach (var release in TreatyDraftReadScope.Read(loser, war, null,
+                    () => TreatyRealmTransitionService.GetReleaseCandidates(loser, war)))
                 {
                     float priority = 35f
                         + GetTrait(ruler, DefaultTraits.Calculating) * 8f
@@ -556,7 +561,7 @@ namespace BellumCivile
 
             if (allowStructuralPolitics || voluntaryOffering)
             {
-                foreach (TreatyClientReleaseCandidate release in TreatyDraftService.GetAvailableClientReleases(loser, winner))
+                foreach (var release in TreatyDraftReadScope.ForRealms(loser, winner, TreatyDraftService.GetAvailableClientReleases))
                 {
                     float priority = 45f
                         + release.LibertyDesire * 0.35f
@@ -577,7 +582,7 @@ namespace BellumCivile
                 }
             }
 
-            foreach (TreatyRebelDemandCandidate rebel in TreatyDraftService.GetAvailableRebelDemandEnforcements(loser, winner))
+            foreach (var rebel in TreatyDraftReadScope.ForRealms(loser, winner, TreatyDraftService.GetAvailableRebelDemandEnforcements))
             {
                 float priority = 55f
                     + Math.Max(0f, rebel.CivilWar.GetSelfRelativeScore(rebel.RebelRealm.StringId)) * 0.35f
@@ -597,7 +602,7 @@ namespace BellumCivile
                     $"enforce the demands of {rebel.Faction.GetDisplayName()}"));
             }
 
-            foreach (TreatyDiplomaticSeveranceCandidate severance in TreatyDraftService.GetAvailableDiplomaticSeverances(loser, winner))
+            foreach (var severance in TreatyDraftReadScope.ForRealms(loser, winner, TreatyDraftService.GetAvailableDiplomaticSeverances))
             {
                 float priority = ScoreDiplomaticSeverance(severance, winner, ruler);
                 if (priority < 20f)
@@ -624,7 +629,7 @@ namespace BellumCivile
                     + GetTrait(ruler, DefaultTraits.Honor) * 7f
                     + GetTrait(ruler, DefaultTraits.Mercy) * 6f;
                 TreatyRoyalMarriageCandidate marriage = marriagePriority >= 40f
-                    ? TreatyRoyalMarriageService.GetCandidates(loser, winner).FirstOrDefault()
+                    ? TreatyDraftReadScope.ForRealms(loser, winner, TreatyRoyalMarriageService.GetCandidates).FirstOrDefault()
                     : null;
                 if (marriage != null)
                 {
@@ -1009,7 +1014,21 @@ namespace BellumCivile
                 .ToList();
         }
 
-        private static float CalculateClaimPressure(
+        private static float CalculateClaimPressure(FeudalTitleBehavior titles, Settlement settlement, Kingdom winner,
+            out bool strongClaim, out bool weakClaim, out bool deJureRealm)
+        {
+            var result = TreatyDraftReadScope.Read(titles, settlement, winner, () =>
+            {
+                float pressure = ComputeClaimPressure(titles, settlement, winner, out bool strong, out bool weak, out bool legal);
+                return (pressure, strong, weak, legal);
+            });
+            strongClaim = result.strong;
+            weakClaim = result.weak;
+            deJureRealm = result.legal;
+            return result.pressure;
+        }
+
+        private static float ComputeClaimPressure(
             FeudalTitleBehavior titles,
             Settlement settlement,
             Kingdom winner,
@@ -1065,16 +1084,18 @@ namespace BellumCivile
         }
 
         private static bool IsBorderFief(FeudalTitleBehavior titles, Settlement target, Kingdom recipient)
+            => TreatyDraftReadScope.Read(titles, target, recipient, () => ComputeBorder(titles, target, recipient));
+
+        private static bool ComputeBorder(FeudalTitleBehavior titles, Settlement target, Kingdom recipient)
         {
             if (titles == null || target == null || recipient == null || !titles.TryGetBarony(target, out FeudalTitleRecord targetTitle))
                 return false;
 
-            foreach (Settlement settlement in Settlement.All.Where(settlement => settlement != null
-                && settlement != target
-                && (settlement.IsTown || settlement.IsCastle)
-                && settlement.OwnerClan?.Kingdom == recipient))
+            var holdings = TreatyDraftReadScope.Read(recipient, null, null, () => Settlement.All
+                .Where(s => s != null && (s.IsTown || s.IsCastle) && s.OwnerClan?.Kingdom == recipient).ToList());
+            foreach (Settlement settlement in holdings)
             {
-                if (titles.TryGetBarony(settlement, out FeudalTitleRecord heldTitle)
+                if (settlement != target && titles.TryGetBarony(settlement, out FeudalTitleRecord heldTitle)
                     && titles.AreTitlesAdjacentForTitleLogic(targetTitle, heldTitle))
                     return true;
             }
@@ -1102,6 +1123,9 @@ namespace BellumCivile
         }
 
         private static float CalculateRealmWarWill(Kingdom kingdom, WarScoreRecord war)
+            => TreatyDraftReadScope.Read(kingdom, war, null, () => ComputeRealmWarWill(kingdom, war));
+
+        private static float ComputeRealmWarWill(Kingdom kingdom, WarScoreRecord war)
         {
             WarPeaceRevampBehavior behavior = Campaign.Current?.GetCampaignBehavior<WarPeaceRevampBehavior>();
             if (behavior == null || kingdom?.Clans == null)

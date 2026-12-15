@@ -493,12 +493,16 @@ namespace BellumCivile
                 return false;
             }
 
-            Dictionary<string, TreatyFiefTransferCandidate> availableWinnerDemands = GetAvailableFiefTransfers(war, loser, winner)
-                .ToDictionary(candidate => candidate.Settlement.StringId);
-            Dictionary<string, TreatyFiefTransferCandidate> availableWinnerOfferings = GetAvailableFiefTransfers(war, winner, loser)
-                .ToDictionary(candidate => candidate.Settlement.StringId);
-            var clientDemands = ClientWarTerritory.Candidates(war, loser, winner);
-            var clientOfferings = ClientWarTerritory.Candidates(war, winner, loser);
+            bool Needs(TreatyTermType type, Kingdom recipient) =>
+                requested.Any(t => t.Type == type && t.ToKingdomId == recipient.StringId);
+            var availableWinnerDemands = Needs(TreatyTermType.TransferFief, winner)
+                ? GetAvailableFiefTransfers(war, loser, winner).ToDictionary(c => c.Settlement.StringId) : null;
+            var availableWinnerOfferings = Needs(TreatyTermType.TransferFief, loser)
+                ? GetAvailableFiefTransfers(war, winner, loser).ToDictionary(c => c.Settlement.StringId) : null;
+            var clientDemands = Needs(TreatyTermType.RecognizeClientOccupation, winner)
+                ? ClientWarTerritory.Candidates(war, loser, winner) : null;
+            var clientOfferings = Needs(TreatyTermType.RecognizeClientOccupation, loser)
+                ? ClientWarTerritory.Candidates(war, winner, loser) : null;
             HashSet<string> bundledPrisonerIds = new HashSet<string>(requested
                 .Where(term => term.Type == TreatyTermType.TransferFief)
                 .SelectMany(term =>

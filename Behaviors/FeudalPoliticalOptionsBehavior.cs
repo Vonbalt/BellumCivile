@@ -61,15 +61,36 @@ namespace BellumCivile.Behaviors
                 || currentDay < _nextScheduledEvaluationDay)
                 return;
 
-            _dailyBatch = _nextClanEvaluationDays
-                .Where(pair => pair.Value <= currentDay)
-                .OrderBy(pair => pair.Value)
-                .ThenBy(pair => pair.Key)
-                .Take(C.ClaimFeudMaxClanEvaluationsPerDailyTick)
-                .Select(pair => pair.Key)
-                .ToList();
+            _dailyBatch = EarliestDue(_nextClanEvaluationDays, currentDay, out int dueCount);
             _batchDay = currentDay;
-            _timing.RecordBatch(_dailyBatch.Count);
+            float wait = _dailyBatch.Count == 0 ? 0 : currentDay - _nextClanEvaluationDays[_dailyBatch[0]];
+            _timing.RecordBatch(_dailyBatch.Count, dueCount - _dailyBatch.Count, wait);
+        }
+
+        internal static List<string> EarliestDue(Dictionary<string, float> schedule, float today, out int dueCount)
+        {
+            dueCount = 0;
+            // Keep only the daily budget, with the same stable day/ID order as OrderBy/ThenBy.
+            const int limit = C.ClaimFeudMaxClanEvaluationsPerDailyTick;
+            var batch = new List<string>(limit);
+            var comparer = Comparer<string>.Default;
+            foreach (var entry in schedule)
+            {
+                if (!(entry.Value <= today)) continue;
+                dueCount++;
+                int i = batch.Count;
+                while (i > 0)
+                {
+                    string previous = batch[i - 1];
+                    float due = schedule[previous];
+                    if (entry.Value > due || (entry.Value == due && comparer.Compare(entry.Key, previous) >= 0)) break;
+                    i--;
+                }
+                if (i == limit) continue;
+                if (batch.Count == limit) batch.RemoveAt(limit - 1);
+                batch.Insert(i, entry.Key);
+            }
+            return batch;
         }
 
         private void OnHourlyTick()

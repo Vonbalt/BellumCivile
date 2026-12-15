@@ -312,15 +312,11 @@ namespace BellumCivile.Behaviors
             ClearNominationsForPendingKey(pendingKey);
 
             var factionManager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
+            var candidates = FiefNominationHelper.GetEligibleCandidates(kingdom, settlement, clanToExclude);
             foreach (Clan voter in Clan.All.Where(c => FiefNominationHelper.IsValidVoter(c, kingdom)))
             {
-                FiefNominationResult result = FiefNominationHelper.ChooseNominee(
-                    voter,
-                    kingdom,
-                    settlement,
-                    capturerClan,
-                    clanToExclude,
-                    factionManager);
+                FiefNominationResult result = FiefNominationHelper.ChooseFromEligible(
+                    voter, kingdom, settlement, capturerClan, factionManager, candidates);
 
                 if (result?.Candidate == null)
                     continue;

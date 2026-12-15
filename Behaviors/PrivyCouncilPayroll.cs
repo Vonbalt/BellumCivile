@@ -49,7 +49,7 @@ namespace BellumCivile.Behaviors
                 credits = BuildCouncilPayroll(clan.Kingdom, Math.Max(0, clan.Kingdom?.RulingClan?.Gold ?? 0))
                     .Where(c => c.Recipient == clan).ToList();
             foreach (var credit in credits)
-                result.Add(credit.Amount, SalaryFinanceLabel(credit, false));
+                result.Add(credit.Amount, result.IncludeDescriptions ? SalaryFinanceLabel(credit, false) : null);
             if (applyWithdrawals) _salaryCredits.RemoveAll(c => c.Recipient == clan);
         }
 
@@ -66,7 +66,7 @@ namespace BellumCivile.Behaviors
             if (applyWithdrawals) _payrollDay[realm.StringId] = day;
             foreach (var credit in payroll)
             {
-                result.Add(-credit.Amount, SalaryFinanceLabel(credit, true));
+                result.Add(-credit.Amount, result.IncludeDescriptions ? SalaryFinanceLabel(credit, true) : null);
                 if (!applyWithdrawals) continue;
                 var existing = _salaryCredits.FirstOrDefault(c => c.Realm == realm && c.Recipient == credit.Recipient && c.Office == credit.Office);
                 if (existing == null) _salaryCredits.Add(credit);

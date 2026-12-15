@@ -53,8 +53,15 @@ namespace BellumCivile
             if (!IsValidVoter(voter, kingdom) || settlement == null)
                 return null;
 
+            return ChooseFromEligible(voter, kingdom, settlement, capturerClan, factionManager,
+                GetEligibleCandidates(kingdom, settlement, clanToExclude));
+        }
+
+        internal static FiefNominationResult ChooseFromEligible(Clan voter, Kingdom kingdom, Settlement settlement,
+            Clan capturerClan, FactionManagerBehavior factionManager, IReadOnlyList<Clan> candidates)
+        {
             FiefNominationResult best = null;
-            foreach (Clan candidate in GetEligibleCandidates(kingdom, settlement, clanToExclude))
+            foreach (Clan candidate in candidates)
             {
                 FiefNominationResult result = ScoreCandidate(voter, candidate, kingdom, settlement, capturerClan, factionManager);
                 if (result == null)

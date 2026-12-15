@@ -42,6 +42,9 @@ namespace BellumCivile.Behaviors
         private readonly Dictionary<string, List<string>> _childrenByParentTitleId = new Dictionary<string, List<string>>();
         private readonly Dictionary<string, List<string>> _childrenByDeFactoParentTitleId = new Dictionary<string, List<string>>();
         private readonly Dictionary<string, float> _titleDistanceCache = new Dictionary<string, float>();
+        private readonly Dictionary<FeudalTitleRecord, List<Settlement>> _distanceFootprints =
+            new Dictionary<FeudalTitleRecord, List<Settlement>>();
+        private RepairLookups _repair;
         private readonly Dictionary<string, int> _deFactoAuthorityBaronyCountByClanId = new Dictionary<string, int>();
         private readonly Dictionary<string, float> _orphanedUpperTitleFirstSeenDay = new Dictionary<string, float>();
         private readonly HashSet<string> _knownClanLeaderIds = new HashSet<string>();
@@ -4152,7 +4155,15 @@ namespace BellumCivile.Behaviors
             int beforeCount = _titlesById.Count;
             changed = false;
             RebuildReferenceLookupCaches();
-            BootstrapTitleHierarchy(reason, initializeConfiguredHierarchy, ref changed);
+            _repair = new RepairLookups(ConfiguredHierarchyTitles);
+            try
+            {
+                BootstrapTitleHierarchy(reason, initializeConfiguredHierarchy, ref changed);
+            }
+            finally
+            {
+                _repair = null;
+            }
 
             // Newly created records must be addressable by settlement/title aliases while the
             // remainder of this repair batch runs, but dependent caches should see one revision.
@@ -4336,6 +4347,7 @@ namespace BellumCivile.Behaviors
                 if (!string.Equals(existing.Name, name, StringComparison.Ordinal))
                 {
                     existing.SetName(name);
+                    _repair?.Invalidate();
                     changed = true;
                 }
                 if (initializeConfiguredHierarchy)
@@ -4391,6 +4403,7 @@ namespace BellumCivile.Behaviors
                 if (!existing.IsActive && !existing.IsDeliberatelyDissolved)
                 {
                     existing.SetActive(true);
+                    _repair?.Invalidate();
                     changed = true;
                 }
                 if (changed)
@@ -4419,6 +4432,7 @@ namespace BellumCivile.Behaviors
                 fallbackCultureRef: configured.CultureRef);
 
             _titlesById[titleId] = record;
+            _repair?.Invalidate();
             BellumCivileLogger.Log($"Configured feudal title created; title={titleId}; type={configured.Type}; name={name}; reason={reason ?? "unknown"}.");
             return true;
         }
@@ -4436,6 +4450,9 @@ namespace BellumCivile.Behaviors
             IReadOnlyDictionary<string, string> configuredNames = FeudalTitleConfig.Instance.TitleNames;
             if (string.IsNullOrWhiteSpace(titleId) || configuredNames == null)
                 return effectiveName;
+
+            if (_repair != null)
+                return _repair.NameFor(this, configuredNames, titleId, fallbackName);
 
             // Follow the same merged override order as ApplyConfiguredTitleNames. This prevents
             // the base title XML and the selected style preset from rewriting each other on every
@@ -4512,6 +4529,7 @@ namespace BellumCivile.Behaviors
                 || !string.IsNullOrWhiteSpace(duplicate.DeFactoParentTitleId))
             {
                 duplicate.SetActive(false);
+                _repair?.Invalidate();
                 duplicate.SetDeJureHolder(string.Empty);
                 duplicate.SetDeFactoHolder(string.Empty);
                 duplicate.SetParentTitle(string.Empty);
@@ -4622,6 +4640,7 @@ namespace BellumCivile.Behaviors
                 if (!string.Equals(existing.Name, titleName, StringComparison.Ordinal))
                 {
                     existing.SetName(titleName);
+                    _repair?.Invalidate();
                     changed = true;
                 }
                 if (string.IsNullOrWhiteSpace(existing.DeFactoHolderClanId))
@@ -4647,6 +4666,7 @@ namespace BellumCivile.Behaviors
                 if (!existing.IsActive)
                 {
                     existing.SetActive(true);
+                    _repair?.Invalidate();
                     changed = true;
                 }
                 if (changed)
@@ -4667,6 +4687,7 @@ namespace BellumCivile.Behaviors
                 CurrentDay);
 
             _titlesById[titleId] = record;
+            _repair?.Invalidate();
             changed = true;
             BellumCivileLogger.Log($"Feudal crown title created; title={titleId}; kingdom={kingdom.StringId}; rank={record.TitleType}; holder={holderClanId}; reason={reason ?? "unknown"}.");
             return record;
@@ -4723,6 +4744,7 @@ namespace BellumCivile.Behaviors
                 if (!string.Equals(existing.Name, titleName, StringComparison.Ordinal))
                 {
                     existing.SetName(titleName);
+                    _repair?.Invalidate();
                     changed = true;
                 }
                 if (!string.Equals(existing.DeFactoHolderClanId, ownerClanId, StringComparison.Ordinal))
@@ -4754,6 +4776,7 @@ namespace BellumCivile.Behaviors
                 if (!existing.IsActive)
                 {
                     existing.SetActive(true);
+                    _repair?.Invalidate();
                     changed = true;
                 }
                 if (changed)
@@ -4774,6 +4797,7 @@ namespace BellumCivile.Behaviors
                 CurrentDay);
 
             _titlesById[titleId] = record;
+            _repair?.Invalidate();
             changed = true;
             BellumCivileLogger.Log($"Feudal barony title created; title={titleId}; settlement={settlement.StringId}; holder={ownerClanId}; parent={parentTitleId}; reason={reason ?? "unknown"}.");
             return record;
@@ -5170,6 +5194,7 @@ namespace BellumCivile.Behaviors
             _childrenByParentTitleId.Clear();
             _childrenByDeFactoParentTitleId.Clear();
             _titleDistanceCache.Clear();
+            _distanceFootprints.Clear();
             _deFactoAuthorityBaronyCountByClanId.Clear();
             _deFactoAuthorityCacheRevision = -1;
 
@@ -6641,8 +6666,8 @@ namespace BellumCivile.Behaviors
 
         private float CalculateTitleDistance(FeudalTitleRecord firstTitle, FeudalTitleRecord secondTitle)
         {
-            List<Settlement> firstSettlements = GetTitleFootprintSettlements(firstTitle);
-            List<Settlement> secondSettlements = GetTitleFootprintSettlements(secondTitle);
+            List<Settlement> firstSettlements = DistanceFootprint(firstTitle);
+            List<Settlement> secondSettlements = DistanceFootprint(secondTitle);
 
             if (firstSettlements.Count == 0 || secondSettlements.Count == 0)
                 return float.MaxValue;
@@ -6665,6 +6690,13 @@ namespace BellumCivile.Behaviors
             }
 
             return bestDistance;
+        }
+
+        private List<Settlement> DistanceFootprint(FeudalTitleRecord title)
+        {
+            if (!_distanceFootprints.TryGetValue(title, out var footprint))
+                _distanceFootprints[title] = footprint = GetTitleFootprintSettlements(title);
+            return footprint;
         }
 
         private List<Settlement> GetTitleFootprintSettlements(FeudalTitleRecord title)
@@ -7415,7 +7447,7 @@ namespace BellumCivile.Behaviors
                 return query;
             }
 
-            FeudalTitleRecord byTitle = _titlesById.Values.FirstOrDefault(title =>
+            FeudalTitleRecord byTitle = _repair != null ? _repair.FindLive(_titlesById, query) : _titlesById.Values.FirstOrDefault(title =>
                 title != null
                 && title.IsActive
                 && (string.Equals(title.TitleId, query, StringComparison.OrdinalIgnoreCase)
@@ -7450,7 +7482,9 @@ namespace BellumCivile.Behaviors
             if (string.IsNullOrWhiteSpace(query))
                 return string.Empty;
 
-            FeudalTitleConfig.ConfiguredTitle configured = ConfiguredHierarchyTitles?
+            FeudalTitleConfig.ConfiguredTitle configured;
+            if (_repair != null) _repair.Aliases.TryGetValue(query, out configured);
+            else configured = ConfiguredHierarchyTitles?
                 .FirstOrDefault(title => title != null && string.Equals(title.Id, query, StringComparison.OrdinalIgnoreCase));
             if (configured == null)
                 return string.Empty;

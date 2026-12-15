@@ -31,6 +31,12 @@ namespace BellumCivile
             return value;
         }
 
+        // Separate operations even if they have the same result type and realm pair.
+        internal static T ForRealms<T>(Kingdom from, Kingdom to, Func<Kingdom, Kingdom, T> query)
+        {
+            return Read(query, from, to, () => query(from, to));
+        }
+
         internal static Hero GetHeir(Kingdom kingdom)
         {
             return Read(kingdom, null, null,

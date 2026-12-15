@@ -58,6 +58,7 @@ internal static class FeudalPoliticalPerformanceTests
             if (!IsLoading)
             {
                 Data[key] = value is List<string> list ? (object)new List<string>(list)
+                    : value is List<Kingdom> realms ? (object)new List<Kingdom>(realms)
                     : value is Dictionary<string, float> dictionary ? new Dictionary<string, float>(dictionary) : (object)value;
                 return true;
             }
@@ -67,8 +68,57 @@ internal static class FeudalPoliticalPerformanceTests
         }
     }
 
+    private static void CheckRealmReviews(Action<bool, string> check)
+    {
+        var type = typeof(FeudalPoliticalOptionsBehavior).Assembly.GetType("BellumCivile.Behaviors.RealmReviewBatch", true);
+        var enqueue = AccessTools.Method(type, "Enqueue");
+        var sync = AccessTools.Method(type, "Sync");
+        var advance = AccessTools.Method(type, "Advance");
+        foreach (int size in new[] { 0, 1, 23, 24, 100 })
+        {
+            var batch = Activator.CreateInstance(type, true);
+            sync.Invoke(batch, new object[] { new Store { IsLoading = true } });
+            var roster = Enumerable.Range(0, size).Select(i => Blank<Kingdom>()).ToList();
+            foreach (var realm in roster) enqueue.Invoke(batch, new object[] { realm });
+            var seen = new List<Kingdom>();
+            Action<Kingdom> review = seen.Add;
+            int peak = 0;
+            for (int hour = 0; hour < 23; hour++)
+            {
+                if (hour == 8)
+                {
+                    var snapshot = new Store();
+                    sync.Invoke(batch, new object[] { snapshot });
+                    batch = Activator.CreateInstance(type, true);
+                    snapshot.IsLoading = true;
+                    sync.Invoke(batch, new object[] { snapshot });
+                }
+                int before = seen.Count;
+                advance.Invoke(batch, new object[] { review, false });
+                peak = Math.Max(peak, seen.Count - before);
+            }
+            check(seen.SequenceEqual(roster) && peak <= (size + 22) / 23,
+                "Hourly realm reviews preserve order and budget across reload: " + size);
+        }
+    }
+
     internal static void Run(Action<bool, string> check)
     {
+        CheckRealmReviews(check);
+        var select = AccessTools.Method(typeof(FeudalPoliticalOptionsBehavior), "EarliestDue");
+        var rng = new System.Random(42);
+        foreach (int size in new[] { 0, 4, 5, 6, 500, 2000 })
+        {
+            var schedule = Enumerable.Range(0, size).ToDictionary(i => "clan_" + i, i => (float)rng.Next(0, 12));
+            foreach (float day in new[] { -1f, 0f, 6f, 12f })
+            {
+                var expected = schedule.Where(p => p.Value <= day).OrderBy(p => p.Value).ThenBy(p => p.Key).Take(5).Select(p => p.Key);
+                var args = new object[] { schedule, day, 0 };
+                check(expected.SequenceEqual((List<string>)select.Invoke(null, args))
+                    && (int)args[2] == schedule.Count(p => p.Value <= day),
+                    "Bounded queue matches stable full sort: " + size + " clans, day " + day);
+            }
+        }
         var harmony = new Harmony("bellum.test.feudal_politics");
         var titles = new FeudalTitleBehavior();
         var priorTitles = FeudalTitleBehavior.Instance;

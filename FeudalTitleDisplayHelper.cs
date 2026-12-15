@@ -1050,12 +1050,7 @@ namespace BellumCivile
             return cleaned;
         }
 
-        private static Clan ResolveClan(string clanId)
-        {
-            return string.IsNullOrWhiteSpace(clanId)
-                ? null
-                : Clan.All.FirstOrDefault(clan => clan != null && string.Equals(clan.StringId, clanId, StringComparison.Ordinal));
-        }
+        private static Clan ResolveClan(string clanId) => ClanReadScope.Find(clanId);
 
         private static Kingdom ResolveKingdom(string kingdomId)
         {
