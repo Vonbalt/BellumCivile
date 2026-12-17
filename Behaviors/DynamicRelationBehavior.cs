@@ -923,6 +923,27 @@ namespace BellumCivile.Behaviors
                 .Sum(m => Math.Max(0, m.GetCurrentValue(CurrentDay))));
         }
 
+        internal bool HasLostFamilyTo(Hero ruler, Hero offender)
+        {
+            if (!IsCampaignThread || !BellumCivileOptions.EnableDynamicRelationDrift || !ShouldAffectPair(ruler, offender))
+                return false;
+            if (!_personalMemoriesByPair.TryGetValue(new DynamicRelationPairKey(ruler, offender), out var memories))
+                return false;
+
+            // Memory keys are symmetric. Confirm which side suffered the loss from the victim ID.
+            foreach (var memory in memories)
+            {
+                if (memory.IsExpired(CurrentDay) || memory.Scope != RelationMemoryScope.Personal
+                    || (memory.SourceId != RelationMemorySources.MurderedCloseFamily
+                        && memory.SourceId != RelationMemorySources.ExecutedCloseFamily
+                        && memory.SourceId != RelationMemorySources.KilledCloseFamily)) continue;
+                if (PersonalKinshipHelper.GetImmediateFamily(ruler).Any(h => memory.EventId == "death:" + h.StringId)
+                    && !PersonalKinshipHelper.GetImmediateFamily(offender).Any(h => memory.EventId == "death:" + h.StringId))
+                    return true;
+            }
+            return false;
+        }
+
         internal bool HasVoluntaryReleaseGratitude(Hero firstHero, Hero secondHero)
         {
             if (!IsCampaignThread || !BellumCivileOptions.EnableDynamicRelationDrift || !ShouldAffectPair(firstHero, secondHero)) return false;
@@ -1036,6 +1057,18 @@ namespace BellumCivile.Behaviors
             return value;
         }
 
+        internal void InvalidateFaith(string id)
+        {
+            if (!string.IsNullOrEmpty(id))
+            {
+                InvalidateFoundationForHero(ResolveHero(id));
+                return;
+            }
+            _foundationCache.Clear();
+            _foundationRevision++;
+            if (Chaplaincy.Enabled) InvalidateBaselineCache();
+        }
+
         private void InvalidateFoundationForHero(Hero hero)
         {
             if (!IsCampaignThread)
@@ -1052,7 +1085,11 @@ namespace BellumCivile.Behaviors
                     _cacheRemovalBuffer.Add(key);
             }
             foreach (DynamicRelationPairKey key in _cacheRemovalBuffer)
+            {
                 _foundationCache.Remove(key);
+                // Religious concord offsets the faith penalty in the shorter-lived political layer.
+                if (Chaplaincy.Enabled) _politicalCache.Remove(key);
+            }
             if (_cacheRemovalBuffer.Count > 0)
                 _foundationRevision++;
             _cacheRemovalBuffer.Clear();

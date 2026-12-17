@@ -158,7 +158,9 @@ namespace BellumCivile
             bool affordable = NpcInfluenceBudgetService.CanAfford(owner.Sponsor, Cost(owner.Sponsor), NpcInfluenceExpenseKind.Discretionary);
             bool favored = owner.Faction?.Type == FactionType.Glory && office == PrivyCouncilOffice.Marshal
                 || owner.Faction?.Type == FactionType.Liberty && office == PrivyCouncilOffice.Seneschal
-                || owner.Faction?.Type == FactionType.Nobility && (office == PrivyCouncilOffice.Spymaster || office >= PrivyCouncilOffice.FirstAdvisor);
+                || owner.Faction?.Type == FactionType.Tradition && Chaplaincy.IsChaplain(office)
+                || owner.Faction?.Type == FactionType.Nobility && !Chaplaincy.IsChaplain(office)
+                    && (office == PrivyCouncilOffice.Spymaster || office >= PrivyCouncilOffice.FirstAdvisor);
             var weight = CourtCouncilWeights.Calculate(incumbent == null, facts.Council.GetVacancyDays(record),
                 record.Controversy, meritGap, favored);
             return new CourtObjectiveEvaluation(true, credible && affordable, weight,

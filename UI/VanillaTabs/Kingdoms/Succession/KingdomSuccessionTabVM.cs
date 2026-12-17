@@ -274,7 +274,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Succession
         {
             var groups = Campaign.Current.GetCampaignBehavior<RealmLawBehavior>();
             string expected = groups.GetActiveLawId(_kingdom, definition.GroupId);
-            ConfirmLawChange(definition.Name, () =>
+            ConfirmLawChange(definition, () =>
             {
                 bool changed = groups.TryApplyPlayerLaw(_kingdom, definition.Id, expected, out TextObject failure);
                 if (!changed) InformationManager.DisplayMessage(new InformationMessage(failure.ToString()));
@@ -282,7 +282,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Succession
             });
         }
 
-        private void ConfirmLawChange(TextObject lawName, Func<bool> apply)
+        private void ConfirmLawChange(RealmLawDefinition law, Func<bool> apply)
         {
             TextObject failure = null;
             if (_behavior == null || !_behavior.CanPlayerChangeLaws(_kingdom, out failure))
@@ -291,8 +291,14 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Succession
                 return;
             }
 
-            TextObject description = new TextObject("{=BC_SuccessionLaw_Confirm}Proclaim {LAW_NAME} throughout the realm? This costs {COST} influence and every vassal house will lose {RELATION} relation with the ruling house.");
-            description.SetTextVariable("LAW_NAME", lawName);
+            var opposition = SuccessionLawBehavior.ReformOpposition(_kingdom, law.GroupId);
+            TextObject description = opposition == null
+                ? new TextObject("{=BC_SuccessionLaw_Confirm}Proclaim {LAW_NAME} throughout the realm? This costs {COST} influence and every vassal house will lose {RELATION} relation with the ruling house.")
+                : new TextObject("{=BC_SuccessionLaw_Tradition}Proclaim {LAW_NAME} for {COST} influence? The {FACTION} will lose {MOOD} mood. Its houses will lose {PENALTY} relation with yours, and other vassals will lose {RELATION}.")
+                    .SetTextVariable("FACTION", opposition.GetProseName())
+                    .SetTextVariable("PENALTY", Math.Abs(SuccessionLawBehavior.TraditionRelationPenalty))
+                    .SetTextVariable("MOOD", Math.Abs(SuccessionLawBehavior.TraditionReformShock));
+            description.SetTextVariable("LAW_NAME", law.Name);
             description.SetTextVariable("COST", SuccessionLawBehavior.LawChangeInfluenceCost);
             description.SetTextVariable("RELATION", Math.Abs(SuccessionLawBehavior.LawChangeVassalRelationPenalty));
             InquiryData inquiry = new InquiryData(

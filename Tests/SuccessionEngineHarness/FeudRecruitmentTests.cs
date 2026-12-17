@@ -42,6 +42,8 @@ internal static class FeudRecruitmentTests
         var war = new ClaimFeudWarRecord("war", "feud", "parent", "claimant_shell", "holder_shell", "title", "claimant", "holder",
             "claimant,claimant_supporter", "holder,holder_supporter", "", "", 0);
         ((List<ClaimFeudWarRecord>)AccessTools.Field(typeof(ClaimFeudWarBehavior), "_wars").GetValue(_feuds)).Add(war);
+        check(_feuds.HasActiveWarIn(parent) && !_feuds.HasActiveWarIn(foreign) && !_feuds.HasActiveWarIn(claimant),
+            "An armed feud breaks only its parent realm's internal peace");
         try
         {
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Kingdom"), nameof(Source));
@@ -62,6 +64,7 @@ internal static class FeudRecruitmentTests
             _clan.StringId = "holder_supporter";
             check(IsBlocked(_clan, foreign), "Active saved commitment protects a house even during a realm transfer");
             war.SetActive(false);
+            check(!_feuds.HasActiveWarIn(parent), "Resolved feuds no longer disturb the court's peace");
             check(!IsBlocked(_clan, foreign), "Resolved feud releases the recruitment restriction");
             check(!IsBlocked(null, foreign) && !IsBlocked(_clan, null), "Missing recruitment parties do not block unrelated dialogue");
             war.SetActive(true); _source = holder;

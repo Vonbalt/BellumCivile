@@ -400,6 +400,7 @@ namespace BellumCivile
                     AddConfiguredName(style.CourtFactionNames, FactionType.Glory, child, "glory");
                     AddConfiguredName(style.CourtFactionNames, FactionType.Nobility, child, "nobility");
                     AddConfiguredName(style.CourtFactionNames, FactionType.Liberty, child, "liberty");
+                    AddConfiguredName(style.CourtFactionNames, FactionType.Tradition, child, "tradition");
                     continue;
                 }
 

@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../../PoliticalPersonality.cs" Link="PoliticalPersonality.cs" />
     <Compile Include="CourtTermSchedulerTests.cs" />
     <Compile Include="../../CourtTermPreparationRecord.cs" Link="CourtTermPreparationRecord.cs" />
     <Compile Include="../../CourtTermScheduler.cs" Link="CourtTermScheduler.cs" />

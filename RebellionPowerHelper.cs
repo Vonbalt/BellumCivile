@@ -122,23 +122,8 @@ namespace BellumCivile
     {
         public static float CalculateRebellionPowerThreshold(Hero leader)
         {
-            float threshold = C.RebellionPowerThresholdBase;
-            if (leader == null)
-                return threshold;
-
-            int calculating = leader.GetTraitLevel(DefaultTraits.Calculating);
-            if (calculating <= -2) threshold -= C.TraitThresholdAdjLarge;
-            else if (calculating == -1) threshold -= C.TraitThresholdAdjSmall;
-            else if (calculating == 1) threshold += C.TraitThresholdAdjSmall;
-            else if (calculating >= 2) threshold += C.TraitThresholdAdjLarge;
-
-            int valor = leader.GetTraitLevel(DefaultTraits.Valor);
-            if (valor >= 2) threshold -= C.TraitThresholdAdjLarge;
-            else if (valor == 1) threshold -= C.TraitThresholdAdjSmall;
-            else if (valor == -1) threshold += C.TraitThresholdAdjSmall;
-            else if (valor <= -2) threshold += C.TraitThresholdAdjLarge;
-
-            return TaleWorlds.Library.MathF.Max(C.TraitThresholdFloor, threshold);
+            return PoliticalPersonality.RevoltThreshold(leader?.GetTraitLevel(DefaultTraits.Calculating) ?? 0,
+                leader?.GetTraitLevel(DefaultTraits.Valor) ?? 0);
         }
 
         public static float CalculateGrandCoalitionPowerThreshold(Hero leader, bool desperate)

@@ -216,6 +216,12 @@ internal static class Program
         Check(!config.IsCrownPolicy("crown"), "Crown removal");
         Check(config.GetSupportedPolicies(FactionType.Glory).Count == 0, "Patch neutrality and removal");
         Check(CourtFactionRoster.Types.Count == 3 && !CourtFactionRoster.Types.Contains(FactionType.Royalists), "Three active identities");
+        Check(CourtFactionRoster.KnownTypes.Contains(FactionType.Tradition)
+            && !CourtFactionRoster.Types.Contains(FactionType.Tradition), "Optional faction does not alter base scoring");
+        Read(config, "<BellumPolicyAgendaPatch><Faction type='Tradition'><Add id='faith'/><Add id='spoils' stance='Oppose'/></Faction></BellumPolicyAgendaPatch>", true);
+        Check(config.GetStance(FactionType.Tradition, "faith") == CourtPolicyStance.Support
+            && config.GetStance(FactionType.Tradition, "spoils") == CourtPolicyStance.Oppose
+            && config.GetStance(FactionType.Glory, "faith") == CourtPolicyStance.Neutral, "Tradition policy overrides are isolated");
         var displayConfig = new IdeologyPolicyAgendaConfig();
         Read(displayConfig, "<BellumPolicyAgendas><Crown><Policy id='core'/></Crown><Faction type='Glory'><Policy id='core' stance='Oppose'/><Policy id='supported'/><Policy id='opposed' stance='Oppose'/><Policy id='inactive'/></Faction><Faction type='Liberty'><Policy id='opposed'/></Faction></BellumPolicyAgendas>", false);
         var enacted = new[] { "core", "supported", "opposed", "neutral", "supported" };

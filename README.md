@@ -13,7 +13,7 @@ For download of released versions go to the mod nexus page in: https://www.nexus
 | Target game version | Bannerlord 1.5.7 |
 | Core runtime | .NET Framework 4.7.2 (`net472`) |
 | Required mod dependencies | Harmony, UIExtenderEx, Mod Configuration Menu v5 |
-| Optional integrations | Diplomacy, True Noble Opinion, HAP, RBM Campaign, encyclopedia/banner integrations, Naval DLC / War Sails |
+| Optional integrations | Traits of Calradia, Faiths of Calradia, Diplomacy, True Noble Opinion, HAP, RBM Campaign, encyclopedia/banner integrations, Naval DLC / War Sails |
 | Branches | `main` for public releases; `bug-fixes` for local development |
 | License | [CC BY-NC-SA 4.0](LICENSE.txt) |
 
@@ -112,13 +112,14 @@ Wrapped models capture the model already registered at startup and delegate unre
 
 ### Crown and Court Blocs
 
-Permanent realms have three member blocs: **Nobility**, **Glory**, and **Liberty**. The **Crown** represents the ruling house separately.
+Permanent realms have three standard member blocs: **Nobility**, **Glory**, and **Liberty**. With a ready Faiths of Calradia provider, **Tradition** can also form. The **Crown** represents the ruling house separately.
 
 | Bloc | Main interests |
 | --- | --- |
 | Nobility | Landed rights, claims, hierarchy, noble representation, and dynastic diplomacy |
 | Glory | Military standing, campaigns, conquest, subjugation, and victory |
 | Liberty | Prosperity, trade, peace, limits on royal power, and shorter elective mandates |
+| Tradition (optional) | The faith upheld by its houses, local customs, lawful inheritance and internal peace |
 
 Affiliation combines personality, political position, and bounded social ties. Membership and leadership are reviewed through the court term lifecycle. The ruler cannot be an ordinary member. Legacy faction identities remain reserved for save migration.
 
@@ -142,7 +143,7 @@ An authorized higher-title court grant to the player opens **A Royal Honor**, of
 | --- | --- |
 | Laws and council | Eligible blocs propose policies or appointments; Nobility seeks longer elective terms and Liberty shorter ones |
 | Campaigns and claims | Glory pursues war, subjugation, and rallying; Nobility pursues claimant campaigns and title grants |
-| Foreign relations | Nobility pursues dynastic marriage/alliance objectives; Liberty pursues peace and trade |
+| Foreign relations | Nobility pursues dynastic marriage/alliance objectives; Liberty pursues peace and trade; Tradition may seek peace |
 | Crown government | Land/title grants, treason/revocation business, faction accommodation, and council replacement |
 | Crown foreign affairs | Seeking protection, preparing client liberation, granting a barony to a client, integrating a long-standing client, and punitive expeditions against a defiant client |
 | Crises and activities | Political challenges, council vacancies, feud peace enforcement, and mood-driven session activities |
@@ -191,7 +192,12 @@ The Council appears inside `Court of {SOVEREIGN_TITLE_NAME}` in the Factions tab
 | Seneschal | Improves feudal service income reaching the Crown |
 | Spymaster | Acts as the realm's intrigue proxy and modifies offensive/defensive intrigue |
 | First Advisor | Additional council support; unlocks above 30 towns and castles |
-| Second Advisor | Additional council support; unlocks with an empire-tier sovereign title |
+| Second Advisor | Additional council support for an empire-tier sovereign, unless the seat is used by the Chaplain |
+| Chaplain (optional) | Replaces the Second Advisor in every permanent realm with a supported, active Faiths provider |
+
+[Chaplaincy](Chaplaincy.cs) reuses the sixth seat (`SecondAdvisor`, index 5). The First Advisor becomes **Advisor** and keeps its size requirement. When changing modes, the assignment prefix distinguishes the two offices: vacate the mismatched appointment without disgrace and reset its duties. A short provider interruption suspends effects without replacing the office. Do not add an enum entry or renumber seats.
+
+The normal appointment pool is restricted to practising or devout vassal leaders who share the ruler's faith and are not known to be excommunicated. Missing information bars a nomination but is not grounds for dismissal. A confirmed loss of eligibility vacates the office at the daily review. Tradition favors this appointment and its members receive +5 merit, but membership is not required. A Chaplain sharing the faction's faith adds 10 to its mood baseline; a different faith subtracts 10. A vacancy is neutral.
 
 Sustainable core offices are limited by eligible council clans, up to four. Unsustainable vacancies are excused. Every occupied seat grants its clan daily influence and a competence-scaled salary. Salary enters the clan-finance model and its named breakdown, not an invisible separate daily payment. `PrivyCouncilOfficeRecord` saves `HolderClanId`; runtime calculations resolve the councillor through that clan's current leader.
 
@@ -218,6 +224,7 @@ Captive incumbents remain eligible for retention votes; other captive nobles can
 | Seneschal | Steward | Trade | Intelligence |
 | Spymaster | Roguery | Scouting | Cunning |
 | Advisors | Charm | Leadership | Social |
+| Chaplain | Charm | Steward | Social |
 
 Each skill contributes up to 40 points after clamping to 0-300; the attribute contributes up to 20 after clamping to 0-10. Raw competence therefore ranges from 0 to 100. Advisor bonuses can change effective core-office competence. Assignment benefit and drawback multipliers use that effective value; 50 is their neutral baseline. Do not substitute a candidate's raw competence for the incumbent's effective runtime value when displaying assignment effects.
 
@@ -259,8 +266,23 @@ Assignments normally have a **30-day change cooldown**. Captivity preserves the 
 | Advisor | Counsel the Crown | +5 effective core-office competence; two advisors cap at +8 |
 | Advisor | Mediate the Council | +5 support and about -1 weekly controversy at the worst core office; combined caps +8 and -1.5 |
 | Advisor | Represent Court Interests | +5 faction mood baseline and -5 rebellious intent; same-faction representation does not stack |
+| Chaplain | Spread the Faith | Faiths settlement pull toward the ruler's faith: 1 to 10 by competence, 5 at average. Covers the realm's towns, castles and bound villages. |
+| Chaplain | Strengthen Devotion | On every 14th campaign day, add 1 devotion to each adult noble sharing the ruler's faith in non-mercenary noble houses. |
+| Chaplain | Promote Religious Concord | Offset 25-75% of negative religious opinions between different houses of the same realm, 50% at average. Requires Relationship Memory. |
 
-`CouncilIncidentBehavior` runs incidents only for a player ruler. Reviews occur every 14-35 days, with a 10% roll per eligible assignment and at most one incident opened. Individual incidents have an 84-day cooldown. Full effects last 30 days and limited trials 15. Each assignment has three definitions in `CouncilIncidentRegistry.cs`.
+The staggered AI review uses religious differences between the Crown and vassals, the ruler's devotion and the presence of fiefs, without running a foreign-target search. The settlement callback only reads a cached answer; rebuild on the campaign thread after relevant changes, not once per settlement. Faiths controls conversion. No direct faith changes or new saved provider objects.
+
+`CouncilIncidentBehavior` runs incidents only for a player ruler. Reviews occur every 14-35 days, with a 10% roll per eligible assignment and at most one incident opened. Individual incidents have an 84-day cooldown. Full effects last 30 days and limited trials 15. Each active duty draws from three definitions. [Chaplain petitions](ChaplainIncidents.cs) reuse the Advisor outcomes in [CouncilIncidentRegistry](CouncilIncidentRegistry.cs). Keep event IDs stable: pending petitions, cooldowns and active effects use them.
+
+The Chaplain's three choices follow these rules (success / neutral / failure):
+
+| Choice | Relation | Duty multiplier | Controversy |
+|---|---:|---|---|
+| Endorse | +5 | 2 / 1.5 / 0.5 for 30 days | -5 / 0 / +10 |
+| Refuse | -10 | Unchanged | Unchanged |
+| Limited trial | 0 | 1.5 / 1 / 0.75 for 15 days | -2 / 0 / +5 |
+
+Apply these multipliers after competence. Concord can remove at most the whole penalty. Refresh the settlement and concord caches when modifiers change or expire, even if the player never opens the council. Devotion is credited in whole points; the sixth seat carries the fraction between fortnights (`PrivyCouncilOfficeRecord` field 18, zero on older saves). Changing duty or holder clears the remainder. For a manual check as ruler, assign Spread the Faith and run `civilwars.trigger_council_incident chaplain_spread_local_tongue`.
 
 ### Royal Orders and Marshal Campaigns
 
@@ -457,6 +479,8 @@ Realm laws have one saved selection per group: **Gender**, **Succession**, and *
 | Elective Crown succession | Elective Seniority, Military Acclamation, Tanistry, Shura Council |
 | Elective term | 1, 5, or 10 years; lifetime |
 
+A ruler's direct decree costs 1,000 influence and gives each non-mercenary vassal house a ten-year -10 relation memory. For **Gender** or **Succession** only, Tradition members receive -25 **instead**, and the faction takes a -20 mood shock. Its recent dislike lasts 20 days, not ten years. A direct term decree uses only the ordinary cost; voted mandate reform follows its own rules.
+
 Hereditary accession follows the lawful personal line using saved transition records. A temporary transfer problem does not replace a valid heir. Heirless cases retain an emergency election. Realm-law profiles, personal Crown rights, and household estate sorting have explicit bindings; they are not interchangeable calculations.
 
 An heir and their recorded incoming household are unavailable for new marriages while Crown settlement is pending. Ordinary future Crown heirs remain eligible. Hourly recovery can refresh an unexecuted household plan if the heir has already changed clan, retaining the original heir, Crown, cause, and laws. Once a cadet, payment, property transfer, or foreign-clan move has been committed, its saved receipts are preserved rather than rebuilding the package. `Behaviors/CrownHouseholdRecovery.cs` owns this guard and recovery path.
@@ -576,6 +600,8 @@ The **War and Peace Revamp** is enabled by default. War Will expresses a clan's 
 Clans without stored War Will start at **85** before any opening-war effects. War Will recovers in peace and responds to ideology, losses, captures, events, and simultaneous fronts. All ideologies can eventually reach 100. AI war proposals require 75 War Will; a second foreign front raises that to 90 and requires 1.2 times the combined enemy strength. The player may propose a second front below that ratio, but the council still weighs the risk. A third offensive front remains blocked. The target sanity floor is 10.
 
 Motives include claims, cultural territory, frontier/maritime access, relations, treaties, marriage, prosperity, vulnerability, and all existing fronts. Military opportunity/danger can reach +/-35; a formal alliance contributes -50. The strongest aggregated motive supplies declaration/vote argument text. Temporary feud realms are not normal foreign targets.
+
+Tradition compares its own faith with the opposing ruler's and its realm's culture with the opposing realm's. In order of same faith / communion / different / hostile, offensive opening enthusiasm is multiplied by 0.5 / 0.75 / 1 / 1.5 before personality adjustments. Defence and the multiple-front opening rule are unchanged. Daily base losses are 1 / 0.85 / 0.65 / 0.35, plus 0.15 for shared culture or minus 0.10 for different cultures. Average over eligible foreign fronts, then apply the existing additional conflict drain. Temporary and internal wars do not supply religious comparisons. In peace, recovery drops from 1 to 0.6 per day at 60 enthusiasm. Same-faith and communion peace objectives weigh 1.5x and 1.25x, rising to 2x and 1.5x after a quarter year.
 
 StoryMode's protected conspiracy wars are excluded from passive fatigue, extra-front opening penalties, and positive-shock damping. Combat losses and strategic danger still count. Quest-required total victory remains protected from ordinary settlement.
 
@@ -731,7 +757,7 @@ With the revamp on, the overlord cannot use an ordinary war proposal against its
 | Integrate a client | At least ten campaign years of continuous clientage under the same overlord; client ruler's opinion of the overlord ruler at least +60; valid Crowns and a safe transfer. Votes near the end of the existing term with at least 14 days' notice. | During deliberation, +25 Liberty Desire; a player client ruler is told the vote date and can seek independence through the existing war path, not a separate veto. Once approved, the client houses join the overlord and keep their fiefs. |
 | Punitive expedition | Client ruler's opinion of the overlord ruler at most -60, baseline Liberty Desire at least 75, active liberation preparations, and expired liberation cooldown. War readiness, treaty and other declaration restrictions still apply. Uses the normal deliberation interval. | The approved motion authorizes one declaration for this exact pair. Clientage and protected agreements end only once hostility is verified; a vetoed declaration leaves them intact. No land changes hands at the vote. |
 
-Integration favors Liberty and faces Nobility opposition; punitive expeditions favor Glory and face Liberty opposition. The remaining bloc is neutral for each motion. Kinship through marriage, relations, lawful authority, and practical concerns such as resistance, relative power and open fronts also affect support. Eligible NPC clan leaders in the voting realm can explain their strongest vote-aligned reason, and the player can persuade or bargain with them before the vote. One saved pledge per house and motion reserves influence through `VotePledgeService`; the client ruler has no vote in the overlord's council.
+Integration favors Liberty and faces Nobility opposition; punitive expeditions favor Glory and face Liberty opposition. Other blocs are neutral for each motion. Kinship through marriage, relations, lawful authority, and practical concerns such as resistance, relative power and open fronts also affect support. Eligible NPC clan leaders in the voting realm can explain their strongest vote-aligned reason, and the player can persuade or bargain with them before the vote. One saved pledge per house and motion reserves influence through `VotePledgeService`; the client ruler has no vote in the overlord's council.
 
 On confirmed hostilities, `WarScoreRecord` retains the former overlord and whether the Crown authorized a punitive expedition. Only that war and that direction qualify for restoration. Use the normal `MakeClientKingdom` term and eligibility, capping projected cost at 80 War Score. AI overlords can demand restoration at 80 or forced peace, with +60 consideration for liberation wars or +40 for punitive expeditions. Ruler/vassal ratification bonuses are +30/+15 and +20/+10 respectively. Former clients receive no extra pressure to submit. Do not infer former ties from the current title hierarchy or carry the discount into subsequent wars.
 
@@ -1130,6 +1156,25 @@ Agenda snapshots likewise retain the scheduler's existing lifetime, not a perman
 agendas generally disappear at the next term; reaction entries last until `ResultVisibleUntilDay`,
 and ongoing proceedings can last longer. Persist external narrative history independently. New IDs
 are backfilled for surviving old-save agendas and become durable when that campaign is saved.
+
+### Personalities and Faith
+
+[PoliticalPersonality.cs](PoliticalPersonality.cs) shares the base tribunal rolls, succession contributions, ordinary rebellion threshold and common lobbying arithmetic. Preserve the separate rules for treason, active rebellion readiness, royal heirs and each motion's rounding. Do not change vanilla trait levels, write XP or roll a second time when adding an optional preference.
+
+[PoliticalContextBehavior](Behaviors/PoliticalContextBehavior.cs) binds loaded public APIs automatically at session launch, independently of the world profile. It refreshes readiness after launch and hourly, and detaches listeners at campaign end. No optional mod is required. MCM **Compatibility** (before Debugging) is informational. [CompatibilityReport](CompatibilityReport.cs) distinguishes loaded modules from live integrations; the [group filter](Patches/CompatibilityGroupPatch.cs) only filters Bellum's compatibility buttons, never settings or presets. If the MCM UI changes, the unfiltered Details buttons can still check status. The first supported religion provider is Faiths of Calradia. Coordinate provider selection before adding another; never mix their faith IDs.
+
+- **Traits of Calradia** (checked against 1.0.84, API 13): read `View` into a [political profile](PoliticalTraits.cs) on demand, once per hero per game day unless `Changed` invalidates it. Steadfast/Turncoat affect revolt intent, Ambitious/Content claim proposals, Adventurous/Homebody mercenary departure, Paranoid/Trusting discovery, Manipulator sponsorship, Stubborn/Fickle election lobbying, and Raider/Peaceable eligible Marshal goals. Vengeful/Forgiving adjust confiscation only when personal bereavement records identify the defeated leader as responsible. Hidden traits and vanilla drift hints are not applied.
+- **Faiths of Calradia** (checked against 1.0.96, API 12): Relationship Memory includes one foundation term, shared faith +20, communion +10, other faith -10 or explicit hostility -20. Unknown identities contribute nothing. Conversions invalidate the affected foundations. Silent changes are checked in rotation, at most 12 cached hero IDs per campaign hour. This does not add event memories, new war justifications or dowry adjustments.
+
+The optional [Faiths allegiance patch](Patches/FaithRealmTracking.cs) normalizes only Bellum's temporary realm component in `Faiths.HeroFaiths.Where(Hero)`. A rebel or feud transfer should not trigger a conversion roll; genuine independence and changes of house still register. Skip the hook on an unknown signature. The Chaplain additionally requires `Devotion`, `AddDevotion` and successful `RegisterPull`/`UnregisterPull` integration; older read-only providers retain the Second Advisor. Test with `--political-personality`, `--council-captivity` and `--player-court-affiliation`. Set `BELLUM_TEST_FAITHS_DLL` to the provider assembly for the optional registration and allegiance tests.
+
+[Tradition](TraditionCourt.cs) is a court faction (type 9), never a reuse of retired Royalists (4). `CourtFactionRoster.Types` is the standard training baseline; `KnownTypes` also accepts Tradition for XML, display and save classification. Optional faction names use the `tradition` attribute alongside `liberty`. FactionObject fields 47 and 48 store the current faith and provider keys, not third-party objects. Fields 39-46 belong to the Crown claim partial class. Without a ready religion provider, Tradition is hidden. Removal or sustained inactivity retires the bloc and its unfiled business, not a filed ballot or an armed coalition. Retiring a favored bloc ends its effects but does not refund the Crown's choice for the term.
+
+The founding house sets the faction's faith. Other eligible houses with a known faith can join regardless of the ruler's or faction's faith. At term opening, before affiliation and leadership review, a different faith needs at least two houses and a strict majority of all eligible member houses. Count each house once by its leader; missing faith data counts toward the denominator only. Conversions and successions do not remove members. NPCs use ordinary term switching thresholds; the player chooses whether to stay. The faction panel shows the current faith. NPC rulers consider favoring Tradition only if they share it.
+
+[TraditionRules](TraditionRules.cs) scores Honor, Mercy, Calculating, devotion and optional observance. Standing adds two points per legal rank up to four, one for local culture and a small faith preference toward the existing faction (or the ruler before founding). Standard social ties apply; no separate training bonus. Tradition uses normal Crown policy consent rules but no flat centralization or land concentration penalty. Paired mood conditions compare the ruler's faith with the faction's, piety within that faith, culture against the realm, and internal peace. Both Nobility and Tradition check the realm's own active civil and private wars, not foreign campaigns against rebel kingdoms. Tradition can pursue laws, appointments and peace, favors legal claims in grants and legitimacy in elections, and weighs faith and culture in ordinary foreign votes and War Enthusiasm.
+
+Run the engine harness with `--political-personality` for formula parity, adapter lifecycle and cache tests. For campaign checks, compare neither mod, each separately and both. Check the same pair before and after conversion, after reloading, and after returning to the main menu and starting another campaign. Verify that the old bonus disappears and the fee in a negotiated interfaith marriage still matches the barter. The external mod can independently patch the main hero's marriage price even when its NPC marriage adjustments are off.
 
 ### Diplomacy
 

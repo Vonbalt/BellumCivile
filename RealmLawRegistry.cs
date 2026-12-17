@@ -90,7 +90,7 @@ namespace BellumCivile
                     foreach (XmlElement stance in node.SelectNodes("Stance"))
                     {
                         if (!Enum.TryParse(Required(stance, "faction"), out FactionType faction)
-                            || !CourtFactionRoster.Types.Contains(faction)
+                            || !CourtFactionRoster.KnownTypes.Contains(faction)
                             || !Enum.TryParse(Required(stance, "value"), out CourtPolicyStance value)
                             || !Enum.IsDefined(typeof(CourtPolicyStance), value) || law.Stances.ContainsKey(faction))
                             throw new InvalidDataException("Invalid/duplicate faction stance: " + law.Id);

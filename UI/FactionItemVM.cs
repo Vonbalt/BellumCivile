@@ -33,6 +33,11 @@ namespace BellumCivile.UI
         private CharacterImageIdentifierVM _leaderPortraitVisual;
         private HintViewModel _leaderScoreHint;
         private HintViewModel _activityHint;
+        private HintViewModel _faithHint;
+        [DataSourceProperty] public bool HasFaith => _faithHint != null;
+        [DataSourceProperty] public string FaithText { get; private set; } = "";
+        public void ExecuteBeginFaithHint() => _faithHint?.ExecuteBeginHint();
+        public void ExecuteEndFaithHint() => _faithHint?.ExecuteEndHint();
         [DataSourceProperty] public bool HasActivityHint => _activityHint != null;
         public void ExecuteBeginActivityHint() => _activityHint?.ExecuteBeginHint();
         public void ExecuteEndActivityHint() => _activityHint?.ExecuteEndHint();
@@ -95,6 +100,14 @@ namespace BellumCivile.UI
                 demandsText.SetTextVariable("DEMANDS", faction.GetDemandDescription());
                 Demands = demandsText.ToString();
 
+                string faith = faction.Type == FactionType.Tradition
+                    ? PoliticalContextBehavior.FaithName(faction.TraditionFaith) : "";
+                _faithHint = string.IsNullOrEmpty(faith) ? null : new HintViewModel(
+                    new TextObject("{=BC_TraditionIdentityHint}The founding house pledges the faction to its faith. At the start of each court term, the faction adopts another faith only if at least two houses and more than half its members follow it. Each house counts once."));
+                FaithText = HasFaith ? new TextObject("{=BC_TraditionIdentity}Faith: {FAITH}")
+                    .SetTextVariable("FAITH", faith).ToString() : "";
+                OnPropertyChanged(nameof(HasFaith));
+                OnPropertyChanged(nameof(FaithText));
 
                 if (faction.IsIdeology)
                 {

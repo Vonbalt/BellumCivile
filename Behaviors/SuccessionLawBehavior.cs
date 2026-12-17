@@ -11,7 +11,9 @@ namespace BellumCivile.Behaviors
     public sealed class SuccessionLawBehavior : CampaignBehaviorBase
     {
         public const int LawChangeInfluenceCost = 1000;
-        public const int LawChangeVassalRelationPenalty = -25;
+        public const int LawChangeVassalRelationPenalty = -10;
+        internal const int TraditionRelationPenalty = -25;
+        internal const int TraditionReformShock = -20;
         private const float GenderLineEscheatMaxPendingDays = 30f;
         private List<PendingGenderLineEscheatRecord> _pendingGenderLineEscheats =
             new List<PendingGenderLineEscheatRecord>();
@@ -470,8 +472,18 @@ namespace BellumCivile.Behaviors
                 .RefreshSuccessionAfterLawChange(kingdom);
         }
 
-        internal void CompletePlayerLawChange(Kingdom kingdom, TextObject lawName)
+        internal static FactionObject ReformOpposition(Kingdom kingdom, string group)
         {
+            if (!PoliticalContextBehavior.HasFaith
+                || (group != RealmLawRegistry.GenderGroup && group != RealmLawRegistry.SuccessionGroup)) return null;
+            return FactionManagerBehavior.Instance?.GetFactionsInKingdom(kingdom)
+                .FirstOrDefault(f => f.Type == FactionType.Tradition && f.Members.Count > 0);
+        }
+
+        internal void CompletePlayerLawChange(Kingdom kingdom, RealmLawDefinition law)
+        {
+            var lawName = law.Name;
+            var opposition = ReformOpposition(kingdom, law.GroupId);
             Clan rulerClan = kingdom?.RulingClan;
             Hero ruler = rulerClan?.Leader;
             if (rulerClan == null)
@@ -480,6 +492,8 @@ namespace BellumCivile.Behaviors
             // Influence and relation actions can synchronously refresh the kingdom screen.
             // Recalculate first so every replacement view model observes the new legal heir.
             NotifyLawChanged(kingdom);
+            if (opposition != null)
+                Campaign.Current.GetCampaignBehavior<IdeologyEventShockBehavior>()?.RecordInheritanceReform(kingdom);
             ChangeClanInfluenceAction.Apply(rulerClan, -LawChangeInfluenceCost);
             foreach (Clan clan in kingdom.Clans.Where(clan => clan != null
                 && clan != rulerClan
@@ -489,7 +503,7 @@ namespace BellumCivile.Behaviors
                 RelationMemoryService.ApplyChange(
                     clan.Leader,
                     ruler,
-                    LawChangeVassalRelationPenalty,
+                    opposition?.Members.Contains(clan) == true ? TraditionRelationPenalty : LawChangeVassalRelationPenalty,
                     clan == Clan.PlayerClan,
                     RelationMemorySources.ChangedSuccessionLaws,
                     10f,

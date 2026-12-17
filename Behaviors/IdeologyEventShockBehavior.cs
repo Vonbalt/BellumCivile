@@ -38,6 +38,12 @@ namespace BellumCivile.Behaviors
         public bool HasRecentMaterialEvent(Kingdom realm, string kind) => realm != null
             && _recentMaterialEvents.TryGetValue(realm.StringId + "_" + kind, out var expiry) && expiry.IsFuture;
 
+        internal void RecordInheritanceReform(Kingdom realm)
+        {
+            ApplyMoodShock(realm, FactionType.Tradition, SuccessionLawBehavior.TraditionReformShock);
+            RecordMaterialEvent(realm, "InheritanceReform", SuccessionLawBehavior.TraditionReformShock);
+        }
+
         public void RecordAgitation(FactionObject faction)
         {
             if (faction?.ParentKingdom == null) return;

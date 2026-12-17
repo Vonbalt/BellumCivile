@@ -126,7 +126,7 @@ namespace BellumCivile.Behaviors
             var record = GetOrInitialize(realm);
             if (!TryReplace(record, law, expectedActiveLawId, out failure)) return false;
             if (law.GroupId == RealmLawRegistry.TermGroup) ElectiveSuccessionBehavior.Instance?.ApplyMandateReform(realm, law.MandateYears.Value);
-            succession.CompletePlayerLawChange(realm, law.Name);
+            succession.CompletePlayerLawChange(realm, law);
             HereditaryLoyaltyBehavior.Instance?.Invalidate();
             if (law.GroupId == RealmLawRegistry.SuccessionGroup) ElectiveSuccessionBehavior.Instance?.Maintain(realm);
             return true;

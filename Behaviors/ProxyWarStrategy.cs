@@ -195,7 +195,7 @@ namespace BellumCivile.Behaviors
                 + (relation < -40 ? 25 : relation < -20 ? 15 : relation >= 60 ? -60 : relation > 30 ? -25 : 0)
                 - (pact ? 50 : 0) - (married ? 20 : 0));
 
-        internal static float Willingness(int calculating, int honor, int mercy, bool war, int relation)
+        internal static float Willingness(int calculating, int honor, int mercy, bool war, int relation, float sponsorship = 0f)
         {
             float chance = AI_ACT_BASE_CHANCE;
             if (calculating > 0) chance += AI_ACT_CALC_BONUS;
@@ -207,7 +207,7 @@ namespace BellumCivile.Behaviors
             if (war) chance += AI_ACT_AT_WAR_BONUS;
             if (relation < -40) chance += AI_ACT_VERY_LOW_REL_BONUS;
             else if (relation < -20) chance += AI_ACT_LOW_REL_BONUS;
-            return MathF.Clamp(chance, AI_ACT_MIN_CHANCE, AI_ACT_MAX_CHANCE);
+            return MathF.Clamp(chance + sponsorship, AI_ACT_MIN_CHANCE, AI_ACT_MAX_CHANCE);
         }
 
         private sealed class Prospect
@@ -226,7 +226,8 @@ namespace BellumCivile.Behaviors
             int honor = ruler.GetTraitLevel(DefaultTraits.Honor);
             int mercy = ruler.GetTraitLevel(DefaultTraits.Mercy);
             float roll = MBRandom.RandomFloat;
-            if (roll > Willingness(calculating, honor, mercy, true, -100)) return;
+            float sponsorship = PoliticalContextBehavior.For(ruler).Sponsorship;
+            if (roll > Willingness(calculating, honor, mercy, true, -100, sponsorship)) return;
 
             var hostages = Campaign.Current.GetCampaignBehavior<HostagePactBehavior>();
             var threats = Campaign.Current.GetCampaignBehavior<DefensivePactThreatBehavior>();
@@ -255,7 +256,7 @@ namespace BellumCivile.Behaviors
                 bool pact = hostages?.HasPactBetween(sponsor, victim) == true;
                 bool married = MarriageAllianceHelper.HasMarriageAlliance(sponsor.RulingClan, victim.RulingClan);
                 // One common roll: more neighbors cannot multiply the chance of plotting.
-                float chance = Willingness(calculating, honor, mercy, war, relation);
+                float chance = Willingness(calculating, honor, mercy, war, relation, sponsorship);
                 if (pact) chance *= 0.25f;
                 if (married || relation > 30) chance *= 0.5f;
                 if (roll > chance || (!Nearby(victim) && !Nearby(target))) continue;

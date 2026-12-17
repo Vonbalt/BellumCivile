@@ -171,7 +171,8 @@ namespace BellumCivile.Behaviors
             && currentHouse == house && currentRuler == ruler;
         internal static bool Eligible(Clan clan, Kingdom realm) => clan != null && !clan.IsEliminated
             && (!clan.IsMinorFaction || clan == Clan.PlayerClan) && !clan.IsUnderMercenaryService && clan.Kingdom == realm && clan.Leader != null;
-        internal static int MemberCount(FactionObject faction) => faction?.Members
+        internal static int MemberCount(FactionObject faction) =>
+            faction?.Type == FactionType.Tradition && !PoliticalContextBehavior.HasFaith ? 0 : faction?.Members
             .Where(c => Eligible(c, faction.ParentKingdom) && (!faction.IsIdeology || c != faction.ParentKingdom.RulingClan)).Distinct().Count() ?? 0;
         private static string Key(Kingdom realm, PolicyObject policy) => realm.StringId + "|" + policy.StringId;
         private static PolicyObject Policy(CourtAgendaRecord agenda) => PolicyObject.All.FirstOrDefault(p => p.StringId == agenda.PolicyId);

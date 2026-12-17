@@ -251,6 +251,12 @@ namespace BellumCivile
                 Patches.LordshipMapBannerPatch.Initialize();
         }
 
+        public override void OnGameEnd(Game game)
+        {
+            PoliticalContextBehavior.Clear();
+            base.OnGameEnd(game);
+        }
+
         protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
         {
             base.OnGameStart(game, gameStarterObject);
@@ -295,6 +301,7 @@ namespace BellumCivile
                 campaignStarter.AddModel(new BellumClanPoliticsModel(baseClanPoliticsModel));
 
                 campaignStarter.AddBehavior(new BellumIntegrationBehavior());
+                campaignStarter.AddBehavior(new PoliticalContextBehavior());
                 campaignStarter.AddBehavior(new FactionManagerBehavior());
                 campaignStarter.AddBehavior(new BundledHeraldryBehavior());
                 campaignStarter.AddBehavior(new InfluenceBudgetTelemetryBehavior());

@@ -57,12 +57,11 @@ namespace BellumCivile
             bool initialRuler, double reignYears, int shock, double controversy, bool minorityRegency,
             bool dependentAdult, bool hasLandedShare, double dependencyYears, int royalFiefs, int relation = 0)
         {
-            double h = Math.Max(-2, Math.Min(2, honor)) * 10;
-            double m = Math.Max(-2, Math.Min(2, mercy)) * 5;
+            var (h, m, cap) = PoliticalPersonality.Succession(honor, mercy);
             double waiting = Math.Max(0, Math.Floor(dependencyYears));
             return new HereditaryLoyaltyAssessment
             {
-                Honor = h, Mercy = m, PersonalityCap = Math.Max(-25, Math.Min(25, h + m)) - h - m,
+                Honor = h, Mercy = m, PersonalityCap = cap,
                 Relations = Math.Max(-100, Math.Min(100, relation)) * 0.25,
                 Position = crownHeir ? 10 : -10,
                 Reign = Math.Min(15, (initialRuler ? 0 : -15) + Math.Max(0, Math.Floor(reignYears))),

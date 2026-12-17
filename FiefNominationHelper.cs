@@ -579,6 +579,7 @@ namespace BellumCivile
 
             switch (voterFaction.Type)
             {
+                case FactionType.Tradition:
                 case FactionType.Nobility:
                     return C.FiefClaimAristocratMultiplier;
                 case FactionType.Royalists:

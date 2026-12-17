@@ -29,8 +29,9 @@ namespace BellumCivile.UI
             EnactedPolicyLists.Populate(realm, CourtAgendaBehavior.Current?.GetFavoredBloc(realm), true, AgendaListLeft, AgendaListRight);
             var manager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
             if (manager != null)
-                foreach (var type in new[] { FactionType.Nobility, FactionType.Glory, FactionType.Liberty })
+                foreach (var type in CourtFactionRoster.KnownTypes)
                 {
+                    if (type == FactionType.Tradition && !PoliticalContextBehavior.HasFaith) continue;
                     var faction = manager.GetFactionsInKingdom(realm).FirstOrDefault(f => f.Type == type
                         && f.Leader != null && CourtAgendaBehavior.MemberCount(f) > 0);
                     if (faction != null) FavorBanners.Add(new CrownFavorBannerVM(realm, faction, refresh));

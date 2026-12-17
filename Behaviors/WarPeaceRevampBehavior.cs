@@ -38,6 +38,7 @@ namespace BellumCivile.Behaviors
         // separate prevents a civil war from being treated as merely one more frontier.
         private sealed class WarWillConflictLoad
         {
+            public float TraditionStep { get; set; } = -.65f;
             public int ForeignWarCount { get; }
             public int CivilWarCount { get; }
             public int ClaimFeudWarCount { get; }
@@ -525,6 +526,8 @@ namespace BellumCivile.Behaviors
             float trait = (voter.Leader?.GetTraitLevel(DefaultTraits.Valor) ?? 0) * 6f
                 - (voter.Leader?.GetTraitLevel(DefaultTraits.Mercy) ?? 0) * 5f;
             float raw = warWill - 55f + targetValue * 0.35f + trait;
+            if (!liberationTarget && PoliticalContextBehavior.HasFaith)
+                raw += TraditionCourt.WarPreference(FactionManagerBehavior.Instance?.GetIdeologicalFaction(voter), target);
             raw += CourtAgendaBehavior.Current?.CampaignInitiativeBonus(source, target, voter) ?? 0;
             raw += CourtAgendaBehavior.Current?.SubjugationWarBonus(source, target, voter) ?? 0;
             raw += CourtAgendaBehavior.Current?.ClaimWarBonus(source, target, voter) ?? 0;
@@ -579,6 +582,8 @@ namespace BellumCivile.Behaviors
                 : PeaceReadiness.Evaluate((float)CampaignTime.Now.ToDays - war.StartedDay, war.Score,
                     warWill, BellumCivileOptions.WarDurationReluctanceDays).Total;
             float raw = readiness - personalStake + trait - tributePenalty;
+            if (war?.ConflictType == WarScoreConflictType.ForeignWar && PoliticalContextBehavior.HasFaith)
+                raw -= TraditionCourt.WarPreference(FactionManagerBehavior.Instance?.GetIdeologicalFaction(voter), target);
             raw += CourtAgendaBehavior.Current?.PeaceInitiativeBonus(source, war, voter) ?? 0;
             support = supportPeaceOutcome ? raw : -raw;
             return true;
@@ -654,18 +659,19 @@ namespace BellumCivile.Behaviors
         private void ApplyDailyWarWillDrift(Clan clan)
         {
             float current = GetWarWill(clan);
-            float softThreshold = CalculateSoftWarWillThreshold(clan);
-            WarWillConflictLoad conflictLoad = GetConflictLoad(clan.Kingdom, enthusiasmOnly: true);
+            var faction = PoliticalContextBehavior.HasFaith ? FactionManagerBehavior.Instance?.GetIdeologicalFaction(clan) : null;
+            WarWillConflictLoad conflictLoad = AssessConflictLoad(clan.Kingdom, true,
+                faction?.Type == FactionType.Tradition && faction.ParentKingdom == clan.Kingdom ? faction : null);
             float step;
             if (conflictLoad.DirectWarCount > 0)
             {
-                step = CalculateWartimeDailyStep(clan, conflictLoad.AdditionalConflictLoad);
+                step = CalculateWartimeDailyStep(clan, conflictLoad);
             }
             else
             {
                 // Private feuds suspend new foreign offensives at the proposal gate. They do not
                 // suppress peacetime recovery across every uninvolved clan in the parent realm.
-                step = CalculatePeacetimeDailyStep(clan, current, softThreshold);
+                step = CalculatePeacetimeDailyStep(clan, current, CalculateSoftWarWillThreshold(clan));
             }
 
             _warWillByClanId[clan.StringId] = Math.Max(0f, Math.Min(100f, current + step));
@@ -679,15 +685,16 @@ namespace BellumCivile.Behaviors
                 return 85f;
             if (ideology == FactionType.Liberty)
                 return 40f;
+            if (ideology == FactionType.Tradition && PoliticalContextBehavior.HasFaith)
+                return 60f;
             if (ideology == FactionType.Royalists)
             {
                 Clan rulerClan = clan.Kingdom?.RulingClan;
                 return rulerClan != null && rulerClan != clan ? GetWarWill(rulerClan) : 50f;
             }
 
-            bool hasMeaningfulTarget = GetRankedTargets(clan).Any(target => target.IsClaimTarget);
             if (ideology == FactionType.Nobility)
-                return hasMeaningfulTarget ? 80f : 50f;
+                return GetRankedTargets(clan).Any(target => target.IsClaimTarget) ? 80f : 50f;
 
             int valor = clan.Leader?.GetTraitLevel(DefaultTraits.Valor) ?? 0;
             int mercy = clan.Leader?.GetTraitLevel(DefaultTraits.Mercy) ?? 0;
@@ -717,6 +724,8 @@ namespace BellumCivile.Behaviors
                 return C.WarPeaceRevampMilitaristOverflowRecoveryMultiplier;
             if (ideology == FactionType.Liberty)
                 return C.WarPeaceRevampPopulistOverflowRecoveryMultiplier;
+            if (ideology == FactionType.Tradition && PoliticalContextBehavior.HasFaith)
+                return .60f;
             if (ideology == FactionType.Royalists)
                 return C.WarPeaceRevampRoyalistOverflowRecoveryMultiplier;
             if (ideology == FactionType.Nobility)
@@ -731,10 +740,11 @@ namespace BellumCivile.Behaviors
             return C.WarPeaceRevampUnaffiliatedOverflowRecoveryMultiplier;
         }
 
-        private float CalculateWartimeDailyStep(Clan clan, float additionalConflictLoad)
+        private float CalculateWartimeDailyStep(Clan clan, WarWillConflictLoad load)
         {
+            float additionalConflictLoad = load.AdditionalConflictLoad;
             FactionType? ideology = GetIdeology(clan);
-            bool activeClaimWar = GetRankedTargets(clan).Any(target => target.IsActiveWar && target.IsClaimTarget);
+            bool activeClaimWar = ideology == FactionType.Nobility && GetRankedTargets(clan).Any(target => target.IsActiveWar && target.IsClaimTarget);
 
             float baseStep;
             if (ideology == FactionType.Glory)
@@ -743,6 +753,8 @@ namespace BellumCivile.Behaviors
                 baseStep = -1.25f;
             else if (ideology == FactionType.Nobility && activeClaimWar)
                 baseStep = -0.35f;
+            else if (ideology == FactionType.Tradition)
+                baseStep = load.TraditionStep;
             else
                 baseStep = -0.65f;
 
@@ -1193,6 +1205,15 @@ namespace BellumCivile.Behaviors
                 case FactionType.Liberty:
                     multiplier *= isDefender ? 1.15f : 0.50f;
                     break;
+                case FactionType.Tradition:
+                    if (!isDefender && PoliticalContextBehavior.HasFaith && target != null
+                        && !IsTemporaryWarKingdom(target) && !IsTemporaryWarKingdom(clan.Kingdom)
+                        && !StorylineWarProtectionHelper.IsPeaceBlocked(clan.Kingdom, target))
+                    {
+                        var faction = FactionManagerBehavior.Instance?.GetIdeologicalFaction(clan);
+                        multiplier *= TraditionRules.OffensiveMomentum(PoliticalContextBehavior.Compare(faction?.TraditionFaith, target.RulingClan?.Leader));
+                    }
+                    break;
                 case FactionType.Nobility:
                     if (claimTarget)
                         multiplier *= isDefender ? 1.10f : 1.20f;
@@ -1547,8 +1568,13 @@ namespace BellumCivile.Behaviors
                 ?.Type;
         }
 
-        private static WarWillConflictLoad GetConflictLoad(Kingdom kingdom, bool enthusiasmOnly = false)
+        private static WarWillConflictLoad GetConflictLoad(Kingdom kingdom, bool enthusiasmOnly = false) =>
+            AssessConflictLoad(kingdom, enthusiasmOnly, null);
+
+        private static WarWillConflictLoad AssessConflictLoad(Kingdom kingdom, bool enthusiasmOnly, FactionObject tradition)
         {
+            float traditionTotal = 0;
+            int eligibleFronts = 0;
             int foreignWars = 0;
             int civilWars = 0;
             int claimFeudWars = 0;
@@ -1564,11 +1590,22 @@ namespace BellumCivile.Behaviors
                 else if (conflictType == WarScoreConflictType.ClaimFeud)
                     claimFeudWars++;
                 else
+                {
                     foreignWars++;
+                    if (tradition != null && !IsTemporaryWarKingdom(kingdom) && !IsTemporaryWarKingdom(opponent))
+                    {
+                        traditionTotal += TraditionRules.DailyWarStep(
+                            PoliticalContextBehavior.Compare(tradition.TraditionFaith, opponent.RulingClan?.Leader),
+                            TraditionCourt.SameCulture(tradition, opponent));
+                        eligibleFronts++;
+                    }
+                }
             }
 
             int realmFeuds = IsTemporaryWarKingdom(kingdom) ? 0 : CountActiveRealmFeuds(kingdom);
-            return new WarWillConflictLoad(foreignWars, civilWars, claimFeudWars, realmFeuds);
+            var load = new WarWillConflictLoad(foreignWars, civilWars, claimFeudWars, realmFeuds);
+            if (eligibleFronts > 0) load.TraditionStep = traditionTotal / eligibleFronts;
+            return load;
         }
 
         private static IEnumerable<Kingdom> GetActiveDirectWarKingdoms(Kingdom kingdom)

@@ -758,6 +758,9 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                 return holder.Leader?.IsPrisoner == true
                     ? new TextObject("{=BC_Council_CaptiveStatus}Held captive: duties suspended").ToString() : string.Empty;
 
+            if (Chaplaincy.IsChaplain(office))
+                return new TextObject("{=BC_ChaplainVacancy}Vacant: requires a practising or devout vassal of the ruler's faith.").ToString();
+
             if (office > PrivyCouncilOffice.Spymaster)
                 return new TextObject("{=BC_Council_AdvisorVacancy}Vacant: this office generates no vacancy controversy.").ToString();
 
@@ -869,6 +872,9 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
             TextObject role;
             switch (office)
             {
+                case Chaplaincy.Seat when Chaplaincy.Enabled:
+                    role = new TextObject("{=BC_ChaplainRole}The {OFFICE} tends to the faith of the realm. Only practising or devout vassals of the ruler's faith may serve. Those excommunicated are barred.");
+                    break;
                 case PrivyCouncilOffice.Marshal:
                     role = new TextObject("{=BC_Council_MarshalRole}The {OFFICE} bears responsibility for the realm's armies and may summon the full royal host.");
                     break;
@@ -915,6 +921,44 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                 case "unfavorable peace settlement": return new TextObject("{=BC_Council_ReasonUnfavorablePeace}Unfavorable peace settlement").ToString();
                 case "military setback": return new TextObject("{=BC_Council_ReasonMilitarySetback}Military setback").ToString();
                 // Incident reasons are saved as plain text; translate them only when displayed.
+                case "a well received petition": return new TextObject("{=BC_ChaplainPetitionGood}A petition well received").ToString();
+                case "a disputed petition": return new TextObject("{=BC_ChaplainPetitionBad}A disputed petition").ToString();
+                case "hospitality for travelling preachers": return new TextObject("{=BC_ChaplainRoadReasonSuccess}Hospitality for travelling preachers").ToString();
+                case "resentment over the quartering of preachers": return new TextObject("{=BC_ChaplainRoadReasonFailure}Resentment over the quartering of preachers").ToString();
+                case "generous hosts in the wealthier villages": return new TextObject("{=BC_ChaplainRoadReasonTrialSuccess}Generous hosts in the wealthier villages").ToString();
+                case "a dispute over the cost of hospitality": return new TextObject("{=BC_ChaplainRoadReasonTrialFailure}A dispute over the cost of hospitality").ToString();
+                case "preaching in the local tongue": return new TextObject("{=BC_ChaplainTongueReasonSuccess}Preaching in the local tongue").ToString();
+                case "a quarrel over the old teachings": return new TextObject("{=BC_ChaplainTongueReasonFailure}A quarrel over the old teachings").ToString();
+                case "a welcome explanation of the rites": return new TextObject("{=BC_ChaplainTongueReasonTrialSuccess}A welcome explanation of the rites").ToString();
+                case "contradictory accounts of the rites": return new TextObject("{=BC_ChaplainTongueReasonTrialFailure}Contradictory accounts of the rites").ToString();
+                case "the founding of new places of worship": return new TextObject("{=BC_ChaplainWorshipReasonSuccess}The founding of new places of worship").ToString();
+                case "the seizure of common pastures": return new TextObject("{=BC_ChaplainWorshipReasonFailure}The seizure of common pastures").ToString();
+                case "a welcome use for idle land": return new TextObject("{=BC_ChaplainWorshipReasonTrialSuccess}A welcome use for idle land").ToString();
+                case "a dispute over winter grazing": return new TextObject("{=BC_ChaplainWorshipReasonTrialFailure}A dispute over winter grazing").ToString();
+                case "the observance of weekly vigils": return new TextObject("{=BC_ChaplainVigilReasonSuccess}The observance of weekly vigils").ToString();
+                case "mockery of the court vigils": return new TextObject("{=BC_ChaplainVigilReasonFailure}Mockery of the court vigils").ToString();
+                case "a well attended monthly vigil": return new TextObject("{=BC_ChaplainVigilReasonTrialSuccess}A well attended monthly vigil").ToString();
+                case "a quarrel over the appointed evening": return new TextObject("{=BC_ChaplainVigilReasonTrialFailure}A quarrel over the appointed evening").ToString();
+                case "generosity among the great houses": return new TextObject("{=BC_ChaplainAlmsReasonSuccess}Generosity among the great houses").ToString();
+                case "a levy laid upon the poor": return new TextObject("{=BC_ChaplainAlmsReasonFailure}A levy laid upon the poor").ToString();
+                case "the example of the royal household": return new TextObject("{=BC_ChaplainAlmsReasonTrialSuccess}The example of the royal household").ToString();
+                case "a dispute over the giving of alms": return new TextObject("{=BC_ChaplainAlmsReasonTrialFailure}A dispute over the giving of alms").ToString();
+                case "the remembrance of the fallen": return new TextObject("{=BC_ChaplainFallenReasonSuccess}The remembrance of the fallen").ToString();
+                case "a quarrel over the roll of honour": return new TextObject("{=BC_ChaplainFallenReasonFailure}A quarrel over the roll of honour").ToString();
+                case "the remembrance of fallen soldiers": return new TextObject("{=BC_ChaplainFallenReasonTrialSuccess}The remembrance of fallen soldiers").ToString();
+                case "the omission of the dead of earlier wars": return new TextObject("{=BC_ChaplainFallenReasonTrialFailure}The omission of the dead of earlier wars").ToString();
+                case "the recognition of both forms of oath": return new TextObject("{=BC_ChaplainOathsReasonSuccess}The recognition of both forms of oath").ToString();
+                case "a challenge to old oaths": return new TextObject("{=BC_ChaplainOathsReasonFailure}A challenge to old oaths").ToString();
+                case "an accord witnessed by both faiths": return new TextObject("{=BC_ChaplainOathsReasonTrialSuccess}An accord witnessed by both faiths").ToString();
+                case "a quarrel over the standing of witnesses": return new TextObject("{=BC_ChaplainOathsReasonTrialFailure}A quarrel over the standing of witnesses").ToString();
+                case "hospitality towards guests of other faiths": return new TextObject("{=BC_ChaplainFeastReasonSuccess}Hospitality towards guests of other faiths").ToString();
+                case "a quarrel over the customs of the table": return new TextObject("{=BC_ChaplainFeastReasonFailure}A quarrel over the customs of the table").ToString();
+                case "a reconciliation at the royal table": return new TextObject("{=BC_ChaplainFeastReasonTrialSuccess}A reconciliation at the royal table").ToString();
+                case "a dispute over places of honour": return new TextObject("{=BC_ChaplainFeastReasonTrialFailure}A dispute over places of honour").ToString();
+                case "peace at the burial ground": return new TextObject("{=BC_ChaplainBurialReasonSuccess}Peace at the burial ground").ToString();
+                case "the refusal of passage to mourners": return new TextObject("{=BC_ChaplainBurialReasonFailure}The refusal of passage to mourners").ToString();
+                case "an accord over ancestral graves": return new TextObject("{=BC_ChaplainBurialReasonTrialSuccess}An accord over ancestral graves").ToString();
+                case "a dispute over unmarked graves": return new TextObject("{=BC_ChaplainBurialReasonTrialFailure}A dispute over unmarked graves").ToString();
                 case "successful patrol recruitment": return new TextObject("{=BC_CouncilIncident_ReasonSuccessfulPatrolRecruitment}Successful patrol recruitment").ToString();
                 case "failed patrol recruitment": return new TextObject("{=BC_CouncilIncident_ReasonFailedPatrolRecruitment}Failed patrol recruitment").ToString();
                 case "successful limited patrol recruitment": return new TextObject("{=BC_CouncilIncident_ReasonSuccessfulLimitedPatrolRecruitment}Successful limited patrol recruitment").ToString();

@@ -14,7 +14,7 @@ namespace BellumCivile
         private static IdeologyPolicyAgendaConfig _instance;
         public static IdeologyPolicyAgendaConfig Instance => _instance ?? (_instance = Load());
         private readonly Dictionary<FactionType, Dictionary<string, CourtPolicyStance>> _stances =
-            CourtFactionRoster.Types.ToDictionary(t => t, t => new Dictionary<string, CourtPolicyStance>(StringComparer.Ordinal));
+            CourtFactionRoster.KnownTypes.ToDictionary(t => t, t => new Dictionary<string, CourtPolicyStance>(StringComparer.Ordinal));
         private readonly HashSet<string> _crown = new HashSet<string>(StringComparer.Ordinal);
 
         public List<string> GetSupportedPolicies(FactionType type) =>
@@ -74,7 +74,7 @@ namespace BellumCivile
                 bool crown = owner.Name == "Crown";
                 FactionType type = default;
                 if (!crown && (owner.Name != "Faction" || !Enum.TryParse(owner.Attributes?["type"]?.Value, out type)
-                    || !CourtFactionRoster.Types.Contains(type)))
+                    || !CourtFactionRoster.KnownTypes.Contains(type)))
                 {
                     BellumCivileLogger.Log($"Unknown policy agenda owner: {owner.OuterXml}");
                     continue;

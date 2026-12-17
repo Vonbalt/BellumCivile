@@ -95,7 +95,7 @@ namespace BellumCivile.Behaviors
             if (_playerCourtReturnClan == null) return;
             var type = (FactionType)_playerCourtReturnType;
             if (!IsPlayerCourtReturnRealm(realm)
-                || (type != FactionType.Glory && type != FactionType.Nobility && type != FactionType.Liberty)
+                || !CourtFactionRoster.KnownTypes.Contains(type)
                 || !CourtMembershipEligibility.CanBelong(player, realm))
             {
                 ForgetPlayerCourtAffiliation();
@@ -111,6 +111,12 @@ namespace BellumCivile.Behaviors
                 return;
             }
             var target = _activeFactions.FirstOrDefault(f => f.IsIdeology && f.ParentKingdom == realm && f.Type == type);
+            if (type == FactionType.Tradition && !TraditionCourt.CanJoin(player, target))
+            {
+                if (PoliticalContextBehavior.FaithUnavailable)
+                    ForgetPlayerCourtAffiliation();
+                return;
+            }
             if (target == null)
             {
                 target = new FactionObject(FactionObject.GetIdeologyDisplayName(type, realm).ToString(), realm, player, type);

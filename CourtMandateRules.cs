@@ -18,11 +18,10 @@ namespace BellumCivile
                 - 5 * Math.Max(0, honor) + (alignedCrown ? 15 : 0), 0, 100);
         internal static double Resistance(double requested) => Bound(100 - 2 * requested, 0, 100);
         internal static double Openness(double gap, int relation, int honor, int mercy, int generosity, int calculating) =>
-            50 + Bound(relation, -100, 100) * .4 - gap * .25
-            - honor * (honor > 0 ? 25 : 20) - mercy * (mercy > 0 ? 15 : 10)
-            - generosity * (generosity > 0 ? 10 : 20) + calculating * (calculating > 0 ? 10 : 5);
+            PoliticalPersonality.Lobbying(50 + Bound(relation, -100, 100) * .4 - gap * .25,
+                honor, mercy, generosity, calculating);
         internal static int Price(double gap, int relation, int honor, int generosity) => (int)(
             (gap > 50 ? 150000 : gap > 10 ? 100000 : 50000)
-            * Bound(1 - Bound(relation, -100, 100) * .003 + honor * .25 - generosity * .1, .25, 2));
+            * PoliticalPersonality.BribeFactor(relation, honor, generosity));
     }
 }

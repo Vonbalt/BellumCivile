@@ -9,6 +9,17 @@ namespace BellumCivile
         private static readonly Dictionary<string, (string Name, string Hint)> Entries =
             new Dictionary<string, (string Name, string Hint)>
             {
+                ["BC_TraditionFaith"] = ("Shared Faith", "The houses take comfort in a ruler who kneels at the same altar, or whose faith is in communion with their own."),
+                ["BC_TraditionOtherFaith"] = ("A Crown of Another Faith", "When the ruler worships elsewhere, these houses fear for the rites they hold dear. Old enmities between the two faiths deepen their misgivings."),
+                ["BC_TraditionPiety"] = ("A Pious Ruler", "A sovereign who keeps the rites of the faith sets an example the houses would have the whole court follow."),
+                ["BC_TraditionImpiety"] = ("Sacred Duties Neglected", "A ruler who openly doubts the faith brings scandal to the court. To be cast out of the faith altogether is a graver disgrace."),
+                ["BC_TraditionCustom"] = ("The Ways of Our Forebears", "The ruler was raised in the customs of the realm. These houses trust the Crown to keep the old observances alive."),
+                ["BC_TraditionForeignCustom"] = ("Foreign Ways at Court", "The ruler brings the customs of another people to court. The houses fear their own will be set aside."),
+                ["BC_TraditionChaplain"] = ("A Faithful Chaplain", "One of our own speaks for the faithful at court. We trust the Chaplain to uphold the rites of our forebears."),
+                ["BC_TraditionOtherChaplain"] = ("A Stranger to Our Faith", "The Crown has entrusted the care of our souls to one who does not share our faith. Who will speak for us at court?"),
+                ["BC_TraditionOrder"] = ("The Crown's Peace", "The houses may quarrel over land and inheritance, but their disputes have not broken the peace. Oaths still bind them to one another."),
+                ["BC_TraditionStrife"] = ("Civil Strife", "The lords of the realm have taken up arms against one another. Every broken oath weakens the authority of the Crown."),
+                ["BC_Ag_FiefHumiliation_Tradition"] = ("An Inheritance Lost", "One of the houses has been stripped of its land. Its fellows fear that the patrimony they hope to leave their children is no longer secure."),
                 ["BC_CourtSupportedPolicies"] = ("Laws in Our Favor", "The laws of the realm give weight to the causes this faction champions. Its members see their counsel reflected in the government of the realm."),
                 ["BC_CourtOpposedPolicies"] = ("Laws Against Our Interests", "The realm is governed by measures this faction regards as harmful to its rights or ambitions. Each such law remains a source of grievance."),
                 ["BC_CourtCentralization"] = ("The Crown's Encroachment", "As more authority passes into the ruler's hands, the houses of the court find less room for their own counsel and influence."),
@@ -67,6 +78,7 @@ namespace BellumCivile
                 ["BC_Ag_LostSettlement"] = ("Our Hold Broken", "An enemy has seized a settlement from the realm. The faction regards the loss as a reverse that diminishes its martial standing."),
                 ["BC_Ag_SettlementRebellion"] = ("A Town in Revolt", "A settlement has risen in rebellion. The faction sees the unrest as a rebuke to the government of the realm."),
                 ["BC_Ag_Agitation"] = ("Whispers Against the Crown", "Bitter accusations against the Crown are circulating among the faction's houses, deepening their distrust of its rule."),
+                ["BC_Ag_InheritanceReform"] = ("Ancestral Laws Overturned", "The Crown has cast aside the laws by which generations of noble houses have settled their inheritances. What other customs might be overturned at the ruler's pleasure?"),
             };
 
         private static string Key(string id, FactionType type)

@@ -25,6 +25,10 @@ namespace BellumCivile
         private static bool _externalRequisitionApiActive;
         private static bool _requisitionFailureLogged;
 
+        internal static bool IsDetected => IsProductionApiActive || IsExternalRequisitionApiActive
+            || ModIntegrationHelper.FindLoadedType(HapVillageProductionTypeName) != null
+            || ModIntegrationHelper.FindLoadedType(HapTownFoodEconomyTypeName) != null;
+
         public static bool IsProductionApiActive => _productionApiActive;
         public static bool IsExternalRequisitionApiActive => _externalRequisitionApiActive;
 

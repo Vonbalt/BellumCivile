@@ -23,7 +23,7 @@ namespace BellumCivile.Behaviors
         }
 
         private static bool PeaceOwnerValid(CourtAgendaRecord agenda) => CourtPeaceObjectiveSource.Valid(agenda.Realm)
-            && agenda.Faction?.ParentKingdom == agenda.Realm && agenda.Faction.Type == FactionType.Liberty
+            && agenda.Faction?.ParentKingdom == agenda.Realm && CourtPeaceObjectiveSource.CanSeekPeace(agenda.Faction)
             && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.GetFactionsInKingdom(agenda.Realm).Contains(agenda.Faction) == true;
 
         internal float PeaceInitiativeBonus(Kingdom realm, WarScoreRecord war, Clan voter)

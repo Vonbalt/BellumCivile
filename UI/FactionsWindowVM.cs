@@ -131,7 +131,7 @@ namespace BellumCivile.UI
                 return new List<FactionObject>();
 
             return factionManager.GetFactionsInKingdom(politicalKingdom)
-                .Where(f => f != null)
+                .Where(f => f != null && (f.Type != FactionType.Tradition || PoliticalContextBehavior.HasFaith))
                 .Distinct()
                 .ToList();
         }
@@ -173,9 +173,7 @@ namespace BellumCivile.UI
 
         private static bool IsIdeologyType(FactionType type)
         {
-            return type == FactionType.Glory
-                || type == FactionType.Nobility
-                || type == FactionType.Liberty;
+            return CourtFactionRoster.KnownTypes.Contains(type);
         }
 
         private void RefreshAvailableFactionTypes()
@@ -196,7 +194,8 @@ namespace BellumCivile.UI
 
             foreach (FactionType type in Enum.GetValues(typeof(FactionType)))
             {
-                if (type == FactionType.Royalists || type == FactionType.CrownTitleClaim)
+                if (type == FactionType.Royalists || type == FactionType.CrownTitleClaim
+                    || type == FactionType.Tradition && !PoliticalContextBehavior.HasFaith)
                     continue;
 
                 bool isIdeology = IsIdeologyType(type);
@@ -214,6 +213,8 @@ namespace BellumCivile.UI
                     block = new TextObject("{=BC_UI_Err_ThroneClaim}You need a weak or strong claim to the kingdom title before you can press your right to the throne.");
                 else if (block == null && isIdeology && currentIdeology != null)
                     block = new TextObject("{=BC_UI_Err_AlreadyCourtFaction}You already belong to a court faction. Leave it before founding another party.");
+                else if (block == null && type == FactionType.Tradition)
+                    block = TraditionCourt.Block(Clan.PlayerClan, null);
                 else if (block == null && !isIdeology)
                     block = factionManager?.CivilWarGraceBlock(politicalKingdom);
                 block = block ?? influenceBlock;
@@ -379,6 +380,7 @@ namespace BellumCivile.UI
                 case FactionType.Glory:
                 case FactionType.Nobility:
                 case FactionType.Liberty:
+                case FactionType.Tradition:
                     TextObject found = new TextObject("{=BC_Menu_FoundCourtFaction}Found {FACTION_NAME}");
                     found.SetTextVariable(
                         "FACTION_NAME",
@@ -400,6 +402,8 @@ namespace BellumCivile.UI
                     return new TextObject("{=BC_UI_Hint_FactionType_Install}Depose the current ruler and press a weak or strong claim to the kingdom title by force. Dynastic inheritance or claim fabrication can provide the legal pretext.").ToString();
                 case FactionType.CrownTitleClaim:
                     return new TextObject("{=BC_CrownTitleClaim_MenuHint}Rally other houses to demand one title from the Crown. The ruler keeps the throne even if your claim prevails.").ToString();
+                case FactionType.Tradition:
+                    return new TextObject("{=BC_TraditionPurpose}Defend the customs of the realm and uphold the faith of your house. Other houses may join regardless of their faith.").ToString();
                 case FactionType.Royalists:
                     return new TextObject("{=BC_UI_Hint_FactionType_Royalists}Defends lawful succession, established tradition, and crown authority. Like other court factions, it can demand the ruler's abdication when deeply discontented.").ToString();
                 case FactionType.Glory:
@@ -637,6 +641,12 @@ namespace BellumCivile.UI
                     IsJoinLeaveEnabled = false;
                     JoinLeaveHint = new HintViewModel(CourtMembershipEligibility.IneligibleReason);
                 }
+                else if (selectedBackendFaction?.Type == FactionType.Tradition
+                    && TraditionCourt.Block(Clan.PlayerClan, selectedBackendFaction) is TextObject faithBlock)
+                {
+                    IsJoinLeaveEnabled = false;
+                    JoinLeaveHint = new HintViewModel(faithBlock);
+                }
                 else if (isCourtFactionInActiveCivilWar)
                 {
                     IsJoinLeaveEnabled = false;
@@ -749,28 +759,26 @@ namespace BellumCivile.UI
                 float currentLoyalistPower = powerProjection.LoyalistPower;
                 int balancePct = currentLoyalistPower > 0f ? (int)((currentFactionPower / currentLoyalistPower) * 100f) : 999;
 
-                int currentThreshold = 80;
+                int currentThreshold = (int)System.Math.Round(100 * RebellionPowerHelper.CalculateRebellionPowerThreshold(selectedBackendFaction.Leader?.Leader));
                 List<TooltipProperty> thresholdProperties = CreateTooltipWithTitle(new TextObject("{=BC_BoP_TooltipTitle}Balance Threshold"));
-                AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_BaseLabel}Base value"), "80%");
+                AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_BaseLabel}Base value"), System.Math.Round(BellumCivileConstants.RebellionPowerThresholdBase * 100) + "%");
 
                 Hero factionLeader = selectedBackendFaction.Leader?.Leader;
 
                 if (factionLeader != null)
                 {
                     int calcLevel = factionLeader.GetTraitLevel(DefaultTraits.Calculating);
-                    if (calcLevel <= -2) { currentThreshold -= 20; AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_HotheadedLabel}Leader is Hotheaded"), "-20%"); }
-                    else if (calcLevel == -1) { currentThreshold -= 10; AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_ImpulsiveLabel}Leader is Impulsive"), "-10%"); }
-                    else if (calcLevel == 1) { currentThreshold += 10; AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_CautiousLabel}Leader is Cautious"), "+10%"); }
-                    else if (calcLevel >= 2) { currentThreshold += 20; AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_CalculatingLabel}Leader is Calculating"), "+20%"); }
+                    if (calcLevel <= -2) { AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_HotheadedLabel}Leader is Hotheaded"), "-20%"); }
+                    else if (calcLevel == -1) { AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_ImpulsiveLabel}Leader is Impulsive"), "-10%"); }
+                    else if (calcLevel == 1) { AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_CautiousLabel}Leader is Cautious"), "+10%"); }
+                    else if (calcLevel >= 2) { AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_CalculatingLabel}Leader is Calculating"), "+20%"); }
 
                     int valorLevel = factionLeader.GetTraitLevel(DefaultTraits.Valor);
-                    if (valorLevel >= 2) { currentThreshold -= 20; AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_FearlessLabel}Leader is Fearless"), "-20%"); }
-                    else if (valorLevel == 1) { currentThreshold -= 10; AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_BraveLabel}Leader is Brave"), "-10%"); }
-                    else if (valorLevel == -1) { currentThreshold += 10; AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_CarefulLabel}Leader is Careful"), "+10%"); }
-                    else if (valorLevel <= -2) { currentThreshold += 20; AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_CravenLabel}Leader is Craven"), "+20%"); }
+                    if (valorLevel >= 2) { AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_FearlessLabel}Leader is Fearless"), "-20%"); }
+                    else if (valorLevel == 1) { AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_BraveLabel}Leader is Brave"), "-10%"); }
+                    else if (valorLevel == -1) { AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_CarefulLabel}Leader is Careful"), "+10%"); }
+                    else if (valorLevel <= -2) { AddTooltipRow(thresholdProperties, new TextObject("{=BC_BoP_CravenLabel}Leader is Craven"), "+20%"); }
                 }
-
-                if (currentThreshold < 40) currentThreshold = 40;
 
                 BalanceOfPowerText = $"{balancePct}%";
                 if (balancePct >= currentThreshold) BalanceOfPowerColor = Color.ConvertStringToColor("#82E06AFF");
@@ -855,9 +863,9 @@ namespace BellumCivile.UI
                     foreach (var condition in moodConditions ?? Enumerable.Empty<IdeologyBehavior.MoodCondition>())
                     {
                         var list = condition.Positive ? FactionLikesList : FactionDislikesList;
+                        string explanation = CourtMoodPresentation.Hint(condition.Id, selectedBackendFaction.Type, selectedBackendFaction.ParentKingdom);
                         list.Add(new AgendaItemVM(condition.Label, condition.Value == 0 ? neutralColor : condition.Positive ? greenColor : redColor,
-                            CourtMoodPresentation.Hint(condition.Id, selectedBackendFaction.Type, selectedBackendFaction.ParentKingdom)
-                            + "\n\n" + condition.Rule + "\n"
+                            (string.IsNullOrEmpty(explanation) ? "" : explanation + "\n\n") + condition.Rule + "\n"
                             + new TextObject("{=BC_CourtMoodContribution}Current contribution to target mood: {VALUE}")
                                 .SetTextVariable("VALUE", condition.Value.ToString("+0;-0;0")).ToString()));
                     }
@@ -872,6 +880,9 @@ namespace BellumCivile.UI
                     Recent(hasRecentSnub, false, "BC_Ag_SnubFief", "Competing Faction Awarded Fief");
                     Recent(hasRecentWin, true, "BC_Ag_WinElec", "Supported Candidate Won Election");
                     Recent(hasRecentLoss, false, "BC_Ag_LostElec", "Supported Candidate Lost Election");
+                    Recent(selectedBackendFaction.Type == FactionType.Tradition
+                        && shockBehavior?.HasRecentMaterialEvent(selectedBackendFaction.ParentKingdom, "InheritanceReform") == true,
+                        false, "BC_Ag_InheritanceReform", "Ancestral Laws Overturned");
                     Recent(hasRecentHumiliation, false, "BC_Ag_FiefHumiliation", "Member Dispossessed");
                     Recent(hasRecentExpulsionAttempt, false, "BC_Ag_ExpulsionAttempt", "Member Accused of Treason");
                     Recent(shockBehavior?.HasRecentTribunalApproval(selectedBackendFaction) == true,
@@ -1144,6 +1155,13 @@ namespace BellumCivile.UI
                 RefreshButtonStates();
                 return;
             }
+            if (!isPlayerInSelectedFaction && selectedBackendFaction.Type == FactionType.Tradition
+                && TraditionCourt.Block(Clan.PlayerClan, selectedBackendFaction) is TextObject faithBlock)
+            {
+                BellumCivileNotifications.ShowPersonal(faithBlock, BellumNotificationColors.Warning);
+                RefreshButtonStates();
+                return;
+            }
             if (!isPlayerInSelectedFaction && selectedBackendFaction.IsIdeology
                 && !CourtMembershipEligibility.CanBelong(Clan.PlayerClan, selectedBackendFaction.ParentKingdom))
             {
@@ -1393,6 +1411,14 @@ namespace BellumCivile.UI
                 if (isIdeology)
                 {
                     if (!CourtMembershipEligibility.CanBelong(Clan.PlayerClan, Clan.PlayerClan.Kingdom)) return;
+                    if (SelectedFactionType.FactionType == FactionType.Tradition
+                        && (!TraditionCourt.CanJoin(Clan.PlayerClan, null)
+                            || factionManager.GetFactionsInKingdom(Clan.PlayerClan.Kingdom).Any(f => f.Type == FactionType.Tradition)))
+                    {
+                        RefreshAvailableFactionTypes();
+                        RefreshButtonStates();
+                        return;
+                    }
                     FactionObject currentIdeology = factionManager.GetIdeologicalFaction(Clan.PlayerClan);
                     if (currentIdeology != null)
                     {
@@ -1416,6 +1442,7 @@ namespace BellumCivile.UI
                     case FactionType.Glory: backendName = "Militarists"; break;
                     case FactionType.Nobility: backendName = "Aristocrats"; break;
                     case FactionType.Liberty: backendName = "Populists"; break;
+                    case FactionType.Tradition: backendName = "Tradition"; break;
                 }
                 
                 FactionObject newFaction = new FactionObject(backendName, Clan.PlayerClan.Kingdom, Clan.PlayerClan, SelectedFactionType.FactionType);

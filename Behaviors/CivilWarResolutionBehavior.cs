@@ -2533,21 +2533,9 @@ namespace BellumCivile.Behaviors
             if (winnerRuler == null) return;
             Clan victorClan = winnerRuler.Clan ?? winningKingdom.RulingClan;
 
-            int mercyLevel = winnerRuler.GetTraitLevel(DefaultTraits.Mercy);
-            float executionChance = O.PostWarExecutionBase;
-            if (mercyLevel <= -2) executionChance += C.PostWarExecutionMercyStep2;
-            else if (mercyLevel == -1) executionChance += C.PostWarExecutionMercyStep1;
-            else if (mercyLevel == 1) executionChance -= C.PostWarExecutionMercyStep1;
-            else if (mercyLevel >= 2) executionChance -= C.PostWarExecutionMercyStep2;
-            executionChance = MathF.Clamp(executionChance, 0f, 1f);
-
-            int generosityLevel = winnerRuler.GetTraitLevel(DefaultTraits.Generosity);
-            float confiscateChance = O.PostWarConfiscationBase;
-            if (generosityLevel <= -2) confiscateChance += C.PostWarConfiscationGenerosityStep2;
-            else if (generosityLevel == -1) confiscateChance += C.PostWarConfiscationGenerosityStep1;
-            else if (generosityLevel == 1) confiscateChance -= C.PostWarConfiscationGenerosityStep1;
-            else if (generosityLevel >= 2) confiscateChance -= C.PostWarConfiscationGenerosityStep2;
-            confiscateChance = MathF.Clamp(confiscateChance, 0f, 1f);
+            var (executionChance, confiscateChance) = PoliticalPersonality.Tribunal(
+                winnerRuler.GetTraitLevel(DefaultTraits.Mercy), winnerRuler.GetTraitLevel(DefaultTraits.Generosity),
+                O.PostWarExecutionBase, O.PostWarConfiscationBase);
 
             losingClans = FilterTribunalLosingClans(losingClans, winningKingdom, victorClan);
             if (losingClans.Count == 0) return;
@@ -2581,7 +2569,7 @@ namespace BellumCivile.Behaviors
                     continue;
                 }
 
-                bool willConfiscate = losingClan.Fiefs.Count > 0 && MBRandom.RandomFloat <= confiscateChance;
+                bool willConfiscate = losingClan.Fiefs.Count > 0 && MBRandom.RandomFloat <= PersonalConfiscationChance(confiscateChance, winnerRuler, losingClan.Leader);
                 if (willConfiscate)
                 {
                     bool confiscated = ApplyPostWarPunishment(winningKingdom, winnerRuler, losingClan, rewardCandidates, ref nextRewardeeIndex, winningHouses);
@@ -2599,6 +2587,13 @@ namespace BellumCivile.Behaviors
             CloseTribunalReactions(groupId);
         }
 
+        private static float PersonalConfiscationChance(float chance, Hero ruler, Hero offender)
+        {
+            var traits = PoliticalContextBehavior.For(ruler);
+            if (traits.Retribution == 0 || offender == null) return chance;
+            return traits.Confiscation(chance, DynamicRelationBehavior.Instance?.HasLostFamilyTo(ruler, offender) == true);
+        }
+
         private void AutoResolveTribunalItem(string itemKey, Clan losingClan, Kingdom rewardKingdom, Kingdom destinationKingdom, Kingdom excludedRefuge, Clan victorClan)
         {
             Hero victor = victorClan?.Leader;
@@ -2611,21 +2606,9 @@ namespace BellumCivile.Behaviors
             string groupId = itemKey.Substring(0, itemKey.IndexOf('|'));
             ExileCause exileCause = GetStoredExileCause(_tribunalExileCauseIds, groupId);
             Dictionary<Clan, int> civilWarStartFiefCounts = ResolveCivilWarStartFiefSnapshot(GetDictionaryValue(_tribunalCivilWarStartFiefSnapshots, groupId));
-            int mercyLevel = victor.GetTraitLevel(DefaultTraits.Mercy);
-            float executionChance = O.PostWarExecutionBase;
-            if (mercyLevel <= -2) executionChance += C.PostWarExecutionMercyStep2;
-            else if (mercyLevel == -1) executionChance += C.PostWarExecutionMercyStep1;
-            else if (mercyLevel == 1) executionChance -= C.PostWarExecutionMercyStep1;
-            else if (mercyLevel >= 2) executionChance -= C.PostWarExecutionMercyStep2;
-            executionChance = MathF.Clamp(executionChance, 0f, 1f);
-
-            int generosityLevel = victor.GetTraitLevel(DefaultTraits.Generosity);
-            float confiscateChance = O.PostWarConfiscationBase;
-            if (generosityLevel <= -2) confiscateChance += C.PostWarConfiscationGenerosityStep2;
-            else if (generosityLevel == -1) confiscateChance += C.PostWarConfiscationGenerosityStep1;
-            else if (generosityLevel == 1) confiscateChance -= C.PostWarConfiscationGenerosityStep1;
-            else if (generosityLevel >= 2) confiscateChance -= C.PostWarConfiscationGenerosityStep2;
-            confiscateChance = MathF.Clamp(confiscateChance, 0f, 1f);
+            var (executionChance, confiscateChance) = PoliticalPersonality.Tribunal(
+                victor.GetTraitLevel(DefaultTraits.Mercy), victor.GetTraitLevel(DefaultTraits.Generosity),
+                O.PostWarExecutionBase, O.PostWarConfiscationBase);
 
             HashSet<Clan> defeatedClans = ResolveTribunalLosingClanSet(groupId, losingClan, rewardKingdom, victorClan);
             List<Clan> rewardCandidates = BuildRewardCandidates(rewardKingdom, victor, defeatedClans, civilWarStartFiefCounts);
@@ -2648,7 +2631,7 @@ namespace BellumCivile.Behaviors
                 return;
             }
 
-            bool willConfiscate = losingClan.Fiefs.Count > 0 && MBRandom.RandomFloat <= confiscateChance;
+            bool willConfiscate = losingClan.Fiefs.Count > 0 && MBRandom.RandomFloat <= PersonalConfiscationChance(confiscateChance, victor, losingClan.Leader);
             if (willConfiscate)
             {
                 bool confiscated = ApplyPostWarPunishment(rewardKingdom, victor, losingClan, rewardCandidates, ref nextRewardeeIndex,

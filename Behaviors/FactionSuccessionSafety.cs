@@ -68,13 +68,8 @@ namespace BellumCivile.Behaviors
                 foreach (var faction in _activeFactions.Where(f => f.ParentKingdom == realm).ToList())
                 {
                     if (!IsCurrentSuccessionOpportunity(faction, ruler, monarch)) continue;
-                    float threshold = 0.8f;
-                    Hero leader = faction.Leader.Leader;
-                    int calculating = leader.GetTraitLevel(DefaultTraits.Calculating);
-                    int valor = leader.GetTraitLevel(DefaultTraits.Valor);
-                    threshold += calculating <= -2 ? -0.2f : calculating == -1 ? -0.1f : calculating == 1 ? 0.1f : calculating >= 2 ? 0.2f : 0;
-                    threshold += valor >= 2 ? -0.2f : valor == 1 ? -0.1f : valor == -1 ? 0.1f : valor <= -2 ? 0.2f : 0;
-                    if (faction.CalculateFactionPower() < faction.CalculateLoyalistPower() * System.Math.Max(0.4f, threshold)) continue;
+                    float threshold = RebellionPowerHelper.CalculateRebellionPowerThreshold(faction.Leader.Leader);
+                    if (faction.CalculateFactionPower() < faction.CalculateLoyalistPower() * threshold) continue;
                     if (faction.Leader == Clan.PlayerClan)
                         NotificationHelper.ShowPlayerSuccessionOpportunity(() =>
                         {

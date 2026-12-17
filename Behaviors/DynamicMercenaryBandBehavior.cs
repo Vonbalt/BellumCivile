@@ -1152,7 +1152,7 @@ namespace BellumCivile.Behaviors
             float chance = C.DynamicMercenaryBaseDepartureChance
                 + valor * C.DynamicMercenaryTraitDepartureChancePerLevel
                 + impulsiveness * C.DynamicMercenaryTraitDepartureChancePerLevel;
-            return Math.Max(0f, Math.Min(C.DynamicMercenaryMaximumDepartureChance, chance));
+            return Math.Max(0f, Math.Min(C.DynamicMercenaryMaximumDepartureChance, chance * PoliticalContextBehavior.For(hero).DepartureFactor));
         }
 
         private static Settlement SelectCulturalHome(Hero hero, CultureObject culture)

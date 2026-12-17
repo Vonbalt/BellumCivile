@@ -65,6 +65,7 @@ namespace BellumCivile.Behaviors
                 .OrderByDescending(s => s.IsTown).ThenByDescending(s => s.Town.Prosperity).FirstOrDefault();
             if (holdings.Count == 0 || (faction.Type == FactionType.InstallRuler && seat == null)) w[1] = 0;
             if (seat == null || !seat.BoundVillages.Any()) w[2] = 0;
+            else w[2] = PoliticalContextBehavior.For(ruler).PlunderWeight(w[2]);
             var guard = new List<string>();
             if (w[4] > 0 && faction.CrownClaimTitle is FeudalTitleRecord title)
             {

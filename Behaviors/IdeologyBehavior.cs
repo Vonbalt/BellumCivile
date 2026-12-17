@@ -379,7 +379,8 @@ namespace BellumCivile.Behaviors
             CourtMoodRealmFacts moodFacts = null;
             foreach (FactionObject faction in kingdomFactions.Where(f => f.IsIdeology))
             {
-                if (faction.Members.Count == 0 || _isInSessionLaunch) continue;
+                if (faction.Members.Count == 0 || _isInSessionLaunch
+                    || faction.Type == FactionType.Tradition && !PoliticalContextBehavior.HasFaith) continue;
 
                 moodFacts = moodFacts ?? new CourtMoodRealmFacts(kingdom, factionManager);
                 float baseThreshold = EvaluateMoodBaseline(faction, moodFacts);
@@ -427,6 +428,8 @@ namespace BellumCivile.Behaviors
         {
             var manager = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
             var factions = manager.GetFactionsInKingdom(kingdom).Where(f => f.IsIdeology).ToList();
+            var tradition = factions.FirstOrDefault(f => f.Type == FactionType.Tradition);
+            if (tradition != null) TraditionCourt.ReviewFaith(tradition);
             var reviewed = new HashSet<Clan>();
             foreach (var faction in factions)
                 ReevaluateIdeologyMembership(faction, kingdom, manager, kingdom == Clan.PlayerClan?.Kingdom, reviewed);
@@ -532,11 +535,12 @@ namespace BellumCivile.Behaviors
                 CourtPolicyStance stance = IdeologyPolicyRoster.GetStance(faction.Type, policy);
                 if (stance == CourtPolicyStance.Support) support += 10;
                 if (stance == CourtPolicyStance.Oppose) opposition -= 10;
-                if (IdeologyPolicyRoster.IsCrownPolicy(policy)) centralization -= 5;
+                if (faction.Type != FactionType.Tradition && IdeologyPolicyRoster.IsCrownPolicy(policy)) centralization -= 5;
             }
             Add("BC_CourtSupportedPolicies", "Supported Policies", support, true, "+10 baseline per supported policy in effect.");
             Add("BC_CourtOpposedPolicies", "Opposed Policies", opposition, false, "-10 baseline per opposed policy in effect. Unlisted policies are neutral.");
-            Add("BC_CourtCentralization", "Centralized Authority", centralization, false, "-5 baseline per Crown-centralizing policy in effect, in addition to ideological policy preferences.");
+            if (faction.Type != FactionType.Tradition)
+                Add("BC_CourtCentralization", "Centralized Authority", centralization, false, "-5 baseline per Crown-centralizing policy in effect, in addition to ideological policy preferences.");
 
             _kingdomPeaceDays.TryGetValue(kingdom.StringId, out int peace);
             _kingdomWarDays.TryGetValue(kingdom.StringId, out int war);
@@ -571,8 +575,7 @@ namespace BellumCivile.Behaviors
                 bool alliance = HasAnyAlliance(kingdom);
                 Add("BC_CourtAlliances", "Foreign Alliances", alliance ? 10 : 0, true, "+10 with a foreign alliance.");
                 Add("BC_CourtNoAlliances", "No Foreign Alliances", alliance ? 0 : -10, false, "-10 without a foreign alliance.");
-                bool internalWar = manager.GetFactionsInKingdom(kingdom).Any(f => !f.IsIdeology && f.IsCivilWarActive())
-                    || Kingdom.All.Any(k => k != kingdom && !k.IsEliminated && BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(k) && kingdom.IsAtWarWith(k));
+                bool internalWar = facts.InternalWar;
                 Add("BC_CourtInternalPeace", "Internal Peace", internalWar ? 0 : 10, true, "+10 without an active internal war. Mere conspiracies do not count.");
                 Add("BC_CourtInternalWar", "Internal War", internalWar ? -15 : 0, false, "-15 during a civil or private feud war.");
                 var titles = Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>();
@@ -587,7 +590,43 @@ namespace BellumCivile.Behaviors
                 Add("BC_CourtLawfulEstates", "Lawful Landholding", assessed > 0 && mismatch == 0 ? 10 : 0, true, "+10 when every assessed barony is held by its legal owner.");
                 Add("BC_CourtUnlawfulEstates", "Unlawful Landholding", assessed > 0 && mismatch * 4 >= assessed ? -10 : 0, false, "-10 when at least a quarter of assessed baronies are not held by their legal owners.");
             }
-            if (faction.Type != FactionType.Glory)
+            if (faction.Type == FactionType.Tradition && PoliticalContextBehavior.HasFaith)
+            {
+                var ruler = kingdom.RulingClan?.Leader;
+                var affinity = PoliticalContextBehavior.Compare(faction.TraditionFaith, ruler);
+                int faith = TraditionRules.RulerFaith(affinity);
+                int devotion = TraditionRules.RulerDevotion(affinity, PoliticalContextBehavior.Devotion(ruler),
+                    PoliticalContextBehavior.For(ruler).Excommunicated);
+                int culture = ruler?.Culture == null || kingdom.Culture == null ? 0 : ruler.Culture == kingdom.Culture ? 4 : -4;
+                int order = facts.InternalWar ? -10 : 5;
+                Add("BC_TraditionFaith", "The Faith of the Crown", Math.Max(0, faith), true,
+                    "+8 for the same faith, or +3 for a faith in communion.");
+                Add("BC_TraditionOtherFaith", "A Different Faith", Math.Min(0, faith), false,
+                    "-8 for a different faith, or -15 for a hostile one.");
+                Add("BC_TraditionPiety", "Ruler's Devotion", Math.Max(0, devotion), true,
+                    "For a ruler of this faith: +6 if devout, +2 if practising. Excommunication cancels this benefit.");
+                Add("BC_TraditionImpiety", "Ruler's Impiety", Math.Min(0, devotion), false,
+                    "For a ruler of this faith: -5 if sceptical, or -10 instead if excommunicated.");
+                Add("BC_TraditionCustom", "Shared Culture", Math.Max(0, culture), true,
+                    "+4 when the ruler shares the realm's culture.");
+                Add("BC_TraditionForeignCustom", "Different Culture", Math.Min(0, culture), false,
+                    "-4 when the ruler's culture differs from the realm's.");
+                Add("BC_TraditionOrder", "Internal Peace", Math.Max(0, order), true,
+                    "+5 while the realm is free of civil and private wars.");
+                Add("BC_TraditionStrife", "Internal War", Math.Min(0, order), false,
+                    "-10 during a civil war or private war.");
+                if (Chaplaincy.Enabled)
+                {
+                    var chaplain = facts.Council?.GetOfficeHolder(kingdom, Chaplaincy.Seat)?.Leader;
+                    var tie = PoliticalContextBehavior.Compare(faction.TraditionFaith, chaplain);
+                    int seat = tie == FaithAffinity.Unknown ? 0 : tie == FaithAffinity.Same ? 10 : -10;
+                    Add("BC_TraditionChaplain", "A Faithful Chaplain", Math.Max(0, seat), true,
+                        "+10 when the Chaplain shares the faction's faith.");
+                    Add("BC_TraditionOtherChaplain", "A Stranger to Our Faith", Math.Min(0, seat), false,
+                        "-10 when the Chaplain follows another faith. A vacant seat has no effect.");
+                }
+            }
+            if (faction.Type == FactionType.Nobility || faction.Type == FactionType.Liberty)
             {
                 int concentration = facts.LandConcentration;
                 bool nobility = faction.Type == FactionType.Nobility;
@@ -611,6 +650,18 @@ namespace BellumCivile.Behaviors
         private sealed class CourtMoodRealmFacts
         {
             private int? _landConcentration;
+            private bool? _internalWar;
+            internal bool InternalWar
+            {
+                get
+                {
+                    // A private war pits two vassals against one another, not against the Crown.
+                    if (!_internalWar.HasValue)
+                        _internalWar = Manager.GetFactionsInKingdom(Kingdom).Any(f => !f.IsIdeology && f.IsCivilWarActive())
+                            || Campaign.Current?.GetCampaignBehavior<ClaimFeudWarBehavior>()?.HasActiveWarIn(Kingdom) == true;
+                    return _internalWar.Value;
+                }
+            }
             private Dictionary<FactionObject, int> _councilSeatsByFaction;
             private int _totalAffiliatedSeats;
 
@@ -748,8 +799,24 @@ namespace BellumCivile.Behaviors
             scores[FactionType.Liberty] += 8 - rank * 2;
             var training = CourtAffiliationMath.Training(h);
             foreach (var type in CourtFactionRoster.Types) scores[type] += training[type];
-            foreach (var faction in factionManager.GetFactionsInKingdom(clan.Kingdom).Where(f => f.IsIdeology))
-                scores[faction.Type] += politicalContext.GetSocialScore(clan, faction).Total;
+            var factions = factionManager.GetFactionsInKingdom(clan.Kingdom);
+            if (PoliticalContextBehavior.HasFaith)
+            {
+                var tradition = factions.FirstOrDefault(f => f.Type == FactionType.Tradition);
+                if (TraditionCourt.CanJoin(clan, tradition))
+                {
+                    var affinity = tradition == null
+                        ? PoliticalContextBehavior.Relationship(h, clan.Kingdom.RulingClan?.Leader)
+                        : PoliticalContextBehavior.Compare(tradition.TraditionFaith, h);
+                    bool local = h.Culture != null && h.Culture == clan.Kingdom.Culture;
+                    scores[FactionType.Tradition] = TraditionRules.Affiliation(honor, calculating, mercy,
+                        PoliticalContextBehavior.Devotion(h), PoliticalContextBehavior.For(h).Observance)
+                        + TraditionRules.Standing(rank, local, affinity);
+                }
+            }
+            foreach (var faction in factions)
+                if (scores.ContainsKey(faction.Type))
+                    scores[faction.Type] += politicalContext.GetSocialScore(clan, faction).Total;
             return scores;
         }
 
@@ -779,7 +846,7 @@ namespace BellumCivile.Behaviors
                     if (reviewed != null && !reviewed.Add(clan)) continue;
                     bool isFactionLeader = clan == faction.Leader;
                     var scores = CalculateRawIdeologyScores(clan, factionManager, politicalContext);
-                    float currentScore = scores[faction.Type];
+                    if (!scores.TryGetValue(faction.Type, out float currentScore)) continue;
 
                     var best = scores.OrderByDescending(kv => kv.Value).First();
                     if (best.Key == faction.Type) continue;
@@ -1236,7 +1303,8 @@ namespace BellumCivile.Behaviors
                     && !clan.IsUnderMercenaryService
                     && clan.Leader != null
                     && clan.Leader.IsAlive
-                    && !clan.Leader.IsDisabled)
+                    && !clan.Leader.IsDisabled
+                    && (faction.Type != FactionType.Tradition || TraditionCourt.CanJoin(clan, faction)))
                 .OrderByDescending(RebellionPowerHelper.CalculateClanPower)
                 .ThenByDescending(clan => clan.Influence)
                 .ThenByDescending(clan => clan.Tier)

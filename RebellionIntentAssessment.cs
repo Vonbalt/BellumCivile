@@ -74,6 +74,11 @@ namespace BellumCivile
                 new TextObject("{=BC_Score_Label_HoardingFiefs}Ruler Hoarding Fiefs"),
                 ClanFiefDesireHelper.CalculateRulerHoardingPressure(clan));
 
+            int fidelity = PoliticalContextBehavior.For(clan.Leader).RevoltIntent;
+            if (fidelity != 0)
+                Add(components, ref total, new TextObject(fidelity < 0 ? "{=BC_Trait_Steadfast}Steadfast"
+                    : "{=BC_Trait_Turncoat}Turncoat"), fidelity);
+
             int calculating = clan.Leader.GetTraitLevel(DefaultTraits.Calculating);
             if (calculating <= -2)
                 Add(components, ref total, new TextObject("{=BC_Score_Label_Hotheaded}Hotheaded"), 20f);

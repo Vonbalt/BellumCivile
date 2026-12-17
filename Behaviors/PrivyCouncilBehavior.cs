@@ -205,6 +205,26 @@ namespace BellumCivile.Behaviors
             return Array.Empty<PrivyCouncilOfficeRecord>();
         }
 
+        internal PrivyCouncilOfficeRecord ExistingSixthSeat(Kingdom kingdom)
+        {
+            if (!IsCampaignThread || string.IsNullOrEmpty(kingdom?.StringId)) return null;
+            EnsureRecordIndexes();
+            return TryGetIndexedOfficeRecord(kingdom.StringId, Chaplaincy.Seat, out var record) ? record : null;
+        }
+
+        internal void ReconcileSixthSeat()
+        {
+            if (!IsCampaignThread) return;
+            float day = (float)CampaignTime.Now.ToDays;
+            foreach (var kingdom in Kingdom.All)
+            {
+                var record = ExistingSixthSeat(kingdom);
+                if (record == null || string.IsNullOrEmpty(record.AssignmentId)
+                    || Chaplaincy.IsDuty(record.AssignmentId) == Chaplaincy.Enabled) continue;
+                EnsureValidAssignment(kingdom, record, day);
+            }
+        }
+
         public PrivyCouncilOfficeRecord GetOfficeRecord(Kingdom kingdom, PrivyCouncilOffice office)
         {
             if (!IsCampaignThread || kingdom == null || string.IsNullOrEmpty(kingdom.StringId))
@@ -281,7 +301,7 @@ namespace BellumCivile.Behaviors
             {
                 foreach (PrivyCouncilOfficeRecord record in records)
                 {
-                    EnsureValidAssignment(record, currentDay);
+                    EnsureValidAssignment(kingdom, record, currentDay);
                     EnsureAssignmentReviewScheduled(kingdom, record, currentDay);
                 }
             }
@@ -291,6 +311,7 @@ namespace BellumCivile.Behaviors
 
         internal void InvalidateRuntimeCache(bool recordsChanged = false)
         {
+            if (recordsChanged && Chaplaincy.Enabled) Chaplaincy.MarkDirty();
             _runtimeSnapshotsByKingdomId.Clear();
             _runtimeUnavailableKingdomIds.Clear();
             if (recordsChanged)
@@ -315,6 +336,7 @@ namespace BellumCivile.Behaviors
             Clan clan = hero?.Clan;
             Kingdom kingdom = clan?.Kingdom;
             if (hero == null || clan?.Leader != hero) return;
+            if (Chaplaincy.Enabled && HoldsExistingOffice(clan, Chaplaincy.Seat)) Chaplaincy.MarkDirty();
             var threat = Campaign.Current?.GetCampaignBehavior<DefensivePactThreatBehavior>();
             if (threat?.HasLiveThreat(kingdom) != true) return;
             if (GetOfficeHolder(kingdom, PrivyCouncilOffice.Chancellor) == clan
@@ -462,7 +484,7 @@ namespace BellumCivile.Behaviors
                     Holder = holder,
                     HolderClanId = record.HolderClanId ?? string.Empty,
                     Assignment = assignment,
-                    AssignmentId = record.AssignmentId ?? string.Empty,
+                    AssignmentId = assignment?.Id ?? string.Empty,
                     RawCompetence = rawCompetence,
                     EffectiveCompetence = rawCompetence,
                     EffectMultiplier = Clamp(0.5f + rawCompetence / 100f, 0.5f, 1.5f),
@@ -530,6 +552,7 @@ namespace BellumCivile.Behaviors
                 && state.Assignment.Office == state.Record.Office
                 && string.Equals(state.Assignment.Id, assignmentId, StringComparison.OrdinalIgnoreCase)
                 && (state.Assignment.Id != DefensivePactThreatRules.ChancellorAssignmentId || BellumCivileOptions.DefensivePactsActive)
+                && (state.Assignment.Id != Chaplaincy.Concord || BellumCivileOptions.EnableDynamicRelationDrift)
                 && CanPerformCouncilDuties(state.Holder);
         }
 
@@ -561,6 +584,11 @@ namespace BellumCivile.Behaviors
         {
             if (assignment == null)
                 return TextObject.GetEmpty();
+
+            if (Chaplaincy.Enabled && assignment.Id == "first_advisor_counsel_crown")
+                return new TextObject("{=BC_ChaplainSingleAdvisor}At average competence, the Advisor adds 5 competence to each of the four core offices.");
+            if (assignment.Id == Chaplaincy.Concord && !BellumCivileOptions.EnableDynamicRelationDrift)
+                return new TextObject("{=BC_ChaplainMemoryOff}Religious concord requires Relationship Memory.");
 
             if (CouncilAssignmentHapIntegration.IsExternalRequisitionApiActive
                 && string.Equals(
@@ -643,6 +671,12 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
+            if (assignment.Id == Chaplaincy.Concord && !BellumCivileOptions.EnableDynamicRelationDrift)
+            {
+                failureReason = GetAssignmentDescription(assignment, kingdom);
+                return false;
+            }
+
             if (string.Equals(record.AssignmentId, assignment.Id, StringComparison.OrdinalIgnoreCase))
                 return true;
 
@@ -656,6 +690,7 @@ namespace BellumCivile.Behaviors
             }
 
             record.SetAssignment(assignment.Id, (float)CampaignTime.Now.ToDays);
+            if (Chaplaincy.IsChaplain(office)) Chaplaincy.MarkDirty();
             GetIncidentBehavior()?.ClearAssignmentAspectModifiers(kingdom, office);
             InvalidateRuntimeCache();
             RefreshThreatDecayForCouncil(kingdom);
@@ -826,7 +861,7 @@ namespace BellumCivile.Behaviors
             if (context?.Kingdom == null || string.IsNullOrEmpty(assignmentId))
                 return 0f;
 
-            return CalculateAssignmentSuitability(assignmentId, context, BuildAssignmentAiSnapshot(context.Kingdom));
+            return CalculateAssignmentSuitability(assignmentId, context, BuildAssignmentAiSnapshot(context.Kingdom, context.Office));
         }
 
         public void ApplyBuiltInAssignmentDailyEffect(string assignmentId, PrivyCouncilAssignmentContext context)
@@ -834,7 +869,11 @@ namespace BellumCivile.Behaviors
             if (context?.Kingdom == null || string.IsNullOrEmpty(assignmentId))
                 return;
 
-            if (assignmentId == "seneschal_subsidize_infrastructure")
+            if (assignmentId == Chaplaincy.Devotion)
+            {
+                Chaplaincy.Strengthen(context.Kingdom, this);
+            }
+            else if (assignmentId == "seneschal_subsidize_infrastructure")
             {
                 ApplyFundedSettlementAssignment(
                     context,
@@ -993,6 +1032,21 @@ namespace BellumCivile.Behaviors
 
             switch (assignmentId)
             {
+                case Chaplaincy.Spread:
+                    summary = new TextObject("{=BC_ChaplainSpreadStatus}The ruler's faith gains {PULL} religious influence in every town, castle and village of the realm.");
+                    summary.SetTextVariable("PULL", Chaplaincy.PullWeight(GetOfficeCompetence(kingdom, office),
+                        aspect(CouncilIncidentAspects.ChaplainSpread)).ToString("0.##"));
+                    return summary;
+                case Chaplaincy.Concord:
+                    if (!BellumCivileOptions.EnableDynamicRelationDrift)
+                        return new TextObject("{=BC_ChaplainMemoryOff}Religious concord requires Relationship Memory.");
+                    summary = new TextObject("{=BC_ChaplainConcordStatus}Religious differences cause {RATE}% less resentment between houses of the realm.");
+                    summary.SetTextVariable("RATE", FormatNumber(100f * Chaplaincy.ConcordRate(GetOfficeCompetence(kingdom, office),
+                        aspect(CouncilIncidentAspects.ChaplainConcord))));
+                    return summary;
+                case Chaplaincy.Devotion:
+                    return new TextObject("{=BC_ChaplainDevotionStatus}Adult nobles of the ruler's faith gain {GAIN} devotion per fortnight. Fractions carry over to the next fortnight.")
+                        .SetTextVariable("GAIN", aspect(CouncilIncidentAspects.ChaplainDevotion).ToString("0.####"));
                 case "marshal_organize_patrols":
                     summary = new TextObject("{=BC_Council_AssignmentStatusOrganizePatrols}Patrol parties are {SIZE}% larger and form {SPEED}% faster. Protection failures generate {CONTROVERSY}% more Marshal controversy.");
                     summary.SetTextVariable("SIZE", FormatNumber(10f * effect * aspect(CouncilIncidentAspects.PatrolPartySize)));
@@ -1188,6 +1242,9 @@ namespace BellumCivile.Behaviors
                 case CouncilIncidentAspects.RumorOffense: return new TextObject("{=BC_Council_AspectRumorOffense}offensive intrigue");
                 case CouncilIncidentAspects.RumorDefensePenalty: return new TextObject("{=BC_Council_AspectRumorDefensePenalty}defensive intrigue penalty");
                 case CouncilIncidentAspects.RumorWeeklyControversy: return new TextObject("{=BC_Council_AspectRumorControversy}rumor-mongering controversy");
+                case CouncilIncidentAspects.ChaplainSpread: return new TextObject("{=BC_ChaplainAspectSpread}religious influence");
+                case CouncilIncidentAspects.ChaplainDevotion: return new TextObject("{=BC_ChaplainAspectDevotion}devotion gain");
+                case CouncilIncidentAspects.ChaplainConcord: return new TextObject("{=BC_ChaplainAspectConcord}relief from religious differences");
                 case CouncilIncidentAspects.AdvisorCounselCompetence: return new TextObject("{=BC_Council_AspectAdvisorCounselCompetence}council competence");
                 case CouncilIncidentAspects.AdvisorMediationSupport: return new TextObject("{=BC_Council_AspectAdvisorMediationSupport}council support");
                 case CouncilIncidentAspects.AdvisorMediationControversy: return new TextObject("{=BC_Council_AspectAdvisorMediationControversy}controversy mediation");
@@ -1740,7 +1797,7 @@ namespace BellumCivile.Behaviors
             }
 
             List<PrivyCouncilAssignmentDefinition> assignments = GetAssignments(recordToReview.Office).ToList();
-            AssignmentAiSnapshot snapshot = BuildAssignmentAiSnapshot(kingdom);
+            AssignmentAiSnapshot snapshot = BuildAssignmentAiSnapshot(kingdom, recordToReview.Office);
             float currentScore = EvaluateAssignmentForAi(current, context, snapshot) + AssignmentInertia;
             PrivyCouncilAssignmentDefinition best = current;
             float bestScore = currentScore;
@@ -1792,7 +1849,8 @@ namespace BellumCivile.Behaviors
                 || assignmentId.StartsWith("seneschal_", StringComparison.Ordinal)
                 || assignmentId.StartsWith("spymaster_", StringComparison.Ordinal)
                 || assignmentId.StartsWith("first_advisor_", StringComparison.Ordinal)
-                || assignmentId.StartsWith("second_advisor_", StringComparison.Ordinal);
+                || assignmentId.StartsWith("second_advisor_", StringComparison.Ordinal)
+                || Chaplaincy.IsDuty(assignmentId);
         }
 
         private float CalculateAssignmentSuitability(
@@ -1809,6 +1867,12 @@ namespace BellumCivile.Behaviors
             float score;
             switch (assignmentId)
             {
+                case Chaplaincy.Spread:
+                    return snapshot.Strongholds == 0 ? 0f : snapshot.DevoutRuler ? 85f : 35f;
+                case Chaplaincy.Devotion:
+                    return snapshot.DevoutRuler ? 40f : 75f;
+                case Chaplaincy.Concord:
+                    return snapshot.ReligiousDivision ? 125f : 10f;
                 case "marshal_organize_patrols":
                     score = (100f - snapshot.AverageSecurity) * 0.7f
                         + snapshot.Strongholds * 1.5f
@@ -1913,8 +1977,21 @@ namespace BellumCivile.Behaviors
             return score;
         }
 
-        private AssignmentAiSnapshot BuildAssignmentAiSnapshot(Kingdom kingdom)
+        private AssignmentAiSnapshot BuildAssignmentAiSnapshot(Kingdom kingdom, PrivyCouncilOffice targetOffice)
         {
+            if (Chaplaincy.IsChaplain(targetOffice))
+            {
+                string faith = PoliticalContextBehavior.Faith(kingdom.Leader);
+                return new AssignmentAiSnapshot
+                {
+                    Strongholds = kingdom.Fiefs.Count,
+                    DevoutRuler = PoliticalContextBehavior.Devotion(kingdom.Leader) == "devout",
+                    ReligiousDivision = BellumCivileOptions.EnableDynamicRelationDrift
+                        && kingdom.Clans.Any(c => !c.IsUnderMercenaryService && c != kingdom.RulingClan
+                            && DynamicRelationBaselineHelper.FaithOpinion(PoliticalContextBehavior.Compare(faith, c.Leader), null) < 0)
+                };
+            }
+
             List<Town> strongholds = kingdom?.Fiefs.Where(town => town != null).ToList()
                 ?? new List<Town>();
             List<Clan> vassals = GetEligibleCouncilClans(kingdom, includePrisoners: true);
@@ -2063,6 +2140,7 @@ namespace BellumCivile.Behaviors
 
         private sealed class AssignmentAiSnapshot
         {
+            public bool ReligiousDivision, DevoutRuler;
             public int ActiveWars;
             public int Strongholds;
             public int StarvingStrongholds;
@@ -2085,7 +2163,7 @@ namespace BellumCivile.Behaviors
 
         public bool IsOfficeUnlocked(Kingdom kingdom, PrivyCouncilOffice office)
         {
-            if (office <= PrivyCouncilOffice.Spymaster)
+            if (office <= PrivyCouncilOffice.Spymaster || Chaplaincy.IsChaplain(office))
                 return IsEligiblePermanentRealm(kingdom);
 
             if (office == PrivyCouncilOffice.FirstAdvisor)
@@ -2160,6 +2238,7 @@ namespace BellumCivile.Behaviors
 
             Clan incumbent = GetOfficeHolder(kingdom, office);
             return SelectAppointmentCandidates(kingdom, incumbent?.StringId, GetOfficeRecords(kingdom))
+                .Where(candidate => Chaplaincy.CanStand(office, kingdom, candidate))
                 .OrderByDescending(candidate => CalculateAppointmentMerit(kingdom, candidate, office))
                 .ThenBy(candidate => candidate.StringId)
                 .ToList();
@@ -2172,6 +2251,7 @@ namespace BellumCivile.Behaviors
             var records = _officeRecords.Where(r => r?.KingdomId == kingdom.StringId).ToList();
             string incumbentId = records.FirstOrDefault(r => r.Office == office)?.HolderClanId;
             return SelectAppointmentCandidates(kingdom, incumbentId, records)
+                .Where(candidate => Chaplaincy.CanStand(office, kingdom, candidate))
                 .OrderBy(candidate => candidate.StringId).ToList();
         }
 
@@ -2227,6 +2307,8 @@ namespace BellumCivile.Behaviors
                 + support * 0.35f
                 + rank * 2f
                 + renown
+                + (Chaplaincy.IsChaplain(office) && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()
+                    ?.GetIdeologicalFaction(candidate)?.Type == FactionType.Tradition ? 5f : 0f)
                 - GetDisgracePenalty(kingdom, candidate);
         }
 
@@ -2523,6 +2605,7 @@ namespace BellumCivile.Behaviors
             if (kingdom == null
                 || candidate == null
                 || candidate == kingdom.RulingClan
+                || !Chaplaincy.CanStand(office, kingdom, candidate)
                 || !IsOfficeUnlocked(kingdom, office))
                 return false;
 
@@ -2543,6 +2626,7 @@ namespace BellumCivile.Behaviors
             float currentDay = (float)CampaignTime.Now.ToDays;
             GetIncidentBehavior()?.ClearAssignmentAspectModifiers(kingdom, office);
             record.Appoint(candidate.StringId, currentDay);
+            if (Chaplaincy.IsChaplain(office)) Chaplaincy.MarkDirty();
             PrivyCouncilAssignmentDefinition defaultAssignment = PrivyCouncilAssignmentRegistry.GetDefaultAssignment(office);
             record.RepairAssignment(
                 defaultAssignment?.Id ?? string.Empty,
@@ -2621,6 +2705,7 @@ namespace BellumCivile.Behaviors
             Hero councilor = formerHolder.Leader;
             ChangeClanInfluenceAction.Apply(actingClan, -DirectDismissalInfluenceCost);
             record.Vacate((float)CampaignTime.Now.ToDays);
+            if (Chaplaincy.IsChaplain(office)) Chaplaincy.MarkDirty();
             InvalidateRuntimeCache();
             RefreshThreatDecayForCouncil(kingdom);
 
@@ -2779,6 +2864,7 @@ namespace BellumCivile.Behaviors
             {
                 case PrivyCouncilOffice.Marshal:
                     return (DefaultSkills.Tactics, DefaultSkills.Leadership, DefaultCharacterAttributes.Endurance);
+                case Chaplaincy.Seat when Chaplaincy.Enabled:
                 case PrivyCouncilOffice.Chancellor:
                     return (DefaultSkills.Charm, DefaultSkills.Steward, DefaultCharacterAttributes.Social);
                 case PrivyCouncilOffice.Seneschal:
@@ -2912,6 +2998,7 @@ namespace BellumCivile.Behaviors
 
             Clan newRulingClan = kingdom.RulingClan;
             EnsureCouncilForKingdom(kingdom);
+            if (Chaplaincy.Enabled) Chaplaincy.MarkDirty();
             float currentDay = (float)CampaignTime.Now.ToDays;
             foreach (PrivyCouncilOfficeRecord record in GetOfficeRecords(kingdom))
             {
@@ -3034,7 +3121,8 @@ namespace BellumCivile.Behaviors
                 }
 
                 Clan best = candidates
-                    .Where(candidate => !usedClanIds.Contains(candidate.StringId))
+                    .Where(candidate => !usedClanIds.Contains(candidate.StringId)
+                        && Chaplaincy.CanStand(record.Office, kingdom, candidate))
                     .OrderByDescending(candidate => CalculateCompetence(candidate.Leader, record.Office) * 0.65f
                         + CalculateSupportPercent(kingdom, candidate, record.Office) * 0.35f)
                     .ThenBy(candidate => candidate.StringId)
@@ -3055,6 +3143,7 @@ namespace BellumCivile.Behaviors
             bool temporarilyServingInPrivateFeud = IsTemporarilyServingInPrivateFeud(holder, kingdom);
             if (!NobleClanEligibilityHelper.IsLiveNobleClan(holder)
                 || (holder.Kingdom != kingdom && !temporarilyServingInPrivateFeud)
+                || (Chaplaincy.IsChaplain(record.Office) && Chaplaincy.Qualified(kingdom, holder) == false)
                 || holder == kingdom.RulingClan)
             {
                 record.Vacate(currentDay);
@@ -3110,6 +3199,7 @@ namespace BellumCivile.Behaviors
             Hero councilor = holder.Leader;
             float controversy = record.Controversy;
             record.Vacate(currentDay);
+            if (Chaplaincy.IsChaplain(record.Office)) Chaplaincy.MarkDirty();
             InvalidateRuntimeCache();
             ApplyDismissalAftermath(kingdom, holder, controversy, record.Office);
 
@@ -3152,8 +3242,20 @@ namespace BellumCivile.Behaviors
 
 
 
-        private void EnsureValidAssignment(PrivyCouncilOfficeRecord record, float currentDay)
+        private void EnsureValidAssignment(Kingdom kingdom, PrivyCouncilOfficeRecord record, float currentDay)
         {
+            if (record?.Office == Chaplaincy.Seat && !string.IsNullOrEmpty(record.AssignmentId)
+                && Chaplaincy.IsDuty(record.AssignmentId) != Chaplaincy.Enabled)
+            {
+                if (!PoliticalContextBehavior.Started || (!PoliticalContextBehavior.HasFaith
+                    && !PoliticalContextBehavior.FaithUnavailable)) return;
+
+                // An appointment to one office is not an appointment to the other.
+                GetIncidentBehavior()?.ClearAssignmentAspectModifiers(kingdom, record.Office);
+                record.Vacate(currentDay);
+                record.ScheduleAssignmentReview(-1f);
+            }
+
             if (record != null
                 && string.Equals(record.AssignmentId, "marshal_enforce_impressment", StringComparison.OrdinalIgnoreCase))
             {

@@ -70,6 +70,17 @@
     <Policy id="policy_naval_conjoining_statute" />
     <Policy id="policy_arsenal_depository_act" />
   </Faction>
+  <Faction type="Tradition">
+    <Policy id="policy_sacred_majesty" />
+    <Policy id="policy_royal_privilege" />
+    <Policy id="policy_royal_guard" />
+    <Policy id="policy_feudal_inheritance" />
+    <Policy id="policy_precarial_land_tenure" stance="Oppose" />
+    <Policy id="policy_debasement_of_the_currency" stance="Oppose" />
+    <Policy id="policy_council_of_the_commons" stance="Oppose" />
+    <Policy id="policy_raiders_spoils" stance="Oppose" />
+  </Faction>
+
   <Faction type="Liberty">
     <Policy id="policy_state_monopolies" stance="Oppose" />
     <Policy id="policy_sacred_majesty" stance="Oppose" />

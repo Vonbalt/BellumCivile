@@ -54,6 +54,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, RealmLeadershipDiagnostics.OnHourlyTick);
             CampaignEvents.OnNewGameCreatedEvent.AddNonSerializedListener(this, ArmInitialCivilWarGrace);
             CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, ApplyInitialCivilWarGrace);
+            CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, _ => ReconcileTraditions());
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, MaintainCivilWarGrace);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ProcessSuccessionOpportunities);
@@ -125,9 +126,16 @@ namespace BellumCivile.Behaviors
             InvalidateFactionLookupCache(invalidateRelationBaseline: false);
         }
 
+        private void ReconcileTraditions()
+        {
+            foreach (var faction in _activeFactions.Where(f => f?.Type == FactionType.Tradition).ToList())
+                TraditionCourt.Reconcile(faction, this);
+        }
+
         private void OnDailyTick()
         {
             InvalidateFactionLookupCache(invalidateRelationBaseline: false);
+            ReconcileTraditions();
             RestorePlayerCourtAffiliation();
             AuditRulingClanTransitions("daily tick pre-repair audit");
             ReconcileTrackedRebelKingdoms();
@@ -1300,6 +1308,9 @@ namespace BellumCivile.Behaviors
             if (newFaction == null || newFaction.Type == FactionType.Royalists) return;
             if (IsCivilWarGraceBlocked(newFaction)) return;
             if (newFaction.IsIdeology && !CourtMembershipEligibility.CanBelong(newFaction.Leader, newFaction.ParentKingdom)) return;
+            if (newFaction.Type == FactionType.Tradition && (!IdeologyBehavior.CanRunCourtPolitics(newFaction.ParentKingdom)
+                || !TraditionCourt.CanJoin(newFaction.Leader, newFaction)
+                || _activeFactions.Any(f => f.ParentKingdom == newFaction.ParentKingdom && f.Type == newFaction.Type))) return;
             if (_activeFactions.Contains(newFaction)) return;
 
             _activeFactions.Add(newFaction);
@@ -1317,6 +1328,8 @@ namespace BellumCivile.Behaviors
             }
 
             _activeFactions.Remove(faction);
+            if (faction.Type == FactionType.Tradition)
+                CourtAgendaBehavior.Current?.RetireTradition(faction);
             InvalidateFactionLookupCache();
         }
 

@@ -534,7 +534,7 @@ namespace BellumCivile
             return settlementField?.GetValue(decision) as Settlement;
         }
 
-        private static Type FindLoadedType(string fullTypeName)
+        internal static Type FindLoadedType(string fullTypeName)
         {
             foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
             {

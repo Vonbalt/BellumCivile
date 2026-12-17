@@ -15,12 +15,16 @@ namespace BellumCivile
             WarPeaceRevampBehavior.IsRevampEnabled() && Valid(realm) && Valid(target)
             && realm != target && realm.IsAtWarWith(target) && war?.IsActive == true
             && war.ConflictType == WarScoreConflictType.ForeignWar
+            && !StorylineWarProtectionHelper.IsPeaceBlocked(realm, target)
             && ((war.AttackerKingdomId == realm.StringId && war.DefenderKingdomId == target.StringId)
                 || (war.DefenderKingdomId == realm.StringId && war.AttackerKingdomId == target.StringId))
             && ClientKingdomBehavior.Instance?.IsClientKingdom(realm) != true;
 
+        internal static bool CanSeekPeace(FactionObject faction) => faction?.Type == FactionType.Liberty
+            || faction?.Type == FactionType.Tradition && PoliticalContextBehavior.HasFaith;
+
         private static bool EligibleOwner(CourtTermContext context, CourtObjectiveOwner owner) =>
-            owner.Faction?.Type == FactionType.Liberty && owner.Faction.ParentKingdom == context.Realm
+            CanSeekPeace(owner.Faction) && owner.Faction.ParentKingdom == context.Realm
             && owner.Faction.Mood > -60 && CourtAgendaBehavior.MemberCount(owner.Faction) >= 2;
 
         public IEnumerable<CourtObjectiveCandidate> FindCandidates(CourtTermContext context, CourtObjectiveOwner owner)
@@ -41,8 +45,12 @@ namespace BellumCivile
             var target = Target(candidate.TargetId);
             var war = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>()?.GetActiveWar(context.Realm, target);
             bool eligible = EligibleOwner(context, owner) && candidate.ActionId == "seek_peace" && EligibleWar(context.Realm, target, war);
-            return new CourtObjectiveEvaluation(eligible, eligible, new CourtObjectiveWeight(CourtPeaceRules.SelectionWeight),
-                "liberty_peace_initiative; acceptance_bonus=15; no_automatic_parley");
+            double weight = CourtPeaceRules.SelectionWeight;
+            if (eligible && owner.Faction.Type == FactionType.Tradition)
+                weight *= TraditionRules.PeaceWeight(PoliticalContextBehavior.Compare(owner.Faction.TraditionFaith, target.RulingClan.Leader),
+                    CampaignTime.Now.ToDays - war.StartedDay >= CampaignTime.DaysInYear / 4d);
+            return new CourtObjectiveEvaluation(eligible, eligible, new CourtObjectiveWeight(weight),
+                "court_peace_initiative; acceptance_bonus=15; no_automatic_parley");
         }
 
         public void ApplySelection(CourtAgendaRecord agenda, CourtObjectiveChoice choice)

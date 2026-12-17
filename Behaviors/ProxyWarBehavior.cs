@@ -1084,7 +1084,7 @@ namespace BellumCivile.Behaviors
             float skillDiff = targetRoguery - actingRoguery;
             float chanceModifier = skillDiff * DISCOVERY_SKILL_MODIFIER;
 
-            return MathF.Clamp(baseChance + chanceModifier, DISCOVERY_MIN_CHANCE, DISCOVERY_MAX_CHANCE);
+            return MathF.Clamp(baseChance + chanceModifier + PoliticalContextBehavior.For(targetRuler).Detection, DISCOVERY_MIN_CHANCE, DISCOVERY_MAX_CHANCE);
         }
 
         private static float GetActingIntrigueModifier(Hero agent) =>

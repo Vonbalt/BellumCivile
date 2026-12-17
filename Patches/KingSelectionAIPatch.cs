@@ -916,13 +916,9 @@ namespace BellumCivile.Patches
         {
             election.Endorsements.Clear();
             HashSet<Clan> ballotClans = new HashSet<Clan>(election.BallotClans);
-            foreach (FactionType factionType in new[]
+            foreach (FactionType factionType in CourtFactionRoster.KnownTypes)
             {
-                FactionType.Glory,
-                FactionType.Nobility,
-                FactionType.Liberty
-            })
-            {
+                if (factionType == FactionType.Tradition && !PoliticalContextBehavior.HasFaith) continue;
                 Clan endorsedClan = election.CandidateProfiles.Values
                     .Where(profile => ballotClans.Contains(profile.Clan))
                     .OrderByDescending(profile =>
@@ -950,6 +946,10 @@ namespace BellumCivile.Patches
             SuccessionPillar minor;
             switch (factionType)
             {
+                case FactionType.Tradition:
+                    major = SuccessionPillar.Legitimacy;
+                    minor = SuccessionPillar.Hierarchy;
+                    break;
                 case FactionType.Royalists:
                     major = SuccessionPillar.Legitimacy;
                     minor = SuccessionPillar.ClanTier;

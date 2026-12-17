@@ -22,11 +22,18 @@ internal static class PlayerCourtAffiliationTests
     private static Kingdom _home, _temporary;
     private static FactionManagerBehavior _manager;
     private static int _penalties, _registrations;
+    private static class FaithProvider
+    {
+        public static bool IsActive() => true;
+        public static string HeroFaithId(string id) => id == "ruler_leader" ? "crown" : id == "peer_leader" ? "founder" : "other";
+    }
     private static readonly Type ManagerType = typeof(FactionManagerBehavior);
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static List<FactionObject> Factions => (List<FactionObject>)AccessTools.Field(ManagerType, "_activeFactions").GetValue(_manager);
     private static object Call(string method, params object[] args) => AccessTools.Method(ManagerType, method).Invoke(_manager, args);
     private static bool Player(ref Clan __result) { __result = _player; return false; }
+    private static bool HeroHouse(ref Clan __result) { __result = _peer; return false; }
+    private static bool Permanent(ref Kingdom __result) { __result = _home; return false; }
     private static bool PlayerHero(ref Hero __result) { __result = Leaders[_player]; return false; }
     private static bool ClanRealm(Clan __instance, ref Kingdom __result) { Realms.TryGetValue(__instance, out __result); return false; }
     private static bool Ruler(Kingdom __instance, ref Clan __result) { Crowns.TryGetValue(__instance, out __result); return false; }
@@ -119,8 +126,57 @@ internal static class PlayerCourtAffiliationTests
             Patch(AccessTools.Method(ManagerType, "RepairReferencedKingdomRulerState"), nameof(Skip));
             Patch(AccessTools.Method(ManagerType.Assembly.GetType("BellumCivile.NobleClanEligibilityHelper"), "IsLiveNobleClan"), nameof(NotNoble));
 
+            Setup("home_rebels_test", null);
+            check(!TraditionCourt.CanJoin(_player, null), "No founding Tradition without a faith provider");
+            var context = typeof(PoliticalContextBehavior);
+            AccessTools.Field(context, "_api").SetValue(null, new CalradiaPolitics(null, typeof(FaithProvider), null));
+            AccessTools.PropertySetter(context, "Started").Invoke(null, new object[] { true });
+            AccessTools.PropertySetter(context, "FaithProviderPresent").Invoke(null, new object[] { true });
+            var tradition = Setup("home_rebels_test", FactionType.Tradition);
+            AccessTools.PropertySetter(ManagerType, "Instance").Invoke(null, new object[] { _manager });
+            check(SuccessionLawBehavior.ReformOpposition(_home, RealmLawRegistry.GenderGroup) == tradition
+                && SuccessionLawBehavior.ReformOpposition(_home, RealmLawRegistry.SuccessionGroup) == tradition
+                && SuccessionLawBehavior.ReformOpposition(_home, RealmLawRegistry.TermGroup) == null,
+                "Only inheritance and gender decrees anger Tradition");
+            check(tradition.TraditionFaith == "founder" && tradition.Members.Contains(_player)
+                && TraditionCourt.CanJoin(_peer, null), "Founder and joining house may both disagree with the ruler");
+            check(SuccessionLawBehavior.LawChangeVassalRelationPenalty == -10 && SuccessionLawBehavior.TraditionRelationPenalty == -25
+                && SuccessionLawBehavior.TraditionReformShock == -20, "Tradition reform penalty replaces rather than adds to the normal one");
+            tradition.AddMember(Clan("third", _home));
+            TraditionCourt.Reconcile(tradition, _manager);
+            check(tradition.TraditionFaith == "founder" && tradition.Members.Count == 3, "Daily maintenance does not expel dissenters or change faith");
+            TraditionCourt.ReviewFaith(tradition);
+            check(tradition.TraditionFaith == "other" && tradition.Members.Count == 3, "Two out of three houses carry a term review without expulsion");
+            string dll = Environment.GetEnvironmentVariable("BELLUM_TEST_FAITHS_DLL");
+            if (!string.IsNullOrEmpty(dll))
+            {
+                var provider = Assembly.LoadFrom(dll);
+                var where = AccessTools.Method(provider.GetType("Faiths.HeroFaiths"), "Where");
+                var faiths = provider.GetType("Faiths.FaithsApi");
+                var active = AccessTools.Method(faiths, "IsActive");
+                Patch(active, nameof(Alive));
+                bool Registered() => ((string[])AccessTools.Method(faiths, "Doors").Invoke(null, null)).Contains("pull:BellumCivile");
+                using (var integration = new CalradiaPolitics(null, faiths, null))
+                    check(integration.EnableChaplain(id => null) && Registered(), "Installed Faiths accepts Bellum's pull and devotion API bindings");
+                check(!Registered(), "Installed Faiths removes the callback on campaign exit");
+                h.Unpatch(active, HarmonyPatchType.Prefix, h.Id);
+                Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(HeroHouse));
+                Patch(AccessTools.Method(typeof(CourtPoliticalPositionBehavior), "ResolveRealm"), nameof(Permanent));
+                string Identity() => (string)where.Invoke(null, new object[] { Leaders[_peer] });
+                Realms[_peer] = _temporary;
+                check(Identity() == "peer|home_rebels_test", "Unpatched Faiths observes a false realm transfer");
+                BellumCivile.Patches.FaithRealmTracking.Install(provider);
+                check(Identity() == "peer|home", "Rebellion retains parent identity in Faiths");
+                Realms[_peer] = Realm("bc_feud_test_claimant");
+                check(Identity() == "peer|home", "Private war retains parent identity in Faiths");
+                Realms[_peer] = Realm("home_indep_test");
+                check(Identity() == "peer|home_indep_test", "Genuine independence is still a change of realm");
+                h.Unpatch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), HarmonyPatchType.Prefix, h.Id);
+                h.Unpatch(AccessTools.Method(typeof(CourtPoliticalPositionBehavior), "ResolveRealm"), HarmonyPatchType.Prefix, h.Id);
+            }
+
             foreach (var shell in new[] { "bc_feud_test_claimant", "home_rebels_test" })
-            foreach (var type in new[] { FactionType.Glory, FactionType.Nobility, FactionType.Liberty })
+            foreach (var type in new[] { FactionType.Glory, FactionType.Nobility, FactionType.Liberty, FactionType.Tradition })
             {
                 var faction = Setup(shell, type);
                 Move(_player, _temporary);
@@ -205,6 +261,7 @@ internal static class PlayerCourtAffiliationTests
         }
         finally
         {
+            PoliticalContextBehavior.Clear();
             h.UnpatchAll(h.Id);
             AccessTools.PropertySetter(ManagerType, "Instance").Invoke(null, new object[] { oldInstance });
             Realms.Clear(); Crowns.Clear(); Leaders.Clear();

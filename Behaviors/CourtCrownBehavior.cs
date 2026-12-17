@@ -101,12 +101,22 @@ namespace BellumCivile.Behaviors
             BellumCivileLogger.Log($"Crown reconciled; realm={id}; former={old}; ruler={ruler}; changed={changed}.");
         }
 
+        internal void RetireTradition(FactionObject faction)
+        {
+            var id = faction.ParentKingdom?.StringId;
+            if (id != null && _crownFavor.TryGetValue(id, out int value) && value == (int)FactionType.Tradition)
+                _crownFavor[id] = CrownFavorSelectionRules.SpentWithoutFaction;
+            foreach (var agenda in _agendas.Where(a => a.Faction == faction && a.IsUnopened).ToList())
+                Cancel(agenda, "tradition_disbanded");
+        }
+
         public FactionType? GetFavoredBloc(Kingdom realm)
         {
             if (!ValidRealm(realm) || !_crownOwners.TryGetValue(realm.StringId, out string owner)
                 || owner != realm.RulingClan.StringId || !_crownUntil.TryGetValue(realm.StringId, out var until)
                 || until.ToDays <= CampaignTime.Now.ToDays || !_crownFavor.TryGetValue(realm.StringId, out int value)
-                || value < 0 || !CourtFactionRoster.Types.Contains((FactionType)value)) return null;
+                || value < 0 || !CourtFactionRoster.KnownTypes.Contains((FactionType)value)
+                || value == (int)FactionType.Tradition && !PoliticalContextBehavior.HasFaith) return null;
             return (FactionType)value;
         }
 
@@ -137,7 +147,12 @@ namespace BellumCivile.Behaviors
             Hero hero = realm.RulingClan.Leader;
             var personality = CourtAffiliationMath.Personality(hero.GetTraitLevel(DefaultTraits.Honor), hero.GetTraitLevel(DefaultTraits.Generosity),
                 hero.GetTraitLevel(DefaultTraits.Mercy), hero.GetTraitLevel(DefaultTraits.Valor), hero.GetTraitLevel(DefaultTraits.Calculating));
-            var types = CourtFactionRoster.Types.ToArray();
+            var tradition = factions.FirstOrDefault(f => f.Type == FactionType.Tradition);
+            if (tradition != null && PoliticalContextBehavior.Compare(tradition.TraditionFaith, hero) == FaithAffinity.Same)
+                personality[FactionType.Tradition] = TraditionRules.Affiliation(hero.GetTraitLevel(DefaultTraits.Honor),
+                    hero.GetTraitLevel(DefaultTraits.Calculating), hero.GetTraitLevel(DefaultTraits.Mercy),
+                    PoliticalContextBehavior.Devotion(hero), PoliticalContextBehavior.For(hero).Observance);
+            var types = CourtFactionRoster.KnownTypes.Where(personality.ContainsKey).ToArray();
             int[] houses = types.Select(t => factions.Where(f => f.Type == t).SelectMany(f => f.Members)
                 .Where(c => CourtMembershipEligibility.CanBelong(c, realm)).Distinct().Count()).ToArray();
             double[] moods = types.Select(t => (double)(factions.FirstOrDefault(f => f.Type == t)?.Mood ?? 0)).ToArray();

@@ -301,7 +301,7 @@ namespace BellumCivile.Behaviors
                 InvalidateAspectIndex();
         }
 
-        private void EnsureAspectIndex(float currentDay)
+        internal void EnsureAspectIndex(float currentDay)
         {
             if (!_aspectIndexDirty && currentDay < _nextAspectIndexExpiryDay)
                 return;
@@ -336,11 +336,15 @@ namespace BellumCivile.Behaviors
 
             _aspectIndexDirty = false;
             if (modifierExpiredSinceLastBuild)
+            {
+                if (Chaplaincy.Enabled) Chaplaincy.MarkDirty();
                 CouncilAssignmentRuntimePatches.GetCouncilBehavior()?.InvalidateRuntimeCache();
+            }
         }
 
         private void InvalidateAspectIndex()
         {
+            if (Chaplaincy.Enabled) Chaplaincy.MarkDirty();
             _aspectIndexDirty = true;
             _nextAspectIndexExpiryDay = float.NegativeInfinity;
             CouncilAssignmentRuntimePatches.GetCouncilBehavior()?.InvalidateRuntimeCache();

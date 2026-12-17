@@ -78,6 +78,7 @@ namespace BellumCivile
         private static readonly Dictionary<PrivyCouncilOffice, PrivyCouncilAssignmentDefinition> DefaultByOffice =
             new Dictionary<PrivyCouncilOffice, PrivyCouncilAssignmentDefinition>();
         private static IReadOnlyList<PrivyCouncilAssignmentDefinition> _chancellorWithoutThreat;
+        private static IReadOnlyList<PrivyCouncilAssignmentDefinition> _chaplain, _secondAdvisor;
 
         static PrivyCouncilAssignmentRegistry()
         {
@@ -94,6 +95,7 @@ namespace BellumCivile
 
             Definitions.Add(definition);
             _chancellorWithoutThreat = null;
+            _chaplain = _secondAdvisor = null;
             DefinitionsById.Add(definition.Id, definition);
             if (!DefinitionsByOffice.TryGetValue(definition.Office, out List<PrivyCouncilAssignmentDefinition> officeDefinitions))
             {
@@ -110,6 +112,10 @@ namespace BellumCivile
         {
             if (DefinitionsByOffice.TryGetValue(office, out List<PrivyCouncilAssignmentDefinition> definitions))
             {
+                if (office == Chaplaincy.Seat)
+                    return Chaplaincy.Enabled
+                        ? _chaplain ?? (_chaplain = definitions.Where(d => Chaplaincy.IsDuty(d.Id)).ToArray())
+                        : _secondAdvisor ?? (_secondAdvisor = definitions.Where(d => !Chaplaincy.IsDuty(d.Id)).ToArray());
                 if (office == PrivyCouncilOffice.Chancellor
                     && (!BellumCivileOptions.DefensivePactsActive
                         || Campaign.Current?.GetCampaignBehavior<DefensivePactThreatBehavior>()?.IsReady != true))
@@ -126,11 +132,14 @@ namespace BellumCivile
                 return null;
 
             DefinitionsById.TryGetValue(id, out PrivyCouncilAssignmentDefinition definition);
+            if (definition?.Office == Chaplaincy.Seat && Chaplaincy.IsDuty(id) != Chaplaincy.Enabled)
+                return null;
             return definition;
         }
 
         public static PrivyCouncilAssignmentDefinition GetDefaultAssignment(PrivyCouncilOffice office)
         {
+            if (Chaplaincy.IsChaplain(office)) return GetAssignment("chaplain_none");
             DefaultByOffice.TryGetValue(office, out PrivyCouncilAssignmentDefinition definition);
             return definition;
         }
@@ -186,6 +195,17 @@ namespace BellumCivile
 
             RegisterAdvisorAssignments(PrivyCouncilOffice.FirstAdvisor, "first_advisor");
             RegisterAdvisorAssignments(PrivyCouncilOffice.SecondAdvisor, "second_advisor");
+
+            RegisterNoneAssignment(Chaplaincy.Seat, "chaplain");
+            RegisterAssignment(Chaplaincy.Spread, Chaplaincy.Seat,
+                "{=BC_ChaplainSpread}Spread the Faith",
+                "{=BC_ChaplainSpreadHint}Encourage towns, castles and villages to adopt the ruler's faith over time. Base religious influence ranges from 1 to 10, with 5 at average competence.");
+            RegisterAssignment(Chaplaincy.Devotion, Chaplaincy.Seat,
+                "{=BC_ChaplainDevotion}Strengthen Devotion",
+                "{=BC_ChaplainDevotionHint}Every fortnight, adult nobles of the ruler's faith in this realm gain 1 devotion.");
+            RegisterAssignment(Chaplaincy.Concord, Chaplaincy.Seat,
+                "{=BC_ChaplainConcord}Promote Religious Concord",
+                "{=BC_ChaplainConcordHint}Ease religious tensions between houses of the realm. Reduces penalties by 50% at average competence, up to 75% through skill alone. Incidents can raise this to 100%.");
         }
 
         private static void RegisterAdvisorAssignments(PrivyCouncilOffice office, string idPrefix)

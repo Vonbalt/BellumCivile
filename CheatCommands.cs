@@ -272,10 +272,12 @@ namespace BellumCivile
         public static string AppointCouncil(List<string> args)
         {
             string name = args == null || args.Count == 0 ? "Marshal" : string.Concat(args);
+            if (Chaplaincy.Enabled && string.Equals(name, "Chaplain", StringComparison.OrdinalIgnoreCase))
+                name = nameof(PrivyCouncilOffice.SecondAdvisor);
             if (!Enum.TryParse(name, true, out PrivyCouncilOffice office)
                 || !Enum.IsDefined(typeof(PrivyCouncilOffice), office)
                 || !string.Equals(name, office.ToString(), StringComparison.OrdinalIgnoreCase))
-                return "Usage: civilwars.appoint_council [Marshal/Chancellor/Seneschal/Spymaster/FirstAdvisor/SecondAdvisor]";
+                return "Usage: civilwars.appoint_council [Marshal/Chancellor/Seneschal/Spymaster/FirstAdvisor/SecondAdvisor/Chaplain]";
 
             var council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
             if (council == null)
@@ -286,18 +288,19 @@ namespace BellumCivile
             if (realm == null || realm.RulingClan == clan || clan.IsUnderMercenaryService
                 || clan.Leader != Hero.MainHero || !council.IsOfficeUnlocked(realm, PrivyCouncilOffice.Marshal))
                 return "You must lead a vassal clan in a permanent kingdom.";
+            var label = PrivyCouncilBehavior.GetOfficeName(office, realm);
             if (!council.IsOfficeUnlocked(realm, office))
-                return $"{office} is not unlocked in this realm.";
+                return $"{label} is not unlocked in this realm.";
             if (council.GetOfficeHolder(realm, office) == clan)
-                return $"You already hold the office of {office}.";
+                return $"You already hold the office of {label}.";
             if (CouncilAppointmentDeliberationBehavior.Current?.HasPendingAppointment(realm, office) == true)
-                return $"Wait for the pending {office} appointment to conclude.";
+                return $"Wait for the pending {label} appointment to conclude.";
             if (council.GetOfficeRecords(realm).Any(record => record?.HolderClanId == clan.StringId))
                 return "Resign your current council office first.";
 
             return council.TryAppointOffice(realm, office, clan)
-                ? $"Appointed {office} of {realm.Name}."
-                : $"You are not currently eligible for appointment as {office}.";
+                ? $"Appointed {label} of {realm.Name}."
+                : $"You are not currently eligible for appointment as {label}.";
         }
 
         [CommandLineFunctionality.CommandLineArgumentFunction("trigger_council_incident", "civilwars")]

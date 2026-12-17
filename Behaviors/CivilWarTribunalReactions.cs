@@ -77,7 +77,7 @@ namespace BellumCivile.Behaviors
                 record.Applied = true;
                 if (record.Realm?.IsEliminated == false)
                 {
-                    foreach (var bloc in new[] { FactionType.Nobility, FactionType.Glory, FactionType.Liberty })
+                    foreach (var bloc in CourtFactionRoster.KnownTypes)
                     {
                         int memberTotal = record.MemberTotal(bloc);
                         // Clemency is a separate realm-wide reaction, outside the member cap.

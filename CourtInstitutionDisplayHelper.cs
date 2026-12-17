@@ -26,6 +26,9 @@ namespace BellumCivile
 
         public static TextObject GetCouncilOfficeName(PrivyCouncilOffice office, Kingdom kingdom)
         {
+            if (Chaplaincy.IsChaplain(office)) return new TextObject("{=BC_ChaplainOffice}Chaplain");
+            if (Chaplaincy.Enabled && office == PrivyCouncilOffice.FirstAdvisor)
+                return new TextObject("{=BC_Council_GenericAdvisor}Advisor");
             string configured = ResolveConfiguredName(
                 kingdom,
                 style => GetValue(style.CouncilOfficeNames, office));
@@ -221,6 +224,7 @@ namespace BellumCivile
                 case FactionType.Glory: return new TextObject("{=BC_FacName_Glory}Glory");
                 case FactionType.Nobility: return new TextObject("{=BC_FacName_Nobility}Nobility");
                 case FactionType.Liberty: return new TextObject("{=BC_FacName_Liberty}Liberty");
+                case FactionType.Tradition: return new TextObject("{=BC_FacName_Tradition}Tradition");
                 default: return new TextObject("{=BC_Ideology_CourtFaction}Courtly Faction");
             }
         }

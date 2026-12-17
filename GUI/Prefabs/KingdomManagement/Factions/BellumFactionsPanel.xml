@@ -440,6 +440,11 @@
                               <Children>
                                 <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="45" HorizontalAlignment="Center" Brush="Kingdom.DecisionTitleBig.Text" Text="@Name" Brush.FontSize="50" />
                                 <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="25" HorizontalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Text="@FoundingDate" Brush.FontSize="24" MarginTop="5" />
+                                <HintWidget IsVisible="@HasFaith" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="25" MarginTop="5" Command.HoverBegin="ExecuteBeginFaithHint" Command.HoverEnd="ExecuteEndFaithHint">
+                                  <Children>
+                                    <TextWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Kingdom.PoliciesCollapserTitle.Text" Text="@FaithText" Brush.FontSize="24" Brush.TextHorizontalAlignment="Center" />
+                                  </Children>
+                                </HintWidget>
                                 <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="25" HorizontalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Text="@Demands" Brush.FontSize="24" MarginTop="5" />
 
                                 <HintWidget Id="BellumFactionAgendaHint" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="10" Command.HoverBegin="ExecuteBeginActivityHint" Command.HoverEnd="ExecuteEndActivityHint">

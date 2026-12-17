@@ -147,7 +147,8 @@ namespace BellumCivile
             var pool = _rescuable;
             _captive = null;
             _rescuable = null;
-            bool canRaid = Goal != MarshalGoal.Raid && (!Civil || Realm.Leader.GetTraitLevel(DefaultTraits.Mercy) <= 0);
+            bool canRaid = Goal != MarshalGoal.Raid && PoliticalContextBehavior.For(Realm.Leader).Plunder >= 0
+                && (!Civil || Realm.Leader.GetTraitLevel(DefaultTraits.Mercy) <= 0);
             var kind = named != null ? TaskKind.Rescue : SelectTask(skip, siege != null, lost != null, pool?.Count > 0,
                 PersonalCommitment ? 0 : war.BattleScore * sign, canRaid ? war.RaidScore * sign : 0);
             if (kind == TaskKind.None || (kind == TaskKind.Raid && (!Marshal.CanRaid ||

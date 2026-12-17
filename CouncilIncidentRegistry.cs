@@ -47,6 +47,9 @@ namespace BellumCivile
         public const string RumorOffense = "rumor_offense";
         public const string RumorDefensePenalty = "rumor_defense_penalty";
         public const string RumorWeeklyControversy = "rumor_weekly_controversy";
+        public const string ChaplainSpread = "chaplain_religious_influence";
+        public const string ChaplainDevotion = "chaplain_devotion_gain";
+        public const string ChaplainConcord = "chaplain_religious_concord";
         public const string AdvisorCounselCompetence = "advisor_counsel_competence";
         public const string AdvisorMediationSupport = "advisor_mediation_support";
         public const string AdvisorMediationControversy = "advisor_mediation_controversy";
@@ -150,8 +153,8 @@ namespace BellumCivile
             if (texts == null)
                 return new List<TextObject>();
 
-            foreach (TextObject text in texts)
-                ApplyInstitutionName(text);
+            for (int i = 0; i < texts.Count; i++)
+                texts[i] = ApplyInstitutionName(texts[i]);
             return texts;
         }
     }
@@ -244,7 +247,7 @@ namespace BellumCivile
         }
     }
 
-    internal static class CouncilIncidentRegistry
+    internal static partial class CouncilIncidentRegistry
     {
         private const string BolsterTownWatchEventId = "marshal_organize_patrols_bolster_watch";
         private const string RequisitionRemountsEventId = "marshal_organize_patrols_requisition_remounts";
@@ -425,6 +428,7 @@ namespace BellumCivile
             Register(CreateSpymasterCounterRumorEvent());
             RegisterAdvisorIncidents(PrivyCouncilOffice.FirstAdvisor, "first_advisor");
             RegisterAdvisorIncidents(PrivyCouncilOffice.SecondAdvisor, "second_advisor");
+            RegisterChaplainIncidents();
         }
 
         public static void Register(CouncilIncidentDefinition definition)
@@ -1867,7 +1871,7 @@ namespace BellumCivile
         private static void RegisterAdvisorIncidents(PrivyCouncilOffice office, string assignmentPrefix)
         {
             foreach (AdvisorIncidentTemplate template in CreateAdvisorIncidentTemplates())
-                Register(CreateAdvisorIncident(office, assignmentPrefix, template));
+                Register(CreateAdvisorIncident(office, assignmentPrefix + "_" + template.AssignmentSuffix, template));
         }
 
         private static IReadOnlyList<AdvisorIncidentTemplate> CreateAdvisorIncidentTemplates()
@@ -3035,10 +3039,9 @@ namespace BellumCivile
 
         private static CouncilIncidentDefinition CreateAdvisorIncident(
             PrivyCouncilOffice office,
-            string assignmentPrefix,
+            string assignmentId,
             AdvisorIncidentTemplate template)
         {
-            string assignmentId = assignmentPrefix + "_" + template.AssignmentSuffix;
             string eventId = assignmentId + "_" + template.EventSuffix;
             return new CouncilIncidentDefinition(
                 eventId,
@@ -3051,8 +3054,9 @@ namespace BellumCivile
                 {
                     TextObject description = new TextObject(template.Description);
                     description.SetTextVariable(
-                        "ADVISOR_NAME",
+                        Chaplaincy.IsDuty(assignmentId) ? "NAME" : "ADVISOR_NAME",
                         context?.Holder?.Leader?.Name ?? context?.Holder?.Name ?? TextObject.GetEmpty());
+                    if (Chaplaincy.IsDuty(assignmentId)) return description;
                     FactionObject faction = Campaign.Current?
                         .GetCampaignBehavior<FactionManagerBehavior>()?
                         .GetIdeologicalFaction(context?.Holder);
@@ -3090,21 +3094,21 @@ namespace BellumCivile
             AdvisorIncidentTemplate template)
         {
             string success = template.IsDrawback
-                ? "{=BC_CouncilIncident_Advisor_DrawbackEndorseSuccess}{CHANCE}% chance: reduce {EFFECT} by 75% for {DAYS} days and reduce Advisor controversy by 5."
-                : "{=BC_CouncilIncident_Advisor_BenefitEndorseSuccess}{CHANCE}% chance: double {EFFECT} for {DAYS} days and reduce Advisor controversy by 5.";
+                ? "{=BC_CouncilIncident_Advisor_DrawbackEndorseSuccess}{CHANCE}% chance: reduce {EFFECT} by 75% for {DAYS} days and reduce {OFFICE} controversy by 5."
+                : "{=BC_CouncilIncident_Advisor_BenefitEndorseSuccess}{CHANCE}% chance: double {EFFECT} for {DAYS} days and reduce {OFFICE} controversy by 5.";
             string neutral = template.IsDrawback
                 ? "{=BC_CouncilIncident_Advisor_DrawbackEndorseNeutral}{CHANCE}% chance: reduce {EFFECT} by 50% for {DAYS} days."
                 : "{=BC_CouncilIncident_Advisor_BenefitEndorseNeutral}{CHANCE}% chance: strengthen {EFFECT} by 50% for {DAYS} days.";
             string failure = template.IsDrawback
-                ? "{=BC_CouncilIncident_Advisor_DrawbackEndorseFailure}{CHANCE}% chance: double {EFFECT} for {DAYS} days and increase Advisor controversy by 10."
-                : "{=BC_CouncilIncident_Advisor_BenefitEndorseFailure}{CHANCE}% chance: halve {EFFECT} for {DAYS} days and increase Advisor controversy by 10.";
+                ? "{=BC_CouncilIncident_Advisor_DrawbackEndorseFailure}{CHANCE}% chance: double {EFFECT} for {DAYS} days and increase {OFFICE} controversy by 10."
+                : "{=BC_CouncilIncident_Advisor_BenefitEndorseFailure}{CHANCE}% chance: halve {EFFECT} for {DAYS} days and increase {OFFICE} controversy by 10.";
 
             return new List<TextObject>
             {
                 ChanceEffectText(success, context.SuccessChance, BellumCivileConstants.CouncilIncidentEndorsedEffectDays, template.EffectLabel),
                 ChanceEffectText(neutral, context.NeutralChance, BellumCivileConstants.CouncilIncidentEndorsedEffectDays, template.EffectLabel),
                 ChanceEffectText(failure, context.FailureChance, BellumCivileConstants.CouncilIncidentEndorsedEffectDays, template.EffectLabel),
-                new TextObject("{=BC_CouncilIncident_Advisor_EndorseRelation}Gain 5 relation with your advisor.")
+                new TextObject("{=BC_CouncilIncident_Advisor_EndorseRelation}Gain 5 relation with your {OFFICE}.")
             };
         }
 
@@ -3112,7 +3116,7 @@ namespace BellumCivile
         {
             return new List<TextObject>
             {
-                new TextObject("{=BC_CouncilIncident_Advisor_OpposeHint}The assignment remains unchanged. Lose 10 relation with your advisor.")
+                new TextObject("{=BC_CouncilIncident_Advisor_OpposeHint}The assignment remains unchanged. Lose 10 relation with your {OFFICE}.")
             };
         }
 
@@ -3121,11 +3125,11 @@ namespace BellumCivile
             AdvisorIncidentTemplate template)
         {
             string success = template.IsDrawback
-                ? "{=BC_CouncilIncident_Advisor_DrawbackAbstainSuccess}{CHANCE}% chance: reduce {EFFECT} by 50% for {DAYS} days and reduce Advisor controversy by 2."
-                : "{=BC_CouncilIncident_Advisor_BenefitAbstainSuccess}{CHANCE}% chance: strengthen {EFFECT} by 50% for {DAYS} days and reduce Advisor controversy by 2.";
+                ? "{=BC_CouncilIncident_Advisor_DrawbackAbstainSuccess}{CHANCE}% chance: reduce {EFFECT} by 50% for {DAYS} days and reduce {OFFICE} controversy by 2."
+                : "{=BC_CouncilIncident_Advisor_BenefitAbstainSuccess}{CHANCE}% chance: strengthen {EFFECT} by 50% for {DAYS} days and reduce {OFFICE} controversy by 2.";
             string failure = template.IsDrawback
-                ? "{=BC_CouncilIncident_Advisor_DrawbackAbstainFailure}{CHANCE}% chance: increase {EFFECT} by 50% for {DAYS} days and increase Advisor controversy by 5."
-                : "{=BC_CouncilIncident_Advisor_BenefitAbstainFailure}{CHANCE}% chance: weaken {EFFECT} by 25% for {DAYS} days and increase Advisor controversy by 5.";
+                ? "{=BC_CouncilIncident_Advisor_DrawbackAbstainFailure}{CHANCE}% chance: increase {EFFECT} by 50% for {DAYS} days and increase {OFFICE} controversy by 5."
+                : "{=BC_CouncilIncident_Advisor_BenefitAbstainFailure}{CHANCE}% chance: weaken {EFFECT} by 25% for {DAYS} days and increase {OFFICE} controversy by 5.";
 
             return new List<TextObject>
             {

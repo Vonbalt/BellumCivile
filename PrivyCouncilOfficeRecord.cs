@@ -22,6 +22,7 @@ namespace BellumCivile
         [SaveableField(16)] private float _nextAssignmentReviewDay;
         // Retained for saves made before captivity stopped vacating offices.
         [SaveableField(17)] private bool _captivityVacancy;
+        [SaveableField(18)] private float _devotionRemainder;
 
         public bool IsCaptivityVacancy => _captivityVacancy && string.IsNullOrEmpty(_holderClanId);
 
@@ -83,6 +84,7 @@ namespace BellumCivile
 
             _holderClanId = holderClanId ?? string.Empty;
             _captivityVacancy = false;
+            _devotionRemainder = 0f;
             _appointedDay = currentDay;
             _vacancyStartedDay = -1f;
             _lastAssignmentChangedDay = -1f;
@@ -104,6 +106,7 @@ namespace BellumCivile
             _vacancyStartedDay = currentDay;
             _lastUpdatedDay = currentDay;
             _isInitialized = true;
+            _devotionRemainder = 0f;
         }
 
         public void ChangeControversy(float amount, string reason, float currentDay)
@@ -150,6 +153,7 @@ namespace BellumCivile
 
         public void RepairAssignment(string assignmentId, float lastChangedDay, float currentDay)
         {
+            _devotionRemainder = 0f;
             _assignmentId = assignmentId ?? string.Empty;
             _lastAssignmentChangedDay = lastChangedDay;
             _lastUpdatedDay = currentDay;
@@ -157,9 +161,19 @@ namespace BellumCivile
 
         public void SetAssignment(string assignmentId, float currentDay)
         {
+            if (_assignmentId != assignmentId) _devotionRemainder = 0f;
             _assignmentId = assignmentId ?? string.Empty;
             _lastAssignmentChangedDay = currentDay;
             _lastUpdatedDay = currentDay;
+        }
+
+        // Faiths takes whole points. Keep the unpaid fraction once per office, not once per noble.
+        internal int AccrueDevotion(float amount)
+        {
+            _devotionRemainder += amount;
+            int whole = (int)_devotionRemainder;
+            _devotionRemainder -= whole;
+            return whole;
         }
 
         public void ScheduleAssignmentReview(float reviewDay)

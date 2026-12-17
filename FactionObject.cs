@@ -18,7 +18,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace BellumCivile
 {
-    public enum FactionType { Independence = 0, Abdication = 1, InstallRuler = 2, Royalists = 4, Glory = 5, Nobility = 6, Liberty = 7, CrownTitleClaim = 8 }
+    public enum FactionType { Independence = 0, Abdication = 1, InstallRuler = 2, Royalists = 4, Glory = 5, Nobility = 6, Liberty = 7, CrownTitleClaim = 8, Tradition = 9 }
 
     public enum UltimatumResolution
     {
@@ -74,6 +74,16 @@ namespace BellumCivile
         [SaveableField(36)] internal CourtAppeasementRecord CrownAccommodation;
         [SaveableField(37)] private bool _judgmentResistance;
         [SaveableField(38)] private bool _committedCourtChallenge;
+        // Save IDs 39-46 belong to the partial definition in Behaviors/CrownTitleClaimRebellion.cs.
+        [SaveableField(47)] private string _traditionFaith;
+        [SaveableField(48)] private string _faithProvider;
+        internal string TraditionFaith => _faithProvider == CalradiaPolitics.FaithApi ? _traditionFaith : null;
+
+        internal void ReviewTraditionFaith(IEnumerable<string> houseFaiths)
+        {
+            if (Type == FactionType.Tradition && !string.IsNullOrEmpty(TraditionFaith))
+                _traditionFaith = TraditionRules.TermFaith(_traditionFaith, houseFaiths);
+        }
         internal void MarkCommittedCourtChallenge() => _committedCourtChallenge = true;
         internal bool IsJudgmentResistance => _judgmentResistance;
         internal void MarkJudgmentResistance() => _judgmentResistance = true;
@@ -129,7 +139,8 @@ namespace BellumCivile
             && Leader != null && Leader == Clan.PlayerClan && !IsIdeology && !IsGrandCoalition
             && !IsJudgmentResistance && !IsCommittedCrownChallenge && !HasTrackedRebelKingdom;
 
-        public bool IsIdeology => Type == FactionType.Glory || Type == FactionType.Nobility || Type == FactionType.Liberty;
+        public bool IsIdeology => Type == FactionType.Glory || Type == FactionType.Nobility
+            || Type == FactionType.Liberty || Type == FactionType.Tradition;
         internal float UnderlyingMood { get => _mood; set => _mood = value; }
         internal float AccommodationBonus => CrownAccommodation?.Active == true ? CourtAppeasementRules.Bonus : 0;
         public float Mood
@@ -165,6 +176,11 @@ namespace BellumCivile
         {
             Name = name; ParentKingdom = parentKingdom; Leader = leader; Type = type;
             Members = new List<Clan> { leader };
+            if (type == FactionType.Tradition)
+            {
+                _faithProvider = CalradiaPolitics.FaithApi;
+                _traditionFaith = PoliticalContextBehavior.Faith(leader?.Leader);
+            }
             Discontent = 0f;
             Mood = 0f;
             CreationDate = CampaignTime.Now;
@@ -221,6 +237,8 @@ namespace BellumCivile
                     return GetIdeologyDisplayName(FactionType.Nobility, ParentKingdom);
                 case FactionType.Liberty:
                     return GetIdeologyDisplayName(FactionType.Liberty, ParentKingdom);
+                case FactionType.Tradition:
+                    return GetIdeologyDisplayName(Type, ParentKingdom);
                 default:
                     return new TextObject(Name ?? string.Empty);
             }
@@ -620,6 +638,7 @@ namespace BellumCivile
         public void AddMember(Clan clan)
         {
             if (clan == null || (IsIdeology && !CourtMembershipEligibility.CanBelong(clan, ParentKingdom))) return;
+            if (Type == FactionType.Tradition && !TraditionCourt.CanJoin(clan, this)) return;
             if (!IsIdeology && clan == ParentKingdom?.RulingClan) return;
             if (Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.IsCivilWarGraceBlocked(this) == true) return;
             if (clan == Clan.PlayerClan && !Members.Contains(clan)
@@ -721,6 +740,7 @@ namespace BellumCivile
                 case FactionType.Glory: return new TextObject("{=BC_DemandDesc_Mil}Prioritize military campaigns and conquest").ToString();
                 case FactionType.Nobility: return new TextObject("{=BC_DemandDesc_Ari}Protect the rights of the nobility").ToString();
                 case FactionType.Liberty: return new TextObject("{=BC_DemandDesc_Pop}Empower the common folk").ToString();
+                case FactionType.Tradition: return new TextObject("{=BC_TraditionDemand}Uphold our faith and the customs of the realm").ToString();
                 default: return new TextObject("{=BC_DemandDesc_Unknown}Unknown demands").ToString();
             }
         }
@@ -1114,6 +1134,7 @@ namespace BellumCivile
                 case FactionType.Glory:
                 case FactionType.Nobility:
                 case FactionType.Liberty:
+                case FactionType.Tradition:
                     break;
             }
 

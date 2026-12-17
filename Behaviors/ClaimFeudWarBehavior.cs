@@ -65,6 +65,14 @@ namespace BellumCivile.Behaviors
                                  && (war.ClaimantKingdomId == kingdom.StringId || war.HolderKingdomId == kingdom.StringId));
         }
 
+        internal bool HasActiveWarIn(Kingdom realm)
+        {
+            if (realm == null) return false;
+            foreach (var war in _wars)
+                if (war?.IsActive == true && war.ParentKingdomId == realm.StringId) return true;
+            return false;
+        }
+
         public bool IsTemporaryFeudKingdomForParent(Kingdom kingdom, Kingdom parentKingdom)
         {
             EnsureCollectionsInitialized();

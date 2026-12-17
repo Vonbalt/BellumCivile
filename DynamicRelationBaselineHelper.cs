@@ -162,6 +162,28 @@ namespace BellumCivile
             else if (firstHero.Culture != null && secondHero.Culture != null)
                 Add(ref score, reasons, -C.DynamicRelationDifferentCulturePenalty, "{=BC_Relation_DifferentCulture}Different culture: {DELTA}");
 
+            return score + FaithOpinion(PoliticalContextBehavior.Relationship(firstHero, secondHero), reasons);
+        }
+
+        internal static int FaithOpinion(FaithAffinity affinity, List<string> reasons)
+        {
+            int score = 0;
+            switch (affinity)
+            {
+                case FaithAffinity.Same:
+                    Add(ref score, reasons, 20, "{=BC_Faith_Same}Shared faith: {DELTA}");
+                    break;
+                case FaithAffinity.Communion:
+                    Add(ref score, reasons, 10, "{=BC_Faith_Communion}Our faiths are in communion: {DELTA}");
+                    break;
+                case FaithAffinity.Hostile:
+                    Add(ref score, reasons, -20, "{=BC_Faith_Hostile}Rival faiths: {DELTA}");
+                    break;
+                case FaithAffinity.Different:
+                    Add(ref score, reasons, -10, "{=BC_Faith_Different}Different faiths: {DELTA}");
+                    break;
+            }
+
             return score;
         }
 
@@ -193,6 +215,9 @@ namespace BellumCivile
                     if (firstKingdom == secondKingdom)
                     {
                         Add(ref score, reasons, C.DynamicRelationSameKingdomBonus, "{=BC_Relation_SameRealm}Same realm: {DELTA}");
+                        if (firstClan != secondClan && Chaplaincy.Enabled)
+                            Add(ref score, reasons, Chaplaincy.ReliefFor(firstKingdom, firstHero, secondHero),
+                                "{=BC_ChaplainConcordOpinion}Religious concord: {DELTA}");
                     }
                     else
                     {

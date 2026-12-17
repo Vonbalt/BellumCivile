@@ -50,6 +50,31 @@ internal static class CouncilCaptivityTests
     private static int _dismissals, _notices;
     private static Action _duringOfficeIndex;
     private static MobileParty _patrol;
+    private static class TestFaiths
+    {
+        public static bool IsActive() => true;
+        public static string HeroFaithId(string id) => id == "challenger" ? "other" : "crown";
+        public static string Devotion(string id) => id == "new_captive" ? "lukewarm" : "devout";
+        internal static Func<string, string[]> Pull;
+        internal static readonly List<string> Deeds = new List<string>();
+        public static bool RegisterPull(string name, Func<string, string[]> pull) { Pull = pull; return true; }
+        public static bool UnregisterPull(string name) => true;
+        public static bool AddDevotion(string id, int points, string reason) {
+            for (int i = 0; i < points; i++) Deeds.Add(id);
+            return true;
+        }
+    }
+    private static Town _town;
+    private static Village _village;
+    private static Settlement _seat, _hamlet;
+    private static bool Fiefs(ref MBReadOnlyList<Town> __result)
+    { __result = new MBReadOnlyList<Town>(new[] { _town }); return false; }
+    private static bool Villages(ref MBReadOnlyList<Village> __result)
+    { __result = new MBReadOnlyList<Village>(new[] { _village }); return false; }
+    private static bool Place(SettlementComponent __instance, ref Settlement __result)
+    { __result = __instance == _town ? _seat : _hamlet; return false; }
+    private static bool Heroes(Clan __instance, ref MBReadOnlyList<Hero> __result)
+    { __result = new MBReadOnlyList<Hero>(new[] { Heads[__instance] }); return false; }
     private static bool Skip() => false;
     private static bool Yes(ref bool __result) { __result = true; return false; }
     private static bool No(ref bool __result) { __result = false; return false; }
@@ -318,16 +343,214 @@ internal static class CouncilCaptivityTests
                 && (int)severity.Invoke(null, new object[] { 100f, true }) == 13,
                 "Normal dismissal severity and legacy captivity grievance semantics remain distinct");
 
+            Captives.Clear();
+            foreach (var pair in Heads) pair.Value.StringId = pair.Key.StringId;
+            _competence = 50;
+            var sixth = Seat(Chaplaincy.Seat);
+            var api = new CalradiaPolitics(null, typeof(TestFaiths), null);
+            var political = typeof(PoliticalContextBehavior);
+            AccessTools.Field(political, "_api").SetValue(null, api);
+            AccessTools.PropertySetter(political, "Started").Invoke(null, new object[] { true });
+            Chaplaincy.Sync(api);
+            b.ReconcileSixthSeat();
+            check(sixth.AssignmentId == "chaplain_none" && string.IsNullOrEmpty(sixth.HolderClanId),
+                "An old Second Advisor does not inherit a religious office");
+            var nominees = b.GetAppointmentCandidatesForVote(_realm, Chaplaincy.Seat);
+            check(nominees.Contains(_holder) && !nominees.Contains(_challenger) && !nominees.Contains(_newCaptive),
+                "The Chaplain ballot requires the ruler's faith and sufficient devotion");
+            sixth.Appoint(_holder.StringId, _day);
+            sixth.SetAssignment(Chaplaincy.Concord, _day);
+            Invalidate();
+            Chaplaincy.Refresh(b);
+            check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 5
+                && Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_crown]) == 0,
+                "An active Chaplain halves the different-faith penalty, never a shared-faith bonus");
+            Captives.Add(Heads[_holder]);
+            Invalidate();
+            Chaplaincy.Refresh(b);
+            check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 0,
+                "A captive Chaplain cannot maintain religious concord");
+            Captives.Clear();
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Fiefs"), nameof(Fiefs));
+            Patch(AccessTools.PropertyGetter(typeof(SettlementComponent), "Settlement"), nameof(Place));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "BoundVillages"), nameof(Villages));
+            _town = Blank<Town>(); _village = Blank<Village>();
+            _seat = Blank<Settlement>(); _seat.StringId = "seat";
+            _hamlet = Blank<Settlement>(); _hamlet.StringId = "hamlet";
+            sixth.SetAssignment(Chaplaincy.Spread, _day);
+            Invalidate();
+            Chaplaincy.Refresh(b);
+            check(TestFaiths.Pull("seat").SequenceEqual(new[] { "crown", "5" })
+                && TestFaiths.Pull("hamlet").SequenceEqual(new[] { "crown", "5" })
+                && TestFaiths.Pull("foreign") == null, "Settlement pull includes bound villages but not foreign holdings");
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "Heroes"), nameof(Heroes));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsAlive"), nameof(Yes));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsChild"), nameof(No));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsLord"), nameof(Yes));
+            sixth.SetAssignment(Chaplaincy.Devotion, _day);
+            Invalidate();
+            Chaplaincy.Refresh(b);
+            TestFaiths.Deeds.Clear();
+            _day = 12;
+            Daily();
+            check(TestFaiths.Pull("seat") == null && TestFaiths.Deeds.Count == 0, "Changing duty removes the old settlement effect");
+            Daily();
+            check(TestFaiths.Deeds.Count == 3 && !TestFaiths.Deeds.Contains("challenger"),
+                "Fortnightly devotion credits each eligible noble once, excluding other faiths");
+            Patch(AccessTools.Method(typeof(CouncilIncidentContext), "ChangeHolderRelation"), nameof(CaptureRelation));
+            RunChaplainIncidentChecks(check, b, sixth, manager, Invalidate, Daily);
+            PoliticalContextBehavior.Clear();
+            AccessTools.PropertySetter(political, "Started").Invoke(null, new object[] { true });
+            b.ReconcileSixthSeat();
+            check(sixth.AssignmentId == "second_advisor_none" && string.IsNullOrEmpty(sixth.HolderClanId),
+                "Removing Faiths restores the advisory seat without carrying over its holder or duties");
+            PoliticalContextBehavior.Clear();
+            _competence = 60;
             var patrolSeat = Seat(PrivyCouncilOffice.Marshal);
             patrolSeat.SetAssignment("marshal_organize_patrols", _day);
             RunAssignmentThreadChecks(check, b, Invalidate, Patch);
         }
         finally
         {
+            PoliticalContextBehavior.Clear();
             _duringOfficeIndex = null; _patrol = null;
+            TestFaiths.Pull = null; TestFaiths.Deeds.Clear();
+            _town = null; _village = null; _seat = _hamlet = null;
             h.UnpatchAll(h.Id); Heads.Clear(); Captives.Clear(); ticks.SetValue(null, oldTicks);
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { old });
         }
+    }
+
+    private static int _chaplainRelation;
+    private static bool CaptureRelation(int __0) { _chaplainRelation += __0; return false; }
+
+    private static void RunChaplainIncidentChecks(Action<bool, string> check, PrivyCouncilBehavior council,
+        PrivyCouncilOfficeRecord record, Manager manager, Action invalidate, Action daily)
+    {
+        const PrivyCouncilOffice office = Chaplaincy.Seat;
+        var incidents = new CouncilIncidentBehavior();
+        void Install(CouncilIncidentBehavior behavior)
+        {
+            manager.RemoveBehavior<CouncilIncidentBehavior>();
+            manager.AddBehavior(behavior);
+            AccessTools.Field(typeof(PrivyCouncilBehavior), "_incidentBehavior").SetValue(council, behavior);
+            incidents = behavior;
+        }
+        Install(incidents);
+        CouncilIncidentContext Context(string duty, CouncilIncidentQuality quality) =>
+            new CouncilIncidentContext(incidents, council, _realm, office, duty, _holder, 50, quality);
+        var duties = new Dictionary<string, string>
+        {
+            [Chaplaincy.Spread] = CouncilIncidentAspects.ChaplainSpread,
+            [Chaplaincy.Devotion] = CouncilIncidentAspects.ChaplainDevotion,
+            [Chaplaincy.Concord] = CouncilIncidentAspects.ChaplainConcord
+        };
+        var results = new HashSet<string>();
+        foreach (var duty in duties)
+        {
+            record.SetAssignment(duty.Key, _day);
+            invalidate();
+            foreach (var story in CouncilIncidentRegistry.GetEligibleDefinitions(office, duty.Key))
+            {
+                var ctx = Context(duty.Key, CouncilIncidentQuality.Success);
+                var options = story.GetOptions(ctx);
+                var hints = string.Join(" ", options.SelectMany(o => o.GetHints(ctx)));
+                check(story.GetDescription(ctx).ToString().Contains("Test councillor") && options.Count == 3
+                    && hints.Contains("Chaplain") && !hints.Contains("Advisor") && !hints.Contains("{"),
+                    story.Id + " renders the correct holder, office and choices");
+                void Outcome(int choice, CouncilIncidentQuality quality, float multiplier, int controversy, int relation)
+                {
+                    incidents.ClearAssignmentAspectModifiers(_realm, office);
+                    record.SetControversy(30, "test", _day);
+                    _chaplainRelation = 0;
+                    var text = string.Join(" ", options[choice].Apply(Context(duty.Key, quality)));
+                    var effects = incidents.GetActiveAssignmentModifiers(_realm, office, duty.Key);
+                    check(text.Length > 0 && results.Add(text) && _chaplainRelation == relation
+                        && record.Controversy == 30 + controversy
+                        && incidents.GetAssignmentAspectMultiplier(_realm, office, duty.Key, duty.Value) == multiplier
+                        && (multiplier == 1 ? effects.Count == 0 : effects.Count == 1
+                            && effects[0].SourceId == story.Id && effects[0].IncidentTitle.ToString() == story.GetTitle(ctx).ToString()
+                            && effects[0].RemainingDays == (choice == 0 ? 30 : 15)), story.Id + " choice " + choice + " " + quality);
+                }
+                Outcome(0, CouncilIncidentQuality.Success, 2, -5, 5);
+                Outcome(0, CouncilIncidentQuality.Neutral, 1.5f, 0, 5);
+                Outcome(0, CouncilIncidentQuality.Failure, 0.5f, 10, 5);
+                Outcome(1, CouncilIncidentQuality.Neutral, 1, 0, -10);
+                Outcome(2, CouncilIncidentQuality.Success, 1.5f, -2, 0);
+                Outcome(2, CouncilIncidentQuality.Neutral, 1, 0, 0);
+                Outcome(2, CouncilIncidentQuality.Failure, 0.75f, 5, 0);
+            }
+        }
+        check(results.Count == 63, "Nine Chaplain petitions each have seven distinct outcomes");
+        incidents.ClearAssignmentAspectModifiers(_realm, office);
+
+        void Assign(string duty) => check(council.TrySetOfficeAssignment(_realm, office, duty, _crown, true, out _),
+            "The ruler can assign " + duty);
+        void Endorse(string id, CouncilIncidentQuality quality)
+        {
+            var ctx = Context(record.AssignmentId, quality);
+            CouncilIncidentRegistry.GetDefinition(id).GetOptions(ctx)[0].Apply(ctx);
+        }
+
+        Assign(Chaplaincy.Spread);
+        Endorse("chaplain_spread_petition", CouncilIncidentQuality.Success);
+        Chaplaincy.Refresh(council);
+        check(TestFaiths.Pull("seat")[1] == "10" && TestFaiths.Pull("hamlet")[1] == "10"
+            && council.GetAssignmentStatusHint(_realm, office).ToString().Contains("Preachers on the Road"),
+            "Settlement and village pull and the active incident tooltip reflect the endorsement");
+        Captives.Add(Heads[_holder]);
+        invalidate();
+        Chaplaincy.Refresh(council);
+        check(TestFaiths.Pull("seat") == null, "Captivity suspends boosted religious influence");
+        Captives.Clear();
+        invalidate();
+        var saved = new Store();
+        incidents.SyncData(saved);
+        saved.Values["BellumCivile_CouncilIncident_PendingEvent"] = "chaplain_spread_petition";
+        saved.Values["BellumCivile_CouncilIncident_PendingKingdom"] = _realm.StringId;
+        saved.IsSaving = false;
+        Install(new CouncilIncidentBehavior());
+        incidents.SyncData(saved);
+        AccessTools.Method(typeof(CouncilIncidentBehavior), "CompletePendingIncident").Invoke(incidents, null);
+        bool Cooling(string id, float day) => (bool)AccessTools.Method(typeof(CouncilIncidentBehavior), "IsIncidentOnCooldown")
+            .Invoke(incidents, new object[] { _realm, CouncilIncidentRegistry.GetDefinition(id), day });
+        check(Cooling("chaplain_spread_petition", _day + 83) && !Cooling("chaplain_spread_petition", _day + 84)
+            && !Cooling("chaplain_spread_local_tongue", _day), "A restored petition cools down independently for 84 days");
+        _day += 29;
+        Chaplaincy.Refresh(council);
+        check(TestFaiths.Pull("seat")[1] == "10", "An active incident survives council incident SyncData");
+        _day++;
+        Chaplaincy.Refresh(council);
+        check(TestFaiths.Pull("seat")[1] == "5", "The pull bonus expires without opening the council");
+
+        Assign(Chaplaincy.Concord);
+        Endorse("chaplain_concord_petition", CouncilIncidentQuality.Success);
+        Endorse("chaplain_concord_feast", CouncilIncidentQuality.Neutral);
+        Chaplaincy.Refresh(council);
+        check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 10,
+            "Overlapping concessions never turn a faith penalty into a bonus");
+        Assign(Chaplaincy.Devotion);
+        Chaplaincy.Refresh(council);
+        check(incidents.GetActiveAssignmentModifiers(_realm, office, Chaplaincy.Concord).Count == 0
+            && Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 0,
+            "Reassignment clears both the concord snapshot and its incident modifiers");
+        TestFaiths.Deeds.Clear();
+        Endorse("chaplain_devotion_petition", CouncilIncidentQuality.Neutral);
+        _day = 55;
+        daily();
+        check(TestFaiths.Deeds.Count == 3, "Fractional devotion awards only whole points on the first fortnight");
+        _day += 13;
+        daily();
+        check(TestFaiths.Deeds.Count == 9, "The second fortnight includes carried devotion");
+        record.AccrueDevotion(0.5f);
+        Assign(Chaplaincy.Spread);
+        Assign(Chaplaincy.Devotion);
+        check(record.AccrueDevotion(0.5f) == 0, "Reassignment clears fractional devotion");
+        record.Vacate(_day);
+        record.Appoint(_holder.StringId, _day);
+        check(record.AccrueDevotion(0.5f) == 0, "A new appointment does not inherit fractional devotion");
+        manager.RemoveBehavior<CouncilIncidentBehavior>();
+        AccessTools.Field(typeof(PrivyCouncilBehavior), "_incidentBehavior").SetValue(council, null);
     }
 
     private static void RunAssignmentThreadChecks(Action<bool, string> check, PrivyCouncilBehavior council,

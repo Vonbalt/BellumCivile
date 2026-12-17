@@ -19,6 +19,7 @@ namespace BellumCivile
         private const string ArmyLoyalty = "{=BC_MCM_Group_ArmyLoyalty}Army Loyalty";
         private const string Marriage = "{=BC_MCM_Group_Marriage}Marriage";
         private const string Mercenaries = "{=BC_MCM_Group_Mercenaries}Mercenary Companies";
+        internal const string Compatibility = "{=BC_MCM_Group_Compatibility}Compatibility";
         private const string Relationships = "{=BC_MCM_Group_Relationships}Relationships";
         private const string Economy = "{=BC_MCM_Group_Economy}Political Economy";
         private const string Notifications = "{=BC_MCM_Group_Notifications}Notifications";
@@ -36,6 +37,7 @@ namespace BellumCivile
         private const int MercenariesGroupOrder = 850;
         private const int RelationshipsGroupOrder = 900;
         private const int NotificationsGroupOrder = 1000;
+        private const int CompatibilityGroupOrder = 1050;
         private const int DebuggingGroupOrder = 1100;
 
         public override string Id => "BellumCivileSettings_v1";
@@ -378,6 +380,7 @@ namespace BellumCivile
         [SettingPropertyGroup(Relationships, GroupOrder = RelationshipsGroupOrder)]
         public float RelationMemoryDurationMultiplier { get; set; } = 1f;
 
+
         // Retained without an MCM attribute so old campaigns can migrate their configured drift speed exactly.
         public float DynamicRelationWeeklyDrift { get; set; } = C.DynamicRelationWeeklyDrift;
 
@@ -389,6 +392,26 @@ namespace BellumCivile
             "{=BC_MCM_NotifKingdomOnly}Local & Major Events",
             "{=BC_MCM_NotifGlobal}Global"
         }, selectedIndex: 1);
+
+        [SettingPropertyButton("{=BC_MCM_CompatTraits}Traits of Calradia", Content = "{=BC_MCM_CompatDetails}Details", Order = 0, RequireRestart = false, HintText = CompatibilityReport.TraitsHint)]
+        [SettingPropertyGroup(Compatibility, GroupOrder = CompatibilityGroupOrder)]
+        public System.Action BellumCompatTraits { get => () => CompatibilityReport.Show(nameof(BellumCompatTraits)); set { } }
+
+        [SettingPropertyButton("{=BC_MCM_CompatReligion}Religion mod", Content = "{=BC_MCM_CompatDetails}Details", Order = 10, RequireRestart = false, HintText = CompatibilityReport.ReligionHint)]
+        [SettingPropertyGroup(Compatibility, GroupOrder = CompatibilityGroupOrder)]
+        public System.Action BellumCompatReligion { get => () => CompatibilityReport.Show(nameof(BellumCompatReligion)); set { } }
+
+        [SettingPropertyButton("{=BC_MCM_CompatHap}Harvest and Production", Content = "{=BC_MCM_CompatDetails}Details", Order = 20, RequireRestart = false, HintText = CompatibilityReport.HapHint)]
+        [SettingPropertyGroup(Compatibility, GroupOrder = CompatibilityGroupOrder)]
+        public System.Action BellumCompatHap { get => () => CompatibilityReport.Show(nameof(BellumCompatHap)); set { } }
+
+        [SettingPropertyButton("{=BC_MCM_CompatDiplomacy}Diplomacy", Content = "{=BC_MCM_CompatDetails}Details", Order = 30, RequireRestart = false, HintText = CompatibilityReport.DiplomacyHint)]
+        [SettingPropertyGroup(Compatibility, GroupOrder = CompatibilityGroupOrder)]
+        public System.Action BellumCompatDiplomacy { get => () => CompatibilityReport.Show(nameof(BellumCompatDiplomacy)); set { } }
+
+        [SettingPropertyButton("{=BC_MCM_CompatReport}Supported mods", Content = "{=BC_MCM_CompatDetails}Details", Order = 40, RequireRestart = false, HintText = CompatibilityReport.ReportHint)]
+        [SettingPropertyGroup(Compatibility, GroupOrder = CompatibilityGroupOrder)]
+        public System.Action BellumCompatReport { get => () => CompatibilityReport.Show(nameof(BellumCompatReport)); set { } }
 
         [SettingPropertyBool("{=BC_MCM_ShowDebug}Show Debug Messages In Game", Order = 0, RequireRestart = false, HintText = "{=BC_MCM_ShowDebug_Hint}Show extra messages in chat to help investigate problems with Bellum. Default: Off.")]
         [SettingPropertyGroup(Debugging, GroupOrder = DebuggingGroupOrder)]

@@ -644,6 +644,12 @@ namespace BellumCivile.Behaviors
             if (Math.Abs(propensityMultiplier - 1f) >= 0.01f)
                 reasons.Add($"combined personality x{propensityMultiplier:0.00}");
 
+            int ambition = PoliticalContextBehavior.For(clan.Leader).NewClaim;
+            if (ambition != 0 && score > 0f)
+            {
+                score += ambition;
+                reasons.Add($"personal ambition {ambition:+0;-0}");
+            }
             candidate = new AiFabricationCandidate(title, track, score, reasons);
             return true;
         }

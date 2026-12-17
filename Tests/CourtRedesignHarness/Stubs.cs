@@ -6,13 +6,14 @@ namespace TaleWorlds.Localization
 namespace BellumCivile
 {
     public class MandateReformDecision { }
+    public class CourtClientMotionRecord { }
     public class WarScoreRecord { }
     public class FactionObject { public TaleWorlds.CampaignSystem.Kingdom ParentKingdom; public bool IsIdeology = true; public FactionType Type; public float Mood; }
     public static class BellumKingdomVisibilityHelper
     {
         public static bool IsTemporaryBellumKingdom(TaleWorlds.CampaignSystem.Kingdom realm) => realm?.Temporary == true;
     }
-    public enum FactionType { Independence = 0, Abdication = 1, InstallRuler = 2, Royalists = 4, Glory = 5, Nobility = 6, Liberty = 7 }
+    public enum FactionType { Independence = 0, Abdication = 1, InstallRuler = 2, Royalists = 4, Glory = 5, Nobility = 6, Liberty = 7, CrownTitleClaim = 8, Tradition = 9 }
     public enum FeudalTitleType { Barony, County, Duchy, Kingdom, Empire }
     public static class BellumCivileLogger { public static void Log(string text) {} }
 }

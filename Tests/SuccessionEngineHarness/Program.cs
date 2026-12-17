@@ -50,7 +50,12 @@ internal static class Program
         };
         try
         {
-            if (args.Contains("--world-profile"))
+            if (args.Contains("--political-personality"))
+            {
+                PoliticalPersonalityTests.Run(Check);
+                Console.WriteLine($"{_checks} political personality checks passed.");
+            }
+            else if (args.Contains("--world-profile"))
             {
                 WorldProfileTests.Run(Check);
                 Console.WriteLine($"{_checks} world profile checks passed.");

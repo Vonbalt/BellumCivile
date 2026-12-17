@@ -32,14 +32,13 @@ namespace BellumCivile
         {
             double opposition = Math.Max(0, loyalists) + 0.5 * Math.Max(0, rivalPower);
             double required = Math.Max(0.01, threshold) * opposition;
-            double honorPoints = Math.Max(-2, Math.Min(2, honor)) * 10;
-            double mercyPoints = Math.Max(-2, Math.Min(2, mercy)) * 5;
+            var (honorPoints, mercyPoints, cap) = PoliticalPersonality.Succession(honor, mercy);
             return new ElectiveAcceptanceAssessment
             {
                 Leading = leading,
                 Baseline = 100 - Math.Max(0, Math.Min(100, candidateSupport)),
                 Honor = honorPoints, Mercy = mercyPoints,
-                PersonalityCap = Math.Max(-25, Math.Min(25, honorPoints + mercyPoints)) - honorPoints - mercyPoints,
+                PersonalityCap = cap,
                 Relations = Math.Max(-100, Math.Min(100, relation)) * 0.25,
                 Claim = claimStrength == 2 ? -15 : claimStrength == 1 ? -5 : 0,
                 Margin = Math.Max(0, Math.Min(15, voteDeficit * 0.5)),

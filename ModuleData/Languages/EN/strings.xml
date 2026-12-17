@@ -101,6 +101,251 @@
     <string id="BC_TitleStylePreset_Embedded" text="Embedded defaults" />
     <string id="BC_MCM_Group_ArmyLoyalty" text="Army Loyalty" />
     <string id="BC_MCM_Group_Marriage" text="Marriage" />
+    <string id="BC_MCM_Group_Compatibility" text="Compatibility" />
+    <string id="BC_Trait_Steadfast" text="Steadfast" />
+    <string id="BC_Trait_Turncoat" text="Turncoat" />
+    <string id="BC_Faith_Same" text="Shared faith: {DELTA}" />
+    <string id="BC_Faith_Communion" text="Our faiths are in communion: {DELTA}" />
+    <string id="BC_Faith_Hostile" text="Rival faiths: {DELTA}" />
+    <string id="BC_Faith_Different" text="Different faiths: {DELTA}" />
+    <string id="BC_MCM_CompatDetails" text="Details" />
+    <string id="BC_MCM_CompatTraits" text="Traits of Calradia" />
+    <string id="BC_MCM_CompatTraits_Hint" text="A noble's personality influences decisions at court, loyalty and rebellion." />
+    <string id="BC_MCM_CompatReligion" text="Religion mod" />
+    <string id="BC_MCM_CompatReligion_Hint" text="Faiths of Calradia adds the Tradition faction, a Chaplain and religious ties and rivalries between houses." />
+    <string id="BC_MCM_CompatHap" text="Harvest and Production" />
+    <string id="BC_MCM_CompatHap_Hint" text="The Seneschal can draw provisions from local markets. Village production reflects council work." />
+    <string id="BC_MCM_CompatDiplomacy" text="Diplomacy" />
+    <string id="BC_MCM_CompatDiplomacy_Hint" text="Bellum recognises Diplomacy's rebels, pacts and first right to captured fiefs." />
+    <string id="BC_MCM_CompatReport" text="Supported mods" />
+    <string id="BC_MCM_CompatReport_Hint" text="Bellum recognises compatible mods automatically. Check which ones are loaded." />
+    <string id="BC_CompatLoaded" text="Detected. Campaign features are checked after loading a game." />
+    <string id="BC_CompatReady" text="Active in this campaign." />
+    <string id="BC_CompatWaiting" text="Detected, but not ready in this campaign." />
+    <string id="BC_CompatMissing" text="Not detected." />
+    <string id="BC_CompatNoMemory" text="Tradition is available. Turn on Relationship Memory for religious ties and rivalries." />
+    <string id="BC_CompatNone" text="No supported mods detected." />
+    <string id="BC_CompatPartial" text="Only some of this mod's features are available." />
+    <string id="BC_TraditionFaith" text="The Faith of the Crown" />
+    <string id="BC_TraditionFaith_Rule" text="+8 for the same faith, or +3 for a faith in communion." />
+    <string id="BC_TraditionOtherFaith" text="A Different Faith" />
+    <string id="BC_TraditionOtherFaith_Rule" text="-8 for a different faith, or -15 for a hostile one." />
+    <string id="BC_TraditionPiety" text="Ruler's Devotion" />
+    <string id="BC_TraditionPiety_Rule" text="For a ruler of this faith: +6 if devout, +2 if practising. Excommunication cancels this benefit." />
+    <string id="BC_TraditionImpiety" text="Ruler's Impiety" />
+    <string id="BC_TraditionImpiety_Rule" text="For a ruler of this faith: -5 if sceptical, or -10 instead if excommunicated." />
+    <string id="BC_TraditionCustom" text="Shared Culture" />
+    <string id="BC_TraditionCustom_Rule" text="+4 when the ruler shares the realm's culture." />
+    <string id="BC_TraditionForeignCustom" text="Different Culture" />
+    <string id="BC_TraditionForeignCustom_Rule" text="-4 when the ruler's culture differs from the realm's." />
+    <string id="BC_TraditionOrder" text="Internal Peace" />
+    <string id="BC_TraditionOrder_Rule" text="+5 while the realm is free of civil and private wars." />
+    <string id="BC_TraditionStrife" text="Internal War" />
+    <string id="BC_TraditionStrife_Rule" text="-10 during a civil war or private war." />
+    <string id="BC_MoodName_BC_TraditionFaith" text="Shared Faith" />
+    <string id="BC_MoodHint_BC_TraditionFaith" text="The houses take comfort in a ruler who kneels at the same altar, or whose faith is in communion with their own." />
+    <string id="BC_MoodName_BC_TraditionOtherFaith" text="A Crown of Another Faith" />
+    <string id="BC_MoodHint_BC_TraditionOtherFaith" text="When the ruler worships elsewhere, these houses fear for the rites they hold dear. Old enmities between the two faiths deepen their misgivings." />
+    <string id="BC_MoodName_BC_TraditionPiety" text="A Pious Ruler" />
+    <string id="BC_MoodHint_BC_TraditionPiety" text="A sovereign who keeps the rites of the faith sets an example the houses would have the whole court follow." />
+    <string id="BC_MoodName_BC_TraditionImpiety" text="Sacred Duties Neglected" />
+    <string id="BC_MoodHint_BC_TraditionImpiety" text="A ruler who openly doubts the faith brings scandal to the court. To be cast out of the faith altogether is a graver disgrace." />
+    <string id="BC_MoodName_BC_TraditionCustom" text="The Ways of Our Forebears" />
+    <string id="BC_MoodHint_BC_TraditionCustom" text="The ruler was raised in the customs of the realm. These houses trust the Crown to keep the old observances alive." />
+    <string id="BC_MoodName_BC_TraditionForeignCustom" text="Foreign Ways at Court" />
+    <string id="BC_MoodHint_BC_TraditionForeignCustom" text="The ruler brings the customs of another people to court. The houses fear their own will be set aside." />
+    <string id="BC_MoodName_BC_TraditionOrder" text="The Crown's Peace" />
+    <string id="BC_MoodHint_BC_TraditionOrder" text="The houses may quarrel over land and inheritance, but their disputes have not broken the peace. Oaths still bind them to one another." />
+    <string id="BC_MoodName_BC_TraditionStrife" text="Civil Strife" />
+    <string id="BC_MoodHint_BC_TraditionStrife" text="The lords of the realm have taken up arms against one another. Every broken oath weakens the authority of the Crown." />
+    <string id="BC_MoodName_BC_Ag_FiefHumiliation_Tradition" text="An Inheritance Lost" />
+    <string id="BC_MoodHint_BC_Ag_FiefHumiliation_Tradition" text="One of the houses has been stripped of its land. Its fellows fear that the patrimony they hope to leave their children is no longer secure." />
+    <string id="BC_FacName_Tradition" text="Tradition" />
+    <string id="BC_TraditionDemand" text="Uphold our faith and the customs of the realm" />
+    <string id="BC_TraditionNoFaith" text="Your house must profess a faith before it can take up this cause." />
+    <string id="BC_TraditionPurpose" text="Defend the customs of the realm and uphold the faith of your house. Other houses may join regardless of their faith." />
+    <string id="BC_TraditionIdentity" text="Faith: {FAITH}" />
+    <string id="BC_TraditionIdentityHint" text="The founding house pledges the faction to its faith. At the start of each court term, the faction adopts another faith only if at least two houses and more than half its members follow it. Each house counts once." />
+    <string id="BC_TraditionNewFaith" text="The houses of the {FACTION} have pledged to uphold a new faith: {FAITH}." />
+    <string id="BC_CompatChaplainOff" text="Tradition is available. This version of Faiths cannot support a Chaplain." />
+    <string id="BC_ChaplainSpreadEffect" text="religious influence in the realm's settlements" />
+    <string id="BC_ChaplainRoad" text="Preachers on the Road" />
+    <string id="BC_ChaplainRoadBody" text="{NAME}, your chaplain, asks that travelling preachers be received as guests in every village of the realm. The headmen protest that many a poor household can scarcely feed its own, let alone provide for strangers who come knocking at their doors." />
+    <string id="BC_ChaplainRoadYes" text="They shall have a place at every hearth." />
+    <string id="BC_ChaplainRoadNo" text="The preachers must make their own provision." />
+    <string id="BC_ChaplainRoadTrial" text="Let the wealthier villages receive them first." />
+    <string id="BC_ChaplainRoadSuccess" text="The headmen divide the duty among the households. Soon even the most distant hamlets have heard the teachings of your faith." />
+    <string id="BC_ChaplainRoadNeutral" text="The preachers find a welcome in most villages, though a few headmen take care to send them on their way before supper." />
+    <string id="BC_ChaplainRoadFailure" text="The headmen quarter the preachers upon those least able to refuse them. In many a village the very sight of a preacher now brings a shutter down." />
+    <string id="BC_ChaplainRoadDeclined" text="Word goes out that no household is bound to receive a preacher. Several turn back for want of provisions." />
+    <string id="BC_ChaplainRoadTrialSuccess" text="The wealthier villages make such good provision for the preachers that they can visit the poorer hamlets by day and return by nightfall." />
+    <string id="BC_ChaplainRoadTrialNeutral" text="The preachers seldom stray beyond the villages where they are assured of a good meal." />
+    <string id="BC_ChaplainRoadTrialFailure" text="Every headman now pleads poverty. The preachers spend more time disputing the worth of a village than speaking to its people." />
+    <string id="BC_ChaplainRoadReasonSuccess" text="Hospitality for travelling preachers" />
+    <string id="BC_ChaplainRoadReasonFailure" text="Resentment over the quartering of preachers" />
+    <string id="BC_ChaplainRoadReasonTrialSuccess" text="Generous hosts in the wealthier villages" />
+    <string id="BC_ChaplainRoadReasonTrialFailure" text="A dispute over the cost of hospitality" />
+    <string id="BC_ChaplainTongue" text="In the People's Tongue" />
+    <string id="BC_ChaplainTongueBody" text="{NAME}, your chaplain, reports that many among the common folk understand little of the teachings recited before them. Some of the younger preachers have taken to speaking in the local tongue, drawing great crowds wherever they go. Their elders fear that much of the meaning of the old teachings may be lost in the telling." />
+    <string id="BC_ChaplainTongueYes" text="What good are wise words to those who cannot understand them?" />
+    <string id="BC_ChaplainTongueNo" text="The old teachings must be preserved as they were handed down to us." />
+    <string id="BC_ChaplainTongueTrial" text="Let the preachers explain their meaning after the customary rites." />
+    <string id="BC_ChaplainTongueSuccess" text="The preachers soon find themselves addressing crowds far greater than before. Even those who seldom attended the customary rites now linger afterwards to hear the teachings explained." />
+    <string id="BC_ChaplainTongueNeutral" text="The common folk welcome the change, though several elders continue to insist upon the old manner of teaching." />
+    <string id="BC_ChaplainTongueFailure" text="Before long, neighbouring villages are quarrelling over whose preacher has understood the teachings correctly. The elders are quick to remind the court that they had warned of precisely this." />
+    <string id="BC_ChaplainTongueDeclined" text="The preachers are instructed to preserve the ancient forms. Your chaplain receives the decision with some disappointment." />
+    <string id="BC_ChaplainTongueTrialSuccess" text="The elders are satisfied that the customary rites remain undisturbed, while the faithful gather eagerly afterwards to hear their meaning explained." />
+    <string id="BC_ChaplainTongueTrialNeutral" text="A handful remain to hear the explanations, though most depart as soon as the customary rites have ended." />
+    <string id="BC_ChaplainTongueTrialFailure" text="Several preachers offer explanations so contradictory that the faithful depart more bewildered than when they arrived." />
+    <string id="BC_ChaplainTongueReasonSuccess" text="Preaching in the local tongue" />
+    <string id="BC_ChaplainTongueReasonFailure" text="A quarrel over the old teachings" />
+    <string id="BC_ChaplainTongueReasonTrialSuccess" text="A welcome explanation of the rites" />
+    <string id="BC_ChaplainTongueReasonTrialFailure" text="Contradictory accounts of the rites" />
+    <string id="BC_ChaplainWorship" text="A Place of Worship" />
+    <string id="BC_ChaplainWorshipBody" text="A delegation of villagers has come before {NAME}, your chaplain, asking leave to raise a place of worship upon common land. The chaplain believes that others will soon follow their example, though several village elders complain that the land is needed for grazing and has served their families for generations." />
+    <string id="BC_ChaplainWorshipYes" text="Let such places be raised wherever the faithful require them." />
+    <string id="BC_ChaplainWorshipNo" text="The villagers have greater need of their pastures." />
+    <string id="BC_ChaplainWorshipTrial" text="Grant them leave to build upon unused ground." />
+    <string id="BC_ChaplainWorshipSuccess" text="The villagers themselves mark out a plot beside the road, leaving ample grazing for all. Neighbouring villages send men to learn how it was done." />
+    <string id="BC_ChaplainWorshipNeutral" text="The first roof is raised before long, though few headmen elsewhere are willing to part with their pastures." />
+    <string id="BC_ChaplainWorshipFailure" text="Several landholders seize the choicest ground in the name of the faithful. The elders bring their grievances to court and lay the blame at your chaplain's feet." />
+    <string id="BC_ChaplainWorshipDeclined" text="The elders retain their pastures. Those wishing to attend the rites must still make the long journey to the next village." />
+    <string id="BC_ChaplainWorshipTrialSuccess" text="An abandoned threshing floor proves well suited to the purpose. Other villages begin to seek out such places of their own." />
+    <string id="BC_ChaplainWorshipTrialNeutral" text="The villagers agree upon a distant hillside, but few are willing to carry timber so far." />
+    <string id="BC_ChaplainWorshipTrialFailure" text="Ground thought to lie idle proves to have been set aside for winter grazing. The villagers pull up the stakes as quickly as the builders plant them." />
+    <string id="BC_ChaplainWorshipReasonSuccess" text="The founding of new places of worship" />
+    <string id="BC_ChaplainWorshipReasonFailure" text="The seizure of common pastures" />
+    <string id="BC_ChaplainWorshipReasonTrialSuccess" text="A welcome use for idle land" />
+    <string id="BC_ChaplainWorshipReasonTrialFailure" text="A dispute over winter grazing" />
+    <string id="BC_ChaplainDevotionEffect" text="the devotion gained by nobles of the ruler's faith" />
+    <string id="BC_ChaplainVigil" text="A Vigil at Court" />
+    <string id="BC_ChaplainVigilBody" text="{NAME}, your chaplain, would have the lords of the court set aside an evening each week for prayer and reflection. Some have already complained that their duties leave them little time for rest, while others seem rather more concerned with the loss of an evening's entertainment." />
+    <string id="BC_ChaplainVigilYes" text="Let the court gather at sundown." />
+    <string id="BC_ChaplainVigilNo" text="Each lord may choose the hour of prayer." />
+    <string id="BC_ChaplainVigilTrial" text="Let us observe the vigil once a month." />
+    <string id="BC_ChaplainVigilSuccess" text="The court gathers in such numbers that the doors of the hall must be left open. Returning to their estates, many lords establish vigils of their own." />
+    <string id="BC_ChaplainVigilNeutral" text="The lords attend as commanded. A good many stay to pray even after you have taken your leave." />
+    <string id="BC_ChaplainVigilFailure" text="Servants are sent to keep places for absent lords. When your chaplain objects, the lords insist that the servants have as much need of prayer as their masters." />
+    <string id="BC_ChaplainVigilDeclined" text="With no hour appointed for the vigil, the great hall is soon given over to feasting once more." />
+    <string id="BC_ChaplainVigilTrialSuccess" text="The monthly vigil becomes an occasion for whole households to gather in prayer. Several lords ask that it be held more often." />
+    <string id="BC_ChaplainVigilTrialNeutral" text="The lords observe the appointed evening faithfully enough, but give little thought to the matter between vigils." />
+    <string id="BC_ChaplainVigilTrialFailure" text="A dispute over which evening to set aside lasts so long that the month passes without a single vigil." />
+    <string id="BC_ChaplainVigilReasonSuccess" text="The observance of weekly vigils" />
+    <string id="BC_ChaplainVigilReasonFailure" text="Mockery of the court vigils" />
+    <string id="BC_ChaplainVigilReasonTrialSuccess" text="A well attended monthly vigil" />
+    <string id="BC_ChaplainVigilReasonTrialFailure" text="A quarrel over the appointed evening" />
+    <string id="BC_ChaplainAlms" text="The Giving of Alms" />
+    <string id="BC_ChaplainAlmsBody" text="{NAME}, your chaplain, laments that the great houses of the realm spare no expense upon feasts and fine garments, yet seldom remember the poor who gather beyond their gates. The chaplain asks that every noble household be encouraged to distribute alms regularly. Several lords have taken considerable offence at the suggestion." />
+    <string id="BC_ChaplainAlmsYes" text="Those blessed with abundance ought to share it." />
+    <string id="BC_ChaplainAlmsNo" text="Charity is a matter of conscience, not royal decree." />
+    <string id="BC_ChaplainAlmsTrial" text="Let the royal household set an example first." />
+    <string id="BC_ChaplainAlmsSuccess" text="One by one the great houses open their gates. Several lords take to serving the poor with their own hands, as their forebears once did." />
+    <string id="BC_ChaplainAlmsNeutral" text="Bread is given out at many a gate. Even the lords who took offence are reluctant to be seen giving less than their neighbours." />
+    <string id="BC_ChaplainAlmsFailure" text="More than one lord raises a fresh levy to pay for the alms. The poor find themselves begging at the gates for the very grain they surrendered that morning." />
+    <string id="BC_ChaplainAlmsDeclined" text="The offended lords return to their feasts, content to leave the matter to their own consciences." />
+    <string id="BC_ChaplainAlmsTrialSuccess" text="At the sight of your household distributing bread, several great lords quietly send their stewards to learn how they might do the same." />
+    <string id="BC_ChaplainAlmsTrialNeutral" text="Your household sees to the poor at your gates. The other lords are full of praise for your charity, but slow to follow your example." />
+    <string id="BC_ChaplainAlmsTrialFailure" text="The lords send their own petitioners to your gates, declaring that your chaplain has undertaken to feed the poor of the whole realm." />
+    <string id="BC_ChaplainAlmsReasonSuccess" text="Generosity among the great houses" />
+    <string id="BC_ChaplainAlmsReasonFailure" text="A levy laid upon the poor" />
+    <string id="BC_ChaplainAlmsReasonTrialSuccess" text="The example of the royal household" />
+    <string id="BC_ChaplainAlmsReasonTrialFailure" text="A dispute over the giving of alms" />
+    <string id="BC_ChaplainFallen" text="The Names of the Fallen" />
+    <string id="BC_ChaplainFallenBody" text="{NAME}, your chaplain, has begun keeping a record of those who have fallen in service to the Crown. The chaplain proposes that their names be recited before the assembled court each year, so that the living might remember their obligations to the dead. Some fear that such remembrance will do little but revive old griefs and bitter quarrels." />
+    <string id="BC_ChaplainFallenYes" text="None who gave their lives in our service shall be forgotten." />
+    <string id="BC_ChaplainFallenNo" text="Let each household mourn its own dead." />
+    <string id="BC_ChaplainFallenTrial" text="We shall begin with those lost in the last campaign." />
+    <string id="BC_ChaplainFallenSuccess" text="At the reading of the names, two lords long estranged kneel side by side in memory of their sons. The court asks that the observance be kept in perpetuity." />
+    <string id="BC_ChaplainFallenNeutral" text="Many houses send names for the roll. A few send only those of their kin, leaving their retainers to be remembered by others." />
+    <string id="BC_ChaplainFallenFailure" text="The first reading is interrupted by a lord demanding to know why a man who once fought against the Crown should be honoured beside his father. Others soon join the quarrel." />
+    <string id="BC_ChaplainFallenDeclined" text="The roll is put away. Each house will keep the memory of its dead as it sees fit." />
+    <string id="BC_ChaplainFallenTrialSuccess" text="Veterans come forward to supply the names of common soldiers missing from the roll. Their lords ask to hear the amended list read in full." />
+    <string id="BC_ChaplainFallenTrialNeutral" text="The names of the fallen are read in solemn silence. No one speaks of extending the observance to earlier campaigns." />
+    <string id="BC_ChaplainFallenTrialFailure" text="The kin of those who fell in earlier wars leave the hall in protest, asking whether a man's service is forgotten as soon as the next campaign begins." />
+    <string id="BC_ChaplainFallenReasonSuccess" text="The remembrance of the fallen" />
+    <string id="BC_ChaplainFallenReasonFailure" text="A quarrel over the roll of honour" />
+    <string id="BC_ChaplainFallenReasonTrialSuccess" text="The remembrance of fallen soldiers" />
+    <string id="BC_ChaplainFallenReasonTrialFailure" text="The omission of the dead of earlier wars" />
+    <string id="BC_ChaplainConcordEffect" text="the relief from religious differences between houses" />
+    <string id="BC_ChaplainOaths" text="A Question of Oaths" />
+    <string id="BC_ChaplainOathsBody" text="Two noble houses have quarrelled over the proper manner of swearing an oath. {NAME}, your chaplain, asks that each be permitted to swear according to its own rites. Several elders warn that such a concession would cast doubt upon every oath taken before the Crown." />
+    <string id="BC_ChaplainOathsYes" text="Both oaths shall carry equal weight before me." />
+    <string id="BC_ChaplainOathsNo" text="We shall keep to the customs of this court." />
+    <string id="BC_ChaplainOathsTrial" text="Let each house swear before witnesses of both faiths." />
+    <string id="BC_ChaplainOathsSuccess" text="The heads of both houses exchange oaths according to their own rites and clasp hands before the court. Other lords soon follow their example." />
+    <string id="BC_ChaplainOathsNeutral" text="Both houses give their word, though the elders insist that the terms be put in writing as well." />
+    <string id="BC_ChaplainOathsFailure" text="Several lords seize upon your ruling to question oaths sworn long ago under rites not their own. Your chaplain is beset by a host of old grievances." />
+    <string id="BC_ChaplainOathsDeclined" text="The customary oath stands. One house takes it at once, while the other begs leave to consult its elders." />
+    <string id="BC_ChaplainOathsTrialSuccess" text="The witnesses attest that both lords have bound themselves to the same terms. Neither house can find fault with the other's pledge." />
+    <string id="BC_ChaplainOathsTrialNeutral" text="The oaths are sworn before the assembled witnesses. Neither lord is willing to do so again without them." />
+    <string id="BC_ChaplainOathsTrialFailure" text="Each house challenges the honour of the witnesses chosen by the other. By nightfall there are twice as many parties to the quarrel." />
+    <string id="BC_ChaplainOathsReasonSuccess" text="The recognition of both forms of oath" />
+    <string id="BC_ChaplainOathsReasonFailure" text="A challenge to old oaths" />
+    <string id="BC_ChaplainOathsReasonTrialSuccess" text="An accord witnessed by both faiths" />
+    <string id="BC_ChaplainOathsReasonTrialFailure" text="A quarrel over the standing of witnesses" />
+    <string id="BC_ChaplainFeast" text="A Seat at the Feast" />
+    <string id="BC_ChaplainFeastBody" text="A recent feast ended in considerable unpleasantness when a visiting lord refused a dish forbidden by the customs of his faith. His host took the refusal as a deliberate insult, and their retainers nearly came to blows. {NAME}, your chaplain, proposes that the customs of every guest be respected at gatherings of the nobility." />
+    <string id="BC_ChaplainFeastYes" text="No guest shall be asked to dishonor his faith at our table." />
+    <string id="BC_ChaplainFeastNo" text="A guest ought to respect the hospitality of his host." />
+    <string id="BC_ChaplainFeastTrial" text="Let us observe this courtesy at the royal table first." />
+    <string id="BC_ChaplainFeastSuccess" text="The offended host invites his guest to dine again and serves him a dish from his own country. The tale is soon told at every table in the realm." />
+    <string id="BC_ChaplainFeastNeutral" text="Most hosts now enquire after the customs of their guests, though a few still grumble at having to consult their cooks before issuing an invitation." />
+    <string id="BC_ChaplainFeastFailure" text="Every slight at table is now brought before your chaplain. What began with a single dish has become a contest over which house has suffered the greater insult." />
+    <string id="BC_ChaplainFeastDeclined" text="The host considers his honour satisfied. His former guest declines the next invitation." />
+    <string id="BC_ChaplainFeastTrialSuccess" text="The two lords find themselves seated beside one another at your table. By the end of the evening each has promised to dine at the other's hall." />
+    <string id="BC_ChaplainFeastTrialNeutral" text="Your guests dine together without incident, though few see any reason to change the customs of their own halls." />
+    <string id="BC_ChaplainFeastTrialFailure" text="Your steward seats the guests at separate tables according to their faiths. Each party is convinced the other has been given the place of honour." />
+    <string id="BC_ChaplainFeastReasonSuccess" text="Hospitality towards guests of other faiths" />
+    <string id="BC_ChaplainFeastReasonFailure" text="A quarrel over the customs of the table" />
+    <string id="BC_ChaplainFeastReasonTrialSuccess" text="A reconciliation at the royal table" />
+    <string id="BC_ChaplainFeastReasonTrialFailure" text="A dispute over places of honour" />
+    <string id="BC_ChaplainBurial" text="The Burial Ground" />
+    <string id="BC_ChaplainBurialBody" text="{NAME}, your chaplain, brings word of a growing dispute between two noble households. One has forbidden the burial of those of another faith upon lands under its protection, leaving several families unable to lay their dead beside their forebears. The chaplain urges you to settle the matter before grief gives way to vengeance." />
+    <string id="BC_ChaplainBurialYes" text="Every family shall have the right to bury its dead according to its customs." />
+    <string id="BC_ChaplainBurialNo" text="The lord of the land may determine what rites are observed there." />
+    <string id="BC_ChaplainBurialTrial" text="Allow the burial of those whose forebears already rest there." />
+    <string id="BC_ChaplainBurialSuccess" text="The lord himself opens the gates to the mourners. When the last of the dead is laid to rest, both households pledge to guard the graves together." />
+    <string id="BC_ChaplainBurialNeutral" text="The burials take place without hindrance, though the two households still keep to opposite ends of the ground." />
+    <string id="BC_ChaplainBurialFailure" text="Several lords forbid mourners to cross their estates, claiming that your ruling says nothing of a right of passage. The dispute spreads to every road leading to the burial ground." />
+    <string id="BC_ChaplainBurialDeclined" text="The lord stands upon his rights. The mourners carry their dead home by the road they came." />
+    <string id="BC_ChaplainBurialTrialSuccess" text="The elders of both households walk among the graves together, naming those who lie beneath each stone. By dusk they have agreed upon a place for every family." />
+    <string id="BC_ChaplainBurialTrialNeutral" text="Most families are permitted to bury their dead. A few must still seek witnesses who remember the old graves." />
+    <string id="BC_ChaplainBurialTrialFailure" text="Many of the older graves bear no names. The families accuse the lord of demanding proof he knows they cannot furnish." />
+    <string id="BC_ChaplainBurialReasonSuccess" text="Peace at the burial ground" />
+    <string id="BC_ChaplainBurialReasonFailure" text="The refusal of passage to mourners" />
+    <string id="BC_ChaplainBurialReasonTrialSuccess" text="An accord over ancestral graves" />
+    <string id="BC_ChaplainBurialReasonTrialFailure" text="A dispute over unmarked graves" />
+    <string id="BC_ChaplainDevotionStatus" text="Adult nobles of the ruler's faith gain {GAIN} devotion per fortnight. Fractions carry over to the next fortnight." />
+    <string id="BC_ChaplainAspectSpread" text="religious influence" />
+    <string id="BC_ChaplainAspectDevotion" text="devotion gain" />
+    <string id="BC_ChaplainAspectConcord" text="relief from religious differences" />
+    <string id="BC_ChaplainOffice" text="Chaplain" />
+    <string id="BC_ChaplainConcordOpinion" text="Religious concord: {DELTA}" />
+    <string id="BC_ChaplainSingleAdvisor" text="At average competence, the Advisor adds 5 competence to each of the four core offices." />
+    <string id="BC_ChaplainMemoryOff" text="Religious concord requires Relationship Memory." />
+    <string id="BC_ChaplainSpreadStatus" text="The ruler's faith gains {PULL} religious influence in every town, castle and village of the realm." />
+    <string id="BC_ChaplainConcordStatus" text="Religious differences cause {RATE}% less resentment between houses of the realm." />
+    <string id="BC_ChaplainDevotionHint" text="Every fortnight, adult nobles of the ruler's faith in this realm gain 1 devotion." />
+    <string id="BC_ChaplainSpread" text="Spread the Faith" />
+    <string id="BC_ChaplainSpreadHint" text="Encourage towns, castles and villages to adopt the ruler's faith over time. Base religious influence ranges from 1 to 10, with 5 at average competence." />
+    <string id="BC_ChaplainDevotion" text="Strengthen Devotion" />
+    <string id="BC_ChaplainConcord" text="Promote Religious Concord" />
+    <string id="BC_ChaplainConcordHint" text="Ease religious tensions between houses of the realm. Reduces penalties by 50% at average competence, up to 75% through skill alone. Incidents can raise this to 100%." />
+    <string id="BC_SuccessionLaw_Tradition" text="Proclaim {LAW_NAME} for {COST} influence? The {FACTION} will lose {MOOD} mood. Its houses will lose {PENALTY} relation with yours, and other vassals will lose {RELATION}." />
+    <string id="BC_ChaplainVacancy" text="Vacant: requires a practising or devout vassal of the ruler's faith." />
+    <string id="BC_ChaplainRole" text="The {OFFICE} tends to the faith of the realm. Only practising or devout vassals of the ruler's faith may serve. Those excommunicated are barred." />
+    <string id="BC_ChaplainPetitionGood" text="A petition well received" />
+    <string id="BC_ChaplainPetitionBad" text="A disputed petition" />
+    <string id="BC_MoodName_BC_TraditionChaplain" text="A Faithful Chaplain" />
+    <string id="BC_MoodHint_BC_TraditionChaplain" text="One of our own speaks for the faithful at court. We trust the Chaplain to uphold the rites of our forebears." />
+    <string id="BC_MoodName_BC_TraditionOtherChaplain" text="A Stranger to Our Faith" />
+    <string id="BC_MoodHint_BC_TraditionOtherChaplain" text="The Crown has entrusted the care of our souls to one who does not share our faith. Who will speak for us at court?" />
+    <string id="BC_MoodName_BC_Ag_InheritanceReform" text="Ancestral Laws Overturned" />
+    <string id="BC_MoodHint_BC_Ag_InheritanceReform" text="The Crown has cast aside the laws by which generations of noble houses have settled their inheritances. What other customs might be overturned at the ruler's pleasure?" />
+    <string id="BC_TraditionChaplain" text="A Faithful Chaplain" />
+    <string id="BC_TraditionChaplain_Rule" text="+10 when the Chaplain shares the faction's faith." />
+    <string id="BC_TraditionOtherChaplain" text="A Stranger to Our Faith" />
+    <string id="BC_TraditionOtherChaplain_Rule" text="-10 when the Chaplain follows another faith. A vacant seat has no effect." />
     <string id="BC_MCM_Group_Relationships" text="Relationships" />
     <string id="BC_MCM_Group_Economy" text="Political Economy" />
     <string id="BC_MCM_Group_Debugging" text="Debugging" />
@@ -4285,18 +4530,18 @@
     <string id="BC_CouncilIncident_ViciousPamphlets_ResultOppose" text="You order the pamphlets burned. The spymaster abandons the campaign and continues with less conspicuous rumors." />
     <string id="BC_CouncilIncident_ViciousPamphlets_Title" text="The Vicious Pamphlets" />
     <string id="BC_CouncilIncident_Advisor_AbstainNeutral" text="{CHANCE}% chance: the assignment continues unchanged." />
-    <string id="BC_CouncilIncident_Advisor_BenefitAbstainFailure" text="{CHANCE}% chance: weaken {EFFECT} by 25% for {DAYS} days and increase Advisor controversy by 5." />
-    <string id="BC_CouncilIncident_Advisor_BenefitAbstainSuccess" text="{CHANCE}% chance: strengthen {EFFECT} by 50% for {DAYS} days and reduce Advisor controversy by 2." />
-    <string id="BC_CouncilIncident_Advisor_BenefitEndorseFailure" text="{CHANCE}% chance: halve {EFFECT} for {DAYS} days and increase Advisor controversy by 10." />
+    <string id="BC_CouncilIncident_Advisor_BenefitAbstainFailure" text="{CHANCE}% chance: weaken {EFFECT} by 25% for {DAYS} days and increase {OFFICE} controversy by 5." />
+    <string id="BC_CouncilIncident_Advisor_BenefitAbstainSuccess" text="{CHANCE}% chance: strengthen {EFFECT} by 50% for {DAYS} days and reduce {OFFICE} controversy by 2." />
+    <string id="BC_CouncilIncident_Advisor_BenefitEndorseFailure" text="{CHANCE}% chance: halve {EFFECT} for {DAYS} days and increase {OFFICE} controversy by 10." />
     <string id="BC_CouncilIncident_Advisor_BenefitEndorseNeutral" text="{CHANCE}% chance: strengthen {EFFECT} by 50% for {DAYS} days." />
-    <string id="BC_CouncilIncident_Advisor_BenefitEndorseSuccess" text="{CHANCE}% chance: double {EFFECT} for {DAYS} days and reduce Advisor controversy by 5." />
-    <string id="BC_CouncilIncident_Advisor_DrawbackAbstainFailure" text="{CHANCE}% chance: increase {EFFECT} by 50% for {DAYS} days and increase Advisor controversy by 5." />
-    <string id="BC_CouncilIncident_Advisor_DrawbackAbstainSuccess" text="{CHANCE}% chance: reduce {EFFECT} by 50% for {DAYS} days and reduce Advisor controversy by 2." />
-    <string id="BC_CouncilIncident_Advisor_DrawbackEndorseFailure" text="{CHANCE}% chance: double {EFFECT} for {DAYS} days and increase Advisor controversy by 10." />
+    <string id="BC_CouncilIncident_Advisor_BenefitEndorseSuccess" text="{CHANCE}% chance: double {EFFECT} for {DAYS} days and reduce {OFFICE} controversy by 5." />
+    <string id="BC_CouncilIncident_Advisor_DrawbackAbstainFailure" text="{CHANCE}% chance: increase {EFFECT} by 50% for {DAYS} days and increase {OFFICE} controversy by 5." />
+    <string id="BC_CouncilIncident_Advisor_DrawbackAbstainSuccess" text="{CHANCE}% chance: reduce {EFFECT} by 50% for {DAYS} days and reduce {OFFICE} controversy by 2." />
+    <string id="BC_CouncilIncident_Advisor_DrawbackEndorseFailure" text="{CHANCE}% chance: double {EFFECT} for {DAYS} days and increase {OFFICE} controversy by 10." />
     <string id="BC_CouncilIncident_Advisor_DrawbackEndorseNeutral" text="{CHANCE}% chance: reduce {EFFECT} by 50% for {DAYS} days." />
-    <string id="BC_CouncilIncident_Advisor_DrawbackEndorseSuccess" text="{CHANCE}% chance: reduce {EFFECT} by 75% for {DAYS} days and reduce Advisor controversy by 5." />
-    <string id="BC_CouncilIncident_Advisor_EndorseRelation" text="Gain 5 relation with your advisor." />
-    <string id="BC_CouncilIncident_Advisor_OpposeHint" text="The assignment remains unchanged. Lose 10 relation with your advisor." />
+    <string id="BC_CouncilIncident_Advisor_DrawbackEndorseSuccess" text="{CHANCE}% chance: reduce {EFFECT} by 75% for {DAYS} days and reduce {OFFICE} controversy by 5." />
+    <string id="BC_CouncilIncident_Advisor_EndorseRelation" text="Gain 5 relation with your {OFFICE}." />
+    <string id="BC_CouncilIncident_Advisor_OpposeHint" text="The assignment remains unchanged. Lose 10 relation with your {OFFICE}." />
     <string id="BC_CouncilIncident_AdvisorCourtAllies" text="advisor&apos;s allies at court" />
     <string id="BC_CouncilIncident_AncientTome_Abstain" text="Test only its most practical chapters." />
     <string id="BC_CouncilIncident_AncientTome_Description" text="{ADVISOR_NAME}, your advisor, has obtained an ancient treatise on the governance of royal households. Its passages promise remedies for corruption, delay, and confused authority, though some of its wisdom belongs to courts and customs long since vanished." />

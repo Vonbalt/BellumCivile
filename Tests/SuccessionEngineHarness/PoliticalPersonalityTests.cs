@@ -1,0 +1,295 @@
+using System;
+using BellumCivile;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Linq;
+using System.Reflection;
+using TaleWorlds.SaveSystem;
+
+internal static class PoliticalPersonalityTests
+{
+    private static class Provider
+    {
+        internal static bool Ready;
+        internal static string[] Traits;
+        internal static int Reads, IdentityReads;
+        internal static string HeroFaith;
+        public static bool IsActive() => Ready;
+        public static IReadOnlyList<string> View(string id) { Reads++; return Traits; }
+        public static string HeroFaithId(string id) { IdentityReads++; return HeroFaith; }
+        public static string[] FaithInfo(string id) => new[] { id, "Test faith" };
+        public static string Devotion(string id) => "devout";
+        internal static int Registrations, Blessings;
+        internal static Func<string, string[]> Pull;
+        public static bool RegisterPull(string key, Func<string, string[]> get)
+        {
+            Registrations++;
+            Pull = get;
+            return true;
+        }
+        public static bool UnregisterPull(string key) { Pull = null; return true; }
+        public static bool AddDevotion(string id, int points, string why) { Blessings += points; return true; }
+        public static bool InCommunion(string a, string b) => a + b == "ab";
+        public static bool FaithsAtOdds(string a, string b) => a + b == "ac";
+        public static event Action<string, string, bool> Changed;
+        public static event Action<string, string, string> HeroFaithChanged;
+        public static event Action<string, string, string, string> PlayerFaithChanged;
+        internal static void Update() => Changed?.Invoke("hero", "loyal", true);
+        internal static void Convert(bool player)
+        {
+            if (player) PlayerFaithChanged?.Invoke("hero", "b", "c", "chosen");
+            else HeroFaithChanged?.Invoke("hero", "a", "b");
+        }
+        internal static bool Detached => Changed == null && HeroFaithChanged == null && PlayerFaithChanged == null;
+    }
+
+    private static void Tradition(Action<bool, string> check)
+    {
+        var slots = typeof(FactionObject).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            .SelectMany(field => field.GetCustomAttributesData().Where(a => a.AttributeType == typeof(SaveableFieldAttribute))
+                .Select(a => new { field.Name, Id = Convert.ToInt32(a.ConstructorArguments[0].Value) }))
+            .ToDictionary(field => field.Name, field => field.Id);
+        check(slots.Values.Distinct().Count() == slots.Count, "Unique save IDs across all partial FactionObject definitions");
+        check(slots["_crownClaimTitleId"] == 39 && slots["_crownClaimant"] == 40 && slots["_crownClaimLastLoyalistStrongholdId"] == 46
+            && slots["_traditionFaith"] == 47 && slots["_faithProvider"] == 48, "Tradition appends fields after the original Crown claims");
+
+        var faction = (FactionObject)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(FactionObject));
+        var type = typeof(FactionObject).GetField("_type", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        type.SetValue(faction, FactionType.Tradition);
+        check((int)FactionType.Tradition == 9 && (int)FactionType.CrownTitleClaim == 8 && (int)FactionType.Royalists == 4
+            && faction.IsIdeology, "Saved Tradition is always a court faction, even without the provider");
+        faction.NormalizeCourtFactionLegacyState();
+        check(faction.Type == FactionType.Tradition, "Legacy royalist migration does not change Tradition");
+        type.SetValue(faction, FactionType.CrownTitleClaim);
+        check(!faction.IsIdeology, "Crown title rebels are still armed factions");
+
+        string Review(params string[] houses) => TraditionRules.TermFaith("a", houses);
+        check(Review("b", "b", "a") == "b" && Review("c", "c") == "c", "Two or more houses can carry a majority");
+        check(Review("b") == "a" && Review("b", "b", "a", "a") == "a", "A solitary conversion or a tie cannot change the faith");
+        check(Review("a", "b", "b", "c", "c") == "a" && Review("b", "b", "", null) == "a",
+            "Different creeds cannot combine and missing identities still count in the denominator");
+        check(!CrownFavorSelectionRules.CanSelect(true, true, CrownFavorSelectionRules.SpentWithoutFaction, 30, 1)
+            && CrownFavorSelectionRules.CanSelect(true, true, -1, 35, 31), "No second favor before the next term");
+        check(TraditionRules.Standing(1, true, FaithAffinity.Same) == 4
+            && TraditionRules.Standing(3, false, FaithAffinity.Hostile) == 1
+            && TraditionRules.Standing(0, false, FaithAffinity.Unknown) == 0,
+            "Rank is capped, culture and faith sway rather than veto affiliation");
+        check(TraditionRules.RulerFaith(FaithAffinity.Different) == -8 && TraditionRules.RulerFaith(FaithAffinity.Same) == 8
+            && TraditionRules.RulerFaith(FaithAffinity.Communion) == 3 && TraditionRules.RulerFaith(FaithAffinity.Unknown) == 0,
+            "The Crown's creed affects approval independently of affiliation");
+        check(TraditionRules.Affiliation(1, 1, 1, "devout", 3) == 18
+            && TraditionRules.Affiliation(0, 0, 0, "sceptical", 0) == -6
+            && TraditionRules.Affiliation(0, 0, 0, "", 0) == 0, "Devotion and observance without training normalization");
+        check(TraditionRules.RulerDevotion(FaithAffinity.Same, "devout", true) == -10
+            && TraditionRules.RulerDevotion(FaithAffinity.Same, "practising", false) == 2
+            && TraditionRules.RulerDevotion(FaithAffinity.Different, "devout", false) == 0,
+            "A foreign faith does not give a devotion bonus; excommunication replaces it");
+        check(TraditionRules.WarPreference(FaithAffinity.Same, true) == -8
+            && TraditionRules.WarPreference(FaithAffinity.Hostile, false) == 8
+            && TraditionRules.WarPreference(FaithAffinity.Different, null) == 0, "War preferences respect culture and faith");
+        check(TraditionRules.OffensiveMomentum(FaithAffinity.Same) == .5f
+            && TraditionRules.OffensiveMomentum(FaithAffinity.Communion) == .75f
+            && TraditionRules.OffensiveMomentum(FaithAffinity.Different) == 1f
+            && TraditionRules.OffensiveMomentum(FaithAffinity.Hostile) == 1.5f, "Offensive momentum preserves settings and trait scaling");
+        check(Math.Abs(TraditionRules.DailyWarStep(FaithAffinity.Same, true) + 1.15f) < .001f
+            && Math.Abs(TraditionRules.DailyWarStep(FaithAffinity.Hostile, false) + .25f) < .001f
+            && TraditionRules.DailyWarStep(FaithAffinity.Unknown, null) == -.65f, "Wartime enthusiasm by faith and culture");
+        check(TraditionRules.PeaceWeight(FaithAffinity.Same, true) == 2d
+            && TraditionRules.PeaceWeight(FaithAffinity.Same, false) == 1.5d
+            && TraditionRules.PeaceWeight(FaithAffinity.Hostile, true) == 1d, "Prolonged wars against fellow believers weigh more");
+
+        Provider.Ready = false;
+        using (var api = new CalradiaPolitics(null, typeof(Provider), null))
+        {
+            check(!api.FaithInactive, "Do not dissolve a saved faction while the provider starts");
+            for (int i = 0; i < 24; i++) api.Refresh();
+            check(api.FaithInactive, "Persistent provider inactivity can retire a faction");
+            Provider.Ready = true;
+            api.Refresh();
+            check(!api.FaithInactive && api.FaithName("a") == "Test faith", "Recovered provider supplies a display name");
+            check(api.Compare("a", "b") == FaithAffinity.Communion
+                && TraditionRules.RulerFaith(api.Compare("a", "c")) == -15,
+                "A converted ruler can disagree with the original faith");
+        }
+    }
+
+    private static void Chaplain(Action<bool, string> check)
+    {
+        var seat = Chaplaincy.Seat;
+        bool IsAdvisor() => !Chaplaincy.Enabled
+            && PrivyCouncilAssignmentRegistry.GetDefaultAssignment(seat).Id == "second_advisor_none"
+            && PrivyCouncilAssignmentRegistry.GetAssignment(Chaplaincy.Concord) == null
+            && PrivyCouncilAssignmentRegistry.GetAssignments(seat).All(d => !Chaplaincy.IsDuty(d.Id));
+        check(IsAdvisor() && (int)seat == 5 && Enum.GetValues(typeof(PrivyCouncilOffice)).Length == 6,
+            "No religion provider: ordinary sixth seat, no new saved enum value");
+        check(Chaplaincy.Qualified("a", "a", "practising", false) == true
+            && Chaplaincy.Qualified("a", "a", "devout", false) == true
+            && Chaplaincy.Qualified("a", "b", "devout", false) == false
+            && Chaplaincy.Qualified("a", "a", "lukewarm", false) == false
+            && Chaplaincy.Qualified("a", "a", "devout", true) == false
+            && Chaplaincy.Qualified("", "a", "devout", false) == null,
+            "Chaplain must share Crown faith and practise it; missing information is not grounds for dismissal");
+        check(Chaplaincy.PullWeight(50) == 5 && Chaplaincy.PullWeight(120) == 10
+            && Chaplaincy.Relief(-20, Chaplaincy.ConcordRate(50)) == 10
+            && Chaplaincy.Relief(-20, Chaplaincy.ConcordRate(100)) == 15
+            && Chaplaincy.Relief(20, Chaplaincy.ConcordRate(100)) == 0,
+            "Chaplain influence is capped; concord softens only negative religious opinions");
+        Provider.Ready = true;
+        Provider.Registrations = Provider.Blessings = 0;
+        try
+        {
+            using (var api = new CalradiaPolitics(null, typeof(Provider), null))
+            {
+                Chaplaincy.Sync(api);
+                Chaplaincy.Sync(api);
+                check(Chaplaincy.Enabled && Provider.Registrations == 1 && Provider.Pull("missing") == null,
+                    "Register the settlement callback once; unknown settlements receive nothing");
+                var duties = PrivyCouncilAssignmentRegistry.GetAssignments(seat);
+                check(PrivyCouncilAssignmentRegistry.GetAssignment("second_advisor_counsel_crown") == null
+                    && PrivyCouncilAssignmentRegistry.GetDefaultAssignment(seat).Id == "chaplain_none"
+                    && duties.Count == 4 && duties.All(d => Chaplaincy.IsDuty(d.Id)),
+                    "Only the Chaplain's assignments are available on the reused seat");
+                var petitions = duties.Skip(1).SelectMany(d => CouncilIncidentRegistry.GetEligibleDefinitions(seat, d.Id)).ToList();
+                check(petitions.Select(p => p.Id).Distinct().Count() == 9 && duties.Skip(1).All(d =>
+                    petitions.Count(p => p.AssignmentId == d.Id) == 3 && petitions.Any(p => p.Id == d.Id + "_petition")),
+                    "Each duty draws three distinct petitions, retaining the original saved event");
+                check(Chaplaincy.PullWeight(100, 2f) == 20 && Chaplaincy.ConcordRate(100, 2f) == 1f,
+                    "Incidents modify the trained Chaplain's benefit without reversing a religious penalty");
+                api.StrengthenDevotion("hero");
+                Provider.Ready = false;
+                api.Refresh();
+                Chaplaincy.Sync(api);
+                api.StrengthenDevotion("hero");
+                check(Chaplaincy.Enabled && Provider.Blessings == 1, "Brief provider outage suspends effects without swapping offices");
+                for (int i = 1; i < 24; i++) api.Refresh();
+                Chaplaincy.Sync(api);
+                check(IsAdvisor(), "Long outage restores ordinary Advisor assignments");
+                Provider.Ready = true;
+                api.Refresh();
+                Chaplaincy.Sync(api);
+                check(Chaplaincy.Enabled && Provider.Registrations == 1, "Recovery reuses the existing callback");
+            }
+            check(Provider.Pull == null && Provider.Detached, "Unregister the settlement callback on campaign exit");
+        }
+        finally { Chaplaincy.Clear(); }
+    }
+
+    private static void OptionalMods(Action<bool, string> check)
+    {
+        check(PoliticalTraits.Read(new[] { "schemer", "unused" }).Equals(default(PoliticalTraits)),
+            "Hidden and unknown traits have no effect");
+        var first = PoliticalTraits.Read(new[] { "AMBITIOUS", "loyal", "adventurous", "paranoid", "vengeful",
+            "stubborn", "manipulator", "raider", "pilgrim", "zealous", "excommunicated" });
+        check(first.RevoltIntent == -8 && first.NewClaim == 6 && first.DepartureFactor == 1.1f
+            && first.Detection == .04f && first.Sponsorship == .05f && first.ChangeVote == -5
+            && first.PlunderWeight(20) == 25 && first.PlunderWeight(0) == 0 && first.Observance == 3
+            && first.Excommunicated, "Political tendencies and faith flags are independent and capped");
+        var second = PoliticalTraits.Read(new[] { "disloyal", "content", "homebody", "trusting", "forgiving", "fickle", "peaceable" });
+        check(second.RevoltIntent == 8 && second.NewClaim == -6 && second.DepartureFactor == .9f
+            && second.Detection == -.04f && second.ChangeVote == 5 && second.PlunderWeight(45) == 0,
+            "Opposing tendencies affect only the intended decisions");
+        check(first.Confiscation(.2f, false) == .2f && first.Confiscation(.2f, true) > .23f
+            && second.Confiscation(.2f, true) < .17f && first.Confiscation(0, true) == 0,
+            "A personal wrong changes conditional confiscation, not disabled outcomes");
+
+        var dirty = new List<string>();
+        Provider.Ready = false;
+        Provider.Reads = 0;
+        using (var api = new CalradiaPolitics(typeof(Provider), typeof(Provider), dirty.Add))
+        {
+            check(!api.HasTraits && !api.HasFaith && api.Compare("a", "a") == FaithAffinity.Unknown,
+                "Installed but inactive providers are neutral");
+            Provider.Ready = true;
+            api.Refresh();
+            Provider.Traits = new[] { "loyal" };
+            check(api.Traits("hero", 1).Fidelity == 2 && api.Traits("hero", 1).Fidelity == 2 && Provider.Reads == 1,
+                "Lazy materialization only once per hero and day");
+            Provider.Traits = new[] { "disloyal" };
+            Provider.Update();
+            check(api.Traits("hero", 1).Fidelity == -2 && Provider.Reads == 2, "Trait event invalidates only the hero");
+            Provider.Traits = new string[0];
+            check(api.Traits("hero", 2).Fidelity == 0, "Silent changes refreshed on next evaluation day");
+            check(Task.Run(() => api.Traits("worker", 2).Fidelity == 0 && !api.HasFaith).Result && Provider.Reads == 3,
+                "Worker reads never invoke campaign providers");
+            check(api.Compare("", "") == FaithAffinity.Unknown && api.Compare("a", "a") == FaithAffinity.Same
+                && api.Compare("a", "b") == FaithAffinity.Communion && api.Compare("a", "c") == FaithAffinity.Hostile
+                && api.Compare("a", "d") == FaithAffinity.Different, "Five faith outcomes");
+            Provider.HeroFaith = "a";
+            int Opinion() => DynamicRelationBaselineHelper.FaithOpinion(api.Compare("a", api.Faith("hero")), null);
+            check(Opinion() == 20 && DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Different, null) == -10
+                && DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Unknown, null) == 0, "Known and unknown starting faith");
+            dirty.Clear();
+            Provider.Convert(false);
+            check(Opinion() == 10, "NPC conversion replaces shared faith with communion");
+            Provider.Convert(true);
+            check(Opinion() == -20 && dirty.Count == 2, "Player conversion replaces previous bonus with hostility");
+            api.Refresh();
+            check(api.Faith("hero") == "a" && dirty.Count == 3, "Bounded silent identity refresh");
+        }
+        check(Provider.Detached, "Listeners detached when leaving campaign");
+        using (var missing = new CalradiaPolitics(null, null, null))
+            check(!missing.HasTraits && !missing.HasFaith && missing.Traits("hero", 1).RevoltIntent == 0
+                && missing.Faith("hero") == "", "Missing providers leave all adjustments neutral");
+        using (var bulk = new CalradiaPolitics(null, typeof(Provider), null))
+        {
+            Provider.IdentityReads = 0;
+            for (int i = 0; i < 2400; i++) bulk.Faith("lord" + (i % 1200));
+            check(Provider.IdentityReads == 1200, "Repeated pair comparisons reuse hero identities");
+            bulk.Refresh();
+            check(Provider.IdentityReads == 1212, "1,200 cached identities still cost at most 12 refreshes per hour");
+            for (int hour = 0; hour < 900; hour++) bulk.Refresh();
+            int idle = Provider.IdentityReads;
+            bulk.Refresh();
+            check(Provider.IdentityReads == idle, "Unused identities age out of the refresh queue");
+        }
+        using (var traits = new CalradiaPolitics(typeof(Provider), null, null))
+        using (var faith = new CalradiaPolitics(null, typeof(Provider), null))
+            check(!traits.HasFaith && traits.HasTraits && faith.HasFaith && !faith.HasTraits, "Independent providers");
+    }
+
+    internal static void Run(Action<bool, string> check)
+    {
+        OptionalMods(check);
+        Tradition(check);
+        Chaplain(check);
+        int profiles = 0;
+        for (int h = -2; h <= 2; h++)
+        for (int m = -2; m <= 2; m++)
+        for (int c = -2; c <= 2; c++)
+        for (int v = -2; v <= 2; v++)
+        for (int g = -2; g <= 2; g++)
+        {
+            var succession = PoliticalPersonality.Succession(h, m);
+            var expected = h * 10 + m * 5;
+            if (succession.Honor != h * 10 || succession.Mercy != m * 5
+                || succession.Cap != Math.Max(-25, Math.Min(25, expected)) - expected)
+                throw new Exception("Succession components changed");
+            foreach (float chance in new[] { 0f, .1f, .2f, .95f, 1f })
+            {
+                var tribunal = PoliticalPersonality.Tribunal(m, g, chance, chance);
+                if (tribunal.Execution != Math.Max(0, Math.Min(1, chance - m * .05f))
+                    || tribunal.Confiscation != Math.Max(0, Math.Min(1, chance - g * .05f)))
+                    throw new Exception("Tribunal probabilities changed");
+            }
+            if (PoliticalPersonality.RevoltThreshold(c, v) != Math.Max(.4f, .8f + c * .1f - v * .1f))
+                throw new Exception("Revolt threshold changed");
+            double Original(double value) => value - h * (h > 0 ? 25 : 20) - m * (m > 0 ? 15 : 10)
+                - g * (g > 0 ? 10 : 20) + c * (c > 0 ? 10 : 5);
+            foreach (int relation in new[] { -120, -59, 0, 73, 120 })
+            {
+                int r = Math.Max(-100, Math.Min(100, relation));
+                if (CourtMandateRules.Openness(30, relation, h, m, g, c) != Original(50 + r * .4 - 7.5)
+                    || ElectionLobbyingRules.Openness(relation, 30, h, m, g, c) != Original(50 + (double)r * .4f - 7.5))
+                    throw new Exception("Openness changed");
+                double factor = Math.Max(.25, Math.Min(2, 1 - r * .003 + h * .25 - g * .1));
+                if (CourtMandateRules.Price(30, relation, h, g) != (int)(100000 * factor)
+                    || ElectionLobbyingRules.Price(10, 50, relation, h, g) != (int)Math.Round(200000 * factor))
+                    throw new Exception("Price rounding changed");
+            }
+            profiles++;
+        }
+        check(profiles == 3125, "Vanilla tribunal, succession, revolt and lobbying parity across 3,125 personalities");
+        check(PoliticalPersonality.RevoltThreshold(-4, 6) == PoliticalPersonality.RevoltThreshold(-2, 2)
+            && PoliticalPersonality.Succession(3, -3).Honor == 20, "Values beyond the normal trait range stay capped");
+    }
+}

@@ -383,6 +383,7 @@ namespace BellumCivile
 
         private static float CalculateFactionWarAdjustment(ForeignPolicyEvaluation evaluation, FactionObject viewpoint)
         {
+            if (viewpoint.Type == FactionType.Tradition) return TraditionCourt.WarPreference(viewpoint, evaluation.TargetKingdom);
             Kingdom source = evaluation.SourceKingdom;
             Kingdom target = evaluation.TargetKingdom;
             float sourceStrength = Math.Max(1f, source.CurrentTotalStrength);
@@ -440,6 +441,7 @@ namespace BellumCivile
 
         private static float CalculateFactionPeaceAdjustment(ForeignPolicyEvaluation evaluation, FactionObject viewpoint)
         {
+            if (viewpoint.Type == FactionType.Tradition) return -TraditionCourt.WarPreference(viewpoint, evaluation.TargetKingdom);
             Kingdom source = evaluation.SourceKingdom;
             Kingdom target = evaluation.TargetKingdom;
             ForeignPolicyBehavior behavior = Campaign.Current?.GetCampaignBehavior<ForeignPolicyBehavior>();
