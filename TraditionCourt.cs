@@ -45,6 +45,29 @@ namespace BellumCivile
             return TraditionRules.WarPreference(Context.Compare(faction.TraditionFaith, opponent.RulingClan?.Leader), SameCulture(faction, opponent));
         }
 
+        internal static int CouncilWarPreference(Clan voter, Kingdom opponent, bool ordinaryWar)
+        {
+            if ((!Context.HasTraits && !Context.HasFaith) || opponent == null
+                || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(opponent)) return 0;
+
+            int raids = 0, devotion = 0;
+            if (ordinaryWar && Context.HasTraits && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(voter.Kingdom))
+                PersonalWarPreference(voter.Leader, opponent, out raids, out devotion);
+
+            var faction = Context.HasFaith ? FactionManagerBehavior.Instance?.GetIdeologicalFaction(voter) : null;
+            if (faction?.Type != FactionType.Tradition) return raids + devotion;
+            return raids + TraditionRules.WarPreference(Context.Compare(faction.TraditionFaith, opponent.RulingClan?.Leader),
+                SameCulture(faction, opponent), devotion);
+        }
+
+        internal static void PersonalWarPreference(Hero lord, Kingdom opponent, out int raids, out int devotion)
+        {
+            var traits = Context.For(lord);
+            raids = traits.RaidPreference;
+            devotion = traits.Observance != 0 && Context.HasFaith
+                ? traits.ReligiousWarPreference(Context.Relationship(lord, opponent.RulingClan?.Leader)) : 0;
+        }
+
         internal static void Reconcile(FactionObject faction, FactionManagerBehavior manager)
         {
             if (!Context.Started) return;

@@ -369,6 +369,16 @@ internal static class ExileRecoveryTests
         var desperate = Evaluate(("RulerRelation", -50), ("AverageCourtRelation", -40f), ("HostileCourtiers", 4), ("ExileDays", 10000f));
         check(Score(rejected, "Acceptance") == Score(desperate, "Acceptance"), "Desperation never increases the receiving ruler's acceptance");
         check(Score(desperate, "Preference") - Score(rejected, "Preference") == 20f, "Exile desperation bonus is capped at twenty");
+        foreach (int sign in new[] { 1, -1 })
+        {
+            var returning = Evaluate(("Returning", true), ("Fidelity", sign));
+            var rival = Evaluate(("EnemyOfOrigin", true), ("Fidelity", sign));
+            check(Score(returning, "Preference") == Score(neutral, "Preference") + (sign > 0 ? 10 : -5)
+                && Score(rival, "Preference") == Score(neutral, "Preference") + 25 - 15 * sign,
+                "Steadfast and Turncoat weigh a return differently from an enemy court: " + sign);
+            check(Score(returning, "Acceptance") == Score(neutral, "Acceptance") + (sign > 0 ? 5 : -10),
+                "The receiving ruler considers the exile's fidelity: " + sign);
+        }
         var enemy = Evaluate(("EnemyOfOrigin", true), ("ExileRelation", -40));
         var friend = Evaluate(("ExileRelation", 60));
         check(Score(friend, "Preference") > Score(enemy, "Preference"), "A friendly neutral court can outrank an enemy of the old realm");

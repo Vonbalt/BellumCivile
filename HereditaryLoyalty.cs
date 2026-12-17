@@ -25,6 +25,7 @@ namespace BellumCivile
     {
         public double Honor { get; internal set; }
         public double Mercy { get; internal set; }
+        public int Ambition { get; internal set; }
         public double PersonalityCap { get; internal set; }
         public double Relations { get; internal set; }
         public double Position { get; internal set; }
@@ -37,7 +38,7 @@ namespace BellumCivile
         public double Submission { get; internal set; }
         public double TestAdjustment { get; internal set; }
         public string InheritanceStatus { get; internal set; }
-        public double Raw => 80 + Honor + Mercy + PersonalityCap + Relations + Position + Reign + Shock + Controversy + Inheritance + Concession + Submission + TestAdjustment;
+        public double Raw => 80 + Honor + Mercy + Ambition + PersonalityCap + Relations + Position + Reign + Shock + Controversy + Inheritance + Concession + Submission + TestAdjustment;
         public double Total => Math.Max(0, Math.Min(100, Raw));
         public bool IsDisloyal => Total < 25;
     }
@@ -55,13 +56,13 @@ namespace BellumCivile
 
         internal static HereditaryLoyaltyAssessment Assess(int honor, int mercy, bool crownHeir,
             bool initialRuler, double reignYears, int shock, double controversy, bool minorityRegency,
-            bool dependentAdult, bool hasLandedShare, double dependencyYears, int royalFiefs, int relation = 0)
+            bool dependentAdult, bool hasLandedShare, double dependencyYears, int royalFiefs, int relation = 0, int ambition = 0)
         {
-            var (h, m, cap) = PoliticalPersonality.Succession(honor, mercy);
+            var (h, m, cap) = PoliticalPersonality.Succession(honor, mercy, ambition);
             double waiting = Math.Max(0, Math.Floor(dependencyYears));
             return new HereditaryLoyaltyAssessment
             {
-                Honor = h, Mercy = m, PersonalityCap = cap,
+                Honor = h, Mercy = m, Ambition = ambition, PersonalityCap = cap,
                 Relations = Math.Max(-100, Math.Min(100, relation)) * 0.25,
                 Position = crownHeir ? 10 : -10,
                 Reign = Math.Min(15, (initialRuler ? 0 : -15) + Math.Max(0, Math.Floor(reignYears))),

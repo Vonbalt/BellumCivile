@@ -79,6 +79,8 @@ namespace BellumCivile.Behaviors
         internal static PoliticalTraits For(Hero hero) =>
             _api?.HasTraits == true && hero != null ? _api.Traits(hero.StringId, (int)CampaignTime.Now.ToDays) : default;
 
+        internal static int VoteChange(Hero voter, bool switching) => switching ? For(voter).ChangeVote : 0;
+
         internal static string FaithName(string faith) => HasFaith ? _api.FaithName(faith) : "";
         internal static string Faith(Hero hero) => HasFaith ? _api.Faith(hero?.StringId) : "";
         internal static string Devotion(Hero hero) => HasFaith ? _api.Devotion(hero?.StringId) : "";

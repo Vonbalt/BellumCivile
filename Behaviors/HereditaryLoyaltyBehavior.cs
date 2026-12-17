@@ -238,11 +238,12 @@ namespace BellumCivile.Behaviors
             double submission = SuccessionChallengeBehavior.Instance?.SubmissionBonus(realm, hero, memory.Sovereign) ?? 0;
             double? testTarget = _testLoyalty.TryGetValue(realm, out var targets) && targets.TryGetValue(hero, out double target)
                 ? (double?)target : null;
-            var input = new object[] { honor, mercy, line[0] == hero, memory.InitialRuler, years, shock,
+            int ambition = PoliticalContextBehavior.For(hero).SuccessionLoyalty;
+            var input = new object[] { honor, mercy, ambition, line[0] == hero, memory.InitialRuler, years, shock,
                 controversy, minorRegency, dependent, share, dependency, realm.RulingClan.Fiefs.Count, relation, concession, testTarget, submission };
             if (cache.Assessments.TryGetValue(hero, out var previous) && previous.Item1.SequenceEqual(input)) return previous.Item2;
             var result = HereditaryLoyaltyRules.Assess(honor, mercy, line[0] == hero, memory.InitialRuler,
-                years, shock, controversy, minorRegency, dependent, share, dependency, realm.RulingClan.Fiefs.Count, relation);
+                years, shock, controversy, minorRegency, dependent, share, dependency, realm.RulingClan.Fiefs.Count, relation, ambition);
             result.Concession = concession;
             result.Submission = submission;
             if (testTarget.HasValue) result.TestAdjustment = testTarget.Value - result.Raw;

@@ -2055,7 +2055,7 @@ internal static class Program
         var assess = AccessTools.Method(type, "Assess");
         Func<bool, int, int, int, int, double, double, double, double, double, double, object> score =
             (leading, honor, mercy, relation, claim, support, margin, own, crown, threshold, rival) =>
-                assess.Invoke(null, new object[] { leading, honor, mercy, relation, claim, support, margin, own, crown, threshold, rival });
+            assess.Invoke(null, new object[] { leading, honor, mercy, relation, claim, support, margin, own, crown, threshold, rival, 0 });
         Func<object, double> total = value => (double)AccessTools.Property(value.GetType(), "Total").GetValue(value);
         Check(Math.Abs(total(score(false, 0, 0, 0, 0, 49, 2, 480, 520, 0.8, 0)) - 48.923076923) < 0.00001,
             "Acceptance matches close-election simulation");
@@ -2122,11 +2122,11 @@ internal static class Program
         Func<int, int, bool, bool, double, int, double, bool, bool, bool, double, int, HereditaryLoyaltyAssessment> score =
             (honor, mercy, heir, initial, years, shock, controversy, regency, dependent, share, wait, fiefs) =>
                 (HereditaryLoyaltyAssessment)assess.Invoke(null, new object[] {
-                    honor, mercy, heir, initial, years, shock, controversy, regency, dependent, share, wait, fiefs, 0 });
+                    honor, mercy, heir, initial, years, shock, controversy, regency, dependent, share, wait, fiefs, 0, 0 });
         foreach (int relation in new[] { -150, -100, -35, -23, 0, 11, 82, 100, 150 })
         {
             var value = (HereditaryLoyaltyAssessment)assess.Invoke(null, new object[] {
-                0, -1, true, false, 0.0, 25, 0.0, false, false, false, 0.0, 0, relation });
+                0, -1, true, false, 0.0, 25, 0.0, false, false, false, 0.0, 0, relation, 0 });
             double modifier = Math.Max(-100, Math.Min(100, relation)) * 0.25;
             Check(value.Relations == modifier && value.Total == 45 + modifier,
                 $"Baseline-80 Erdurand scenario uses bounded personal relation {relation}");

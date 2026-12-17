@@ -665,6 +665,9 @@ namespace BellumCivile.Behaviors
                 score -= departure;
                 reasons.Add($"{house.StringId}: household/reserve departure -{departure:0.##}");
             }
+            int faith = MarriageFaithPreference(member, spouse, dynasticPair);
+            score += faith;
+            if (faith != 0) reasons.Add($"{house.StringId}: faith of prospective spouse {faith:+0;-0}");
             float politics = dynasticPair ? context.PoliticalValue(house, other) * strategy : 0;
             score += politics;
             if (politics != 0f) reasons.Add($"{house.StringId}: political ties {politics:+0;-0}");

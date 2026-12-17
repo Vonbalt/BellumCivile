@@ -2299,6 +2299,7 @@ namespace BellumCivile.Behaviors
                 || candidate == kingdom.RulingClan)
                 return -100f;
 
+            bool chaplain = Chaplaincy.IsChaplain(office);
             float competence = CalculateCompetence(candidate.Leader, office);
             float support = CalculateSupportPercent(kingdom, candidate, office);
             float rank = GetPoliticalWeight(candidate);
@@ -2307,7 +2308,8 @@ namespace BellumCivile.Behaviors
                 + support * 0.35f
                 + rank * 2f
                 + renown
-                + (Chaplaincy.IsChaplain(office) && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()
+                + PoliticalContextBehavior.For(candidate.Leader).AppointmentMerit(office, chaplain)
+                + (chaplain && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()
                     ?.GetIdeologicalFaction(candidate)?.Type == FactionType.Tradition ? 5f : 0f)
                 - GetDisgracePenalty(kingdom, candidate);
         }
@@ -3124,7 +3126,8 @@ namespace BellumCivile.Behaviors
                     .Where(candidate => !usedClanIds.Contains(candidate.StringId)
                         && Chaplaincy.CanStand(record.Office, kingdom, candidate))
                     .OrderByDescending(candidate => CalculateCompetence(candidate.Leader, record.Office) * 0.65f
-                        + CalculateSupportPercent(kingdom, candidate, record.Office) * 0.35f)
+                        + CalculateSupportPercent(kingdom, candidate, record.Office) * 0.35f
+                        + PoliticalContextBehavior.For(candidate.Leader).AppointmentMerit(record.Office, Chaplaincy.IsChaplain(record.Office)))
                     .ThenBy(candidate => candidate.StringId)
                     .FirstOrDefault();
 

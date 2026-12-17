@@ -396,6 +396,8 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Succession
             AddLoyaltyRow(rows, "{=BC_Loyalty_Baseline}Baseline", 80);
             AddLoyaltyRow(rows, "{=BC_Loyalty_Honor}Honor", loyalty.Honor);
             AddLoyaltyRow(rows, "{=BC_Loyalty_Mercy}Mercy", loyalty.Mercy);
+            if (loyalty.Ambition != 0)
+                AddLoyaltyRow(rows, loyalty.Ambition < 0 ? "{=BC_Trait_Ambitious}Ambitious" : "{=BC_Trait_Content}Content", loyalty.Ambition);
             AddLoyaltyRow(rows, "{=BC_Loyalty_Relations}Affinity", loyalty.Relations);
             if (loyalty.Concession != 0) AddLoyaltyRow(rows, "{=BC_Loyalty_Concession}Demand satisfied", loyalty.Concession);
             if (loyalty.Submission != 0) AddLoyaltyRow(rows, "{=BC_Loyalty_Submission}Defeated rebellion", loyalty.Submission);

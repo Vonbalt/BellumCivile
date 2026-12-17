@@ -64,6 +64,7 @@ namespace BellumCivile.Behaviors
                     HasAssessment = score != null && SuccessionChallengeRules.Finite(score.Total),
                     Acceptance = score?.Total ?? 100, Baseline = score?.Baseline ?? 0,
                     Honor = score?.Honor ?? 0, Mercy = score?.Mercy ?? 0, PersonalityCap = score?.PersonalityCap ?? 0,
+                    Ambition = score?.Ambition ?? 0,
                     Relations = score?.Relations ?? 0, Claim = score?.Claim ?? 0, Margin = score?.Margin ?? 0,
                     Military = score?.Military ?? 0, Backing = score?.Backing ?? 0,
                     Loyalists = score?.Loyalists ?? 0, Threshold = score?.Threshold ?? 0,

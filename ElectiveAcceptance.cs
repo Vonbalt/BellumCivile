@@ -12,7 +12,8 @@ namespace BellumCivile
         internal Hero Winner;
         internal bool Leading;
         internal double Baseline, Honor, Mercy, PersonalityCap, Relations, Claim, Margin, Military;
-        internal double Personality => Honor + Mercy + PersonalityCap;
+        internal int Ambition;
+        internal double Personality => Honor + Mercy + Ambition + PersonalityCap;
         internal double Backing, Loyalists, Threshold;
         internal double Total => Leading ? 100 : Math.Max(0, Math.Min(100, Baseline + Personality + Relations + Claim + Margin + Military));
     }
@@ -28,16 +29,16 @@ namespace BellumCivile
 
         internal static ElectiveAcceptanceAssessment Assess(bool leading, int honor, int mercy, int relation,
             int claimStrength, double candidateSupport, double voteDeficit, double backing, double loyalists, double threshold,
-            double rivalPower = 0)
+            double rivalPower = 0, int ambition = 0)
         {
             double opposition = Math.Max(0, loyalists) + 0.5 * Math.Max(0, rivalPower);
             double required = Math.Max(0.01, threshold) * opposition;
-            var (honorPoints, mercyPoints, cap) = PoliticalPersonality.Succession(honor, mercy);
+            var (honorPoints, mercyPoints, cap) = PoliticalPersonality.Succession(honor, mercy, ambition);
             return new ElectiveAcceptanceAssessment
             {
                 Leading = leading,
                 Baseline = 100 - Math.Max(0, Math.Min(100, candidateSupport)),
-                Honor = honorPoints, Mercy = mercyPoints,
+                Honor = honorPoints, Mercy = mercyPoints, Ambition = ambition,
                 PersonalityCap = cap,
                 Relations = Math.Max(-100, Math.Min(100, relation)) * 0.25,
                 Claim = claimStrength == 2 ? -15 : claimStrength == 1 ? -5 : 0,
@@ -85,6 +86,7 @@ namespace BellumCivile
                 inputs.Add(finalist); inputs.Add(finalist.Clan); inputs.Add(finalist.IsAlive);
                 inputs.Add(claim); inputs.Add(relation);
                 inputs.Add(finalist.GetTraitLevel(DefaultTraits.Honor)); inputs.Add(finalist.GetTraitLevel(DefaultTraits.Mercy));
+                inputs.Add(PoliticalContextBehavior.For(finalist).SuccessionLoyalty);
                 inputs.Add(RebellionPowerHelper.CalculateRebellionPowerThreshold(finalist));
             }
             foreach (var vote in record.Votes) { inputs.Add(vote.Clan); inputs.Add(vote.Supported); inputs.Add(vote.Weight); }
@@ -119,7 +121,8 @@ namespace BellumCivile
             var result = ElectiveAcceptanceRules.Assess(candidate == winner,
                 candidate.GetTraitLevel(DefaultTraits.Honor), candidate.GetTraitLevel(DefaultTraits.Mercy),
                 relations[candidate], claims[candidate], support, deficit, backing, loyalists,
-                RebellionPowerHelper.CalculateRebellionPowerThreshold(candidate));
+                RebellionPowerHelper.CalculateRebellionPowerThreshold(candidate),
+                ambition: PoliticalContextBehavior.For(candidate).SuccessionLoyalty);
             result.Winner = winner;
             entry.Scores[candidate] = result;
             return result;

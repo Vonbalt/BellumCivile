@@ -43,6 +43,7 @@ namespace BellumCivile
 
         internal const int RestorationCap = 80;
         internal bool PunitiveExpedition => _punitiveExpedition;
+        internal bool IsOrdinaryForeignWar => _conflictType == WarScoreConflictType.ForeignWar && string.IsNullOrEmpty(_formerOverlord);
 
         internal void RecordClientWar(string overlord, string client, bool punitive)
         {

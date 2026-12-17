@@ -56,8 +56,15 @@ namespace BellumCivile.UI
                 AddTooltipMessage(rows, new TextObject("{=BC_FeudHover_IntensityWar}The dispute has already become a private war."));
             else if (_record.State == ClaimFeudState.Agitating && _record.Pressure < 100f
                 && behavior != null && claimant != null && holder != null)
+            {
+                float rate = behavior.AssessDailyPressure(_record, claimant, holder, out int disposition);
                 AddTooltipMessage(rows, new TextObject("{=BC_FeudHover_IntensityRate}Rising by {RATE} points per day.")
-                    .SetTextVariable("RATE", behavior.CalculateDailyPressure(_record, claimant, holder).ToString("0.##")));
+                    .SetTextVariable("RATE", rate.ToString("0.##")));
+                if (disposition != 0)
+                    AddTooltipMessage(rows, disposition > 0
+                        ? new TextObject("{=BC_FeudHover_Vengeful}The claimant seeks vengeance for past wrongs.")
+                        : new TextObject("{=BC_FeudHover_Forgiving}The claimant is inclined to forgive past wrongs."));
+            }
 
             AddTooltipMessage(rows, new TextObject("{=BC_FeudHover_IntensityRule}Strong claims, a claimant's desire for land, and ill will between the houses hasten a feud. A capable chancellor can slow it."));
             AddTooltipSeparator(rows);

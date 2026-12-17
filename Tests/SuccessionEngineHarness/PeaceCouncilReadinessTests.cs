@@ -117,7 +117,8 @@ internal static class PeaceCouncilReadinessTests
             var service = Activator.CreateInstance(ratifierType, true);
             var evaluate = AccessTools.Method(ratifierType, "EvaluateCouncil");
             WarScoreRecord currentWar = null;
-            TreatyCouncilEvaluation Council(float age, float score, float enthusiasm, float rally = 0f)
+            TreatyCouncilEvaluation Council(float age, float score, float enthusiasm, float rally = 0f,
+                int raids = 0, int devotion = 0, bool forced = false)
             {
                 // A nonzero start catches accidental use of absolute campaign day instead of war age.
                 const float started = 37f;
@@ -126,11 +127,21 @@ internal static class PeaceCouncilReadinessTests
                 currentWar = new WarScoreRecord("readiness_war", kingdom.StringId, "opponent", started, null);
                 AccessTools.Field(typeof(WarScoreRecord), "_score").SetValue(currentWar, score);
                 var rows = Array.CreateInstance(rowType, 1);
-                rows.SetValue(Activator.CreateInstance(rowType, new object[] { _clan.StringId, enthusiasm, 100f, 100f }), 0);
+                rows.SetValue(Activator.CreateInstance(rowType, new object[] { _clan.StringId, enthusiasm, 100f, 100f, raids, devotion }), 0);
                 object snapshot = snapshotConstructor.Invoke(new object[] { rows });
-                var proposal = new TreatyProposalRecord(currentWar.WarKey, kingdom.StringId, "opponent", kingdom.StringId, _day, 0, false);
+                var proposal = new TreatyProposalRecord(currentWar.WarKey, kingdom.StringId, "opponent", kingdom.StringId, _day, 0, forced);
                 return (TreatyCouncilEvaluation)evaluate.Invoke(service, new object[] { currentWar, proposal, kingdom, true, snapshot });
             }
+
+            var ordinary = Council(100, 20, 50).Members.Single();
+            var hawk = Council(100, 20, 50, raids: 5, devotion: 5).Members.Single();
+            var dove = Council(100, 20, 50, raids: -5, devotion: -3).Members.Single();
+            check(Near(hawk.Utility, ordinary.Utility - 10) && Near(Amount(hawk, "Raider"), -5)
+                && Near(Amount(hawk, "Hostile faith"), -5), "Personal appetite for war weighs against a negotiated settlement");
+            check(Near(dove.Utility, ordinary.Utility + 8) && Near(Amount(dove, "Peaceable"), 5)
+                && Near(Amount(dove, "Kindred faith"), 3), "Peaceable and kindred faith count once each toward peace");
+            var dictated = Council(100, 20, 50, raids: 5, devotion: 5, forced: true).Members.Single();
+            check(!Has(dictated, "Raider") && !Has(dictated, "Hostile faith"), "Forced settlements disregard personal war preferences");
 
             foreach (float age in new[] { 99f, 100f })
             foreach (float enthusiasm in new[] { 0f, 5f, 10f, 50f })
@@ -200,7 +211,7 @@ internal static class PeaceCouncilReadinessTests
                 var war = new WarScoreRecord("budget_war", kingdom.StringId, loser.StringId, 37f, null);
                 AccessTools.Field(typeof(WarScoreRecord), "_score").SetValue(war, 20f);
                 var rows = Array.CreateInstance(rowType, 1);
-                rows.SetValue(Activator.CreateInstance(rowType, new object[] { _clan.StringId, 0f, 100f, 100f }), 0);
+                rows.SetValue(Activator.CreateInstance(rowType, new object[] { _clan.StringId, 0f, 100f, 100f, 0, 0 }), 0);
                 object snapshot = snapshotConstructor.Invoke(new object[] { rows });
                 var behavior = Blank<ForeignTreatyBehavior>();
                 var budgetGuard = AccessTools.Method(typeof(ForeignTreatyBehavior), "HasSettlementBudget");

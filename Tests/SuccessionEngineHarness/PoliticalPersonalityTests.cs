@@ -247,9 +247,91 @@ internal static class PoliticalPersonalityTests
             check(!traits.HasFaith && traits.HasTraits && faith.HasFaith && !faith.HasTraits, "Independent providers");
     }
 
+    private static void ExpandedPreferences(Action<bool, string> check)
+    {
+        PoliticalTraits Profile(params string[] names) => PoliticalTraits.Read(names);
+        var ambitious = Profile("ambitious", "vengeful", "zealous", "raider");
+        var content = Profile("content", "forgiving", "pilgrim", "peaceable");
+        var neutral = Profile("unmapped");
+        check(ambitious.WouldContestRival(true, false, false)
+            && !ambitious.WouldContestRival(false, false, false)
+            && !ambitious.WouldContestRival(true, true, false)
+            && !ambitious.WouldContestRival(true, false, true)
+            && !content.WouldContestRival(true, false, false), "Only a weak rival without kinship or recognition invites a competing bid");
+
+        double Loyalty(int honor, int mercy, PoliticalTraits traits) => HereditaryLoyaltyRules.Assess(
+            honor, mercy, false, false, 0, 0, 0, false, false, false, 0, 0, 0, traits.SuccessionLoyalty).Raw;
+        check(Loyalty(0, 0, ambitious) == Loyalty(0, 0, neutral) - 10
+            && Loyalty(0, 0, content) == Loyalty(0, 0, neutral) + 10
+            && Loyalty(-2, -2, ambitious) == Loyalty(-2, -2, neutral)
+            && Loyalty(2, 2, content) == Loyalty(2, 2, neutral), "Ambition and contentment share the hereditary personality cap");
+        double Acceptance(bool winning, PoliticalTraits traits) => ElectiveAcceptanceRules.Assess(
+            winning, 0, 0, 0, 0, 50, 0, 1, 1, 1, ambition: traits.SuccessionLoyalty).Total;
+        check(Acceptance(true, ambitious) == 100 && Acceptance(false, ambitious) == 40
+            && Acceptance(false, content) == 60 && Acceptance(false, neutral) == 50, "Only losing candidates weigh ambition in accepting defeat");
+        var slots = typeof(ElectiveContestCandidate).GetFields()
+            .SelectMany(f => f.GetCustomAttributesData().Where(a => a.AttributeType == typeof(SaveableFieldAttribute))
+                .Select(a => new { f.Name, Id = Convert.ToInt32(a.ConstructorArguments[0].Value) }))
+            .ToDictionary(f => f.Id, f => f.Name);
+        check(slots[27] == nameof(ElectiveContestCandidate.Ambition) && new ElectiveContestCandidate().Ambition == 0,
+            "Contest snapshots append a unique, neutral ambition field");
+
+        check(ambitious.FeudDisposition(-30, false) == 0 && ambitious.FeudDisposition(-31, false) == 1
+            && content.FeudDisposition(-31, false) == -1 && content.FeudDisposition(40, false) == 0
+            && content.FeudDisposition(40, true) == -1 && ambitious.FeudDisposition(-90, true) == 1
+            && neutral.FeudDisposition(-90, true) == 0, "Personal loss or severe hostility opens one feud adjustment, never two");
+
+        check(ambitious.RaidPreference == 5 && content.RaidPreference == -5 && neutral.RaidPreference == 0,
+            "Raider and Peaceable have opposite views of ordinary war");
+        check(ambitious.ReligiousWarPreference(FaithAffinity.Same) == -5
+            && ambitious.ReligiousWarPreference(FaithAffinity.Hostile) == 5
+            && ambitious.ReligiousWarPreference(FaithAffinity.Different) == 0
+            && ambitious.ReligiousWarPreference(FaithAffinity.Unknown) == 0
+            && content.ReligiousWarPreference(FaithAffinity.Same) == -3
+            && content.ReligiousWarPreference(FaithAffinity.Communion) == -3
+            && content.ReligiousWarPreference(FaithAffinity.Hostile) == 0, "Religious preferences distinguish communion, hostility and mere difference");
+        check(TraditionRules.WarPreference(FaithAffinity.Hostile, false, 5) == 10
+            && TraditionRules.WarPreference(FaithAffinity.Same, true, -5) == -10
+            && TraditionRules.WarPreference(FaithAffinity.Hostile, false) == 8
+            && TraditionRules.WarPreference(FaithAffinity.Hostile, null, -5) == 1, "Faith caps at eight before culture, even when lord and faction disagree");
+        WarScoreRecord War(WarScoreConflictType kind) => new WarScoreRecord("a-b", "a", "b", 1, null, kind);
+        var punitive = War(WarScoreConflictType.ForeignWar);
+        var liberation = War(WarScoreConflictType.ForeignWar);
+        punitive.RecordClientWar("a", "b", true);
+        liberation.RecordClientWar("b", "a", false);
+        check(War(WarScoreConflictType.ForeignWar).IsOrdinaryForeignWar && !punitive.IsOrdinaryForeignWar
+            && !liberation.IsOrdinaryForeignWar && !War(WarScoreConflictType.CivilWar).IsOrdinaryForeignWar
+            && !War(WarScoreConflictType.ClaimFeud).IsOrdinaryForeignWar, "Client wars and internal conflicts stay out of ordinary war preferences");
+
+        check(ambitious.MarriageClaimInterest == .2f && content.MarriageClaimInterest == -.2f
+            && neutral.MarriageClaimInterest == 0, "Prospective claims matter more to ambitious houses");
+        check(ambitious.MarriageFaith(FaithAffinity.Hostile) == -10 && ambitious.MarriageFaith(FaithAffinity.Same) == 5
+            && ambitious.MarriageFaith(FaithAffinity.Communion) == 0 && ambitious.MarriageFaith(FaithAffinity.Different) == 0
+            && ambitious.MarriageFaith(FaithAffinity.Unknown) == 0 && content.MarriageFaith(FaithAffinity.Hostile) == 0,
+            "Only zealous heads score a match by shared or explicitly hostile faith");
+
+        var cabinet = Profile("professional_commander", "sociable", "wise_governor", "able_governor", "manipulator", "scholar");
+        check(cabinet.AppointmentMerit(PrivyCouncilOffice.Marshal, false) == 5
+            && cabinet.AppointmentMerit(PrivyCouncilOffice.Chancellor, false) == 3
+            && cabinet.AppointmentMerit(PrivyCouncilOffice.Seneschal, false) == 5
+            && cabinet.AppointmentMerit(PrivyCouncilOffice.Spymaster, false) == 5
+            && cabinet.AppointmentMerit(PrivyCouncilOffice.FirstAdvisor, false) == 5
+            && cabinet.AppointmentMerit(PrivyCouncilOffice.SecondAdvisor, false) == 5,
+            "Council merit uses the relevant specialty and the highest governor grade");
+        check(cabinet.AppointmentMerit(PrivyCouncilOffice.SecondAdvisor, true) == 0
+            && ambitious.AppointmentMerit(PrivyCouncilOffice.SecondAdvisor, true) == 5
+            && content.AppointmentMerit(PrivyCouncilOffice.SecondAdvisor, true) == 3
+            && content.AppointmentMerit(PrivyCouncilOffice.SecondAdvisor, false) == 0, "Chaplain rewards observance instead of scholarship");
+        check(Profile("beloved_governor", "diligent", "wise_governor").AppointmentMerit(PrivyCouncilOffice.Seneschal, false) == 8
+            && Profile("lazy").AppointmentMerit(PrivyCouncilOffice.Marshal, false) == -3
+            && Profile("diligent", "lazy").AppointmentMerit(PrivyCouncilOffice.Marshal, false) == 0
+            && neutral.AppointmentMerit(PrivyCouncilOffice.SecondAdvisor, true) == 0, "Appointment merit is bounded and neutral without applicable traits");
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         OptionalMods(check);
+        ExpandedPreferences(check);
         Tradition(check);
         Chaplain(check);
         int profiles = 0;

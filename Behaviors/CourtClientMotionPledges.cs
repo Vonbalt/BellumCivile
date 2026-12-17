@@ -111,9 +111,11 @@ namespace BellumCivile.Behaviors
             if (barter)
             {
                 hint = new TextObject("{=BC_ClientLobbyBribeRefused}This lord will not bargain over their vote.");
-                return CourtMandateRules.Openness(ClientMotionResistance(agenda, speaker, approve), relation,
+                double resistance = ClientMotionResistance(agenda, speaker, approve);
+                return CourtMandateRules.Openness(resistance, relation,
                     speaker.GetTraitLevel(DefaultTraits.Honor), speaker.GetTraitLevel(DefaultTraits.Mercy),
-                    speaker.GetTraitLevel(DefaultTraits.Generosity), speaker.GetTraitLevel(DefaultTraits.Calculating)) >= 35;
+                    speaker.GetTraitLevel(DefaultTraits.Generosity), speaker.GetTraitLevel(DefaultTraits.Calculating))
+                    + PoliticalContextBehavior.VoteChange(speaker, resistance > 0) >= BellumCivileConstants.FiefBribeOpennessThreshold;
             }
             if (pledge == ClientMotionPersuasionFailed)
             { hint = new TextObject("{=BC_PolicyDelib_PersuasionAlreadyFailed}They have already rejected your argument in this matter."); return false; }

@@ -136,9 +136,13 @@ namespace BellumCivile.Behaviors
             float yes = a.Mandate.Decision.NaturalSupport(speaker.Clan);
             return CourtMandateRules.Resistance(reform ? yes : 100 - yes);
         }
-        internal double MandateBribeOpenness(string id, Hero speaker, bool reform) => CourtMandateRules.Openness(
-            MandateResistance(id, speaker, reform), Hero.MainHero.GetRelation(speaker), speaker.GetTraitLevel(DefaultTraits.Honor),
-            speaker.GetTraitLevel(DefaultTraits.Mercy), speaker.GetTraitLevel(DefaultTraits.Generosity), speaker.GetTraitLevel(DefaultTraits.Calculating));
+        internal double MandateBribeOpenness(string id, Hero speaker, bool reform)
+        {
+            double resistance = MandateResistance(id, speaker, reform);
+            return CourtMandateRules.Openness(resistance, Hero.MainHero.GetRelation(speaker), speaker.GetTraitLevel(DefaultTraits.Honor),
+                speaker.GetTraitLevel(DefaultTraits.Mercy), speaker.GetTraitLevel(DefaultTraits.Generosity), speaker.GetTraitLevel(DefaultTraits.Calculating))
+                + PoliticalContextBehavior.VoteChange(speaker, resistance > 0);
+        }
         private bool MandateBribeClickable(out TextObject hint)
         {
             hint = new TextObject("{=BC_MandateUnavailable}This vote is no longer open to negotiation.");

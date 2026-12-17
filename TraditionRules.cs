@@ -57,11 +57,11 @@ namespace BellumCivile
             affinity == FaithAffinity.Same ? (prolonged ? 2d : 1.5d)
             : affinity == FaithAffinity.Communion ? (prolonged ? 1.5d : 1.25d) : 1d;
 
-        internal static int WarPreference(FaithAffinity affinity, bool? sameCulture)
+        internal static int WarPreference(FaithAffinity affinity, bool? sameCulture, int personalFaith = 0)
         {
             int faith = affinity == FaithAffinity.Same ? -6 : affinity == FaithAffinity.Communion ? -3
                 : affinity == FaithAffinity.Hostile ? 6 : 0;
-            return faith + (sameCulture == true ? -2 : sameCulture == false ? 2 : 0);
+            return System.Math.Max(-8, System.Math.Min(8, faith + personalFaith)) + (sameCulture == true ? -2 : sameCulture == false ? 2 : 0);
         }
     }
 }

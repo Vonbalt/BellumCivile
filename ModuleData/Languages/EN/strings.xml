@@ -110,7 +110,7 @@
     <string id="BC_Faith_Different" text="Different faiths: {DELTA}" />
     <string id="BC_MCM_CompatDetails" text="Details" />
     <string id="BC_MCM_CompatTraits" text="Traits of Calradia" />
-    <string id="BC_MCM_CompatTraits_Hint" text="A noble's personality influences decisions at court, loyalty and rebellion." />
+    <string id="BC_MCM_CompatTraits_Hint" text="A noble's character shapes loyalties, votes, marriage plans, feuds and attitudes toward war." />
     <string id="BC_MCM_CompatReligion" text="Religion mod" />
     <string id="BC_MCM_CompatReligion_Hint" text="Faiths of Calradia adds the Tradition faction, a Chaplain and religious ties and rivalries between houses." />
     <string id="BC_MCM_CompatHap" text="Harvest and Production" />
@@ -4930,6 +4930,8 @@
     <string id="BC_Acceptance_Baseline" text="Baseline" />
     <string id="BC_Acceptance_Honor" text="Honor" />
     <string id="BC_Acceptance_Mercy" text="Mercy" />
+    <string id="BC_Trait_Ambitious" text="Ambitious" />
+    <string id="BC_Trait_Content" text="Content" />
     <string id="BC_Acceptance_PersonalityCap" text="Personality limit" />
     <string id="BC_Acceptance_Relations" text="Respect for leader" />
     <string id="BC_Acceptance_StrongClaim" text="Strong throne claim" />
@@ -8969,5 +8971,11 @@
     <string id="BC_Parley_RestoreClientage" text="Restore the clientage of {REALM_NAME}" />
     <string id="BC_Parley_RestoredTerm" text="{FROM_REALM} renews its allegiance to {TO_REALM}" />
     <string id="BC_Parley_RestoreHint" text="{REALM_NAME} will once more follow {SUZERAIN_REALM} in war and yield control of foreign affairs. Restoring this allegiance costs the usual value of the realm's holdings, up to {CAP} War Score." />
+    <string id="BC_FeudHover_Vengeful" text="The claimant seeks vengeance for past wrongs." />
+    <string id="BC_FeudHover_Forgiving" text="The claimant is inclined to forgive past wrongs." />
+    <string id="BC_Parley_Reason_Raider" text="There is still plunder to be had on this campaign." />
+    <string id="BC_Parley_Reason_Peaceable" text="Our people have endured enough. Let us make peace." />
+    <string id="BC_Parley_Reason_KindredFaith" text="Let us end this bloodshed among fellow believers." />
+    <string id="BC_Parley_Reason_HostileFaith" text="We must stand firm against the enemies of our faith." />
   </strings>
 </base>

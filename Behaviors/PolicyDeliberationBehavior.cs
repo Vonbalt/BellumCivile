@@ -1311,6 +1311,7 @@ namespace BellumCivile.Behaviors
                 openness += voterLeader.GetRelation(Hero.MainHero) * C.FiefBribePlayerRelationScale;
 
             openness += MathF.Clamp(desiredDirectionScore, -150f, 100f) * 0.25f;
+            openness += PoliticalContextBehavior.VoteChange(voterLeader, desiredDirectionScore < 0);
 
             return openness;
         }

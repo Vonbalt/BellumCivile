@@ -3094,8 +3094,8 @@ namespace BellumCivile.Behaviors
             Kingdom defender = war == null ? null : ResolveKingdom(war.DefenderKingdomId);
             WarPeaceRevampBehavior warWill = Campaign.Current?.GetCampaignBehavior<WarPeaceRevampBehavior>();
             TreatyCouncilSnapshot snapshot = TreatyCouncilSnapshot.Capture(
-                new[] { attacker, defender },
-                clan => warWill?.GetWarWill(clan) ?? 50f);
+                attacker, defender, clan => warWill?.GetWarWill(clan) ?? 50f,
+                war?.IsOrdinaryForeignWar == true && !proposal.IsForced);
             _councilSnapshots[proposal.ProposalId] = snapshot;
             return snapshot;
         }

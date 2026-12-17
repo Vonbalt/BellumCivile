@@ -66,7 +66,7 @@ internal static class PeaceParleyExplanationTests
         TreatyCouncilMemberEvaluation Evaluate(float influence, TreatyProposalRecord proposal = null)
         {
             var rows = Array.CreateInstance(snapshotRowType, 1);
-            rows.SetValue(Activator.CreateInstance(snapshotRowType, _member.StringId, 45f, 100f, influence), 0);
+            rows.SetValue(Activator.CreateInstance(snapshotRowType, _member.StringId, 45f, 100f, influence, 0, 0), 0);
             object snapshot = snapshotConstructor.Invoke(new object[] { rows });
             proposal = proposal ?? new TreatyProposalRecord(war.WarKey, kingdom.StringId, "opponent", kingdom.StringId, 100, 0, false);
             proposal.AddTerm(new TreatyTermRecord(TreatyTermType.WhitePeace, 0));

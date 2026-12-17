@@ -18,11 +18,12 @@ namespace BellumCivile
             return (Math.Max(0f, Math.Min(1f, execution)), Math.Max(0f, Math.Min(1f, confiscation)));
         }
 
-        internal static (double Honor, double Mercy, double Cap) Succession(int honor, int mercy)
+        internal static (double Honor, double Mercy, double Cap) Succession(int honor, int mercy, int ambition = 0)
         {
             double h = Math.Max(-2, Math.Min(2, honor)) * 10;
             double m = Math.Max(-2, Math.Min(2, mercy)) * 5;
-            return (h, m, Math.Max(-25, Math.Min(25, h + m)) - h - m);
+            double total = h + m + ambition;
+            return (h, m, Math.Max(-25, Math.Min(25, total)) - total);
         }
 
         internal static float RevoltThreshold(int calculating, int valor) =>

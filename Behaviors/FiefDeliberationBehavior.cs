@@ -2335,7 +2335,10 @@ namespace BellumCivile.Behaviors
             openness += voterLeader.GetRelation(candidate.Leader) * C.FiefBribeSelectedRelationScale;
 
             if (_currentQueryNominee?.Leader != null && _currentQueryNominee != candidate)
+            {
                 openness -= Math.Max(0, voterLeader.GetRelation(_currentQueryNominee.Leader) - 20) * C.FiefBribeNomineeRelationScale;
+                openness += PoliticalContextBehavior.VoteChange(voterLeader, switching: true);
+            }
 
             string pendingKey = PendingKey(kingdom, settlement);
             Clan capturer = ResolveStoredCapturerClan(pendingKey);

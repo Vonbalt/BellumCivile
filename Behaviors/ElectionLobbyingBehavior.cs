@@ -85,7 +85,7 @@ namespace BellumCivile.Behaviors
         internal static double BribeOpenness(Hero speaker, double gap) => ElectionLobbyingRules.Openness(
             Hero.MainHero.GetRelation(speaker), gap, speaker.GetTraitLevel(DefaultTraits.Honor), speaker.GetTraitLevel(DefaultTraits.Mercy),
             speaker.GetTraitLevel(DefaultTraits.Generosity), speaker.GetTraitLevel(DefaultTraits.Calculating))
-            + (gap > 0 ? PoliticalContextBehavior.For(speaker).ChangeVote : 0);
+            + PoliticalContextBehavior.VoteChange(speaker, gap > 0);
         private bool Bribable(out TextObject hint)
         {
             if (!Negotiable(out hint)) return false;

@@ -12,7 +12,8 @@ namespace BellumCivile.Behaviors
         public int RulerRelation, ExileRelation, FriendlyCourtiers, HostileCourtiers;
         public int ClanTier, Strongholds, NobleHouses, Mercy, Generosity;
         public float AverageCourtRelation, ExileDays, ReturnDistrust;
-        public bool SameCulture, EnemyOfOrigin, FamilyTie;
+        public bool SameCulture, EnemyOfOrigin, FamilyTie, Returning;
+        public int Fidelity;
     }
 
     internal struct RefugeAssessment
@@ -85,7 +86,9 @@ namespace BellumCivile.Behaviors
             {
                 RulerRelation = ruler.GetRelation(exile), ExileRelation = exile.GetRelation(ruler),
                 SameCulture = clan.Culture != null && realm.Culture == clan.Culture,
-                EnemyOfOrigin = origin != null && !origin.IsEliminated && realm.IsAtWarWith(origin),
+                EnemyOfOrigin = origin != null && !origin.IsEliminated && realm != origin && realm.IsAtWarWith(origin),
+                Returning = realm == origin,
+                Fidelity = Math.Sign(PoliticalContextBehavior.For(exile).Fidelity),
                 FamilyTie = PersonalKinshipHelper.GetBond(exile, ruler) != PersonalBloodBond.None,
                 ClanTier = clan.Tier, Strongholds = realm.Fiefs.Count,
                 Mercy = ruler.GetTraitLevel(DefaultTraits.Mercy), Generosity = ruler.GetTraitLevel(DefaultTraits.Generosity),
@@ -112,12 +115,16 @@ namespace BellumCivile.Behaviors
                 + Math.Min(30, input.FriendlyCourtiers * 10) - Math.Min(30, input.HostileCourtiers * 10)
                 + (input.SameCulture ? 20f : 0f) + (input.EnemyOfOrigin ? 25f : 0f) + (input.FamilyTie ? 15f : 0f)
                 + Math.Min(20f, Math.Max(0f, input.ExileDays) / 7f) - input.ReturnDistrust;
+            if (input.EnemyOfOrigin) preference -= 15 * input.Fidelity;
+            else if (input.Returning) preference += input.Fidelity > 0 ? 10 : input.Fidelity < 0 ? -5 : 0;
+
             float capacity = Math.Max(-15f, Math.Min(10f, (input.Strongholds - input.NobleHouses) * 3f));
             float acceptance = 20f + ClampRelation(input.RulerRelation) * 0.75f + input.AverageCourtRelation * 0.25f
                 + Math.Min(15, input.FriendlyCourtiers * 5) - Math.Min(15, input.HostileCourtiers * 5)
                 + (input.SameCulture ? 10f : 0f) + (input.EnemyOfOrigin ? 15f : 0f) + (input.FamilyTie ? 15f : 0f)
                 + Math.Min(10, Math.Max(0, input.ClanTier) * 2) + capacity + input.Mercy * 4f + input.Generosity * 3f
                 - input.ReturnDistrust;
+            acceptance += input.Fidelity > 0 ? 5 : input.Fidelity < 0 ? -10 : 0;
             return new RefugeAssessment
             {
                 Preference = preference, Acceptance = acceptance,

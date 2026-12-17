@@ -30,6 +30,7 @@ namespace BellumCivile.Behaviors
             float score = 68f + house.GetRelationWithClan(other) * .35f + politics;
             if (house.Kingdom != null && house.Kingdom == other.Kingdom) score += 15;
             if (member.Culture == counterpart.Culture) score += 6;
+            score += BellumMarriageStrategyHelper.MarriageFaithPreference(member, counterpart);
             if (member.IsChild && counterpart.IsChild) score += 12;
             else score -= 10;
             if (destination == house) score += 20 * risk;

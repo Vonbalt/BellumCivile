@@ -1055,7 +1055,8 @@ namespace BellumCivile.Behaviors
             Hero voter = _conversationVoter?.Leader;
             if (voter == null || _selectedCandidate == null)
                 return false;
-            if (voter.GetTraitLevel(DefaultTraits.Honor) >= 1 && voter.GetRelation(Hero.MainHero) < 30)
+            if (voter.GetTraitLevel(DefaultTraits.Honor) >= 1 && voter.GetRelation(Hero.MainHero) <
+                30 - PoliticalContextBehavior.VoteChange(voter, _conversationNominee != null && _selectedCandidate != _conversationNominee))
             {
                 explanation = new TextObject("{=BC_CouncilDelib_BribeHonorHint}They consider a council appointment a matter of honor and will not bargain over it.");
                 return false;

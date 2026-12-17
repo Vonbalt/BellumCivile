@@ -44,6 +44,7 @@ namespace BellumCivile
         [SaveableField(24)] public bool WarStarted;
         [SaveableField(25)] public bool HasChallengeChanceSnapshot;
         [SaveableField(26)] public int ChallengeChancePercent;
+        [SaveableField(27)] public int Ambition;
 
         internal void Decide(bool available, bool player, double roll)
         {

@@ -544,6 +544,19 @@ namespace BellumCivile.Behaviors
             return bestScore;
         }
 
+        internal static int MarriageFaithPreference(Hero member, Hero spouse, bool? dynasticPair = null)
+        {
+            if (!PoliticalContextBehavior.HasFaith || !PoliticalContextBehavior.HasTraits || dynasticPair == false)
+                return 0;
+
+            Hero leader = member.Clan.Leader;
+            var traits = PoliticalContextBehavior.For(leader);
+            if (traits.Observance != 3 || !(dynasticPair ?? MarriageParticipantPolicy.IsDynasticPair(member, spouse)))
+                return 0;
+
+            return traits.MarriageFaith(PoliticalContextBehavior.Relationship(leader, spouse));
+        }
+
         private static float CalculateTitleAmbitionMultiplier(Hero hero)
         {
             if (hero == null)
@@ -571,6 +584,7 @@ namespace BellumCivile.Behaviors
             if (generosity > 0)
                 multiplier -= generosity * 0.05f;
 
+            multiplier += PoliticalContextBehavior.For(hero).MarriageClaimInterest;
             return MathF.Clamp(multiplier, 0.75f, 1.6f);
         }
 

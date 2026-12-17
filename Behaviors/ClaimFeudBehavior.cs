@@ -1581,6 +1581,13 @@ namespace BellumCivile.Behaviors
                 }
             }
 
+            int disposition = GrievanceDisposition(leader, opponent?.Leader);
+            if (disposition != 0)
+            {
+                threshold -= .10f * disposition;
+                factors.Add(disposition > 0 ? "vengeful defiance" : "forgiving restraint");
+            }
+
             threshold = Math.Max(0.25f, Math.Min(2.50f, threshold));
             float requiredPower = Math.Max(1f, opposingPower) * threshold;
             bool defies = sidePower >= requiredPower;
@@ -3486,6 +3493,12 @@ namespace BellumCivile.Behaviors
             }
 
             score += CalculatePersonalityScore(claimant.Leader, strength, reasons);
+            int disposition = GrievanceDisposition(claimant.Leader, holder.Leader, relation);
+            if (disposition != 0)
+            {
+                score += 8 * disposition;
+                reasons.Add(disposition > 0 ? "vengeful +8" : "forgiving -8");
+            }
 
             if (MarriageAllianceHelper.HasMarriageAlliance(claimant, holder))
             {
@@ -3589,8 +3602,22 @@ namespace BellumCivile.Behaviors
             return score;
         }
 
-        internal float CalculateDailyPressure(ClaimFeudRecord record, Clan claimant, Clan holder)
+        private static int GrievanceDisposition(Hero leader, Hero opponent, int? relation = null)
         {
+            if (leader == null || opponent == null) return 0;
+            var traits = PoliticalContextBehavior.For(leader);
+            if (traits.Retribution == 0) return 0;
+            int standing = relation ?? leader.GetRelation(opponent);
+            return traits.FeudDisposition(standing, standing >= PoliticalTraits.FeudGrievanceThreshold
+                && DynamicRelationBehavior.Instance?.HasLostFamilyTo(leader, opponent) == true);
+        }
+
+        internal float CalculateDailyPressure(ClaimFeudRecord record, Clan claimant, Clan holder) =>
+            AssessDailyPressure(record, claimant, holder, out _);
+
+        internal float AssessDailyPressure(ClaimFeudRecord record, Clan claimant, Clan holder, out int disposition)
+        {
+            disposition = 0;
             float daily = record.ClaimStrength == FeudalClaimStrength.Strong
                 ? C.ClaimFeudStrongDailyPressure
                 : C.ClaimFeudWeakDailyPressure;
@@ -3602,6 +3629,8 @@ namespace BellumCivile.Behaviors
                 int relation = claimant.Leader.GetRelation(holder.Leader);
                 if (relation < 0)
                     daily += (-relation) * C.ClaimFeudDailyRelationScale;
+                disposition = GrievanceDisposition(claimant.Leader, holder.Leader, relation);
+                daily *= 1f + .10f * disposition;
             }
 
             Kingdom parentKingdom = claimant?.Kingdom == holder?.Kingdom ? claimant?.Kingdom : null;

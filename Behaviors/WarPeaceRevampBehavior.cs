@@ -526,8 +526,8 @@ namespace BellumCivile.Behaviors
             float trait = (voter.Leader?.GetTraitLevel(DefaultTraits.Valor) ?? 0) * 6f
                 - (voter.Leader?.GetTraitLevel(DefaultTraits.Mercy) ?? 0) * 5f;
             float raw = warWill - 55f + targetValue * 0.35f + trait;
-            if (!liberationTarget && PoliticalContextBehavior.HasFaith)
-                raw += TraditionCourt.WarPreference(FactionManagerBehavior.Instance?.GetIdeologicalFaction(voter), target);
+            if (!liberationTarget)
+                raw += TraditionCourt.CouncilWarPreference(voter, target, ordinaryWar: true);
             raw += CourtAgendaBehavior.Current?.CampaignInitiativeBonus(source, target, voter) ?? 0;
             raw += CourtAgendaBehavior.Current?.SubjugationWarBonus(source, target, voter) ?? 0;
             raw += CourtAgendaBehavior.Current?.ClaimWarBonus(source, target, voter) ?? 0;
@@ -582,8 +582,8 @@ namespace BellumCivile.Behaviors
                 : PeaceReadiness.Evaluate((float)CampaignTime.Now.ToDays - war.StartedDay, war.Score,
                     warWill, BellumCivileOptions.WarDurationReluctanceDays).Total;
             float raw = readiness - personalStake + trait - tributePenalty;
-            if (war?.ConflictType == WarScoreConflictType.ForeignWar && PoliticalContextBehavior.HasFaith)
-                raw -= TraditionCourt.WarPreference(FactionManagerBehavior.Instance?.GetIdeologicalFaction(voter), target);
+            if (war?.ConflictType == WarScoreConflictType.ForeignWar)
+                raw -= TraditionCourt.CouncilWarPreference(voter, target, war.IsOrdinaryForeignWar);
             raw += CourtAgendaBehavior.Current?.PeaceInitiativeBonus(source, war, voter) ?? 0;
             support = supportPeaceOutcome ? raw : -raw;
             return true;

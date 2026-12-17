@@ -86,6 +86,8 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Succession
             AddAcceptanceRow(rows, "{=BC_Acceptance_Baseline}Baseline", score.Baseline);
             AddAcceptanceRow(rows, "{=BC_Acceptance_Honor}Honor", score.Honor);
             AddAcceptanceRow(rows, "{=BC_Acceptance_Mercy}Mercy", score.Mercy);
+            if (score.Ambition != 0)
+                AddAcceptanceRow(rows, score.Ambition < 0 ? "{=BC_Trait_Ambitious}Ambitious" : "{=BC_Trait_Content}Content", score.Ambition);
             if (score.PersonalityCap != 0)
                 AddAcceptanceRow(rows, "{=BC_Acceptance_PersonalityCap}Personality limit", score.PersonalityCap);
             AddAcceptanceRow(rows, "{=BC_Acceptance_Relations}Respect for leader", score.Relations);

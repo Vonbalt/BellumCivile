@@ -1143,6 +1143,7 @@ namespace BellumCivile.Behaviors
             }
 
             openness += MathF.Clamp(desiredDirectionScore, -150f, 100f) * 0.25f;
+            openness += PoliticalContextBehavior.VoteChange(voterLeader, desiredDirectionScore < 0);
             return openness;
         }
 

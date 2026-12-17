@@ -1927,8 +1927,16 @@ namespace BellumCivile.Behaviors
                     if (relationWithLeader <= relationWithRuler && !hasSocialTie && !recognizedClaim)
                         return false;
 
+                    // A personal bid competes only with plots, never with a war already under way.
+                    var traits = joiningActiveWar ? default : PoliticalContextBehavior.For(clanLeader);
+                    if (traits.WouldContestRival(claimStrength == FeudalClaimStrength.Weak, dynasticKin, recognizedClaim)
+                        && RoyalistClaimHelper.TryGetThroneClaimStrength(clan, kingdom, manager, out var ownClaim)
+                        && ownClaim == FeudalClaimStrength.Strong)
+                        return false;
+
                     score = relationComparison
                         + socialPull
+                        + (traits.Ambition < 0 ? 10f : 0f)
                         + (claimStrength == FeudalClaimStrength.Strong
                             ? C.RebelInstallRulerStrongClaimJoinBonus
                             : C.RebelInstallRulerWeakClaimJoinBonus)

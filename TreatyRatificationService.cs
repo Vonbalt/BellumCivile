@@ -108,6 +108,10 @@ namespace BellumCivile
                 ["Client realm liberated"] = "{=BC_Parley_Reason_ClientLiberated}We will free a realm from foreign subordination.",
                 ["Crown surrendered to rebels"] = "{=BC_Parley_Reason_CrownSurrenderedToRebels}We will not surrender our crown to rebels.",
                 ["Enemy rebellion enforced"] = "{=BC_Parley_Reason_EnemyRebellionEnforced}Enforcing their rebellion will cripple our enemy.",
+                ["Raider"] = "{=BC_Parley_Reason_Raider}There is still plunder to be had on this campaign.",
+                ["Peaceable"] = "{=BC_Parley_Reason_Peaceable}Our people have endured enough. Let us make peace.",
+                ["Kindred faith"] = "{=BC_Parley_Reason_KindredFaith}Let us end this bloodshed among fellow believers.",
+                ["Hostile faith"] = "{=BC_Parley_Reason_HostileFaith}We must stand firm against the enemies of our faith.",
                 ["We are beaten"] = "{=BC_Parley_Reason_WeAreBeaten}We are beaten and cannot refuse these terms.",
                 ["We dictate the peace"] = "{=BC_Parley_Reason_WeDictatePeace}We are victorious and will dictate the peace."
             };
@@ -147,9 +151,11 @@ namespace BellumCivile
                     warScoreBudget - usedWarScore));
             }
 
+            bool personalPreferences = war?.IsOrdinaryForeignWar == true && proposal?.IsForced == false && !overBudget;
             foreach (Clan clan in eligibleClans)
             {
-                float enthusiasm = snapshot?.GetEnthusiasm(clan, warWill?.GetWarWill(clan) ?? 50f) ?? (warWill?.GetWarWill(clan) ?? 50f);
+                var position = snapshot?.GetClan(clan);
+                float enthusiasm = position?.Enthusiasm ?? warWill?.GetWarWill(clan) ?? 50f;
                 List<TreatyCouncilReason> reasons = new List<TreatyCouncilReason>();
                 float utility = 0f;
 
@@ -166,6 +172,13 @@ namespace BellumCivile
                     Add(reasons, ref utility, rallied.Total - readiness.Total, "Court rally");
                 }
                 ApplyRealmOverextension(reasons, ref utility, kingdom);
+                if (personalPreferences && position != null)
+                {
+                    if (position.RaidPreference != 0)
+                        Add(reasons, ref utility, -position.RaidPreference, position.RaidPreference > 0 ? "Raider" : "Peaceable");
+                    if (position.FaithPreference != 0)
+                        Add(reasons, ref utility, -position.FaithPreference, position.FaithPreference > 0 ? "Hostile faith" : "Kindred faith");
+                }
 
                 if (winnerSide)
                 {
@@ -240,7 +253,7 @@ namespace BellumCivile
                         : TreatyCouncilVoteStance.Abstain;
                 if (clan == Clan.PlayerClan && kingdom != null && kingdom.RulingClan != Clan.PlayerClan)
                     stance = proposal?.PlayerVoteStance ?? TreatyCouncilVoteStance.Abstain;
-                float influence = snapshot?.GetInfluence(clan, clan.Influence) ?? clan.Influence;
+                float influence = position?.Influence ?? clan.Influence;
                 bool playerRuler = clan == Clan.PlayerClan && kingdom?.RulingClan == Clan.PlayerClan;
                 if (!playerRuler && !soleRulerDecision)
                     totalVotingCapacity += PoliticalInfluenceVoteHelper.GetAffordableCommitment(
