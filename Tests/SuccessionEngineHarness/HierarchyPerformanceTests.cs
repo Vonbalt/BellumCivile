@@ -256,16 +256,53 @@ internal static class HierarchyPerformanceTests
 
             var history = Field<Dictionary<string, string>>(titles, "_historicalRealmSovereignTitleByKingdomId");
             var old = Blank<Kingdom>(); old.StringId = "old_realm"; DeadRealms.Add(old); history[old.StringId] = root.TitleId;
+            var restored = Blank<Kingdom>(); restored.StringId = "earlier_sorting_successor";
+            DeadRealms.Add(restored); history[restored.StringId] = root.TitleId;
+            Field<Dictionary<string, string>>(titles, "_realmTitleStyleSources")[restored.StringId] = old.StringId;
+            _kingdoms.Add(restored);
             _kingdoms.Add(old); ResetCounts();
             var historicalTab = new KingdomHierarchyTabVM(_realm);
-            check(historicalTab.Kingdoms.Count == 1 && _successorScans == 0, "A living successor suppresses the historical duplicate without per-realm global scans");
+            check(historicalTab.Kingdoms.Count == 1 && _successorScans == 0, "A living successor suppresses all historical duplicates without per-realm global scans");
             Crowns.Remove(_realm); ResetCounts(); historicalTab.RefreshValues();
-            check(historicalTab.Kingdoms.Any(k => k.IsHistorical) && _successorScans == 0, "An unrepresented historical crown remains visible using the refresh snapshot");
+            check(historicalTab.Kingdoms.Count(k => k.IsHistorical) == 1 && _successorScans == 0 && _realmReads == 1,
+                "Two destroyed realms sharing a crown produce one historical row with one realm snapshot");
+            check(historicalTab.Kingdoms.Single(k => k.IsHistorical).Kingdom == old,
+                "A restored realm encountered first does not displace the recorded original");
             historicalTab.Kingdoms.Single(k => k.IsHistorical).ExecuteSelect();
             check(historicalTab.IsDeJureMode && !historicalTab.IsDeFactoAvailable, "Historical trees remain legal-only");
             check(historicalTab.FocusTitle(child.TitleId, null) && historicalTab.SelectedTitle.Title == child
                 && historicalTab.IsDeJureMode && !historicalTab.IsDeFactoAvailable, "Links can locate a surviving historical title");
+
+            var south = Blank<Kingdom>(); south.StringId = "empire_s";
+            var successor = Blank<Kingdom>(); successor.StringId = "empire_s_restored";
+            var southRoot = new FeudalTitleRecord(FeudalTitleBehavior.BuildKingdomTitleId(south), "Crown", FeudalTitleType.Kingdom,
+                _player.StringId, "", "", "", successor.StringId, 0, 0);
+            var southernChild = new FeudalTitleRecord("south_child", "Southern County", FeudalTitleType.County,
+                _player.StringId, "", southRoot.TitleId, "", successor.StringId, 0, 0);
+            registry[southRoot.TitleId] = southRoot;
+            registry[southernChild.TitleId] = southernChild;
+            legal[southRoot.TitleId] = new List<string> { southernChild.TitleId };
+            DeadRealms.Add(south); DeadRealms.Add(successor);
+            history[successor.StringId] = southRoot.TitleId;
+            _kingdoms.Add(successor); _kingdoms.Add(south);
+            historicalTab.RefreshValues();
+            var rows = historicalTab.Kingdoms.Where(k => k.IsHistorical).ToList();
+            check(rows.Count == 2 && rows[0].Name == rows[1].Name && rows.Any(k => k.Kingdom == south)
+                && rows.Any(k => k.Kingdom == old), "Separate crowns with identical names survive, preferring the original kingdom ID on older saves");
+            check(historicalTab.FocusTitle(southernChild.TitleId, null) && rows.Single(k => k.IsSelected).Kingdom == south,
+                "A historical encyclopedia link selects the same original realm as the list");
+            _kingdoms.Remove(south); _kingdoms.Remove(successor);
+            _kingdoms.Add(south); _kingdoms.Add(successor);
+            historicalTab.RefreshValues();
+            check(historicalTab.Kingdoms.Single(k => k.IsSelected).Kingdom == south && historicalTab.FocusTitle(southRoot.TitleId, null),
+                "Reversing historical realm order preserves selection and crown links");
+            check(historicalTab.FocusTitle(child.TitleId, null), "Can switch back to the other historical crown");
             Crowns[_realm] = root;
+            Call(historicalTab, "RefreshHierarchyAfterAction", child.TitleId);
+            check(historicalTab.Kingdoms.Single(k => k.IsSelected).Kingdom == _realm
+                && historicalTab.SelectedTitle?.Title == child && historicalTab.IsDeFactoAvailable
+                && historicalTab.Kingdoms.Count(k => k.IsHistorical) == 1,
+                "A living successor replaces the historical entry without losing the selected title");
 
             var contextType = mod.GetType("BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy.HierarchyBuildContext");
             object Context() => Activator.CreateInstance(contextType, BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { new[] { _player } }, null);

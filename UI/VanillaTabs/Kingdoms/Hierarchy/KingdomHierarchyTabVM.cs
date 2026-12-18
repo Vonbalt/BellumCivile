@@ -66,28 +66,14 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 Kingdoms.Add(item);
             }
 
-            // Resolve successor crowns once, rather than scanning every living realm per historical entry.
-            HashSet<string> activeSovereignIds = new HashSet<string>(allKingdoms
-                .Where(kingdom => kingdom != null && !kingdom.IsEliminated
-                    && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom))
-                .Select(kingdom => (titleBehavior?.GetRealmSovereignTitle(kingdom, FeudalHierarchyMode.DeFacto)
-                    ?? titleBehavior?.GetIndependentRealmSovereignTitle(kingdom))?.TitleId)
-                .Where(id => !string.IsNullOrWhiteSpace(id)), StringComparer.Ordinal);
-            IEnumerable<Kingdom> historicalKingdoms = allKingdoms
-                .Where(kingdom => IsHistoricalHierarchyKingdom(kingdom, titleBehavior, factionManager, activeSovereignIds))
-                .OrderBy(kingdom => kingdom.Name?.ToString());
-            foreach (Kingdom kingdom in historicalKingdoms)
-            {
-                Kingdoms.Add(new HierarchyKingdomItemVM(
-                    kingdom,
-                    titleBehavior.GetHistoricalRealmSovereignTitle(kingdom),
-                    true,
-                    SelectKingdom));
-            }
+            var historical = HistoricalHierarchies(allKingdoms, titleBehavior, factionManager);
+            foreach (var entry in historical.OrderBy(entry => entry.Realm.Name?.ToString()))
+                Kingdoms.Add(new HierarchyKingdomItemVM(entry.Realm, entry.Root, true, SelectKingdom));
 
-            HierarchyKingdomItemVM selected = Kingdoms.FirstOrDefault(item => item.Kingdom?.StringId == selectedKingdomId)
-                ?? Kingdoms.FirstOrDefault();
-            SelectKingdom(selected);
+            var selected = Kingdoms.FirstOrDefault(item => item.Kingdom?.StringId == selectedKingdomId);
+            if (selected == null && _selectedKingdomItem?.IsHistorical == true)
+                selected = Kingdoms.FirstOrDefault(item => item.SovereignTitle?.TitleId == _selectedKingdomItem.SovereignTitle.TitleId);
+            SelectKingdom(selected ?? Kingdoms.FirstOrDefault());
         }
 
         private static bool IsCurrentRealm(Kingdom kingdom, FactionManagerBehavior manager) =>
@@ -107,17 +93,16 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             for (var current = title; current?.IsActive == true && path.Add(current.TitleId); current = titles.GetTitle(current.ParentTitleId))
                 if (string.IsNullOrEmpty(current.ParentTitleId)) break;
 
-            foreach (var realm in Kingdom.All)
+            var realms = Kingdom.All;
+            foreach (var realm in realms)
             {
                 if (!IsCurrentRealm(realm, manager)) continue;
                 var root = ResolveDisplayRoot(titles, realm, mode);
                 if (root != null && path.Contains(root.TitleId) && HasDeJureHierarchy(realm))
                     return realm;
             }
-            foreach (var realm in Kingdom.All)
-                if (realm.IsEliminated && path.Contains(titles.GetHistoricalRealmSovereignTitle(realm)?.TitleId)
-                    && IsHistoricalHierarchyKingdom(realm, titles, manager))
-                    return realm;
+            foreach (var entry in HistoricalHierarchies(realms, titles, manager, path))
+                return entry.Realm;
             mode = FeudalHierarchyMode.DeFacto;
             return PoliticalDestination(title, titles, manager);
         }
@@ -303,17 +288,11 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             if (kingdom == null)
                 return;
 
-            if (_selectedKingdomItem.IsHistorical
-                && !IsHistoricalHierarchyKingdom(
-                    kingdom,
-                    Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>(),
-                    Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()))
-            {
+            if (_selectedKingdomItem.IsHistorical)
                 RefreshValues();
-                return;
-            }
+            else
+                BuildHierarchy(_selectedKingdomItem);
 
-            BuildHierarchy(_selectedKingdomItem);
             HierarchyTitleNodeVM restoredSelection = _titleNodes.FirstOrDefault(node =>
                 node?.Title != null
                 && string.Equals(node.Title.TitleId, selectedTitleId, StringComparison.Ordinal));
@@ -469,27 +448,52 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 && titleBehavior.HasActiveChildTitle(item.SovereignTitle, FeudalHierarchyMode.DeJure);
         }
 
-        private static bool IsHistoricalHierarchyKingdom(
-            Kingdom kingdom,
-            FeudalTitleBehavior titleBehavior,
-            FactionManagerBehavior factionManager,
-            ISet<string> activeSovereignIds = null)
+        private static IEnumerable<(Kingdom Realm, FeudalTitleRecord Root)> HistoricalHierarchies(
+            IEnumerable<Kingdom> realms, FeudalTitleBehavior titles, FactionManagerBehavior manager,
+            ISet<string> path = null)
         {
-            if (kingdom == null
-                || !kingdom.IsEliminated
-                || titleBehavior == null
-                || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom)
-                || factionManager?.GetFactionByRebelKingdom(kingdom) != null)
+            // Restorations leave multiple realm records for one legal crown. Keep the records
+            // intact, but give both the list and encyclopedia links one representative per title.
+            var byTitle = new Dictionary<string, (Kingdom Realm, FeudalTitleRecord Root)>(StringComparer.Ordinal);
+            if (titles == null) return byTitle.Values;
+            foreach (var realm in realms)
             {
-                return false;
+                if (realm == null || !realm.IsEliminated || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(realm)
+                    || manager?.GetFactionByRebelKingdom(realm) != null) continue;
+
+                var root = titles.GetHistoricalRealmSovereignTitle(realm);
+                if (root?.IsActive != true || string.IsNullOrWhiteSpace(root.TitleId)
+                    || (path != null && !path.Contains(root.TitleId))) continue;
+                if (byTitle.TryGetValue(root.TitleId, out var previous))
+                {
+                    if (!PreferHistoricalRealm(titles, root, realm, previous.Realm)) continue;
+                }
+                else if (!titles.HasActiveChildTitle(root, FeudalHierarchyMode.DeJure)) continue;
+
+                byTitle[root.TitleId] = (realm, root);
             }
 
-            FeudalTitleRecord root = titleBehavior.GetHistoricalRealmSovereignTitle(kingdom);
-            return root != null
-                && root.IsActive
-                && !(activeSovereignIds?.Contains(root.TitleId)
-                    ?? titleBehavior.IsHistoricalRealmRepresentedByActiveSuccessor(kingdom, root))
-                && titleBehavior.HasActiveChildTitle(root, FeudalHierarchyMode.DeJure);
+            // One pass over living realms, not a global successor search per historical record.
+            foreach (var realm in realms)
+            {
+                if (byTitle.Count == 0) break;
+                if (realm == null || realm.IsEliminated || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(realm)) continue;
+                var crown = titles.GetRealmSovereignTitle(realm, FeudalHierarchyMode.DeFacto)
+                    ?? titles.GetIndependentRealmSovereignTitle(realm);
+                if (crown?.TitleId != null) byTitle.Remove(crown.TitleId);
+            }
+            return byTitle.Values;
+        }
+
+        private static bool PreferHistoricalRealm(FeudalTitleBehavior titles, FeudalTitleRecord root,
+            Kingdom candidate, Kingdom current)
+        {
+            // Standard crowns encode the original realm. Custom crowns can instead use the
+            // source recorded when a successor inherited the realm's identity.
+            int Priority(Kingdom realm) => FeudalTitleBehavior.BuildKingdomTitleId(realm) == root.TitleId ? 2
+                : titles.GetRealmTitleStyleSourceId(realm) == realm.StringId ? 1 : 0;
+            int comparison = Priority(candidate).CompareTo(Priority(current));
+            return comparison > 0 || (comparison == 0 && string.CompareOrdinal(candidate.StringId, current.StringId) < 0);
         }
 
         private void RefreshViewModeState()
