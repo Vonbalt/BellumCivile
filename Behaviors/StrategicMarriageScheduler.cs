@@ -63,7 +63,7 @@ namespace BellumCivile.Behaviors
             if (!BellumCivileOptions.EnableBellumStrategicMarriageLogic || _scheduledMarriages.Count == 0) return;
             long start = Stopwatch.GetTimestamp();
             int remaining = MarriageWorkPerHour;
-            int year = CurrentDay / GetCampaignDaysInYear();
+            int year = CurrentReviewIndex;
             for (int jobs = 0; jobs < MarriageJobsPerHour && remaining > 0 && _scheduledMarriages.Count > 0; jobs++)
             {
                 var job = _scheduledMarriages.Peek();

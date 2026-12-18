@@ -412,7 +412,7 @@ namespace BellumCivile.Behaviors
             bool eligible = best.Score >= threshold;
             float startChance = eligible ? CalculateAiStartChance(best.Score, threshold) : 0f;
             result =
-                $"Best fabrication target for {clan.Name}: {best.Title.Name} ({best.Title.TitleType}, {best.Track}) score={best.Score:0} threshold={threshold:0} eligible={eligible} annual_chance={startChance:P0}; reasons={string.Join(", ", best.Reasons)}\n"
+                $"Best fabrication target for {clan.Name}: {best.Title.Name} ({best.Title.TitleType}, {best.Track}) score={best.Score:0} threshold={threshold:0} eligible={eligible} review_chance={startChance:P0}; reasons={string.Join(", ", best.Reasons)}\n"
                 + "Top targets:\n"
                 + string.Join("\n", candidates.Select(candidate =>
                     $"- {candidate.Title.Name} ({candidate.Title.TitleType}, {candidate.Track}) score={candidate.Score:0}/{GetMinimumScore(candidate.Track):0}; reasons={string.Join(", ", candidate.Reasons)}"));
@@ -899,11 +899,6 @@ namespace BellumCivile.Behaviors
             return Math.Max(0f, Math.Min(C.FeudalClaimFabricationAiStartChanceCap, chance));
         }
 
-        private static int GetCampaignDaysInYear()
-        {
-            return Math.Max(1, CampaignTime.DaysInYear > 0 ? CampaignTime.DaysInYear : C.MarriageStrategyDaysPerYear);
-        }
-
         private static float GetTrackDesireScale(FeudalClaimFabricationTrack track)
         {
             switch (track)
@@ -1066,7 +1061,7 @@ namespace BellumCivile.Behaviors
         private void ApplyForgeryScandal(FeudalClaimFabricationRecord record, Clan clan, Clan legalHolder, Hero fabricator, FeudalTitleRecord title, int tier)
         {
             record.SetActive(false);
-            SetRetryCooldown(record, 2);
+            SetRetryCooldown(record, BellumCivileOptions.FeudalClaimFabricationBaseDays);
 
             Hero titleHolder = legalHolder?.Leader;
             Kingdom plotterKingdom = clan?.Kingdom;
@@ -1378,7 +1373,8 @@ namespace BellumCivile.Behaviors
                 : record.DidStageFail(2)
                     ? new TextObject("{=BC_Fabrication_Stage2Failed}Scrutiny of the disputed charters has revealed inconsistencies that your agents could not explain.")
                     : new TextObject("{=BC_Fabrication_Stage3Failed}The final letters patent have been examined and denounced as forgeries before your claim could be established.");
-            var retry = new TextObject("{=BC_Fabrication_ExposureWait}Your house must let the scandal fade for two years before attempting another forgery for this title.");
+            var retry = new TextObject("{=BC_Fabrication_ExposureWait}Your house must wait {DAYS} days before attempting another forgery for this title.")
+                .SetTextVariable("DAYS", BellumCivileOptions.FeudalClaimFabricationBaseDays);
             _pendingPlayerOutcomes.Add(new PendingFabricationOutcome(header.ToString(), detail.ToString() + "\n\n" + body.ToString() + "\n\n" + retry.ToString()));
         }
 
@@ -1634,7 +1630,7 @@ namespace BellumCivile.Behaviors
 
         private static float CalculateDailyProgressDelta(Hero fabricator)
         {
-            float baseDays = Math.Max(1f, GetCampaignDaysInYear() * BellumCivileOptions.FeudalClaimFabricationBaseYears);
+            float baseDays = BellumCivileOptions.FeudalClaimFabricationBaseDays;
             float delta = 1f / baseDays;
             if (fabricator == null)
                 return delta;

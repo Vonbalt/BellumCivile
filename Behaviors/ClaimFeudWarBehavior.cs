@@ -715,7 +715,7 @@ namespace BellumCivile.Behaviors
 
             if (feud != null)
             {
-                feud.SetCooldownUntilDay(CurrentDay + CampaignTime.DaysInYear * BellumCivileConstants.ClaimFeudCooldownYears);
+                feud.SetCooldownUntilDay(CurrentDay + BellumCivileConstants.ClaimFeudCooldownDays);
                 feud.SetDebugReason($"{feud.DebugReason}; open war resolved {outcome} ({reason})");
             }
 

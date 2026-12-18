@@ -971,3 +971,4 @@ Improved Enforce Peace so private wars are settled individually as battles and s
 Revised how character traits influence political decisions, rebellions, succession and court politics across Bellum.
 Added automatic compatibility with Traits of Calradia, integrating its expanded personalities into Bellum's political and military systems.
 Added automatic compatibility with Faiths of Calradia, introducing religious relations, the Tradition court faction, religious diplomacy and a new Chaplain council office with unique assignments and incidents.
+Standardized campaign pacing across game modes, with configurable day-based timers for political ambitions, marriages, claim fabrication, court terms, mercenary companies and realm pacification.

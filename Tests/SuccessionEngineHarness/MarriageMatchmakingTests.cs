@@ -37,6 +37,8 @@ internal static class MarriageMatchmakingTests
     private static bool _feud;
     private static bool FeudParent(ref Kingdom __result) { __result = _feud ? _parent : null; return false; }
     private static bool Day(ref int __result) { __result = _day; return false; }
+    private static int _interval;
+    private static bool Interval(ref int __result) { __result = _interval; return false; }
     private static bool Year(ref int __result) { __result = 24; return false; }
     private static bool Available(ref bool __result) { __result = _available; return false; }
     private static bool Yes(ref bool __result) { __result = true; return false; }
@@ -144,6 +146,8 @@ internal static class MarriageMatchmakingTests
             _rebels = false;
             Patch(AccessTools.PropertyGetter(type, "CurrentDay"), nameof(Day));
             Patch(AccessTools.Method(type, "GetCampaignDaysInYear"), nameof(Year));
+            _interval = 24;
+            Patch(AccessTools.PropertyGetter(assembly.GetType("BellumCivile.BellumCivileOptions"), "MarriageEvaluationIntervalDays"), nameof(Interval));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), nameof(Player));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Kingdom"), nameof(Realm));
             Patch(AccessTools.Method(typeof(FactionManagerBehavior), "IsClanOnActiveCivilWarRebelSide"), nameof(Membership));
@@ -271,6 +275,26 @@ internal static class MarriageMatchmakingTests
             Discover(); Hour(); Hour();
             check(_rolls == 1 && _searches == 1 && Dict("_queuedDynastySearches").Count == 0,
                 "A queued search survives save/load and the availability window without rerolling");
+
+            // Simulate a pre-pacing save at the end of a 24-day year with a search in flight.
+            foreach (var key in inFlight.Data.Keys.Where(k => k.Contains("MarriageReview")).ToList())
+                inFlight.Data.Remove(key);
+            _interval = 84;
+            _day = 240 + offset;
+            scheduler = new StrategicMarriageBehavior(); scheduler.SyncData(inFlight);
+            int Cycle() => (int)AccessTools.PropertyGetter(type, "CurrentReviewIndex").Invoke(scheduler, null);
+            check(Cycle() == 10 && !Due(), "Legacy receipts retain their index and prevent a second opportunity");
+            _day = 264;
+            check(Cycle() == 11, "Moving to 84-day matchmaking advances the index once at the old boundary");
+            _interval = 24;
+            var cycleSave = new Store(); scheduler.SyncData(cycleSave); cycleSave.IsLoading = true;
+            scheduler = new StrategicMarriageBehavior(); scheduler.SyncData(cycleSave);
+            _day = 347;
+            check(Cycle() == 11, "Reloading with a different slider preserves the active cycle");
+            _day = 348 + offset;
+            check(Cycle() == 12 && Due(), "Next cycle adopts the shorter interval with offsets relative to its own start");
+            _day += 24;
+            check(Cycle() == 13, "Subsequent short cycles proceed at the new cadence");
         }
         finally
         {

@@ -35,8 +35,9 @@ namespace BellumCivile.Behaviors
         private void ArmInitialCivilWarGrace(CampaignGameStarter starter)
         {
             if (_initialCivilWarGraceUntil != CampaignTime.Zero) return;
-            _initialCivilWarGraceUntil = CampaignTime.Now + CampaignTime.Days(Math.Max(1, CampaignTime.DaysInYear));
-            _initialCivilWarGracePending = true;
+            int days = BellumCivileOptions.CivilWarGraceDays;
+            _initialCivilWarGraceUntil = CampaignTime.Now + CampaignTime.Days(days);
+            _initialCivilWarGracePending = days > 0;
         }
 
         private void ApplyInitialCivilWarGrace(CampaignGameStarter starter)
@@ -54,7 +55,7 @@ namespace BellumCivile.Behaviors
             if (record == null)
             {
                 record = new CivilWarGraceRecord { Faction = faction, RebelRealm = rebel,
-                    DurationDays = BellumCivileOptions.CivilWarGraceYears * Math.Max(1, CampaignTime.DaysInYear) };
+                    DurationDays = BellumCivileOptions.CivilWarGraceDays };
                 _civilWarGrace.Add(record);
             }
             AddCivilWarGraceRealms(faction, faction.ParentKingdom, outcome);

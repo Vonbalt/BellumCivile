@@ -544,14 +544,13 @@ namespace BellumCivile.Behaviors
 
             _kingdomPeaceDays.TryGetValue(kingdom.StringId, out int peace);
             _kingdomWarDays.TryGetValue(kingdom.StringId, out int war);
-            float quarter = CampaignTime.DaysInYear / 4f;
             if (faction.Type == FactionType.Glory || faction.Type == FactionType.Liberty)
             {
                 bool glory = faction.Type == FactionType.Glory;
                 Add(glory ? "BC_CourtGloryWar" : "BC_CourtLibertyPeace", glory ? "Foreign War" : "Peace",
-                    (glory ? war : peace) >= quarter ? 10 : 0, true, "+10 after a quarter-year in this condition. Temporary rebel and feud realms do not count as foreign wars.");
+                    (glory ? war : peace) >= C.ProlongedWarOrPeaceDays ? 10 : 0, true, "+10 after 24 consecutive days. Temporary rebel and feud realms do not count as foreign wars.");
                 Add(glory ? "BC_CourtGloryPeace" : "BC_CourtLibertyWar", glory ? "Prolonged Peace" : "Prolonged Foreign War",
-                    (glory ? peace : war) >= quarter ? -10 : 0, false, "-10 after a quarter-year in this condition.");
+                    (glory ? peace : war) >= C.ProlongedWarOrPeaceDays ? -10 : 0, false, "-10 after 24 consecutive days.");
             }
             if (faction.Type == FactionType.Glory)
             {

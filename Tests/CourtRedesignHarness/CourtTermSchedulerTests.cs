@@ -43,7 +43,7 @@ internal static class CourtTermSchedulerTests
             "Hourly boundaries remain stable at campaign-scale absolute dates");
 
         foreach (int count in new[] { 8, 60, 100, 300 })
-        foreach (float length in new[] { 6f, 21f, 84f, 336f })
+        foreach (float length in new[] { 6f, 21f, 24f, 84f, 336f, 365f })
         foreach (int deliberation in new[] { 0, 5, 30 })
         {
             var pending = Realms(count, length, deliberation);
@@ -65,6 +65,9 @@ internal static class CourtTermSchedulerTests
                         CourtTermScheduler.SessionOffsets(term, now, out int earliest, out int latest);
                         check(earliest == term.NominationDays + 1 && latest >= earliest && term.EndDay == length,
                             "Staggering preserves nomination time and the original term end");
+                        check(term.DeliberationAfter(now + latest) <= deliberation
+                            && now + latest + term.DeliberationAfter(now + latest) <= term.EndDay + 1e-6,
+                            "Term-bound deliberation fits even a short term");
                         if (term.NominationDays + 1 + deliberation <= length)
                             check(now + latest + deliberation <= term.EndDay + 1e-6,
                                 "New session and deliberation dates fit within the fixed term");

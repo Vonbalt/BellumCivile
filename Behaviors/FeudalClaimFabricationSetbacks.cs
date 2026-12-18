@@ -18,9 +18,11 @@ namespace BellumCivile.Behaviors
         private bool IsOnCooldown(Clan clan, FeudalTitleRecord title) => clan != null && title != null
             && _retryAfter.TryGetValue(RetryKey(clan.StringId, title.TitleId), out float until) && until > CurrentDay;
 
-        private void SetRetryCooldown(FeudalClaimFabricationRecord record, int years)
+        private static int AbandonCooldownDays => (BellumCivileOptions.FeudalClaimFabricationBaseDays + 1) / 2;
+
+        private void SetRetryCooldown(FeudalClaimFabricationRecord record, int days)
         {
-            _retryAfter[RetryKey(record.FabricatorClanId, record.TargetTitleId)] = CurrentDay + years * GetCampaignDaysInYear();
+            _retryAfter[RetryKey(record.FabricatorClanId, record.TargetTitleId)] = CurrentDay + days;
         }
 
         private void ResolveNpcSetback(FeudalTitleBehavior titles, FeudalClaimFabricationRecord record, Clan clan, FeudalTitleRecord title)
@@ -55,7 +57,7 @@ namespace BellumCivile.Behaviors
             if (choice == 2)
             {
                 record.SetActive(false);
-                SetRetryCooldown(record, 1);
+                SetRetryCooldown(record, AbandonCooldownDays);
             }
             else
             {
@@ -93,7 +95,8 @@ namespace BellumCivile.Behaviors
                     new TextObject("{=BC_Fabrication_SetbackPayHint}Resume work without losing progress. No additional influence is required.").ToString()),
                 new InquiryElement(1, new TextObject("{=BC_Fabrication_SetbackDelay}Work with what you have. I can wait.").ToString(), null),
                 new InquiryElement(2, new TextObject("{=BC_Fabrication_SetbackAbandon}Abandon the scheme.").ToString(), null, true,
-                    new TextObject("{=BC_Fabrication_SetbackAbandonHint}No funds are returned. Your house cannot attempt another forgery for this title for one year.").ToString()) };
+                    new TextObject("{=BC_Fabrication_SetbackAbandonHint}No funds are returned. Your house must wait {DAYS} days before attempting another forgery for this title.")
+                        .SetTextVariable("DAYS", AbandonCooldownDays).ToString()) };
             _isShowingPlayerOutcome = true;
             MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
                 new TextObject("{=BC_Fabrication_SetbackTitle}A Letter from Your Scribe").ToString(), body.ToString(),

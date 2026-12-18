@@ -9,6 +9,7 @@ namespace BellumCivile
 {
     internal sealed class BellumCivileSettings : AttributeGlobalSettings<BellumCivileSettings>
     {
+        private const string CampaignPacing = "{=BC_MCM_Group_CampaignPacing}Campaign Pacing";
         private const string InternalInstability = "{=BC_MCM_Group_InternalInstability}Internal Instability";
         private const string CourtPolitics = "{=BC_MCM_Group_CourtPolitics}Court Politics";
         private const string War = "{=BC_MCM_Group_War}War and Peace";
@@ -25,6 +26,7 @@ namespace BellumCivile
         private const string Notifications = "{=BC_MCM_Group_Notifications}Notifications";
         private const string Debugging = "{=BC_MCM_Group_Debugging}Debugging";
 
+        private const int CampaignPacingGroupOrder = 100;
         private const int InternalInstabilityGroupOrder = 150;
         private const int CourtPoliticsGroupOrder = 200;
         private const int WarGroupOrder = 300;
@@ -143,7 +145,7 @@ namespace BellumCivile
             "{=BC_MCM_InstabilityIncreased}Increased Instability"
         }, 0);
 
-        [SettingPropertyButton("{=BC_MCM_ApplyInstabilityPreset}Apply Instability Preset", Content = "{=BC_MCM_Apply}Apply", Order = -10, RequireRestart = false, HintText = "{=BC_MCM_ApplyInstabilityPreset_Hint}Adjust only the ten instability sliders. You can fine-tune them before pressing Done. Default: Standard.")]
+        [SettingPropertyButton("{=BC_MCM_ApplyInstabilityPreset}Apply Instability Preset", Content = "{=BC_MCM_Apply}Apply", Order = -10, RequireRestart = false, HintText = "{=BC_MCM_ApplyInstabilityPreset_Hint}Adjust only the sliders in this section. You can fine-tune them before pressing Done. Default: Standard.")]
         [SettingPropertyGroup(InternalInstability, GroupOrder = InternalInstabilityGroupOrder)]
         public System.Action ApplyInstabilityPreset
         {
@@ -188,15 +190,29 @@ namespace BellumCivile
         [SettingPropertyGroup(InternalInstability, GroupOrder = InternalInstabilityGroupOrder)]
         public int ClientLiberationWillingnessThreshold { get; set; } = (int)C.WarPeaceRevampWarProposalThreshold;
 
-        [SettingPropertyInteger("{=BC_MCM_CivilWarGrace}Post-Civil-War Grace Period (Years)", 0, 5, Order = 90, RequireRestart = false, HintText = "{=BC_MCM_CivilWarGrace_Hint}Time after a civil war when new rebellions are barred. Feuds are exempt. 0 removes the wait. Default: 2 years.")]
-        [SettingPropertyGroup(InternalInstability, GroupOrder = InternalInstabilityGroupOrder)]
-        public int CivilWarGraceYears { get; set; } = 2;
+        [SettingPropertyInteger("{=BC_MCM_FeudalClaimFabricationBaseDays}Claim Fabrication (Days)", 24, 500, Order = 10, RequireRestart = false, HintText = "{=BC_MCM_FeudalClaimFabricationBaseDays_Hint}Base time to forge a claim. Skills, traits and council help can change how long it takes. Default: 168 days.")]
+        [SettingPropertyGroup(CampaignPacing, GroupOrder = CampaignPacingGroupOrder)]
+        public int FeudalClaimFabricationBaseDays { get; set; } = C.FeudalClaimFabricationBaseDays;
 
-        [SettingPropertyFloatingInteger("{=BC_MCM_CourtTerm}Court Term Length (Years)", 0.25f, 4f, "0.00", Order = 20, RequireRestart = false, HintText = "{=BC_MCM_CourtTerm_Hint}How often the court sets new agendas. The current term keeps its end date. Default: 1 year.")]
-        [SettingPropertyGroup(CourtPolitics, GroupOrder = CourtPoliticsGroupOrder)]
-        public float CourtTermYears { get; set; } = 1f;
+        [SettingPropertyInteger("{=BC_MCM_MarriageEvaluationIntervalDays}Marriage Reviews (Days)", 24, 365, Order = 20, RequireRestart = false, HintText = "{=BC_MCM_MarriageEvaluationIntervalDays_Hint}How often houses look for marriages and betrothals. Changes apply next round. Default: 84 days.")]
+        [SettingPropertyGroup(CampaignPacing, GroupOrder = CampaignPacingGroupOrder)]
+        public int MarriageEvaluationIntervalDays { get; set; } = C.MarriageEvaluationIntervalDays;
 
+        [SettingPropertyInteger("{=BC_MCM_PoliticalEvaluationIntervalDays}Noble Political Reviews (Days)", 24, 365, Order = 30, RequireRestart = false, HintText = "{=BC_MCM_PoliticalEvaluationIntervalDays_Hint}How often houses consider claims, feuds and other ambitions. Urgent matters can arise sooner. Default: 84 days.")]
+        [SettingPropertyGroup(CampaignPacing, GroupOrder = CampaignPacingGroupOrder)]
+        public int PoliticalEvaluationIntervalDays { get; set; } = C.PoliticalEvaluationIntervalDays;
 
+        [SettingPropertyInteger("{=BC_MCM_CourtTermDays}Court Term Length (Days)", 24, 365, Order = 40, RequireRestart = false, HintText = "{=BC_MCM_CourtTermDays_Hint}How often the court sets new agendas. The current term keeps its end date. Default: 84 days.")]
+        [SettingPropertyGroup(CampaignPacing, GroupOrder = CampaignPacingGroupOrder)]
+        public int CourtTermDays { get; set; } = C.CourtTermDays;
+
+        [SettingPropertyInteger("{=BC_MCM_DynamicMercenaryEvaluationIntervalDays}Mercenary Company Reviews (Days)", 24, 1680, Order = 50, RequireRestart = false, HintText = "{=BC_MCM_DynamicMercenaryEvaluationIntervalDays_Hint}How often nobles consider leaving their house to form a mercenary company. Default: 420 days.")]
+        [SettingPropertyGroup(CampaignPacing, GroupOrder = CampaignPacingGroupOrder)]
+        public int DynamicMercenaryEvaluationIntervalDays { get; set; } = C.DynamicMercenaryEvaluationIntervalDays;
+
+        [SettingPropertyInteger("{=BC_MCM_CivilWarGraceDays}Realm Pacification (Days)", 0, 500, Order = 60, RequireRestart = false, HintText = "{=BC_MCM_CivilWarGraceDays_Hint}Bars new rebellions at campaign start and after civil wars. Feuds are exempt. Set to 0 to disable. Default: 84 days.")]
+        [SettingPropertyGroup(CampaignPacing, GroupOrder = CampaignPacingGroupOrder)]
+        public int CivilWarGraceDays { get; set; } = C.CivilWarGraceDays;
 
         [SettingPropertyInteger("{=BC_MCM_DeliberationDays}Political Deliberation Days", 0, 30, Order = 40, RequireRestart = false, HintText = "{=BC_MCM_DeliberationDays_Hint}Days to sway lords before votes on policies, fiefs, expulsions and punitive expeditions. Default: 5.")]
         [SettingPropertyGroup(CourtPolitics, GroupOrder = CourtPoliticsGroupOrder)]
@@ -285,10 +301,6 @@ namespace BellumCivile
         [SettingPropertyGroup(Succession, GroupOrder = SuccessionGroupOrder)]
         public int FeudalTitleMinimumChildren { get; set; } = C.FeudalTitleMinimumChildren;
 
-        [SettingPropertyInteger("{=BC_MCM_FeudalClaimFabricationYears}Claim Fabrication Baseline Years", 1, 10, Order = 30, RequireRestart = false, HintText = "{=BC_MCM_FeudalClaimFabricationYears_Hint}Time to fabricate a claim before Stewardship, Roguery and personality affect progress. Default: 3 years.")]
-        [SettingPropertyGroup(Succession, GroupOrder = SuccessionGroupOrder)]
-        public int FeudalClaimFabricationBaseYears { get; set; } = (int)C.FeudalClaimFabricationBaseYears;
-
         [SettingPropertyFloatingInteger("{=BC_MCM_FeudalClaimFabricationDiscovery}Fabricated Claim Discovery Chance", 0f, 1f, "#0%", Order = 40, RequireRestart = false, HintText = "{=BC_MCM_FeudalClaimFabricationDiscovery_Hint}Risk at each stage of a forgery. Early failures delay the claim. Only the last can expose it. Default: 10%.")]
         [SettingPropertyGroup(Succession, GroupOrder = SuccessionGroupOrder)]
         public float FeudalClaimFabricationBaseDiscoveryChance { get; set; } = C.FeudalClaimFabricationBaseDiscoveryChance;
@@ -359,10 +371,6 @@ namespace BellumCivile
         [SettingPropertyInteger("{=BC_MCM_DynamicMercenaryCompanyLimit}Maximum Dynamic Mercenary Companies", 0, 100, Order = 0, RequireRestart = false, HintText = "{=BC_MCM_DynamicMercenaryCompanyLimit_Hint}Caps new mercenary companies. 0 stops new ones without disbanding existing companies. Default: 10.")]
         [SettingPropertyGroup(Mercenaries, GroupOrder = MercenariesGroupOrder)]
         public int DynamicMercenaryCompanyLimit { get; set; } = C.DynamicMercenaryCompanyLimit;
-
-        [SettingPropertyInteger("{=BC_MCM_DynamicMercenaryEvaluationYears}Noble Evaluation Interval", 1, 20, Order = 10, RequireRestart = false, HintText = "{=BC_MCM_DynamicMercenaryEvaluationYears_Hint}How often nobles in each house consider leaving to become mercenaries. Default: 5 years.")]
-        [SettingPropertyGroup(Mercenaries, GroupOrder = MercenariesGroupOrder)]
-        public int DynamicMercenaryEvaluationIntervalYears { get; set; } = C.DynamicMercenaryEvaluationIntervalYears;
 
         [SettingPropertyInteger("{=BC_MCM_DynamicMercenaryMaximumOfficers}Maximum Company Nobles", 1, 5, Order = 20, RequireRestart = false, HintText = "{=BC_MCM_DynamicMercenaryMaximumOfficers_Hint}How many adult nobles can leave their houses to join each company. Dependants do not count. Default: 3.")]
         [SettingPropertyGroup(Mercenaries, GroupOrder = MercenariesGroupOrder)]

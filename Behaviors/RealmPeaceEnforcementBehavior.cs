@@ -103,7 +103,7 @@ namespace BellumCivile.Behaviors
             // Do not charge until at least one dispute can be settled. The paid
             // decree will recall the other houses as their battles end.
             bool ready = blocked == null && (armed < feuds.Count || feuds.Any(Ready));
-            var hint = blocked ?? new TextObject("{=BC_RealmPeacePreview_ParticipantRelations}End all {FEUDS} private feuds and {WARS} private wars in {REALM}. Cost: {COST} influence ({PRICING}). Royal Peace forbids new private conflicts for one year. Relations with the Crown: {ARMED} for houses fighting private wars, {UNARMED} for houses only in unarmed feuds. Uninvolved houses lose no relations. Tyrant's Debt halves positive daily influence gain for one year.")
+            var hint = blocked ?? new TextObject("{=BC_RealmPeacePreview_ParticipantRelations}End all {FEUDS} private feuds and {WARS} private wars in {REALM}. Cost: {COST} influence ({PRICING}). Royal Peace forbids new private conflicts for 84 days. Relations with the Crown: {ARMED} for houses fighting private wars, {UNARMED} for houses only in unarmed feuds. Uninvolved houses lose no relations. Tyrant's Debt halves positive daily influence gain for 84 days.")
                 .SetTextVariable("FEUDS", feuds.Count - armed).SetTextVariable("WARS", armed)
                 .SetTextVariable("REALM", kingdom?.Name ?? new TextObject("?"))
                 .SetTextVariable("COST", cost)
@@ -132,7 +132,7 @@ namespace BellumCivile.Behaviors
             // Capture everything before payment and before returning any temporary kingdoms.
             var decree = new RoyalPeaceDecreeRecord {
                 Id = Guid.NewGuid().ToString("N"), Realm = realm, Enforcer = ruler, InfluenceCost = preview.InfluenceCost,
-                Wartime = preview.Wartime, UntilDay = CurrentDay + Math.Max(1, CampaignTime.DaysInYear) * C.RoyalPeaceTyrantsDebtYears,
+                Wartime = preview.Wartime, UntilDay = CurrentDay + C.RoyalPeaceTyrantsDebtDays,
                 FeudIds = feuds.Select(f => f.RecordId).ToList(),
                 InvolvedClanIds = preview.InvolvedClans.Select(c => c.StringId).ToList(),
                 ArmedClanIds = preview.ArmedClans.Select(c => c.StringId).ToList(),

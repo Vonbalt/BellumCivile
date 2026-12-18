@@ -36,10 +36,10 @@ $settings = Read 'BellumCivileSettings.cs'
 [xml]$catalog = Read 'ModuleData/Languages/EN/strings.xml'
 $entries = @{}
 foreach ($s in $catalog.base.strings.string) { $entries[$s.id] = $s.text }
-$section = $settings.Substring($settings.IndexOf('[SettingPropertyInteger("{=BC_MCM_RebellionThreshold}'),
-    $settings.IndexOf('[SettingPropertyFloatingInteger("{=BC_MCM_CourtTerm}') - $settings.IndexOf('[SettingPropertyInteger("{=BC_MCM_RebellionThreshold}'))
-$matches = [regex]::Matches($section, 'HintText = "\{=([^}]+)\}([^"]+)"')
-Check ($matches.Count -eq 10) 'Internal Instability contains the nine existing controls and the civil-war grace period.'
+$matches = [regex]::Matches($settings, 'SettingPropertyInteger\([^\r\n]*HintText = "\{=([^}]+)\}([^"]+)"\)\]\s*\[SettingPropertyGroup\(InternalInstability,')
+Check ($matches.Count -eq 9) 'Internal Instability contains only its nine preset-controlled sliders.'
+$pacing = [regex]::Matches($settings, 'SettingPropertyInteger\([^\r\n]*\(Days\)[^\r\n]*RequireRestart = false[^\r\n]*\s*\[SettingPropertyGroup\(CampaignPacing,')
+Check ($pacing.Count -eq 6) 'Campaign Pacing groups six day-based sliders without requiring a restart.'
 foreach ($match in $matches) {
     $id = $match.Groups[1].Value; $text = $match.Groups[2].Value
     Check ($text -ceq $entries[$id] -and $text.Contains('Default:') -and

@@ -419,7 +419,7 @@ namespace BellumCivile.Behaviors
             if (!BellumCivileOptions.EnableDynamicMercenaryBands || !CanEvaluateSourceClan(clan))
                 return;
 
-            int periodDays = Math.Max(1, GetDaysPerYear() * BellumCivileOptions.DynamicMercenaryEvaluationIntervalYears);
+            int periodDays = BellumCivileOptions.DynamicMercenaryEvaluationIntervalDays;
             int today = GetCurrentDay();
             int offset = PositiveHash(clan.StringId) % periodDays;
             if ((today + offset) % periodDays != 0)

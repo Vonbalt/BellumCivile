@@ -11,6 +11,19 @@ namespace BellumCivile
     internal static class BellumCivileConstants
     {
         // ------------------------------------------------------------
+        // CAMPAIGN PACING (elapsed days, independent of the calendar)
+        // ------------------------------------------------------------
+        public const int FeudalClaimFabricationBaseDays = 168;
+        public const int MarriageEvaluationIntervalDays = 84;
+        public const int PoliticalEvaluationIntervalDays = 84;
+        public const int CourtTermDays = 84;
+        public const int DynamicMercenaryEvaluationIntervalDays = 420;
+        public const int CivilWarGraceDays = 84;
+        public const int ProlongedWarOrPeaceDays = 24;
+        public const int ClientLiberationCooldownDays = 84;
+        public const int ExileAdmissionFadeDays = 84;
+
+        // ------------------------------------------------------------
         // SHARED MOOD THRESHOLDS
         // Used by Feudal Apathy, King's Fury, and any system that buckets an
         // ideology's mood into Happy / Neutral / Unhappy bands.
@@ -402,7 +415,6 @@ namespace BellumCivile
         public const float FeudalClaimFabricationDuchyInfluenceCost = 100f;
         public const float FeudalClaimFabricationKingdomInfluenceCost = 125f;
         public const float FeudalClaimFabricationEmpireInfluenceCost = 150f;
-        public const float FeudalClaimFabricationBaseYears = 3f;
         public const float FeudalClaimFabricationPoliticalFollowUpDays = 7f;
         public const float FeudalClaimFabricationSkillDailyScale = 0.000005f;
         public const float FeudalClaimFabricationCalculating1Multiplier = 1.15f;
@@ -488,8 +500,6 @@ namespace BellumCivile
         public const int FeudalClaimFabricationDomesticRulerScandalPenalty = -30;
 
         public const bool ClaimFeudAiEnabled = true;
-        public const float ClaimFeudEvaluationMinYears = 0.75f;
-        public const float ClaimFeudEvaluationRandomYears = 0.75f;
         public const int ClaimFeudMaxClanEvaluationsPerDailyTick = 5;
         public const float ClaimFeudStartThreshold = 65f;
         public const float ClaimFeudInitialPressure = 10f;
@@ -526,7 +536,7 @@ namespace BellumCivile
         public const float ClaimFeudOccupiedRebellionPenalty = 15f;
         public const float ClaimFeudFocusedRebellionPenalty = 20f;
         public const float ClaimFeudWarActiveRebellionPenalty = 20f;
-        public const float ClaimFeudCooldownYears = 1f;
+        public const float ClaimFeudCooldownDays = 84f;
         public const int ClaimFeudRulerUpholdRelationBonus = 8;
         public const int ClaimFeudRulerUpholdRelationPenalty = -15;
         public const int ClaimFeudRulerSuppressClaimantPenalty = -20;
@@ -559,7 +569,7 @@ namespace BellumCivile
         public const int RoyalPeacePeacetimeCostMultiplier = 3;
         public const int RoyalPeacePeacetimeResentmentMultiplier = 2;
         public const int RoyalPeaceWarRelationPenalty = -15;
-        public const float RoyalPeaceTyrantsDebtYears = 1f;
+        public const float RoyalPeaceTyrantsDebtDays = 84f;
         public const float RoyalPeaceInfluenceGainMultiplier = 0.5f;
 
         // ------------------------------------------------------------
@@ -1377,7 +1387,6 @@ namespace BellumCivile
         // The long evaluation interval is sharded across individual clans.
         // ------------------------------------------------------------
         public const int DynamicMercenaryCompanyLimit = 10;
-        public const int DynamicMercenaryEvaluationIntervalYears = 5;
         public const int DynamicMercenaryMaximumOfficers = 3;
         public const int DynamicMercenaryStartingTier = 2;
         public const int DynamicMercenaryStartingGold = 15000;

@@ -12,6 +12,8 @@ namespace BellumCivile
         [SaveableField(5)] public int DeliberationDays;
 
         internal int NominationDays => CourtAgendaRules.NominationDays(TermDays);
+        internal int DeliberationAfter(double sessionDay) =>
+            Math.Min(DeliberationDays, Math.Max(0, (int)Math.Floor(EndDay - sessionDay + 1e-6)));
         internal double LatestPreparationDay => Math.Max(StartDay, EndDay - NominationDays - 1 - DeliberationDays);
         internal bool HasPreparationWindow(double now) => now <= LatestPreparationDay + 1e-6
             || NominationDays + 1 + DeliberationDays > TermDays && Math.Floor(now) == Math.Floor(StartDay);

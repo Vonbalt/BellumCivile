@@ -257,7 +257,7 @@ namespace BellumCivile.Behaviors
             }
 
             record.SetState(ClaimFeudState.SuppressedCooldown);
-            record.SetCooldownUntilDay(CurrentDay + GetCampaignDaysInYear() * C.ClaimFeudCooldownYears);
+            record.SetCooldownUntilDay(CurrentDay + C.ClaimFeudCooldownDays);
             record.SetDebugReason($"{record.DebugReason}; suppressed by royal peace");
             report = new TextObject("{=BC_ClaimFeud_ReportSuppressed}The feud was suppressed by the realm's peace.").ToString();
             return true;
@@ -873,7 +873,7 @@ namespace BellumCivile.Behaviors
             }
 
             record.SetState(ClaimFeudState.Cooldown);
-            record.SetCooldownUntilDay(CurrentDay + GetCampaignDaysInYear() * C.ClaimFeudCooldownYears);
+            record.SetCooldownUntilDay(CurrentDay + C.ClaimFeudCooldownDays);
             record.SetDebugReason($"{record.DebugReason}; abandoned by claimant");
             BellumCivileDebug.Trace(
                 "claim feud",
@@ -940,7 +940,7 @@ namespace BellumCivile.Behaviors
                 out string result);
 
             record.SetState(settled ? ClaimFeudState.Settled : ClaimFeudState.Resolved);
-            record.SetCooldownUntilDay(CurrentDay + GetCampaignDaysInYear() * C.ClaimFeudCooldownYears);
+            record.SetCooldownUntilDay(CurrentDay + C.ClaimFeudCooldownDays);
             record.SetDebugReason($"{record.DebugReason}; surrendered by claimant; result={result}");
             BellumCivileDebug.Trace(
                 "claim feud",
@@ -1666,7 +1666,7 @@ namespace BellumCivile.Behaviors
 
             if (record.State == ClaimFeudState.Settled || record.State == ClaimFeudState.SuppressedCooldown)
             {
-                record.SetCooldownUntilDay(CurrentDay + GetCampaignDaysInYear() * C.ClaimFeudCooldownYears);
+                record.SetCooldownUntilDay(CurrentDay + C.ClaimFeudCooldownDays);
                 _yearlyPeacefulSettlements++;
             }
             ApplyRulingRelations(ruler, claimant, holder, judgment, claimantResponse, holderResponse);
@@ -3940,11 +3940,6 @@ namespace BellumCivile.Behaviors
             return string.IsNullOrWhiteSpace(kingdomId)
                 ? null
                 : Kingdom.All?.FirstOrDefault(kingdom => kingdom != null && kingdom.StringId == kingdomId);
-        }
-
-        private static int GetCampaignDaysInYear()
-        {
-            return Math.Max(1, CampaignTime.DaysInYear > 0 ? CampaignTime.DaysInYear : C.MarriageStrategyDaysPerYear);
         }
 
         private void EnsureCollectionsInitialized()

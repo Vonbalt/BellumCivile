@@ -98,7 +98,7 @@ namespace BellumCivile.Behaviors
             float elapsed = _departureDates.TryGetValue(key, out CampaignTime date)
                 ? Math.Max(0f, (float)date.ElapsedDaysUntilNow) : 0f;
             float cooldown = kind == DepartureKind.Rebellion ? RebellionReturnCooldownDays : VoluntaryReturnCooldownDays;
-            float fadeDays = Math.Max(1, CampaignTime.DaysInYear);
+            float fadeDays = BellumCivileConstants.ExileAdmissionFadeDays;
             return (kind == DepartureKind.Rebellion ? 30f : 15f)
                 * Math.Max(0f, 1f - Math.Max(0f, elapsed - cooldown) / fadeDays);
         }

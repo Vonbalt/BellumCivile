@@ -44,7 +44,7 @@ namespace BellumCivile.Behaviors
         public TextObject CrownActionsHint(Kingdom realm) => new TextObject(realm?.RulingClan != Clan.PlayerClan
             ? "{=BC_CrownActionsRulerOnly}Only the ruler may exercise the Crown's prerogatives."
             : !CanUseCrownActions(realm) ? "{=BC_CrownActionsUnavailable}The Crown cannot undertake new business while its authority is unsettled."
-            : "{=BC_CrownActionsHint}Undertake royal business. Each action retains its own cost, conditions and deliberation period; no annual nomination is required.");
+            : "{=BC_CrownActionsHint}Undertake royal business. Each action retains its own cost, conditions and deliberation period; no nomination is required.");
 
         private CourtAgendaRecord NewPlayerCrownBusiness(Kingdom realm)
         {

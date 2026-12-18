@@ -6,10 +6,10 @@ namespace BellumCivile.Behaviors
 {
     internal static class MarriageMatchmakingRules
     {
-        // Keep the annual roll singular, but allow a short, year-bounded availability window.
-        internal static int WindowDays(int yearDays) => Math.Min(7, Math.Max(3, yearDays / 4));
-        internal static bool InWindow(int day, int yearDays, int offset) => day % yearDays >= offset
-            && day % yearDays <= Math.Min(yearDays - 1, offset + WindowDays(yearDays));
+        // One roll per review cycle, with a short window for unavailable candidates.
+        internal static int WindowDays(int cycleDays) => Math.Min(7, Math.Max(3, cycleDays / 4));
+        internal static bool InWindow(int day, int cycleDays, int offset) => day % cycleDays >= offset
+            && day % cycleDays <= Math.Min(cycleDays - 1, offset + WindowDays(cycleDays));
 
         internal static float DepartureCost(bool leaves, bool hasFertileCouple, int remainingProspects,
             bool foreignRoyal, float risk)

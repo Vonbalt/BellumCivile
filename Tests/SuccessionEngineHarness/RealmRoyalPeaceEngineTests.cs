@@ -324,17 +324,17 @@ internal static class RealmRoyalPeaceEngineTests
                     && restored.ArmedClanIds != decree.ArmedClanIds && restored.ArmedClanIds.SequenceEqual(decree.ArmedClanIds),
                     "Saved journal retains independent conflict and relation receipts and the original armed roster");
                 Resume(); check(_payments == 1 && Penalties.Values.All(p => p.Count == 1), "Loaded completed decree does not replay payment or penalties");
-                int year = Math.Max(1, CampaignTime.DaysInYear);
-                check(_service.GetRoyalPeaceRemainingDays(_realm) == year && _service.GetTyrantsDebtRemainingDays(_payer) == year,
-                    "Both timers last one campaign year");
+                const int duration = 84;
+                check(_service.GetRoyalPeaceRemainingDays(_realm) == duration && _service.GetTyrantsDebtRemainingDays(_payer) == duration,
+                    "Both timers last 84 days");
                 _ruler = bystander; _home = _other;
                 check(_service.HasRoyalPeace(_realm) && !_service.HasRoyalPeace(_other)
                     && _service.HasTyrantsDebt(_payer) && !_service.HasTyrantsDebt(_ruler), "Realm peace survives ruler or clan migration while debt stays with the paying house");
                 check(_service.GetRoyalPeaceBlockReason(_realm) != null && _service.GetRoyalPeaceBlockReason(_other) == null,
                     "Only the protected realm supplies a conflict block reason");
-                _day = 10 + year - .25f;
+                _day = 10 + duration - .25f;
                 check(_service.GetRoyalPeaceRemainingDays(_realm) == 1, "A fractional final day rounds up");
-                _day = 10 + year;
+                _day = 10 + duration;
                 check(!_service.HasRoyalPeace(_realm) && _service.GetRoyalPeaceBlockReason(_realm) == null
                     && !_service.HasTyrantsDebt(_payer), "Realm ban and debt expire at their saved deadline");
                 _day++; Resume(); check(Journal.Count == 0, "Expired completed journals are pruned without new side effects");
@@ -370,7 +370,7 @@ internal static class RealmRoyalPeaceEngineTests
             Resume(); Resume();
             check(_attempts == 1 && _payments == 1 && Penalties.Count == 0 && _notices == 1,
                 "Interrupted journals do not replay settlement or charge and dispatch an interruption notice");
-            _day += Math.Max(1, CampaignTime.DaysInYear);
+            _day += 84;
             check(Preview().IsEnabled, "An interrupted journal does not permanently block a new decree after realm peace expires");
 
             Reset(); AddFeud("saved_inflight", _realm);

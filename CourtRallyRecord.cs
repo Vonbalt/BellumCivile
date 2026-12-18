@@ -33,6 +33,6 @@ namespace BellumCivile
         internal static int Classify(bool verified, bool white, int recognized, float net) => !verified ? 0
             : white ? -1 : recognized != 0 ? Math.Sign(recognized) : net >= 10 ? 1 : -1;
         internal static int Shock(int result) => result == 1 ? 10 : result == -1 ? -10 : result == -2 ? -5 : 0;
-        internal static double End(double start, double deadline, double year) => Math.Min(deadline, start + year / 4);
+        internal static double End(double start, double deadline, double termDays) => Math.Min(deadline, start + termDays / 4);
     }
 }

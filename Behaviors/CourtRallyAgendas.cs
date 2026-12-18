@@ -51,6 +51,10 @@ namespace BellumCivile.Behaviors
             var stance=effective>=BellumCivileOptions.WarWillDeclareThreshold?WarWillVoteStance.Yay:effective<=BellumCivileOptions.WarWillPeaceThreshold?WarWillVoteStance.Nay:WarWillVoteStance.Neutral;
             return new WarWillMotiveBreakdown(effective,stance,lines);
         }
+        private static double RallyEndDay(CourtAgendaRecord agenda, double start) =>
+            CourtRallyRules.End(start, agenda.ObjectiveData.DeadlineDay,
+                agenda.HasScheduleSnapshot ? agenda.TermDays : BellumCivileOptions.CourtTermDays);
+
         private void AdvanceRally(CourtAgendaRecord a)
         {
             if(a.ResultApplied || a.IsOngoingObjective || !a.SessionDate.IsPast) return;
@@ -61,7 +65,7 @@ namespace BellumCivile.Behaviors
             { FinishRally(a,0,"invalid_at_session"); return; }
             a.Rally.Members=a.Faction.Members.Where(c => Eligible(c,a.Realm) && c!=a.Realm.RulingClan).Distinct().ToList();
             a.Rally.Started=CampaignTime.Now.ToDays;
-            a.Rally.Expires=CourtRallyRules.End(a.Rally.Started,a.ObjectiveData.DeadlineDay,CampaignTime.DaysInYear);
+            a.Rally.Expires = RallyEndDay(a, a.Rally.Started);
             a.Rally.Activated=true;
             a.ObjectiveData.Activate(); a.State=CourtAgendaState.PursuingObjective;
             if(!_rallies.Contains(a)) _rallies.Add(a);
@@ -131,7 +135,8 @@ namespace BellumCivile.Behaviors
         private static TextObject RallyText(CourtAgendaRecord a,TextObject text) => text.SetTextVariable("FACTION",a.Faction?.GetDisplayName()??TextObject.GetEmpty())
             .SetTextVariable("REALM",a.Realm?.Name??TextObject.GetEmpty()).SetTextVariable("TARGET",a.Rally?.Target?.Name??TextObject.GetEmpty())
             .SetTextVariable("DATE",CampaignTime.Days((float)a.ObjectiveData.DeadlineDay).ToString())
-            .SetTextVariable("BOOST_DATE",CampaignTime.Days((float)(a.Rally?.Activated==true?a.Rally.Expires:CourtRallyRules.End(a.SessionDate.ToDays,a.ObjectiveData.DeadlineDay,CampaignTime.DaysInYear))).ToString());
+            .SetTextVariable("BOOST_DATE", CampaignTime.Days((float)(a.Rally?.Activated == true
+                ? a.Rally.Expires : RallyEndDay(a, a.SessionDate.ToDays))).ToString());
         private static void ReportRally(CourtAgendaRecord a,TextObject text,CourtObjectiveState? state=null,float mood=0)
         {
             text=RallyText(a,text);

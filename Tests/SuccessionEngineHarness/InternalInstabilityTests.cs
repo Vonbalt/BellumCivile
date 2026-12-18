@@ -60,13 +60,18 @@ internal static class InternalInstabilityTests
                 ("HeirChallengeLoyaltyThreshold", 0, 50, 25), ("ElectionChallengeChancePercent", 0, 200, 100),
                 ("ClaimFeudStartThreshold", 25, 150, 65), ("ClaimedRevocationChancePercent", 0, 200, 100),
                 ("TreasonResistanceChancePercent", 0, 200, 100), ("ClientLiberationWillingnessThreshold", 0, 100, 75),
-                ("CivilWarGraceYears", 0, 5, 2)
+                ("FeudalClaimFabricationBaseDays", 24, 500, 168),
+                ("MarriageEvaluationIntervalDays", 24, 365, 84),
+                ("PoliticalEvaluationIntervalDays", 24, 365, 84),
+                ("CourtTermDays", 24, 365, 84),
+                ("DynamicMercenaryEvaluationIntervalDays", 24, 1680, 420),
+                ("CivilWarGraceDays", 0, 500, 84)
             };
             foreach (var spec in specs)
             {
                 var property = AccessTools.Property(settingsType, spec.Item1);
                 check(Convert.ToInt32(property.GetValue(settings)) == spec.Item4 && Option(spec.Item1) == spec.Item4,
-                    spec.Item1 + " retains the existing Bellum default");
+                    spec.Item1 + " uses the expected default");
                 var slider = property.GetCustomAttributesData().Single(a => a.AttributeType.Name == "SettingPropertyIntegerAttribute");
                 check((int)slider.ConstructorArguments[1].Value == spec.Item2 && (int)slider.ConstructorArguments[2].Value == spec.Item3,
                     spec.Item1 + " exposes the intended MCM bounds");
@@ -77,6 +82,21 @@ internal static class InternalInstabilityTests
                 Set(spec.Item1, 9999); check(Option(spec.Item1) == spec.Item3, spec.Item1 + " clamps above range");
                 Set(spec.Item1, spec.Item4);
             }
+            var fabrication = typeof(FeudalClaimFabricationBehavior);
+            float DailyRate() => (float)AccessTools.Method(fabrication, "CalculateDailyProgressDelta").Invoke(null, new object[] { null });
+            foreach (int days in new[] { 24, 84, 167, 168, 365, 500 })
+            {
+                Set("FeudalClaimFabricationBaseDays", days);
+                float rate = DailyRate();
+                var claim = Blank<FeudalClaimFabricationRecord>();
+                for (int i = 1; i < days; i++) claim.AddProgress(rate);
+                check(claim.Progress < 1, "Unmodified fabrication does not finish early: " + days);
+                claim.AddProgress(rate);
+                check(claim.Progress == 1, "Unmodified fabrication completes exactly on day " + days);
+                check((int)AccessTools.Property(fabrication, "AbandonCooldownDays").GetValue(null) == (days + 1) / 2,
+                    "Setback abandonment uses half the baseline, rounded up");
+            }
+            Set("FeudalClaimFabricationBaseDays", 168);
             Set("RebellionThreshold", 187);
             check(Option("RebelliousIntentThreshold") == 187, "Existing rebellion preference keeps its serialized property");
             Set("ClientLiberationWillingnessThreshold", 65);

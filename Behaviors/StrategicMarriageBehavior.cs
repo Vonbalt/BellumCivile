@@ -13,13 +13,18 @@ using C = BellumCivile.BellumCivileConstants;
 namespace BellumCivile.Behaviors
 {
     /// <summary>
-    /// Evaluates separate distributed annual dynasty and household opportunities per NPC house.
+    /// Staggers separate dynasty and household opportunities for each NPC house within a review cycle.
     /// Replaces native matchmaking and automatic offers while strategic marriage is enabled.
     /// </summary>
     public partial class StrategicMarriageBehavior : CampaignBehaviorBase
     {
         private int _summaryYearIndex = -1;
         private int _lastPlayerOfferDay = -100000;
+        // The original save keys use "Year". Their values now identify review cycles,
+        // including the in-progress calendar year when loading a pre-pacing save.
+        private int _reviewStartDay;
+        private int _reviewDays;
+        private int _reviewIndex;
         private Dictionary<string, int> _lastHouseEvaluationYear = new Dictionary<string, int>();
         private Dictionary<string, int> _pendingMarriageYear = new Dictionary<string, int>();
         private Dictionary<string, int> _nextMarriageSearchDay = new Dictionary<string, int>();
@@ -67,6 +72,9 @@ namespace BellumCivile.Behaviors
         public override void SyncData(IDataStore dataStore)
         {
             dataStore.SyncData("BellumCivile_LastStrategicPlayerMarriageOfferDay", ref _lastPlayerOfferDay);
+            dataStore.SyncData("BellumCivile_MarriageReviewStartDay", ref _reviewStartDay);
+            dataStore.SyncData("BellumCivile_MarriageReviewDays", ref _reviewDays);
+            dataStore.SyncData("BellumCivile_MarriageReviewIndex", ref _reviewIndex);
             dataStore.SyncData("BellumCivile_LastMarriageHouseEvaluationYear", ref _lastHouseEvaluationYear);
             if (_lastHouseEvaluationYear == null) _lastHouseEvaluationYear = new Dictionary<string, int>();
             dataStore.SyncData("BellumCivile_PendingMarriageYear", ref _pendingMarriageYear);
@@ -85,6 +93,32 @@ namespace BellumCivile.Behaviors
             if (_householdSearchCount == null) _householdSearchCount = new Dictionary<string, int>();
             SyncMarriageProspects(dataStore);
             SyncScheduledMarriageSearches(dataStore);
+        }
+
+        private int CurrentReviewIndex
+        {
+            get
+            {
+                int day = CurrentDay;
+                if (_reviewDays <= 0)
+                {
+                    bool legacy = _lastHouseEvaluationYear.Count > 0 || _lastHouseholdEvaluationYear.Count > 0
+                        || _queuedDynastySearches.Count > 0 || _queuedHouseholdSearches.Count > 0;
+                    _reviewDays = legacy ? GetCampaignDaysInYear() : BellumCivileOptions.MarriageEvaluationIntervalDays;
+                    _reviewStartDay = day - day % _reviewDays;
+                    _reviewIndex = day / _reviewDays;
+                }
+                else if (day >= _reviewStartDay + _reviewDays)
+                {
+                    // Finish the saved cycle before changing its length. Skip missed cycles without replaying rolls.
+                    _reviewStartDay += _reviewDays;
+                    _reviewDays = BellumCivileOptions.MarriageEvaluationIntervalDays;
+                    int missed = (day - _reviewStartDay) / _reviewDays;
+                    _reviewStartDay += missed * _reviewDays;
+                    _reviewIndex += 1 + missed;
+                }
+                return _reviewIndex;
+            }
         }
 
         private void OnDailyTickClan(Clan clan)
@@ -106,8 +140,7 @@ namespace BellumCivile.Behaviors
         {
             if (!CanScheduleClan(clan) || _scheduledMarriageKeys.Contains((clan, household))) return;
             var receipts = ScheduledMarriageReceipts(household);
-            int daysPerYear = GetCampaignDaysInYear();
-            int year = CurrentDay / daysPerYear;
+            int year = CurrentReviewIndex;
             bool queuedBeforeLoad = receipts.TryGetValue(clan.StringId, out int scheduledYear);
             if (queuedBeforeLoad && scheduledYear < year - 1)
             {
@@ -127,7 +160,7 @@ namespace BellumCivile.Behaviors
                 last[clan.StringId] = year;
                 float roll = MBRandom.RandomFloat;
                 _yearlySummary.RecordEligibleInitiator(hero, household);
-                TraceMarriage($"evaluating {HeroLabel(hero)}; purpose={(household ? "household" : "dynasty")}; calendarYearDays={daysPerYear}; need={dynasticNeed:0.##}; annualChance={chance:P0}; roll={roll:P0}.");
+                TraceMarriage($"evaluating {HeroLabel(hero)}; purpose={(household ? "household" : "dynasty")}; cycleDays={_reviewDays}; need={dynasticNeed:0.##}; cycleChance={chance:P0}; roll={roll:P0}.");
                 if (chance <= 0f || roll > chance)
                 {
                     _yearlySummary.ChanceRollFailed++;
@@ -336,11 +369,11 @@ namespace BellumCivile.Behaviors
         private bool ShouldEvaluateOpportunity(Clan clan, bool household)
         {
             if (!CanScheduleClan(clan)) return false;
-            int days = GetCampaignDaysInYear();
-            int year = CurrentDay / days;
+            int year = CurrentReviewIndex;
+            int days = _reviewDays;
             int offset = MarriageOutcome.AnnualOffset(clan.StringId, days);
             if (household) offset = (offset + Math.Max(1, days / 2)) % days;
-            if (!MarriageMatchmakingRules.InWindow(CurrentDay, days, offset))
+            if (!MarriageMatchmakingRules.InWindow(CurrentDay - _reviewStartDay, days, offset))
             { CloseMarriageOpportunity(clan, household); return false; }
             var last = household ? _lastHouseholdEvaluationYear : _lastHouseEvaluationYear;
             var pendingYears = household ? _pendingHouseholdMarriageYear : _pendingMarriageYear;
@@ -364,7 +397,7 @@ namespace BellumCivile.Behaviors
 
         internal void RecordCourtMarriageOpportunity(Clan house, BellumMarriageMatch match, bool married)
         {
-            _lastHouseEvaluationYear[house.StringId] = CurrentDay / GetCampaignDaysInYear();
+            _lastHouseEvaluationYear[house.StringId] = CurrentReviewIndex;
             CloseMarriageSearch(house);
             if (married) _yearlySummary.RecordCompletedMarriage(match);
         }

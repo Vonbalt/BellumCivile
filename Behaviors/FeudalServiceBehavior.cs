@@ -13,9 +13,9 @@ namespace BellumCivile.Behaviors
     {
         public const FeudalServiceLevel DefaultLevel = FeudalServiceLevel.CustomaryTenure;
         private const int ImmediateReviewDelayDays = 3;
-        private const int AiReviewMinYears = 5;
-        private const int AiReviewMaxYears = 10;
-        private const int AiChangeCooldownYears = 5;
+        private const int AiReviewMinDays = 420;
+        private const int AiReviewMaxDays = 840;
+        private const int AiChangeCooldownDays = 420;
         private const int DailyReviewLimit = 3;
         private const float ContractChangeThreshold = 35f;
         private const int ImmediateRelationChangePerRank = 15;
@@ -389,7 +389,7 @@ namespace BellumCivile.Behaviors
             string key = BuildContractKey(title.TitleId, parent.TitleId);
             if (_contractsByTitlePair.TryGetValue(key, out FeudalServiceRecord record))
             {
-                float cooldownEnd = record.LastChangedDay + GetCampaignDaysInYear() * AiChangeCooldownYears;
+                float cooldownEnd = record.LastChangedDay + AiChangeCooldownDays;
                 if (cooldownEnd > CurrentDay)
                 {
                     _nextReviewDayByTitlePair[key] = cooldownEnd + MBRandom.RandomFloatRanged(3f, 14f);
@@ -549,9 +549,9 @@ namespace BellumCivile.Behaviors
 
             float days;
             if (afterChange)
-                days = GetCampaignDaysInYear() * AiChangeCooldownYears + MBRandom.RandomFloatRanged(0f, GetCampaignDaysInYear());
+                days = AiChangeCooldownDays + MBRandom.RandomFloatRanged(0f, 84f);
             else
-                days = GetCampaignDaysInYear() * MBRandom.RandomFloatRanged(AiReviewMinYears, AiReviewMaxYears);
+                days = MBRandom.RandomFloatRanged(AiReviewMinDays, AiReviewMaxDays);
 
             _nextReviewDayByTitlePair[BuildContractKey(title.TitleId, parent.TitleId)] = CurrentDay + Math.Max(1f, days);
         }
@@ -581,11 +581,6 @@ namespace BellumCivile.Behaviors
             return string.IsNullOrWhiteSpace(clanId)
                 ? null
                 : Clan.All?.FirstOrDefault(clan => clan != null && clan.StringId == clanId);
-        }
-
-        private static int GetCampaignDaysInYear()
-        {
-            return Math.Max(1, CampaignTime.DaysInYear > 0 ? CampaignTime.DaysInYear : C.MarriageStrategyDaysPerYear);
         }
 
         private static string BuildContractKey(string childTitleId, string parentTitleId)

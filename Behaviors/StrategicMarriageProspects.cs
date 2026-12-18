@@ -124,7 +124,7 @@ namespace BellumCivile.Behaviors
                 // Remove before callbacks so neither a partial marriage nor a player rejection is retried.
                 RemoveMarriageProspect(prospect, "ready_for_execution");
                 match.HouseholdOpportunity = household;
-                (household ? _lastHouseholdEvaluationYear : _lastHouseEvaluationYear)[clan.StringId] = CurrentDay / GetCampaignDaysInYear();
+                (household ? _lastHouseholdEvaluationYear : _lastHouseEvaluationYear)[clan.StringId] = CurrentReviewIndex;
                 CloseMarriageOpportunity(clan, household);
                 CompleteStrategicMatch(clan, match, match.Suitor, BellumMarriageStrategyHelper.CalculateDynasticNeed(clan));
             }

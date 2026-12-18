@@ -116,8 +116,8 @@ internal static class CivilWarGraceTests
         List<FactionObject> active = null;
         var settingsType = typeof(FactionObject).Assembly.GetType("BellumCivile.BellumCivileSettings", true);
         object settings = null;
-        void Years(int years) => AccessTools.Property(settingsType, "CivilWarGraceYears").SetValue(settings, years);
-        void Setup(int years = 2)
+        void Days(int days) => AccessTools.Property(settingsType, "CivilWarGraceDays").SetValue(settings, days);
+        void Setup(int days = 84)
         {
             Gone.Clear(); _day = 100; manager.Items.Clear();
             _ruler = Blank<Clan>(); _head = Blank<Hero>();
@@ -126,7 +126,7 @@ internal static class CivilWarGraceTests
             behavior = new FactionManagerBehavior(); manager.Items.Add(behavior);
             records = (List<CivilWarGraceRecord>)AccessTools.Field(typeof(FactionManagerBehavior), "_civilWarGrace").GetValue(behavior);
             active = (List<FactionObject>)AccessTools.Field(typeof(FactionManagerBehavior), "_activeFactions").GetValue(behavior);
-            Years(years);
+            Days(days);
         }
         void Queue(FactionObject faction, Kingdom shell, Kingdom result = null) => Call(behavior, "QueueCivilWarGrace", faction, shell, result);
         void Maintain() => Call(behavior, "MaintainCivilWarGrace");
@@ -157,13 +157,13 @@ internal static class CivilWarGraceTests
             ticks.SetValue(null, 1000L);
             calendar[0].SetValue(null, 7); calendar[1].SetValue(null, 3); calendar[2].SetValue(null, 4);
             settings = Activator.CreateInstance(settingsType, true); settingsCache.SetValue(null, settings);
-            double year = Math.Max(1, CampaignTime.DaysInYear);
+            const int duration = 84;
             Setup();
             var shell = NewRealm("empire_w_rebels_rebels");
             var war = Faction(_parent, fought: true); active.Add(war);
             Queue(war, shell); Queue(war, shell);
-            check(records.Count == 1 && records[0].DurationDays == 2 * year && !records[0].Settled,
-                "One completed-war identity captures the configured two-year duration only once");
+            check(records.Count == 1 && records[0].DurationDays == duration && !records[0].Settled,
+                "One completed-war identity captures the configured day count only once");
             check(Protected(_parent) && !Protected(shell), "Settlement immediately protects the parent, never the temporary war shell");
             _day += 20; Maintain();
             check(!records[0].Settled, "An active faction or surviving rebel shell cannot start consuming the grace period");
@@ -171,13 +171,13 @@ internal static class CivilWarGraceTests
             var accession = new CrownAccessionBehavior(); manager.Items.Add(accession);
             var crown = new CrownAccessionRecord { Realm = _parent };
             ((List<CrownAccessionRecord>)AccessTools.Field(typeof(CrownAccessionBehavior), "_accessions").GetValue(accession)).Add(crown);
-            Maintain(); check(!records[0].Settled, "A pending accession keeps protection active without consuming the recovery years");
+            Maintain(); check(!records[0].Settled, "A pending accession keeps protection active without consuming the recovery period");
             crown.Completed = true; Maintain();
-            double end = _day + 2 * year;
+            double end = _day + duration;
             check(records[0].Settled && records[0].UntilDay == end, "The full grace period starts after realm retirement and succession settle");
             _day += 1; Maintain(); Queue(war, shell);
             check(records.Count == 1 && records[0].UntilDay == end, "Hourly maintenance and repeated outcome callbacks cannot renew the same war");
-            Years(5); check(records[0].UntilDay == end, "Changing MCM does not rewrite a recorded recovery period");
+            Days(500); check(records[0].UntilDay == end, "Changing MCM does not rewrite a recorded recovery period");
             var fresh = Faction(_parent);
             check(Blocked(fresh) && !CanIssue(fresh), "A fresh ordinary faction cannot issue an ultimatum during grace");
             fresh.DailyTick(); check(fresh.Discontent == 0, "Dormant conspiracies do not gain discontent during grace");
@@ -212,9 +212,9 @@ internal static class CivilWarGraceTests
                 Realm = _parent, Heir = winner, Completed = true, TitleTransferred = true });
             check(ballot.AccessionCompleted && ballot.Closed && !ballot.WarDispatchStarted,
                 "An election completed during grace installs its winner without opening a new armed dispute");
-            _day += 2 * year;
+            _day += duration;
             check(!(bool)Call(ballot, "ShouldAdvance", _day), "A blocked election contest cannot revive an obsolete ballot when grace expires");
-            _day -= 2 * year;
+            _day -= duration;
             var committed = Faction(_parent); Field(committed, "_ultimatumPending", true);
             check(!Blocked(committed), "A pending ultimatum is not cancelled by another civil war ending");
             committed = Faction(_parent); Call(committed, "BindSuccessionChallenge", "saved-challenge");
@@ -263,7 +263,7 @@ internal static class CivilWarGraceTests
                 "Settlement disbands only uncommitted rebels in its protected realms, including permanent independence outcomes");
             check(PersonalNotices.Count == 2 && PersonalNotices.Any(n => n.Contains("rebels Secessionists"))
                 && PersonalNotices.Any(n => n.Contains("Other House Coalition"))
-                && PersonalNotices.All(n => n.Contains("Test Realm") && n.Contains("barred for " + (2 * year) + " days")),
+                && PersonalNotices.All(n => n.Contains("Test Realm") && n.Contains("barred for " + duration + " days")),
                 "Only the player leader and member cases get a personal notice with the remaining grace");
             Maintain(); Queue(war, shell, independent); Maintain();
             check(PersonalNotices.Count == 2, "Settlement retries do not repeat disband notices");
@@ -290,7 +290,7 @@ internal static class CivilWarGraceTests
             crown.Completed = true;
             Call(olderLoad, "MaintainCivilWarGrace");
             check(savedFactions.SequenceEqual(new[] { issued }) && PersonalNotices.Count == 3
-                && PersonalNotices.Last().Contains("barred for " + (2 * year - 10) + " days"),
+                && PersonalNotices.Last().Contains("barred for " + (duration - 10) + " days"),
                 "Loading an already pacified realm clears a stranded faction without resetting its timer");
             Call(olderLoad, "MaintainCivilWarGrace");
             check(PersonalNotices.Count == 3, "Subsequent hourly ticks do not repeat the save cleanup");
@@ -302,7 +302,7 @@ internal static class CivilWarGraceTests
             Call(expiredLoad, "MaintainCivilWarGrace");
             check(expiredFactions.Count == 1 && PersonalNotices.Count == 3, "Expired postwar protection does not disband factions on load");
 
-            Setup(3); war = Faction(_parent, FactionType.Independence, true); Queue(war, shell);
+            Setup(140); war = Faction(_parent, FactionType.Independence, true); Queue(war, shell);
             var countyA = NewRealm("empire_w_indep_a"); var countyB = NewRealm("empire_w_indep_b");
             Outcomes(war, countyA, countyB, countyA, shell, null); Gone.Add(shell); Maintain();
             check(records.Single().Realms.Count == 3 && Protected(_parent) && Protected(countyA) && Protected(countyB),
@@ -315,14 +315,14 @@ internal static class CivilWarGraceTests
                 "Protection for multiple resulting realms survives a behavior save/load roundtrip");
             Call(new FactionManagerBehavior(), "SyncCivilWarGrace", new Store { IsLoading = true });
             check(true, "Older saves without the new key initialize safely without retroactive cooldowns");
-            Setup(1); war = Faction(_parent, fought: true); Queue(war, shell);
+            Setup(24); war = Faction(_parent, fought: true); Queue(war, shell);
             var restored = NewRealm("empire_w_restored"); Outcomes(war, restored); Gone.Add(_parent); Gone.Add(shell); Maintain();
-            check(!Protected(_parent) && Protected(restored) && records.Single().DurationDays == year,
-                "A restored successor receives the one-year configured recovery while the destroyed parent is ignored");
+            check(!Protected(_parent) && Protected(restored) && records.Single().DurationDays == 24,
+                "A restored successor receives the configured 24-day recovery while the destroyed parent is ignored");
             Setup(0); war = Faction(_parent, fought: true); Queue(war, shell);
             var zeroGraceFaction = Faction(_parent); active.Add(zeroGraceFaction);
             check(!Protected(_parent), "Zero records no new blocking period even during settlement");
-            Years(2); Queue(war, shell); check(records.Count == 1 && !Protected(_parent), "A recorded zero cannot become a new grace period on retry after changing settings");
+            Days(duration); Queue(war, shell); check(records.Count == 1 && !Protected(_parent), "A recorded zero cannot become a new grace period on retry after changing settings");
             Gone.Add(shell); Maintain();
             check(records.Single().Settled && !Protected(_parent), "Zero-duration settlements finish without granting protection");
             check(active.Contains(zeroGraceFaction), "Disabling postwar grace leaves existing conspiracies alone");
@@ -336,19 +336,24 @@ internal static class CivilWarGraceTests
                 "A genuinely different completed civil war grants a new period without reusing the first war's receipt");
 
             Setup(0);
+            Call(behavior, "ArmInitialCivilWarGrace", new object[] { null });
+            Call(behavior, "ApplyInitialCivilWarGrace", new object[] { null });
+            check(!Protected(_parent), "Zero disables campaign-start pacification too");
+
+            Setup(37);
             var modded = NewRealm("rhodok"); var eliminated = NewRealm("eliminated");
             Realms.AddRange(new[] { modded, eliminated, shell }); Gone.Add(eliminated);
             Call(behavior, "ApplyInitialCivilWarGrace", new object[] { null });
             check(!Protected(_parent), "Loading an existing save cannot arm startup pacification");
             Call(behavior, "ArmInitialCivilWarGrace", new object[] { null });
-            double initialEnd = _day + year;
+            double initialEnd = _day + 37;
             Call(behavior, "ApplyInitialCivilWarGrace", new object[] { null });
             check(Protected(_parent) && Protected(modded) && !Protected(eliminated) && !Protected(shell),
-                "A new game protects every starting permanent realm, including modded realms, for one calendar year");
+                "A new game protects every starting permanent realm, including modded realms, for the configured 37 days");
             check(Call(behavior, "CivilWarGraceBlock", modded).ToString() ==
-                $"The realm is currently pacified. New rebellions against the crown are barred for {(int)year} days.",
+                $"The realm is currently pacified. New rebellions against the crown are barred for 37 days.",
                 "Startup protection uses exactly the same countdown tooltip as postwar protection");
-            check(records.Count == 0, "Startup protection neither invents a civil war nor depends on the postwar MCM slider");
+            check(records.Count == 0, "Startup protection does not invent a civil war");
             var laterRealm = NewRealm("later_realm"); Realms.Add(laterRealm); _day += 10;
             Call(behavior, "ArmInitialCivilWarGrace", new object[] { null }); Call(behavior, "ApplyInitialCivilWarGrace", new object[] { null });
             check(!Protected(laterRealm) && ((CampaignTime)AccessTools.Field(typeof(FactionManagerBehavior), "_initialCivilWarGraceUntil").GetValue(behavior)).ToDays == initialEnd,
@@ -358,9 +363,9 @@ internal static class CivilWarGraceTests
             Call(loaded, "ApplyInitialCivilWarGrace", new object[] { null });
             check((bool)Call(loaded, "HasCivilWarGrace", modded) && !(bool)Call(loaded, "HasCivilWarGrace", laterRealm),
                 "Startup realm membership and frozen deadlines survive save/load without a new grant");
-            Years(2); war = Faction(_parent, fought: true); Queue(war, shell); Gone.Add(shell); Maintain();
+            Days(duration); war = Faction(_parent, fought: true); Queue(war, shell); Gone.Add(shell); Maintain();
             double postwarEnd = records.Single().UntilDay;
-            check(Call(behavior, "CivilWarGraceBlock", _parent).ToString().Contains($"for {(int)(2 * year)} days."),
+            check(Call(behavior, "CivilWarGraceBlock", _parent).ToString().Contains($"for {duration} days."),
                 "Overlapping protection reports the later postwar deadline, never their sum");
             _day = initialEnd;
             check(!Protected(modded) && Protected(_parent), "Startup expires exactly while a longer postwar period remains active");
@@ -369,17 +374,17 @@ internal static class CivilWarGraceTests
             Call(old, "ApplyInitialCivilWarGrace", new object[] { null });
             check(!(bool)Call(old, "HasCivilWarGrace", _parent), "Old saves with no startup keys never receive retroactive pacification");
 
-            Setup(0); Call(behavior, "ArmInitialCivilWarGrace", new object[] { null });
+            Setup(); Call(behavior, "ArmInitialCivilWarGrace", new object[] { null });
             store = new Store(); Call(behavior, "SyncCivilWarGrace", store); store.IsLoading = true;
             loaded = new FactionManagerBehavior(); Call(loaded, "SyncCivilWarGrace", store); _day += 2;
             Call(loaded, "ApplyInitialCivilWarGrace", new object[] { null });
             check((bool)Call(loaded, "HasCivilWarGrace", _parent)
-                && ((CampaignTime)AccessTools.Field(typeof(FactionManagerBehavior), "_initialCivilWarGraceUntil").GetValue(loaded)).ToDays == 100 + year,
+                && ((CampaignTime)AccessTools.Field(typeof(FactionManagerBehavior), "_initialCivilWarGraceUntil").GetValue(loaded)).ToDays == 100 + duration,
                 "A save made between new-game arming and publication recovers without shifting its original deadline");
-            Setup(0); calendar[0].SetValue(null, 3); calendar[1].SetValue(null, 2);
+            Setup(); calendar[0].SetValue(null, 3); calendar[1].SetValue(null, 2);
             Call(behavior, "ArmInitialCivilWarGrace", new object[] { null }); Call(behavior, "ApplyInitialCivilWarGrace", new object[] { null });
-            check(Call(behavior, "CivilWarGraceBlock", _parent).ToString().Contains("for 24 days."),
-                "Accelerated campaigns receive their actual 24-day year, not a hardcoded 84-day delay");
+            check(Call(behavior, "CivilWarGraceBlock", _parent).ToString().Contains("for 84 days."),
+                "The same 84-day protection applies with a 24-day calendar year");
             calendar[0].SetValue(null, 7); calendar[1].SetValue(null, 3);
 
             Patch(AccessTools.PropertyGetter(typeof(Clan), "IsUnderMercenaryService"), nameof(Mercenary));
@@ -448,7 +453,7 @@ internal static class CivilWarGraceTests
                 rebellion = OpenFound();
                 check(window.IsCreatingFaction && !rebellion.IsEnabled && Hint(rebellion.Hint).Contains("yourself"),
                     "A ruler can inspect why founding a rebellion is blocked");
-                _ruler = Blank<Clan>(); _day += 2 * year; _influence = 0;
+                _ruler = Blank<Clan>(); _day += duration; _influence = 0;
                 rebellion = OpenFound();
                 rebellion.ExecuteSelect();
                 check(window.IsCreatingFaction && !rebellion.IsEnabled && Hint(rebellion.Hint).Contains("100 influence")

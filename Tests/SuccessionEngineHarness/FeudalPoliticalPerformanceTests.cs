@@ -42,7 +42,7 @@ internal static class FeudalPoliticalPerformanceTests
     private static bool Zero(ref float __result) { __result = 0; return false; }
     private static bool One(ref float __result) { __result = 1; return false; }
     private static bool Day(ref float __result) { __result = _day; return false; }
-    private static bool Year(ref int __result) { __result = 84; return false; }
+    private static bool Year(ref int __result) { __result = 24; return false; }
     private static bool Eligible(Clan clan, ref bool __result)
     { __result = clan != null && !Ineligible.Contains(clan); return false; }
     private static bool Evaluate(Clan clan, ref string report, ref bool __result)
@@ -283,7 +283,7 @@ internal static class FeudalPoliticalPerformanceTests
         check(Evaluated.Count == 0, "Daily tick selects due clans without evaluating them in a batch");
         _day += 1f / 24;
         Call(scheduler, "OnHourlyTick");
-        check(Evaluated.SequenceEqual(new[] { "scheduled_3" }) && Due(scheduler, "scheduled_3") == 163,
+        check(Evaluated.SequenceEqual(new[] { "scheduled_3" }) && Due(scheduler, "scheduled_3") == 184,
             "First hourly tick runs the oldest due clan and preserves next evaluation cadence");
 
         var snapshot = new Store();

@@ -48,7 +48,7 @@ namespace BellumCivile
             double weight = CourtPeaceRules.SelectionWeight;
             if (eligible && owner.Faction.Type == FactionType.Tradition)
                 weight *= TraditionRules.PeaceWeight(PoliticalContextBehavior.Compare(owner.Faction.TraditionFaith, target.RulingClan.Leader),
-                    CampaignTime.Now.ToDays - war.StartedDay >= CampaignTime.DaysInYear / 4d);
+                    CampaignTime.Now.ToDays - war.StartedDay >= BellumCivileConstants.ProlongedWarOrPeaceDays);
             return new CourtObjectiveEvaluation(eligible, eligible, new CourtObjectiveWeight(weight),
                 "court_peace_initiative; acceptance_bonus=15; no_automatic_parley");
         }

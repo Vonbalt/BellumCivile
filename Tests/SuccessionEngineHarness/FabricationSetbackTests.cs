@@ -24,7 +24,6 @@ internal static class FabricationSetbackTests
     }
     private static float _day;
     private static bool Day(ref float __result) { __result = _day; return false; }
-    private static bool Year(ref int __result) { __result = 84; return false; }
     private static FeudalClaimFabricationRecord Record(int cost = 50000) => new FeudalClaimFabricationRecord(
         "test", "hero", "clan", "title", FeudalClaimFabricationTrack.DeFacto, 0, .01f, 0, cost, 50);
 
@@ -97,24 +96,23 @@ internal static class FabricationSetbackTests
         try
         {
             harmony.Patch(AccessTools.PropertyGetter(typeof(FeudalClaimFabricationBehavior), "CurrentDay"), prefix: new HarmonyMethod(typeof(FabricationSetbackTests), nameof(Day)));
-            harmony.Patch(AccessTools.Method(typeof(FeudalClaimFabricationBehavior), "GetCampaignDaysInYear"), prefix: new HarmonyMethod(typeof(FabricationSetbackTests), nameof(Year)));
             var set = AccessTools.Method(typeof(FeudalClaimFabricationBehavior), "SetRetryCooldown");
             var active = AccessTools.Method(typeof(FeudalClaimFabricationBehavior), "IsOnCooldown");
             var clan = (Clan)FormatterServices.GetUninitializedObject(typeof(Clan)); clan.StringId = "clan";
             var title = new FeudalTitleRecord("title", "Title", FeudalTitleType.Barony, "other", "other", "", "", "", 0, 0);
-            foreach (int years in new[] { 1, 2 })
+            foreach (int days in new[] { 12, 84, 168, 500 })
             {
                 _day = 100;
                 var behavior = new FeudalClaimFabricationBehavior();
-                set.Invoke(behavior, new object[] { Record(), years });
+                set.Invoke(behavior, new object[] { Record(), days });
                 var store = new Store(); behavior.SyncData(store);
                 var loaded = new FeudalClaimFabricationBehavior(); store.IsLoading = true; loaded.SyncData(store);
                 check((bool)active.Invoke(loaded, new object[] { clan, title }), "Cooldown survives behavior save/load");
                 clan.StringId = "another";
                 check(!(bool)active.Invoke(loaded, new object[] { clan, title }), "Cooldown is house-specific");
                 clan.StringId = "clan";
-                _day = 100 + 84 * years - 1;
-                check((bool)active.Invoke(loaded, new object[] { clan, title }), "Cooldown lasts the agreed full campaign years");
+                _day = 100 + days - 1;
+                check((bool)active.Invoke(loaded, new object[] { clan, title }), "Cooldown lasts the full number of days");
                 _day++;
                 check(!(bool)active.Invoke(loaded, new object[] { clan, title }), "Cooldown expires on its exact due day");
             }

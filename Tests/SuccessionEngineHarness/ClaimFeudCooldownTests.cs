@@ -138,7 +138,7 @@ internal static class ClaimFeudCooldownTests
     { __result = __instance == _realm && __0 is Kingdom other && WarEnemies.Contains(other); return false; }
     private static bool Name(ref TextObject __result) { __result = new TextObject("Test realm"); return false; }
     private static bool Day(ref float __result) { __result = _day; return false; }
-    private static bool Year(ref int __result) { __result = 84; return false; }
+    private static bool Year(ref int __result) { __result = 24; return false; }
     private static bool Influence(ref float __result) { __result = _influence; return false; }
     private static bool TitleName(FeudalTitleRecord __0, ref string __result)
     { __result = __0?.TitleType == FeudalTitleType.Duchy ? "Test duchy" : "Test county"; return false; }
@@ -902,8 +902,8 @@ internal static class ClaimFeudCooldownTests
         try
         {
             var preview = _feuds.GetPressableFeudPreviews(_claimant).Single(p => p.TitleId == _title.TitleId);
-            check(!preview.IsEnabled && preview.DisabledReason.Contains("marriage truce") && preview.DisabledReason.Contains("420 more days"),
-                "A timed marriage truce keeps the Found claim visible but disabled with its remaining days");
+            check(!preview.IsEnabled && preview.DisabledReason.Contains("marriage truce") && preview.DisabledReason.Contains("120 more days"),
+                "A five-year marriage truce still follows the 24-day calendar, unlike the fixed feud cooldown");
             check(!_feuds.TryStartPlayerFeud(_claimant, _title.TitleId, out _, out string reason)
                 && reason == preview.DisabledReason && Records.Count == 0, "Confirming a claim cannot bypass its truce or open a feud");
             check(((IList)Call(_feuds, "GetRankedFeudCandidates", _titles, _claimant, false)).Count == 0
@@ -1537,8 +1537,8 @@ internal static class ClaimFeudCooldownTests
         {
             Reset(strength); var record = Record();
             Rule(record, ClaimFeudJudgment.UpholdHolder);
-            check(record.State == ClaimFeudState.Settled && record.CooldownUntilDay == _day + CampaignTime.DaysInYear,
-                $"Accepted holder judgment starts one campaign year of cooldown: {strength}; state={record.State}; until={record.CooldownUntilDay}; day={_day}; year={CampaignTime.DaysInYear}");
+            check(record.State == ClaimFeudState.Settled && record.CooldownUntilDay == _day + 84,
+                $"Accepted holder judgment starts 84 days of cooldown: {strength}; state={record.State}; until={record.CooldownUntilDay}; day={_day}; year={CampaignTime.DaysInYear}");
             check(_titles.GetStrongestActiveClaim(_claimant, _title)?.Strength ==
                 (strength == FeudalClaimStrength.Strong ? (FeudalClaimStrength?)FeudalClaimStrength.Weak : null),
                 "Existing strong-to-weak / weak-to-extinguished consequences are preserved: " + strength);
@@ -1547,15 +1547,15 @@ internal static class ClaimFeudCooldownTests
         }
 
         Reset(); var claimantWin = Record(); Rule(claimantWin, ClaimFeudJudgment.UpholdClaimant);
-        check(claimantWin.State == ClaimFeudState.Settled && claimantWin.CooldownUntilDay == _day + CampaignTime.DaysInYear,
-            "Accepted claimant judgment also starts one campaign year");
+        check(claimantWin.State == ClaimFeudState.Settled && claimantWin.CooldownUntilDay == _day + 84,
+            "Accepted claimant judgment also starts 84 days");
         check(_title.DeFactoHolderClanId == _claimant.StringId && _title.DeJureHolderClanId == _claimant.StringId
             && _titles.GetStrongestActiveClaim(_holder, _title)?.Strength == FeudalClaimStrength.Weak,
             "Claimant receives the title and former holder retains a weak counterclaim");
         check(Cooldown(_holder, _claimant) != null, "Cooldown also bars the dispossessed house's reversed counterclaim");
 
         Reset(); var abstain = Record(); Rule(abstain, ClaimFeudJudgment.Abstain);
-        check(abstain.State == ClaimFeudState.Settled && abstain.CooldownUntilDay == _day + CampaignTime.DaysInYear
+        check(abstain.State == ClaimFeudState.Settled && abstain.CooldownUntilDay == _day + 84
             && _titles.GetStrongestActiveClaim(_claimant, _title)?.Strength == FeudalClaimStrength.Strong,
             "Accepted abstention retains its existing cooldown without weakening the claim");
         Reset(); var defied = Record(); Rule(defied, ClaimFeudJudgment.UpholdHolder, ClaimFeudResponse.Defy);
@@ -1568,13 +1568,13 @@ internal static class ClaimFeudCooldownTests
         Reset(); var settled = Record(); Rule(settled, ClaimFeudJudgment.UpholdHolder);
         float expiry = settled.CooldownUntilDay;
         _day += .25f;
-        check(Cooldown().ToString().Contains(CampaignTime.DaysInYear + " more days"), "Remaining days round up");
+        check(Cooldown().ToString().Contains(84 + " more days"), "Remaining days round up");
         check(Cooldown(_holder, _claimant).ToString() == Cooldown().ToString(), "The same houses share one timer in either direction");
         check(Cooldown(_other, _holder) == null, "Another house is not barred by this pair's cooldown");
         var different = new FeudalTitleRecord("other_county", "Other", FeudalTitleType.County, "holder", "holder", "", "", "realm", 0, 0);
         check(Cooldown(title: different) == null, "An unrelated title is not barred");
         var duplicate = Record(_holder, _claimant); duplicate.SetState(ClaimFeudState.Settled); duplicate.SetCooldownUntilDay(expiry + 5);
-        check(Cooldown().ToString().Contains((CampaignTime.DaysInYear + 5) + " more days"), "Multiple receipts use the latest expiry");
+        check(Cooldown().ToString().Contains((84 + 5) + " more days"), "Multiple receipts use the latest expiry");
         Records.Remove(duplicate);
 
         foreach (Clan actor in new[] { _claimant, _other })

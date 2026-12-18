@@ -336,12 +336,8 @@ namespace BellumCivile.Behaviors
             if (clan == null || string.IsNullOrWhiteSpace(clan.StringId))
                 return;
 
-            int daysPerYear = GetCampaignDaysInYear();
-            float minDays = Math.Max(1f, daysPerYear * C.ClaimFeudEvaluationMinYears);
-            float randomDays = Math.Max(1f, daysPerYear * C.ClaimFeudEvaluationRandomYears);
-            float delay = initialSchedule
-                ? GetStableClanDayOffset(clan, Math.Max(1, (int)Math.Ceiling(minDays + randomDays)))
-                : minDays + MBRandom.RandomFloat * randomDays;
+            int interval = BellumCivileOptions.PoliticalEvaluationIntervalDays;
+            int delay = initialSchedule ? GetStableClanDayOffset(clan, interval) : interval;
 
             float dueDay = (scheduledFromDay ?? CurrentDay) + Math.Max(1f, delay);
             _nextClanEvaluationDays[clan.StringId] = dueDay;
@@ -417,7 +413,7 @@ namespace BellumCivile.Behaviors
                 foreach (char c in id)
                     hash = hash * 31 + c;
 
-                return Math.Abs(hash) % interval + 1;
+                return (int)(Math.Abs((long)hash) % interval) + 1;
             }
         }
 

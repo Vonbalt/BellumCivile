@@ -156,8 +156,8 @@ internal static class MarriageProspectTests
             check(Household() && records.Count == 1 && records[0] == dynasty && _completed == 2,
                 "Resuming household wedding does not remove the separate dynasty prospect");
             var receipts = (Dictionary<string, int>)AccessTools.Field(typeof(StrategicMarriageBehavior), "_lastHouseholdEvaluationYear").GetValue(behavior);
-            check(receipts[a.StringId] == _day / 24 && (bool)AccessTools.Field(matchType, "HouseholdOpportunity").GetValue(_acceptedMatch),
-                "Resumed household marriage consumes its own saved annual opportunity");
+            check(receipts[a.StringId] == _day / 84 && (bool)AccessTools.Field(matchType, "HouseholdOpportunity").GetValue(_acceptedMatch),
+                "Resumed household marriage consumes its own review opportunity even on a short calendar");
             records.Clear(); Family.Clear();
             var legacy = Add();
             AccessTools.Method(typeof(StrategicMarriageBehavior), "MigrateMarriageProspectPurposes").Invoke(behavior, null);

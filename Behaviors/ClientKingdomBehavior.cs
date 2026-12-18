@@ -116,7 +116,7 @@ namespace BellumCivile.Behaviors
                 suzerain.StringId,
                 today,
                 voluntary,
-                today + CampaignTime.DaysInYear));
+                today + C.ClientLiberationCooldownDays));
             AdvanceRuntimeRevision();
 
             RunDiplomaticSync(() =>
@@ -128,7 +128,7 @@ namespace BellumCivile.Behaviors
             ModIntegrationHelper.TryExpireDiplomacyNonAggressionPacts(client, suzerain);
 
             BellumCivileLogger.Log(
-                $"Client kingdom established; client={client.StringId}; suzerain={suzerain.StringId}; voluntary={voluntary}; liberation_cooldown_until={today + CampaignTime.DaysInYear:0.0}.");
+                $"Client kingdom established; client={client.StringId}; suzerain={suzerain.StringId}; voluntary={voluntary}; liberation_cooldown_until={today + C.ClientLiberationCooldownDays:0.0}.");
             ShowClientageNotification(client, suzerain, voluntary);
             try { CourtAgendaBehavior.Current?.OnCourtClientageEstablished(client, suzerain); }
             catch (Exception ex) { BellumCivileLogger.Log($"Court clientage receipt deferred to maintenance: {ex}"); }
@@ -221,7 +221,7 @@ namespace BellumCivile.Behaviors
             {
                 if (!CanEstablishClientKingdom(client, suzerain, out string reason)) throw new InvalidOperationException(reason);
                 float today = CurrentDay;
-                _clients.Add(new ClientKingdomRecord(client.StringId, suzerain.StringId, today, true, today + CampaignTime.DaysInYear));
+                _clients.Add(new ClientKingdomRecord(client.StringId, suzerain.StringId, today, true, today + C.ClientLiberationCooldownDays));
                 AdvanceRuntimeRevision();
             }
             // War-first execution preserves the named war. Retrying never recreates the client record.

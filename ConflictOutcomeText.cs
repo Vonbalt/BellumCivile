@@ -29,7 +29,7 @@ namespace BellumCivile
                 case "royal_peace_warning": return new[] {
                     "{=BC_RoyalPeaceWarningTitle}The Crown Demands Unity",
                     "{=BC_RealmPeaceWarningChat}{RULER} has announced a decree ending all private feuds and private wars throughout {REALM}.",
-                    "{=BC_RealmPeaceWarningBody}On {DATE}, the Crown intends to impose Royal Peace for one year. Private armies will return to the realm, pre-feud holdings will be restored, and claims will remain unresolved. New private conflicts and claimed-title revocations will be forbidden." };
+                    "{=BC_RealmPeaceWarningBody}On {DATE}, the Crown intends to impose Royal Peace for 84 days. Private armies will return to the realm, pre-feud holdings will be restored, and claims will remain unresolved. New private conflicts and claimed-title revocations will be forbidden." };
                 case "royal_peace_cancelled": return new[] {
                     "{=BC_RoyalPeaceCancelledTitle}The Decree Withdrawn",
                     "{=BC_RealmPeaceCancelledChat}The announced Royal Peace decree in {REALM} will not proceed.",
@@ -45,7 +45,7 @@ namespace BellumCivile
                 case "realm_royal_peace": return new[] {
                     "{=BC_Result_RoyalPeaceTitle}The Crown Imposes Peace",
                     "{=BC_RealmPeaceResultChat}{RULER} has imposed Royal Peace throughout {REALM} until {DATE}.",
-                    "{=BC_RealmPeaceResultBody}All private feuds have been suppressed. The feuding houses return to the realm and their pre-feud holdings are restored, without extinguishing their claims. New private feuds, private wars and claimed-title revocations are forbidden for one year. The feuding houses resent the decree, and Tyrant's Debt burdens the enforcing house." };
+                    "{=BC_RealmPeaceResultBody}All private feuds have been suppressed. The feuding houses return to the realm and their pre-feud holdings are restored, without extinguishing their claims. New private feuds, private wars and claimed-title revocations are forbidden for 84 days. The feuding houses resent the decree, and Tyrant's Debt burdens the enforcing house." };
                 case "election_called": return new[] {
                     "{=BC_Deposition_ElectionCalled}Election Called",
                     "{=BC_Deposition_Deliberation}{DEPOSED} has been cast down. {CARETAKER} will govern {REALM} until its nobles choose a sovereign on {DATE}. The houses now weigh their loyalties and seek support for the coming election.",

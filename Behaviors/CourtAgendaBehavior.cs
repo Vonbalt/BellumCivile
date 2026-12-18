@@ -524,7 +524,7 @@ namespace BellumCivile.Behaviors
                 var agenda = new CourtAgendaRecord { Realm = realm, Faction = owner, Sponsor = sponsor,
                     NominationWindowDays = nominationDays, State = CourtAgendaState.NotProposed,
                     SessionDate = CampaignTime.Now + CampaignTime.Days(earliest + MBRandom.RandomInt(latest - earliest + 1)) };
-                agenda.FreezeSchedule(term.TermDays, term.DeliberationDays);
+                agenda.FreezeSchedule(term.TermDays, term.DeliberationAfter(agenda.SessionDate.ToDays));
                 agenda.GetObjective().FreezeTerm(CampaignTime.Now.ToDays, term.EndDay);
                 _agendas.Add(agenda);
                 if (owner == null && AssignPriorityDecree(agenda)) continue;

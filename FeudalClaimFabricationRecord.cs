@@ -100,7 +100,9 @@ namespace BellumCivile
         public void AddProgress(float delta)
         {
             if (AwaitingSetback) return;
-            SetProgress(_progress + delta);
+            // Repeated floating-point additions can leave a full duration just short of completion.
+            float next = _progress + delta;
+            SetProgress(delta > 0 && next >= 0.99998f ? 1f : next);
         }
 
         public void SetProgress(float progress)

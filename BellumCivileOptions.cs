@@ -20,10 +20,22 @@ namespace BellumCivile
         }
         public static bool UseSovereignTitlesAsRealmNames => RealmNameDisplay == RealmNameDisplayMode.SovereignTitle;
 
+        public static int FeudalClaimFabricationBaseDays =>
+            Math.Max(24, Math.Min(500, Settings?.FeudalClaimFabricationBaseDays ?? C.FeudalClaimFabricationBaseDays));
+        public static int MarriageEvaluationIntervalDays =>
+            Math.Max(24, Math.Min(365, Settings?.MarriageEvaluationIntervalDays ?? C.MarriageEvaluationIntervalDays));
+        public static int PoliticalEvaluationIntervalDays =>
+            Math.Max(24, Math.Min(365, Settings?.PoliticalEvaluationIntervalDays ?? C.PoliticalEvaluationIntervalDays));
+        public static float CourtTermDays =>
+            Math.Max(24, Math.Min(365, Settings?.CourtTermDays ?? C.CourtTermDays));
+        public static int DynamicMercenaryEvaluationIntervalDays =>
+            Math.Max(24, Math.Min(1680, Settings?.DynamicMercenaryEvaluationIntervalDays ?? C.DynamicMercenaryEvaluationIntervalDays));
+        public static int CivilWarGraceDays =>
+            Math.Max(0, Math.Min(500, Settings?.CivilWarGraceDays ?? C.CivilWarGraceDays));
+
         public static float RebelliousIntentThreshold => Settings?.RebellionThreshold ?? C.RebelliousIntentThreshold;
         public static int CourtCrisisMoodThreshold => Math.Max(-100, Math.Min(-25, Settings?.CourtCrisisMoodThreshold ?? -60));
         public static int CourtChallengeChancePercent => Math.Max(0, Math.Min(100, Settings?.CourtChallengeChancePercent ?? 100));
-        public static int CivilWarGraceYears => Math.Max(0, Math.Min(5, Settings?.CivilWarGraceYears ?? 2));
         public static int HeirChallengeLoyaltyThreshold => Math.Max(0, Math.Min(50, Settings?.HeirChallengeLoyaltyThreshold ?? 25));
         public static int ElectionChallengeChancePercent => Math.Max(0, Math.Min(200, Settings?.ElectionChallengeChancePercent ?? 100));
         public static float ClaimFeudStartThreshold => Math.Max(25, Math.Min(150, Settings?.ClaimFeudStartThreshold ?? (int)C.ClaimFeudStartThreshold));
@@ -38,7 +50,6 @@ namespace BellumCivile
 
         public static int CourtAgendaInfluenceCost => C.CourtAgendaInfluenceCost;
         public static int PoliticalDeliberationDays => Settings?.PoliticalDeliberationDays ?? C.PolicyDeliberationDays;
-        public static float CourtTermDays => TaleWorlds.CampaignSystem.CampaignTime.DaysInYear * Math.Max(0.25f, Math.Min(4f, Settings?.CourtTermYears ?? 1f));
         public static bool EnableNpcSubterfugeMissions =>
             Settings?.EnableNpcSubterfugeMissions ?? true;
 
@@ -128,8 +139,6 @@ namespace BellumCivile
             Math.Max(1, Settings?.PartitionSuccessionMainHeirReservedFiefs ?? C.PartitionSuccessionMainHeirReservedFiefs);
         public static int FeudalTitleMinimumChildren =>
             Math.Max(2, Settings?.FeudalTitleMinimumChildren ?? C.FeudalTitleMinimumChildren);
-        public static float FeudalClaimFabricationBaseYears =>
-            Math.Max(1f, Math.Min(10f, Settings?.FeudalClaimFabricationBaseYears ?? C.FeudalClaimFabricationBaseYears));
         public static float FeudalClaimFabricationBaseDiscoveryChance =>
             Math.Max(0f, Math.Min(1f, Settings?.FeudalClaimFabricationBaseDiscoveryChance ?? C.FeudalClaimFabricationBaseDiscoveryChance));
 
@@ -156,8 +165,6 @@ namespace BellumCivile
         public static int DynamicMercenaryCompanyLimit =>
             Math.Max(0, Math.Min(100, Settings?.DynamicMercenaryCompanyLimit ?? C.DynamicMercenaryCompanyLimit));
         public static bool EnableDynamicMercenaryBands => DynamicMercenaryCompanyLimit > 0;
-        public static int DynamicMercenaryEvaluationIntervalYears =>
-            Math.Max(1, Settings?.DynamicMercenaryEvaluationIntervalYears ?? C.DynamicMercenaryEvaluationIntervalYears);
         public static int DynamicMercenaryMaximumOfficers =>
             Math.Max(1, Settings?.DynamicMercenaryMaximumOfficers ?? C.DynamicMercenaryMaximumOfficers);
         public static int DynamicMercenaryStartingTier =>

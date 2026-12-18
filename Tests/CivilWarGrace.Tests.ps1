@@ -10,14 +10,14 @@ $ideology = Read 'Behaviors/IdeologyBehavior.cs'
 Check ($manager.Contains('HourlyTickEvent.AddNonSerializedListener(this, MaintainCivilWarGrace)') -and
     $manager.Contains('SyncCivilWarGrace(dataStore)') -and $grace.Contains('BC_CivilWarGrace')) 'Grace has saved state, legacy initialization and hourly settlement recovery.'
 Check ($grace.Contains('!faction.HasStartedCivilWar') -and $grace.Contains('r.Faction == faction') -and
-    $grace.Contains('BellumCivileOptions.CivilWarGraceYears * Math.Max(1, CampaignTime.DaysInYear)')) 'Actual wars capture a campaign-year duration once per faction, not once per leader or retry.'
+    $grace.Contains('DurationDays = BellumCivileOptions.CivilWarGraceDays')) 'Actual wars capture the configured days once per faction, not once per leader or retry.'
 Check ($resolution.Contains('QueueCivilWarGrace(faction, rebelKingdom, outcome)') -and
     $resolution.Contains('CompleteCivilWarTracker(faction, rebelKingdom, "loyalist victory")') -and
-    $resolution.Contains('CompleteCivilWarTracker(faction, rebelKingdom, "rebel victory")') -and
+    $resolution.Contains('CompleteCivilWarTracker(faction, rebelKingdom, "rebel victory", ratifyRebelFiefs: true)') -and
     $resolution.Contains('CompleteCivilWarTracker(faction, rebelKingdom, "white peace")')) 'Loyalist victory, rebel victory and negotiated peace share the grace queue.'
 Check ($resolution.Contains('AddCivilWarGraceRealms(faction, permanentKingdoms.ToArray())') -and
-    $resolution.Contains('"parent realm collapsed into a civil-war successor", restoredSuccessorKingdom') -and
-    (Read 'Behaviors/CivilWarCollapseContinuation.cs').Contains('"Crown mantle restored after outside conquest", record.Successor')) 'Independence partitions and restored successors explicitly identify their permanent outcome realms.'
+    $resolution -match '"parent realm collapsed into a civil-war successor",\s*restoredSuccessorKingdom' -and
+    (Read 'Behaviors/CivilWarCollapseContinuation.cs') -match '"Crown mantle restored after outside conquest",\s*record\.Successor') 'Independence partitions and restored successors explicitly identify their permanent outcome realms.'
 Check ($grace.Contains('record.RebelRealm?.IsEliminated == false') -and $grace.Contains('IsGraceSettlementPending(r)') -and
     $grace.Contains('IsRealmTransferPending(realm)') -and $grace.Contains('IsPending(realm)') -and
     $grace.Contains('PendingDeposition(realm)') -and $grace.Contains('!challenge.ResolutionReturned')) 'Grace does not count down while shell retirement, Crown settlement or hereditary restitution is pending.'
@@ -42,7 +42,7 @@ Check ($departure.IndexOf('CivilWarGraceBlock(player.Kingdom)') -lt $departure.I
 foreach ($path in @('Behaviors/RealmPeaceEnforcementBehavior.cs', 'Behaviors/ClaimFeudBehavior.cs', 'Behaviors/ClaimFeudWarBehavior.cs')) {
     Check ((Read $path) -notmatch 'CivilWarGrace|PostCivilWar') "Private feud and Enforce Peace behavior remains independent: $path"
 }
-Check ((Read 'InternalInstabilityPresets.cs').Contains('[nameof(BellumCivileSettings.CivilWarGraceYears)] = Pick(2, 3, 1)')) 'Standard, Reduced and Increased presets use two, three and one years respectively.'
+Check (-not (Read 'InternalInstabilityPresets.cs').Contains('CivilWarGraceDays')) 'Instability presets do not overwrite the shared pacing setting.'
 Check ((Read 'BellumCivileSaveDefiner.cs').Contains('AddClassDefinition(typeof(CivilWarGraceRecord), 136)') -and
     (Read 'BellumCivileSaveDefiner.cs').Contains('ConstructContainerDefinition(typeof(List<CivilWarGraceRecord>))')) 'The grace journal and its container have dedicated save definitions.'
 Check ($manager.Contains('OnNewGameCreatedEvent.AddNonSerializedListener(this, ArmInitialCivilWarGrace)') -and
@@ -50,8 +50,8 @@ Check ($manager.Contains('OnNewGameCreatedEvent.AddNonSerializedListener(this, A
     $grace.Contains('if (!_initialCivilWarGracePending) return;') -and
     $grace.Contains('BC_InitialCivilWarGraceUntil')) 'Only a new-game event arms startup pacification, with a saved nonrenewing deadline.'
 Check ($grace.Contains('Kingdom.All.Where(PermanentGraceRealm)') -and
-    $grace.Contains('CampaignTime.Days(Math.Max(1, CampaignTime.DaysInYear))') -and
-    (Read 'BellumCivileSaveDefiner.cs').Contains('ConstructContainerDefinition(typeof(Dictionary<Kingdom, CampaignTime>))')) 'Startup protection covers permanent modded realms for one actual calendar year using an already registered save container.'
+    $grace.Contains('int days = BellumCivileOptions.CivilWarGraceDays;') -and
+    (Read 'BellumCivileSaveDefiner.cs').Contains('ConstructContainerDefinition(typeof(Dictionary<Kingdom, CampaignTime>))')) 'Startup protection covers permanent modded realms for the selected number of days using an already registered save container.'
 $picker = Read 'Behaviors/CourtPlayerMotionPicker.cs'
 $court = Read 'Behaviors/CourtInstability.cs'
 Check ($picker.Contains('CanConsiderCourtChallenge(agenda.Faction, agenda.Realm)') -and

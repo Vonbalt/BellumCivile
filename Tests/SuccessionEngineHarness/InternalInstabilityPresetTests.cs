@@ -42,9 +42,9 @@ internal static class InternalInstabilityPresetTests
             (IReadOnlyDictionary<string, int>)getValues.Invoke(null, new object[] { index });
         var names = new[] { "RebellionThreshold", "CourtCrisisMoodThreshold", "CourtChallengeChancePercent",
             "HeirChallengeLoyaltyThreshold", "ElectionChallengeChancePercent", "ClaimFeudStartThreshold",
-            "ClaimedRevocationChancePercent", "TreasonResistanceChancePercent", "ClientLiberationWillingnessThreshold", "CivilWarGraceYears" };
-        var expected = new[] { new[] { 100, -60, 100, 25, 100, 65, 100, 100, 75, 2 },
-            new[] { 125, -80, 50, 15, 50, 80, 50, 50, 85, 3 }, new[] { 75, -40, 100, 35, 125, 55, 150, 150, 65, 1 } };
+            "ClaimedRevocationChancePercent", "TreasonResistanceChancePercent", "ClientLiberationWillingnessThreshold" };
+        var expected = new[] { new[] { 100, -60, 100, 25, 100, 65, 100, 100, 75 },
+            new[] { 125, -80, 50, 15, 50, 80, 50, 50, 85 }, new[] { 75, -40, 100, 35, 125, 55, 150, 150, 65 } };
         object settings = Activator.CreateInstance(settingsType, true);
         int Read(string name) => (int)settingsType.GetProperty(name).GetValue(settings);
         var selector = (Dropdown<string>)settingsType.GetProperty("InstabilityPreset").GetValue(settings);
@@ -52,7 +52,7 @@ internal static class InternalInstabilityPresetTests
         for (int i = 0; i < 3; i++)
         {
             var values = Values(i);
-            check(values.Count == 10, "Preset " + i + " contains only the ten instability settings");
+            check(values.Count == names.Length, "Preset " + i + " only affects instability sliders, not campaign pacing");
             for (int j = 0; j < names.Length; j++)
             {
                 var slider = settingsType.GetProperty(names[j]).GetCustomAttributes(false).OfType<SettingPropertyIntegerAttribute>().Single();
@@ -165,7 +165,14 @@ internal static class InternalInstabilityPresetTests
             check(names.All(n => (int)settingsType.GetProperty(n).GetValue(restored) == Read(n))
                 && ((Dropdown<string>)settingsType.GetProperty("InstabilityPreset").GetValue(restored)).SelectedIndex == 2,
                 "Settings reload preserves manual values without automatically applying the saved Increased template");
-            var legacy = Load("{\"RebellionThreshold\":187,\"ElectionChallengeChancePercent\":45}");
+            var legacy = Load("{\"RebellionThreshold\":187,\"ElectionChallengeChancePercent\":45,"
+                + "\"CivilWarGraceYears\":3,\"CourtTermYears\":0.5,\"FeudalClaimFabricationBaseYears\":4,"
+                + "\"DynamicMercenaryEvaluationIntervalYears\":8}");
+            int LegacyDays(string key) => (int)settingsType.GetProperty(key).GetValue(legacy);
+            check(LegacyDays("CivilWarGraceDays") == 84 && LegacyDays("CourtTermDays") == 84
+                && LegacyDays("FeudalClaimFabricationBaseDays") == 168
+                && LegacyDays("DynamicMercenaryEvaluationIntervalDays") == 420,
+                "Legacy MCM year values cannot be misread as day settings");
             check((int)settingsType.GetProperty("RebellionThreshold").GetValue(legacy) == 187
                 && (int)settingsType.GetProperty("ElectionChallengeChancePercent").GetValue(legacy) == 45
                 && ((Dropdown<string>)settingsType.GetProperty("InstabilityPreset").GetValue(legacy)).SelectedIndex == 0,
