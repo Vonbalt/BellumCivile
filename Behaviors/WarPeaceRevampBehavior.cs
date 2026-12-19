@@ -20,6 +20,7 @@ namespace BellumCivile.Behaviors
     public sealed class WarPeaceRevampBehavior : CampaignBehaviorBase
     {
         private Dictionary<string, float> _warWillByClanId = new Dictionary<string, float>();
+        private Dictionary<string, float> _lastForeignPeaceByRealm = new Dictionary<string, float>();
         private Dictionary<string, int> _nextEvaluationDayByClanId = new Dictionary<string, int>();
         private Dictionary<string, string> _preferredTargetByClanId = new Dictionary<string, string>();
         private Dictionary<string, bool> _initializedWarMomentumByConflictId = new Dictionary<string, bool>();
@@ -77,6 +78,7 @@ namespace BellumCivile.Behaviors
         public override void SyncData(IDataStore dataStore)
         {
             dataStore.SyncData("BellumCivile_WarPeaceRevamp_WarWill", ref _warWillByClanId);
+            dataStore.SyncData("BellumCivile_WarPeaceRevamp_LastForeignPeace", ref _lastForeignPeaceByRealm);
             dataStore.SyncData("BellumCivile_WarPeaceRevamp_NextEvaluationDay", ref _nextEvaluationDayByClanId);
             dataStore.SyncData("BellumCivile_WarPeaceRevamp_PreferredTarget", ref _preferredTargetByClanId);
             dataStore.SyncData("BellumCivile_WarPeaceRevamp_InitializedWarMomentum", ref _initializedWarMomentumByConflictId);
@@ -123,6 +125,29 @@ namespace BellumCivile.Behaviors
         internal float PeekWarWill(Clan clan) => clan != null && !string.IsNullOrWhiteSpace(clan.StringId)
             && _warWillByClanId != null && _warWillByClanId.TryGetValue(clan.StringId, out float value)
                 ? value : BellumCivileOptions.WarWillInitial;
+
+        internal void RecordForeignPeace(Kingdom realm, float day)
+        {
+            if (IsValidWarKingdom(realm) && !IsTemporaryWarKingdom(realm))
+                _lastForeignPeaceByRealm[realm.StringId] = day;
+        }
+
+        // Only offensive decisions use this clock. No daily countdown or change to stored enthusiasm.
+        private float DaysSincePeace(Kingdom realm)
+        {
+            if (string.IsNullOrEmpty(realm?.StringId)
+                || !_lastForeignPeaceByRealm.TryGetValue(realm.StringId, out float peaceDay)) return float.PositiveInfinity;
+            return CurrentDay - peaceDay;
+        }
+
+        private static float PostwarReluctance(float elapsed, int duration)
+        {
+            if (duration <= 0 || elapsed < 0f || elapsed >= duration) return 0f;
+            return Math.Min(duration, C.PostwarReluctanceMaximum) * (duration - elapsed) / duration;
+        }
+
+        private float OffensiveWarWill(Clan clan) =>
+            Math.Max(0f, GetWarWill(clan) - PostwarReluctance(DaysSincePeace(clan.Kingdom), BellumCivileOptions.PostwarReluctanceDays));
 
         internal static bool HasInternalConflict(Kingdom realm)
         {
@@ -188,18 +213,19 @@ namespace BellumCivile.Behaviors
                 $"War & Peace Revamp diagnostic for {clan.Name} ({clan.StringId})",
                 $"Toggle enabled: {IsRevampEnabled()}",
                 $"War Will: {GetWarWill(clan):0.0}/100",
-                $"Kingdom: {clan.Kingdom?.Name?.ToString() ?? "none"}",
-                "Targets:"
+                $"Kingdom: {clan.Kingdom?.Name?.ToString() ?? "none"}"
             };
 
+            var enthusiasm = EnthusiasmLoad(clan);
             WarWillConflictLoad conflictLoad = GetConflictLoad(clan.Kingdom);
             if (conflictLoad.DirectWarCount > 0 || conflictLoad.RealmFeudCount > 0)
             {
-                lines.Insert(4,
+                lines.Add(
                     $"Military commitments: foreign wars={conflictLoad.ForeignWarCount}; civil wars={conflictLoad.CivilWarCount}; direct feuds={conflictLoad.ClaimFeudWarCount}; realm feuds={conflictLoad.RealmFeudCount}; extra load={conflictLoad.AdditionalConflictLoad:0.0}");
-                var enthusiasm = GetConflictLoad(clan.Kingdom, enthusiasmOnly: true);
-                lines.Insert(5, $"Enthusiasm strain: direct wars={enthusiasm.DirectWarCount}; extra load={enthusiasm.AdditionalConflictLoad:0.0}; protected storyline fronts excluded.");
+                lines.Add($"Enthusiasm strain: direct wars={enthusiasm.DirectWarCount}; extra load={enthusiasm.AdditionalConflictLoad:0.0}; protected storyline fronts excluded.");
             }
+            lines.Add(DescribeEnthusiasm(clan, enthusiasm));
+            lines.Add("Targets:");
 
             if (targets.Count == 0)
             {
@@ -291,10 +317,37 @@ namespace BellumCivile.Behaviors
             foreach (Clan clan in clans)
             {
                 WarTargetScore preferred = GetPreferredTarget(clan, forceRefresh: true);
-                lines.Add($"- {clan.Name}: war_will={GetWarWill(clan):0.0}; preferred={preferred?.TargetKingdom?.Name?.ToString() ?? "none"} ({preferred?.Score.ToString("0.0") ?? "0"})");
+                lines.Add($"- {clan.Name}: war_will={GetWarWill(clan):0.0}; preferred={preferred?.TargetKingdom?.Name?.ToString() ?? "none"} ({preferred?.Score.ToString("0.0") ?? "0"}); {DescribeEnthusiasm(clan, EnthusiasmLoad(clan))}");
             }
 
             return string.Join(Environment.NewLine, lines);
+        }
+
+        private string DescribeEnthusiasm(Clan clan, WarWillConflictLoad load)
+        {
+            if (!IsRevampEnabled() || !IsValidEvaluatedClan(clan)) return "Enthusiasm updates inactive";
+            var rates = PeacetimeRates(clan);
+            float current = GetWarWill(clan);
+            float step = load.DirectWarCount > 0 ? CalculateWartimeDailyStep(clan, load) : rates.DailyStep(current);
+            string report = $"daily={step:+0.###;-0.###;0}; soft_cap={rates.SoftCap:0.#}; recovery={BellumCivileOptions.PeacetimeWarEnthusiasmRecoveryPercent}%";
+            if (ClientKingdomBehavior.Instance?.IsClientKingdom(clan.Kingdom) == true)
+                return report + "; liberation uses separate resolve";
+
+            int duration = BellumCivileOptions.PostwarReluctanceDays;
+            float elapsed = DaysSincePeace(clan.Kingdom);
+            float penalty = PostwarReluctance(elapsed, duration);
+            report += $"; postwar_penalty={penalty:0.##}; offensive={Math.Max(0f, current - penalty):0.##}";
+            if (load.DirectWarCount > 0 || load.RealmFeudCount > 0 || clan.Kingdom.FactionsAtWarWith?.OfType<Kingdom>().Any() == true)
+                return report;
+
+            // Console only: project the daily steps without re-ranking targets or touching campaign state.
+            int days = 0;
+            while (current - PostwarReluctance(elapsed + days, duration) < BellumCivileOptions.WarWillDeclareThreshold)
+            {
+                current += rates.DailyStep(current);
+                days++;
+            }
+            return report + $"; days_to_enthusiasm_threshold~{days}";
         }
 
         internal bool TryCreateWarDecision(Clan clan, out KingdomDecision decision, out string report)
@@ -341,7 +394,7 @@ namespace BellumCivile.Behaviors
                 + (!liberationProposal && conflictLoad.ForeignWarCount == 1
                     ? C.WarPeaceRevampExistingWarDeclarationThresholdPenalty
                     : 0f);
-            float warWill = GetWarWill(clan);
+            float warWill = liberationProposal ? GetWarWill(clan) : OffensiveWarWill(clan);
             // Client eligibility above already checks War Will with liberation resolve.
             if (!liberationProposal && warWill < requiredWarWill)
             {
@@ -517,11 +570,11 @@ namespace BellumCivile.Behaviors
 
             WarTargetScore targetScore = GetRankedTargets(voter, forceRefresh: true)
                 .FirstOrDefault(score => score.TargetKingdom == target);
-            float warWill = GetWarWill(voter);
             ClientKingdomBehavior clients = ClientKingdomBehavior.Instance;
             bool liberationTarget = clients?.IsClientOf(source, target) == true;
-            if (liberationTarget)
-                warWill = clients.GetLiberationWarWill(voter, target, warWill);
+            float warWill = liberationTarget
+                ? clients.GetLiberationWarWill(voter, target, GetWarWill(voter))
+                : OffensiveWarWill(voter);
             float targetValue = targetScore?.Score ?? 0f;
             float trait = (voter.Leader?.GetTraitLevel(DefaultTraits.Valor) ?? 0) * 6f
                 - (voter.Leader?.GetTraitLevel(DefaultTraits.Mercy) ?? 0) * 5f;
@@ -659,85 +712,64 @@ namespace BellumCivile.Behaviors
         private void ApplyDailyWarWillDrift(Clan clan)
         {
             float current = GetWarWill(clan);
-            var faction = PoliticalContextBehavior.HasFaith ? FactionManagerBehavior.Instance?.GetIdeologicalFaction(clan) : null;
-            WarWillConflictLoad conflictLoad = AssessConflictLoad(clan.Kingdom, true,
-                faction?.Type == FactionType.Tradition && faction.ParentKingdom == clan.Kingdom ? faction : null);
-            float step;
-            if (conflictLoad.DirectWarCount > 0)
-            {
-                step = CalculateWartimeDailyStep(clan, conflictLoad);
-            }
-            else
-            {
-                // Private feuds suspend new foreign offensives at the proposal gate. They do not
-                // suppress peacetime recovery across every uninvolved clan in the parent realm.
-                step = CalculatePeacetimeDailyStep(clan, current, CalculateSoftWarWillThreshold(clan));
-            }
-
-            _warWillByClanId[clan.StringId] = Math.Max(0f, Math.Min(100f, current + step));
+            var conflictLoad = EnthusiasmLoad(clan);
+            // A private feud alone does not stop recovery for uninvolved houses.
+            float step = conflictLoad.DirectWarCount > 0
+                ? CalculateWartimeDailyStep(clan, conflictLoad)
+                : PeacetimeRates(clan).DailyStep(current);
+            _warWillByClanId[clan.StringId] = ClampWarWill(current + step);
         }
 
-        private float CalculateSoftWarWillThreshold(Clan clan)
+        private static WarWillConflictLoad EnthusiasmLoad(Clan clan)
+        {
+            var faction = PoliticalContextBehavior.HasFaith ? FactionManagerBehavior.Instance?.GetIdeologicalFaction(clan) : null;
+            return AssessConflictLoad(clan.Kingdom, true,
+                faction?.Type == FactionType.Tradition && faction.ParentKingdom == clan.Kingdom ? faction : null);
+        }
+
+        private readonly struct RecoveryRates
+        {
+            internal readonly float SoftCap;
+            private readonly float _normal;
+            private readonly float _aboveCap;
+
+            internal RecoveryRates(float softCap, float overflowMultiplier)
+            {
+                SoftCap = softCap;
+                _normal = BellumCivileOptions.PeacetimeWarEnthusiasmRecoveryPercent / 100f;
+                _aboveCap = _normal * overflowMultiplier;
+            }
+
+            internal float DailyStep(float current) =>
+                Math.Min(100f - current, current >= SoftCap ? _aboveCap : _normal);
+        }
+
+        private RecoveryRates PeacetimeRates(Clan clan)
         {
             FactionType? ideology = GetIdeology(clan);
 
             if (ideology == FactionType.Glory)
-                return 85f;
+                return new RecoveryRates(85f, C.WarPeaceRevampMilitaristOverflowRecoveryMultiplier);
             if (ideology == FactionType.Liberty)
-                return 40f;
+                return new RecoveryRates(40f, C.WarPeaceRevampPopulistOverflowRecoveryMultiplier);
             if (ideology == FactionType.Tradition && PoliticalContextBehavior.HasFaith)
-                return 60f;
+                return new RecoveryRates(60f, .60f);
             if (ideology == FactionType.Royalists)
             {
                 Clan rulerClan = clan.Kingdom?.RulingClan;
-                return rulerClan != null && rulerClan != clan ? GetWarWill(rulerClan) : 50f;
+                return new RecoveryRates(rulerClan != null && rulerClan != clan ? GetWarWill(rulerClan) : 50f,
+                    C.WarPeaceRevampRoyalistOverflowRecoveryMultiplier);
             }
 
             if (ideology == FactionType.Nobility)
-                return GetRankedTargets(clan).Any(target => target.IsClaimTarget) ? 80f : 50f;
+                return GetRankedTargets(clan).Any(target => target.IsClaimTarget)
+                    ? new RecoveryRates(80f, C.WarPeaceRevampAristocratClaimOverflowRecoveryMultiplier)
+                    : new RecoveryRates(50f, C.WarPeaceRevampAristocratOverflowRecoveryMultiplier);
 
             int valor = clan.Leader?.GetTraitLevel(DefaultTraits.Valor) ?? 0;
             int mercy = clan.Leader?.GetTraitLevel(DefaultTraits.Mercy) ?? 0;
-            return Math.Max(10f, Math.Min(90f, 45f + valor * 8f - mercy * 6f));
-        }
-
-        private float CalculatePeacetimeDailyStep(Clan clan, float current, float softThreshold)
-        {
-            float gap = 100f - current;
-            if (gap < 0.1f)
-                return 0f;
-
-            float recovery = 1f;
-
-            // Ideology still determines the natural peacetime tempo, but no longer creates a
-            // permanent ceiling that can leave an entire council unable to propose another war.
-            if (current >= softThreshold)
-                recovery *= CalculatePeacetimeOverflowRecoveryMultiplier(clan);
-
-            return Math.Min(recovery, gap);
-        }
-
-        private float CalculatePeacetimeOverflowRecoveryMultiplier(Clan clan)
-        {
-            FactionType? ideology = GetIdeology(clan);
-            if (ideology == FactionType.Glory)
-                return C.WarPeaceRevampMilitaristOverflowRecoveryMultiplier;
-            if (ideology == FactionType.Liberty)
-                return C.WarPeaceRevampPopulistOverflowRecoveryMultiplier;
-            if (ideology == FactionType.Tradition && PoliticalContextBehavior.HasFaith)
-                return .60f;
-            if (ideology == FactionType.Royalists)
-                return C.WarPeaceRevampRoyalistOverflowRecoveryMultiplier;
-            if (ideology == FactionType.Nobility)
-            {
-                bool hasMeaningfulTarget = GetRankedTargets(clan)
-                    .Any(target => target.IsClaimTarget);
-                return hasMeaningfulTarget
-                    ? C.WarPeaceRevampAristocratClaimOverflowRecoveryMultiplier
-                    : C.WarPeaceRevampAristocratOverflowRecoveryMultiplier;
-            }
-
-            return C.WarPeaceRevampUnaffiliatedOverflowRecoveryMultiplier;
+            return new RecoveryRates(Math.Max(10f, Math.Min(90f, 45f + valor * 8f - mercy * 6f)),
+                C.WarPeaceRevampUnaffiliatedOverflowRecoveryMultiplier);
         }
 
         private float CalculateWartimeDailyStep(Clan clan, WarWillConflictLoad load)
@@ -1904,6 +1936,7 @@ namespace BellumCivile.Behaviors
         private void EnsureCollectionsInitialized()
         {
             _warWillByClanId = _warWillByClanId ?? new Dictionary<string, float>();
+            _lastForeignPeaceByRealm = _lastForeignPeaceByRealm ?? new Dictionary<string, float>();
             _nextEvaluationDayByClanId = _nextEvaluationDayByClanId ?? new Dictionary<string, int>();
             _preferredTargetByClanId = _preferredTargetByClanId ?? new Dictionary<string, string>();
             _initializedWarMomentumByConflictId = _initializedWarMomentumByConflictId ?? new Dictionary<string, bool>();

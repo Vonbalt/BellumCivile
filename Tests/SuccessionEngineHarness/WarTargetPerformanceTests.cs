@@ -149,6 +149,9 @@ internal static class WarTargetPerformanceTests
         var previousTitles = FeudalTitleBehavior.Instance;
         var previousClients = ClientKingdomBehavior.Instance;
         var previousCampaign = Campaign.Current;
+        var options = mod.GetType("BellumCivile.BellumCivileOptions", true);
+        var settingsField = AccessTools.Field(options, "_settings");
+        var originalSettings = settingsField.GetValue(null);
         _day = 42f;
         _leader = Blank<Hero>();
         _titles = new FeudalTitleBehavior();
@@ -469,10 +472,63 @@ internal static class WarTargetPerformanceTests
             records.Clear();
             check(ButtonAllows() && DecisionAllows(playerDecision) && (bool)applyBallot.Invoke(null, new object[] { playerDecision }),
                 "Former clients return to normal war rules");
+
+            var settings = Activator.CreateInstance(settingsField.FieldType, nonPublic: true);
+            settingsField.SetValue(null, settings);
+            void Configure(string name, int value) => AccessTools.Property(settings.GetType(), name).SetValue(settings, value);
+            int Option(string name) => (int)AccessTools.Property(options, name).GetValue(null);
+            const string recovery = "PeacetimeWarEnthusiasmRecoveryPercent", duration = "PostwarReluctanceDays";
+            check(Option(recovery) == 100 && Option(duration) == 30, "MCM defaults leave recovery unchanged and apply 30 days of reluctance");
+            Configure(recovery, 0); Configure(duration, -1);
+            check(Option(recovery) == 25 && Option(duration) == 0, "Out-of-range settings cannot disable all recovery");
+            Configure(recovery, 300); Configure(duration, 101);
+            check(Option(recovery) == 200 && Option(duration) == 100, "Both live options respect their upper limits");
+
+            float Tick(FactionType bloc, float initial)
+            {
+                _openingIdeology = bloc;
+                will[_source.StringId] = initial;
+                WarCall(declaration, "ApplyDailyWarWillDrift", _source);
+                return declaration.GetWarWill(_source);
+            }
+            check(Near(100f, Tick(FactionType.Glory, 99.5f)), "Fast recovery never exceeds 100");
+            Configure(recovery, 50);
+            check(Near(25.5f, Tick(FactionType.Glory, 25)) && Near(85.45f, Tick(FactionType.Glory, 85))
+                && Near(40.2f, Tick(FactionType.Liberty, 40)) && Near(80.4f, Tick(FactionType.Nobility, 80)),
+                "The live multiplier applies before and after each soft cap, including a claim target");
+            _fronts = new MBReadOnlyList<IFaction>(new IFaction[] { Realms[9] });
+            check(Near(79.75f, Tick(FactionType.Glory, 80)) && Near(78.75f, Tick(FactionType.Liberty, 80)),
+                "The peacetime setting never scales wartime exhaustion");
+            _fronts = new MBReadOnlyList<IFaction>(Array.Empty<IFaction>());
+            Configure(recovery, 100); Configure(duration, 30);
+            float beforePeace = Support(playerDecision);
+            WarCall(declaration, "RecordForeignPeace", Realms[0], _day);
+            check(ButtonAllows() && DecisionAllows(playerDecision) && Near(beforePeace - 30, Support(playerDecision))
+                && Near(beforePeace - 30, Support(npcDecision)) && declaration.GetWarWill(_source) == 78.75f,
+                "Reluctance changes both ballots without vetoing a player proposal or spending enthusiasm");
+            will[royalist.StringId] = 100f;
+            object[] proposal = { royalist, null, null };
+            _targetVisits = 0;
+            check(!(bool)WarCall(declaration, "TryCreateWarDecision", proposal)
+                && ((string)proposal[2]).StartsWith("war will too low") && _targetVisits == 0,
+                "Even a fully enthusiastic AI proposer waits before ranking targets");
+            string diagnostics = declaration.BuildKingdomDebugReport(Realms[0]);
+            check(diagnostics.Contains("days_to_enthusiasm_threshold~5") && declaration.GetWarWill(royalist) == 100,
+                "The forecast incorporates expiring reluctance without advancing the campaign");
+            float Effective() => (float)WarCall(declaration, "OffensiveWarWill", royalist);
+            _day += 5;
+            check(Effective() == 75f, "A fully enthusiastic clan meets the ordinary threshold after five days");
+            Configure(duration, 60);
+            check(Effective() == 72.5f, "Longer timers stretch the thirty-point penalty without increasing its strength");
+            Configure(duration, 10);
+            check(Effective() == 95f, "Shorter timers decay one point per day");
+            Configure(duration, 0);
+            check(Effective() == 100f && Near(beforePeace, Support(playerDecision)), "Zero removes all postwar reluctance immediately");
         }
         finally
         {
             harmony.UnpatchAll(harmony.Id);
+            settingsField.SetValue(null, originalSettings);
             setTitles.Invoke(null, new object[] { previousTitles });
             setClients.Invoke(null, new object[] { previousClients });
             setCampaign.Invoke(null, new object[] { previousCampaign });

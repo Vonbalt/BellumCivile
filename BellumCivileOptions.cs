@@ -59,6 +59,10 @@ namespace BellumCivile
         public static int TreatyThreatGainPercent => Math.Max(0, Math.Min(200, Settings?.TreatyThreatGainPercent ?? 100));
         public static bool EnableWarScoreMapWidget => Settings?.EnableWarScoreMapWidget ?? true;
         public static bool EnableClientStateMapWidget => Settings?.EnableClientStateMapWidget ?? true;
+        public static int PeacetimeWarEnthusiasmRecoveryPercent => Math.Max(25, Math.Min(200,
+            Settings?.PeacetimeWarEnthusiasmRecoveryPercent ?? C.PeacetimeWarEnthusiasmRecoveryPercent));
+        public static int PostwarReluctanceDays => Math.Max(0, Math.Min(100,
+            Settings?.PostwarReluctanceDays ?? C.PostwarReluctanceDays));
         public static int WarDurationReluctanceDays => Math.Max(1, Math.Min(500,
             Settings?.WarDurationReluctanceDays ?? C.WarPeaceDurationReluctanceDays));
         public static int HostagePactMinimumDurationDays =>

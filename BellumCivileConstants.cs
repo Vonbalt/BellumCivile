@@ -148,6 +148,9 @@ namespace BellumCivile
         public const float ForeignPolicyVotePoorClanReadiness = 5f;
 
         public const float WarPeaceRevampInitialWarWill = 85f;
+        public const int PeacetimeWarEnthusiasmRecoveryPercent = 100;
+        public const int PostwarReluctanceDays = 30;
+        public const float PostwarReluctanceMaximum = 30f;
         public const float WarPeaceRevampMinimumTargetScore = 10f;
         public const float WarPeaceRevampWarProposalThreshold = 75f;
         public const float WarPeaceRevampPeaceProposalThreshold = 10f;

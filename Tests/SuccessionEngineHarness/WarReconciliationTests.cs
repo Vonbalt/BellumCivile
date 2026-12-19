@@ -8,6 +8,7 @@ using BellumCivile;
 using BellumCivile.Behaviors;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
@@ -43,6 +44,7 @@ internal static class WarReconciliationTests
                 return true;
             }
             _data[key] = value is Dictionary<string, bool> momentum ? (object)new Dictionary<string, bool>(momentum)
+                : value is Dictionary<string, float> levels ? new Dictionary<string, float>(levels)
                 : value is List<WarScoreRecord> wars ? new List<WarScoreRecord>(wars) : (object)value;
             return true;
         }
@@ -170,7 +172,7 @@ internal static class WarReconciliationTests
             check(legacyChecks == 1485 && _warChecks == 5, "55-realm fixture reduces live stance checks from 1,485 to five per scan");
 
             var score = new WarScoreBehavior();
-            var momentum = new WarPeaceRevampBehavior();
+            var momentum = startingWill;
             var factions = new FactionManagerBehavior();
             manager.Behaviors.AddRange(new CampaignBehaviorBase[] { score, momentum, factions });
             Reconcile(score);
@@ -244,6 +246,66 @@ internal static class WarReconciliationTests
             Reconcile(score);
             check(score.GetActiveWar(a, synthetic) != null && !Enemies(a).Contains(synthetic) && !Enemies(synthetic).Contains(a),
                 "A custom diplomacy model still recovers wars that exist outside the native enemy lists");
+
+            var offensive = AccessTools.Method(will, "OffensiveWarWill");
+            float Effective(Kingdom realm) => (float)offensive.Invoke(momentum, new object[] { realm.RulingClan });
+            void Peace(Kingdom first, Kingdom second)
+            {
+                FactionManager.SetNeutral(first, second);
+                AccessTools.Method(army, "OnMakePeace").Invoke(score, new object[] { first, second, default(MakePeaceAction.MakePeaceDetail) });
+            }
+            var fresh = new WarPeaceRevampBehavior();
+            fresh.SyncData(new Store { IsLoading = true });
+            check((float)offensive.Invoke(fresh, new object[] { d.RulingClan }) == 85,
+                "Older saves without a peace date get no retroactive reluctance");
+            check(Effective(c) == 85, "Reconciling stale war records does not invent a peace date");
+            Peace(b, d);
+            check(Effective(b) == 85 && Effective(d) == 85, "Neither signatory is at peace while both have other foreign fronts");
+            Peace(a, b);
+            check(Effective(b) == 55 && Effective(a) == 37 && momentum.GetWarWill(b.RulingClan) == 85,
+                "Only the realm ending its last front has reduced offensive enthusiasm");
+            var save = new Store();
+            score.SyncData(save); momentum.SyncData(save);
+            manager.Behaviors.Remove(score); manager.Behaviors.Remove(momentum);
+            score = new WarScoreBehavior(); momentum = new WarPeaceRevampBehavior();
+            save.IsLoading = true;
+            score.SyncData(save); momentum.SyncData(save);
+            manager.Behaviors.AddRange(new CampaignBehaviorBase[] { score, momentum });
+            _day += 10;
+            check(Effective(b) == 65 && Effective(b) == 65, "Postwar reluctance fades across reloads without daily ticks or spending enthusiasm");
+            Peace(a, c); Peace(a, e);
+            check(Effective(a) == 37 && Effective(c) == 55 && Effective(e) == 55,
+                "The restored open fronts include wars missing from the native enemy cache");
+            Peace(a, savedOnly);
+            check(Effective(a) == 37, "The synthetic foreign front is still open");
+            UseModel(runtimeDiplomacy);
+            Peace(a, synthetic);
+            check(Effective(a) == 7, "Only the last ordinary front starts the clock, ignoring protected story and internal wars");
+            _day += 5;
+            Peace(a, story);
+            check(Effective(a) == 12 && Effective(story) == 85, "A protected story peace cannot restart the clock");
+            FactionManager.DeclareWar(b, c);
+            Reconcile(score);
+            Peace(b, c);
+            check(Effective(b) == 55 && Effective(c) == 55, "Renewed fighting replaces, rather than stacks, the last penalty");
+            _day += 30;
+            check(Effective(b) == 85 && Effective(c) == 85, "The original enthusiasm is fully available at expiry");
+
+            WarScoreRecord CampaignWar(string opponent, float start, float end, WarScoreConflictType kind = WarScoreConflictType.ForeignWar)
+            {
+                var record = new WarScoreRecord("realm|" + opponent, "realm", opponent, start, null, kind);
+                if (end >= 0) record.MarkEnded(end);
+                return record;
+            }
+            var samples = new[] { CampaignWar("a", 10, 70), CampaignWar("b", 25, 50),
+                CampaignWar("c", 80, 105, WarScoreConflictType.CivilWar), CampaignWar("d", 90, 100),
+                CampaignWar("e", 100, 119), CampaignWar("f", 120, 153), CampaignWar("g", 140, -1),
+                CampaignWar("h", 165, -1), CampaignWar("i", 168, -1) };
+            AccessTools.Method(typeof(WarScoreRecord), "RecordClientWar").Invoke(samples[5], new object[] { "f", "realm", false });
+            var gaps = (List<float>)AccessTools.Method(typeof(WarPeaceYearlySummaryBehavior), "ForeignPeaceIntervals")
+                .Invoke(null, new object[] { samples, 84f, 168f });
+            check(gaps.SequenceEqual(new[] { 20f, 0f, 21f }),
+                "Yearly intervals include cross-year and same-day peace but exclude overlaps, civil wars and client liberation");
         }
         finally
         {

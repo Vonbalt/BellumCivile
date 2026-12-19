@@ -84,13 +84,21 @@ namespace BellumCivile
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public bool EnableWarPeaceLogicRevamp { get; set; } = true;
 
-        [SettingPropertyBool("{=BC_MCM_EnableWarScoreMapWidget}Enable Campaign Map War Score Widget", Order = 2, RequireRestart = false, HintText = "{=BC_MCM_EnableWarScoreMapWidget_Hint}Show War Score for your realm's conflicts on the map. Requires the War & Peace revamp. Default: On.")]
+        [SettingPropertyBool("{=BC_MCM_EnableWarScoreMapWidget}Enable Campaign Map War Score Widget", Order = 1, RequireRestart = false, HintText = "{=BC_MCM_EnableWarScoreMapWidget_Hint}Show War Score for your realm's conflicts on the map. Requires the War & Peace revamp. Default: On.")]
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public bool EnableWarScoreMapWidget { get; set; } = true;
 
-        [SettingPropertyBool("{=BC_MCM_EnableClientStateMapWidget}Enable Campaign Map Client State Widget", Order = 3, RequireRestart = false, HintText = "{=BC_MCM_EnableClientStateMapWidget_Hint}As ruler, see each client's Liberty Desire on the map. Requires the War & Peace revamp. Default: On.")]
+        [SettingPropertyBool("{=BC_MCM_EnableClientStateMapWidget}Enable Campaign Map Client State Widget", Order = 2, RequireRestart = false, HintText = "{=BC_MCM_EnableClientStateMapWidget_Hint}As ruler, see each client's Liberty Desire on the map. Requires the War & Peace revamp. Default: On.")]
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public bool EnableClientStateMapWidget { get; set; } = true;
+
+        [SettingPropertyInteger("{=BC_MCM_PeacetimeWarEnthusiasmRecovery}Peacetime War Enthusiasm Recovery (%)", 25, 200, Order = 3, RequireRestart = false, HintText = "{=BC_MCM_PeacetimeWarEnthusiasmRecovery_Hint}How quickly clans regain War Enthusiasm during peace. Lower values encourage longer periods of peace. Default: 100%.")]
+        [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
+        public int PeacetimeWarEnthusiasmRecoveryPercent { get; set; } = C.PeacetimeWarEnthusiasmRecoveryPercent;
+
+        [SettingPropertyInteger("{=BC_MCM_PostwarReluctance}Postwar Reluctance (Days)", 0, 100, Order = 4, RequireRestart = false, HintText = "{=BC_MCM_PostwarReluctance_Hint}After the last foreign war ends, lords are less willing to propose or support a new attack. 0 disables this. Default: 30.")]
+        [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
+        public int PostwarReluctanceDays { get; set; } = C.PostwarReluctanceDays;
 
         [SettingPropertyInteger("{=BC_MCM_WarDurationReluctance}Early-War Reluctance (Strength and Days)", 1, 500, Order = 5, RequireRestart = false, HintText = "{=BC_MCM_WarDurationReluctance_Hint}At 50, support for peace starts 50 points lower and recovers by 1 each day. You can still propose peace. Default: 50.")]
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]

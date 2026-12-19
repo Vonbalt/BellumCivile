@@ -178,6 +178,8 @@ internal static class ClientLiberationResolveTests
             _revampEnabled = true;
 
             _eligible = true; _includeTarget = false;
+            Patch(AccessTools.PropertyGetter(warType, "CurrentDay"), nameof(RealmStrength));
+            AccessTools.Method(warType, "RecordForeignPeace").Invoke(war, new object[] { _client, 100f });
             check(CanPropose(80, 60), "Personal desire 80 plus real War Will 60 qualifies for liberation");
             check(war.GetWarWill(_clan) == 60, "Eligibility never credits resolve to stored War Will");
             check(!CanPropose(80, 59.9f), "Liberation willingness just below 75 remains blocked");
@@ -197,6 +199,8 @@ internal static class ClientLiberationResolveTests
             _includeTarget = false;
             check(Support(true) == 20, "Liberation resolve still applies when a voter has no ranked target entry");
             _includeTarget = true; _target = foreign;
+            check(Support(true) == -4, "The same active reluctance affects ordinary attacks but not liberation proposals or votes");
+            ((Dictionary<string, float>)AccessTools.Field(warType, "_lastForeignPeaceByRealm").GetValue(war)).Clear();
             check(Support(true) == 26, "Foreign-war council support receives no liberation resolve");
             _additionalDefense = 100;
             check(Support(true) == 15.5f && Support(false) == -15.5f,

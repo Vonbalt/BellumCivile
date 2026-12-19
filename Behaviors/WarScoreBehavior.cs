@@ -18,6 +18,8 @@ namespace BellumCivile.Behaviors
     public sealed partial class WarScoreBehavior : CampaignBehaviorBase
     {
         private List<WarScoreRecord> _wars = new List<WarScoreRecord>();
+        // Peace callbacks only need live fronts, including those missing from a kingdom's enemy cache.
+        private readonly HashSet<WarScoreRecord> _openForeignWars = new HashSet<WarScoreRecord>();
         private int _runtimeRevision;
 
         public int RuntimeRevision => _runtimeRevision;
@@ -41,8 +43,11 @@ namespace BellumCivile.Behaviors
         {
             dataStore.SyncData("BellumCivile_WarScore_Wars", ref _wars);
             EnsureCollectionsInitialized();
+            if (dataStore.IsLoading) _openForeignWars.Clear();
             foreach (var war in _wars)
             {
+                if (dataStore.IsLoading && war?.IsActive == true && war.ConflictType == WarScoreConflictType.ForeignWar)
+                    _openForeignWars.Add(war);
                 war?.EnsureRaidHistory();
                 // Old modal offers had no saved response callback to restore.
                 if (dataStore.IsLoading && war != null && war.ConflictType != WarScoreConflictType.ForeignWar)
@@ -522,7 +527,35 @@ namespace BellumCivile.Behaviors
             Kingdom defender = ResolveKingdom(record.DefenderKingdomId);
             AddEvent(record, WarScoreEventType.WarEnded, 0f, attacker, defender, debugText: $"peace detail={detail}");
             MarkWarEnded(record);
+            RecordCampaignPeace(record, first, second);
             BellumCivileLogger.Log($"War Score tracking ended; war={record.WarKey}; score={record.Score:+0.0;-0.0;0.0}; detail={detail}.");
+        }
+
+        // Only genuine settlements and eliminations start the clock, not ledger repairs or transfers.
+        private void RecordCampaignPeace(WarScoreRecord ended, Kingdom first, Kingdom second)
+        {
+            if (!ended.IsOrdinaryForeignWar || !WarPeaceRevampBehavior.IsRevampEnabled()
+                || StorylineWarProtectionHelper.IsPeaceBlocked(first, second)
+                || ClientKingdomBehavior.Instance?.IsAuxiliaryClientWar(first, second) == true) return;
+
+            var enthusiasm = Campaign.Current?.GetCampaignBehavior<WarPeaceRevampBehavior>();
+            if (enthusiasm == null) return;
+            RecordIfLastFront(first);
+            RecordIfLastFront(second);
+
+            void RecordIfLastFront(Kingdom realm)
+            {
+                if (realm == null || realm.IsEliminated) return;
+                foreach (var war in _openForeignWars)
+                {
+                    if (!war.IsActive || !war.IsOrdinaryForeignWar) continue;
+                    var enemy = GetOpposingKingdom(war, realm);
+                    if (enemy != null && !enemy.IsEliminated && realm.IsAtWarWith(enemy)
+                        && !StorylineWarProtectionHelper.IsPeaceBlocked(realm, enemy)
+                        && ClientKingdomBehavior.Instance?.IsAuxiliaryClientWar(realm, enemy) != true) return;
+                }
+                enthusiasm.RecordForeignPeace(realm, ended.EndedDay);
+            }
         }
 
         private void OnKingdomDestroyed(Kingdom kingdom)
@@ -543,6 +576,7 @@ namespace BellumCivile.Behaviors
                     : ResolveKingdom(record.DefenderKingdomId);
                 AddEvent(record, WarScoreEventType.WarEnded, 0f, attacker, defender, debugText: $"kingdom destroyed; kingdom={kingdom.StringId}");
                 MarkWarEnded(record);
+                RecordCampaignPeace(record, attacker, defender);
                 BellumCivileLogger.Log($"War Score foreign-war lifecycle completed after kingdom destruction; war={record.WarKey}; score={record.Score:+0.0;-0.0;0.0}; kingdom={kingdom.StringId}.");
             }
         }
@@ -884,12 +918,13 @@ namespace BellumCivile.Behaviors
             TouchRuntimeRevision();
         }
 
-        private void MarkWarEnded(WarScoreRecord war)
+        private void MarkWarEnded(WarScoreRecord war, float? day = null)
         {
             if (war == null)
                 return;
 
-            war.MarkEnded(CurrentDay);
+            war.MarkEnded(day ?? CurrentDay);
+            _openForeignWars.Remove(war);
             TouchRuntimeRevision();
         }
 
@@ -1329,8 +1364,7 @@ namespace BellumCivile.Behaviors
                 attacker?.StringId,
                 defender?.StringId,
                 debugText: $"{source}; {reason}"));
-            war.MarkEnded(endedDay);
-            TouchRuntimeRevision();
+            MarkWarEnded(war, endedDay);
             BellumCivileLogger.Log(
                 $"War Score closed orphaned foreign-war tracker; war={war.WarKey}; score={war.Score:+0.0;-0.0;0.0}; recorded_end_day={endedDay:0.0}; source={source}; reason={reason}.");
             return true;
@@ -1698,6 +1732,7 @@ namespace BellumCivile.Behaviors
                 conflictType,
                 contextId);
             _wars.Add(record);
+            if (conflictType == WarScoreConflictType.ForeignWar) _openForeignWars.Add(record);
             AddEvent(record, WarScoreEventType.WarStarted, 0f, primary, opposing, debugText: debugText);
             UpdateOccupationScore(record, WarScoreEventType.OccupationUpdated, primary, opposing, debugText: "initial occupation state");
             BellumCivileLogger.Log($"War Score tracking started; kind={conflictType}; war={key}; primary={primary.StringId}; opposing={opposing.StringId}; fiefs={record.FiefSnapshots.Count}; context={contextId ?? "none"}.");

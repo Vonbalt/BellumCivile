@@ -973,3 +973,4 @@ Revised how character traits influence political decisions, rebellions, successi
 Added automatic compatibility with Traits of Calradia mod, integrating its expanded personalities into Bellum's political and military systems.
 Added automatic compatibility with Faiths of Calradia mod, introducing religious relations, the Tradition court faction, religious diplomacy and a new Chaplain council office with unique assignments and incidents.
 Fixed destroyed and subsequently restored kingdoms appearing multiple times in the hierarchy menu.
+Added configurable War Enthusiasm recovery and postwar reluctance, encouraging longer periods of peace between military campaigns.

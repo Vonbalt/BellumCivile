@@ -111,7 +111,37 @@ namespace BellumCivile.Behaviors
             sb.AppendLine($"parleys: opened={proposals.Count}; applied={resolvedProposals.Count(proposal => proposal.State == TreatyProposalState.Applied)}; rejected={resolvedProposals.Count(proposal => proposal.State == TreatyProposalState.Rejected)}; cancelled={resolvedProposals.Count(proposal => proposal.State == TreatyProposalState.Cancelled)}; pending={allProposals.Count(proposal => proposal.State == TreatyProposalState.ParleyPending)}; white_peace_drafts={proposals.Count(IsWhitePeaceProposal)}; avg_war_score_spent={AverageWarScoreSpent(resolvedProposals):0.0}");
             sb.AppendLine($"retained_prisoners: newly_retained={prisonerTelemetry.NewlyRetained}; peace_releases_blocked={prisonerTelemetry.PeaceReleasesBlocked}; treaty_released={prisonerTelemetry.TreatyReleased}; escaped={prisonerTelemetry.Escaped}; ransomed={prisonerTelemetry.Ransomed}; other_released={prisonerTelemetry.OtherReleased}; stale_removed={prisonerTelemetry.StaleRemoved}; active_end_year={prisonerTelemetry.CurrentlyRetained}");
             sb.AppendLine($"war_will: clans={warWillValues.Count}; average={Average(warWillValues):0.0}; at_or_below_peace_threshold={warWillValues.Count(value => value <= BellumCivileOptions.WarWillPeaceThreshold)}; at_or_above_declare_threshold={warWillValues.Count(value => value >= BellumCivileOptions.WarWillDeclareThreshold)}");
+            var gaps = ForeignPeaceIntervals(allWars, startDay, endDay);
+            sb.AppendLine($"foreign_peace_intervals: realm_gaps={gaps.Count}; avg_days={Average(gaps):0.0}; under_10_days={gaps.Count(days => days < 10f)}; recovery_percent={BellumCivileOptions.PeacetimeWarEnthusiasmRecoveryPercent}; postwar_reluctance_days={BellumCivileOptions.PostwarReluctanceDays}");
             return sb.ToString().TrimEnd();
+        }
+
+        internal static List<float> ForeignPeaceIntervals(IEnumerable<WarScoreRecord> wars, float startDay, float endDay)
+        {
+            // The ledger appends in start order. Merge overlapping fronts, including campaigns
+            // begun in earlier years, and attribute the gap to the year the next campaign starts.
+            var lastEnd = new Dictionary<string, float>();
+            var gaps = new List<float>();
+            foreach (var war in wars)
+            {
+                if (!war.IsOrdinaryForeignWar || war.StartedDay >= endDay) continue;
+                Observe(war.AttackerKingdomId, war);
+                Observe(war.DefenderKingdomId, war);
+            }
+            return gaps;
+
+            void Observe(string realm, WarScoreRecord war)
+            {
+                if (string.IsNullOrEmpty(realm)) return;
+                float end = war.IsActive ? float.PositiveInfinity : war.EndedDay;
+                if (lastEnd.TryGetValue(realm, out float previous))
+                {
+                    if (war.StartedDay >= startDay && war.StartedDay >= previous)
+                        gaps.Add(war.StartedDay - previous);
+                    end = Math.Max(end, previous);
+                }
+                lastEnd[realm] = end;
+            }
         }
 
         internal static bool ResolvedInPeriod(TreatyProposalRecord proposal, float startDay, float endDay) =>
