@@ -103,7 +103,7 @@ namespace BellumCivile.Behaviors
                 && CanArrange && Potential(terms.First) && CanPledgeParticipant(terms.Second, terms.RetainerElevation)
                 && (!terms.RetainerElevation || terms.Second.IsChild && RetainerBelongs(terms.Second, terms.SecondHouse))
                 && CompatiblePair(terms.First, terms.Second)
-                && CanSetDestination(terms.First, terms.Second, terms.Destination, new MarriageHouseholdPolicy());
+                && ProposalTermsCurrent(terms);
             if (manager == null || !Ready()) return false;
             var payer = MarriagePayments.Wallet(terms.Destination);
             var payee = MarriagePayments.Wallet(terms.SendingHouse);
@@ -237,10 +237,12 @@ namespace BellumCivile.Behaviors
             {
                 if (!p.Accepted || !p.IsPlayerPledge || !IdentityValid(p)) continue;
                 if (p.PlayerConsentedToWedding || !BothOfAge(p) || TemporaryBlocker(p)
-                    || !CanSetDestination(p.First, p.Second, p.Destination, new MarriageHouseholdPolicy())
+                    || !WeddingHousehold(p)
                     || !CanFundWedding(p) || !CanExecuteWedding(p)) continue;
                 InformationManager.ShowInquiry(new InquiryData(new TextObject("{=BC_Betrothal_WeddingTitle}A Promise Comes Due").ToString(),
-                    AppendFinancialTerms(Terms(p, "{=BC_Betrothal_WeddingLetter}A messenger from {OTHER_HOUSE} brings word that {FIRST} and {SECOND} have both come of age. Their house asks you to honor the pledge made between your families. The couple would join {HOUSE}."), p, true), true, true,
+                    AppendFinancialTerms(Terms(p, p.Separate
+                        ? "{=BC_Betrothal_SeparateWedding}A messenger from {OTHER_HOUSE} asks that you honor the pledge between {FIRST} and {SECOND}. Their duties bind them each to their own house, but their children shall belong to {HOUSE}, as agreed."
+                        : "{=BC_Betrothal_WeddingLetter}A messenger from {OTHER_HOUSE} brings word that {FIRST} and {SECOND} have both come of age. Their house asks you to honor the pledge made between your families. The couple would join {HOUSE}."), p, true), true, true,
                     new TextObject("{=BC_Betrothal_Honor}Honor the pledge").ToString(),
                     new TextObject("{=BC_Betrothal_Renounce}Break the betrothal").ToString(),
                     () => HonorPlayerPledge(p), () => BreakWithPlayer(p, p.OtherPlayerHouse)), true);
@@ -268,7 +270,7 @@ namespace BellumCivile.Behaviors
         {
             if (!IsIncomingOfferCurrent(pledge) || !CanPresentInquiry()) return;
             if (!CanArrange || !IdentityValid(pledge) || !CompatiblePair(pledge.First, pledge.Second)
-                || !CanSetDestination(pledge.First, pledge.Second, pledge.Destination, new MarriageHouseholdPolicy()))
+                || !ProposalTermsCurrent(pledge))
             {
                 if (End(pledge, "offer_lapsed")) Say("{=BC_Betrothal_NoLongerPossible}The betrothal can no longer be agreed on those terms.");
                 return;
@@ -280,7 +282,9 @@ namespace BellumCivile.Behaviors
 
         private void ShowTextOffer(BetrothalRecord p) => InformationManager.ShowInquiry(new InquiryData(
             BetrothalOfferNotice.OfferTitle(p).ToString(),
-            AppendFinancialTerms(Terms(p, "{=BC_Betrothal_OfferLetter}A messenger from {OTHER_HOUSE} brings a letter proposing that {FIRST} and {SECOND} be betrothed. They would join {HOUSE} when they marry. The wedding is expected on {DATE}."), p), CanFundDeposit(p), true,
+            AppendFinancialTerms(Terms(p, p.Separate
+                ? "{=BC_Betrothal_SeparateOffer}A messenger from {OTHER_HOUSE} proposes a betrothal between {FIRST} and {SECOND}. Each would remain in their own house and their children would belong to {HOUSE}. The wedding is expected on {DATE}."
+                : "{=BC_Betrothal_OfferLetter}A messenger from {OTHER_HOUSE} brings a letter proposing that {FIRST} and {SECOND} be betrothed. They would join {HOUSE} when they marry. The wedding is expected on {DATE}."), p), CanFundDeposit(p), true,
             new TextObject("{=BC_Betrothal_AcceptOffer}Give my word").ToString(),
             new TextObject("{=BC_Betrothal_DeclineOffer}Decline").ToString(),
             () => ResolveIncomingOffer(p, accept: true), () => ResolveIncomingOffer(p, accept: false)), true);

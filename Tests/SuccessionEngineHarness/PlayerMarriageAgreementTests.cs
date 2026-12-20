@@ -110,7 +110,7 @@ internal static partial class MarriageHouseholdTests
         Patch(AccessTools.Method(typeof(MarriageBarterable), "GetUnitValueForFaction"), nameof(NativePrice));
         foreach (string name in new[] { "PlayerMarriageOfferCapturePatch", "PlayerMarriageOwnEngagementPatch",
             "PlayerMarriageOfferConsequencesPatch", "PlayerMarriageOfferAcceptPatch", "PlayerMarriageOfferHourlyPatch",
-            "PlayerMarriageOfferWeddingPatch", "MarriageDowryPatch", "PlayerMarriageBarterCommitPatch",
+            "PlayerMarriageOfferWeddingPatch", "SeparateWeddingAuthorizationPatch", "MarriageDowryPatch", "PlayerMarriageBarterCommitPatch",
             "PlayerMarriageBarterAtomicPatch", "PlayerMarriageBarterWeddingPatch", "PlayerMarriageBarterNamePatch" })
             check(harmony.CreateClassProcessor(assembly.GetType("BellumCivile.Patches." + name)).Patch().Count > 0,
                 "Installed native method binds player-marriage patch: " + name);
@@ -145,11 +145,17 @@ internal static partial class MarriageHouseholdTests
                 if (femaleHeir) { Women.Add(bride); Women.Remove(groom); }
                 else { Women.Remove(bride); Women.Add(groom); }
                 string scenario = (royal ? "Crown" : "Clan") + (femaleHeir ? " heiress" : " heir");
-                check(!Valid(Record(false, groomHouse)) && Valid(Record(true, groomHouse)),
-                    scenario + ": direct negotiation may bring the sole continuation home, unsolicited offers may not");
-                check(Choice(!femaleHeir) && !Choice(femaleHeir),
-                    scenario + ": dialogue permits incoming spouse but never sends away the player clan leader");
-                var agreement = Record(true, groomHouse);
+                var agreement = (PlayerMarriageAgreement)AccessTools.Method(typeof(PlayerMarriageAgreement), "Create")
+                    .Invoke(null, new object[] { groom, bride, groomHouse, true });
+                check(!Valid(Record(false, groomHouse)) && agreement.Separate && Valid(agreement),
+                    scenario + ": only explicitly separate terms allow a leader and a sole heir to wed");
+                check(Choice(!femaleHeir) && Choice(femaleHeir),
+                    scenario + ": dialogue permits either lineage when both spouses must stay home");
+                records.Add(agreement);
+                TaleWorlds.CampaignSystem.Actions.MarriageAction.Apply(groom, bride, false);
+                check(Spouses.Count == 0 && bride.Clan == brideHouse && groom.Clan == groomHouse,
+                    scenario + ": merely previewing separate terms cannot authorize a native transfer");
+                records.Remove(agreement);
                 check((bool)AccessTools.Method(AgreementBehavior, "Ready").Invoke(null, new object[] { agreement, null }),
                     scenario + ": the same exception survives final wedding readiness checks");
                 var item = new MarriageBarterable(groom, null, groom, bride);
@@ -157,11 +163,11 @@ internal static partial class MarriageHouseholdTests
                 check((int)AccessTools.Method(Pricing, "NegotiatedQuote").Invoke(null, new object[] { agreement })
                     == (royal ? 85000 : 60000), scenario + ": direct negotiation uses the shared heir premium");
                 check((bool)AccessTools.Method(guardType, "Validate").Invoke(null, new object[] { new List<Barterable> { item } }),
-                    scenario + ": whole-barter preflight allows the explicitly negotiated departure");
+                    scenario + ": whole-barter preflight honors the separate agreement");
                 item.Apply();
-                check(Spouses[groom] == bride && Houses[bride] == groomHouse && Houses[groom] == groomHouse
-                    && _callbackHouse == groomHouse && Leaders[brideHouse] == oldLeader,
-                    scenario + ": native barter wedding moves only the heir into the player's house");
+                check(Spouses[groom] == bride && Houses[bride] == brideHouse && Houses[groom] == groomHouse
+                    && _callbackHouse == groomHouse && Leaders[brideHouse] == oldLeader && Leaders[groomHouse] == groom,
+                    scenario + ": native barter wedding preserves both spouses' houses and leaders");
                 Reset();
             }
         }

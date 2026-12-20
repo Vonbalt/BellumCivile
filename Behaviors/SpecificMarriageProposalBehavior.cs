@@ -107,15 +107,15 @@ namespace BellumCivile.Behaviors
                 "{=BC_Marriage_RetainerSurprise}You ask for the hand of one of my retainers for your own family? An unusual proposition, but I will hear your terms.",
                 () => AskingForRetainer && HasSelectedMarriagePair(), SetHouseholdNames, 120);
             starter.AddDialogLine(household + "_prompt", household + "_prompt", household,
-                "{=BC_Marriage_HouseholdQuestion}Which house would the couple belong to?", HasSelectedMarriagePair, SetHouseholdNames, 110);
+                "{=BC_Marriage_HouseholdQuestion}Which house shall their children belong to?", HasSelectedMarriagePair, SetHouseholdNames, 110);
             starter.AddDialogLine(household + "_stale", household + "_prompt", "lord_pretalk",
                 "{=BC_Marriage_AgreementChanged}This marriage can no longer proceed on the agreed terms.", null, ClearSelection, 90);
             foreach (bool matrilineal in new[] { false, true })
             {
                 bool choice = matrilineal;
                 starter.AddPlayerLine(household + "_" + choice, household, terms + "_prompt", choice
-                    ? "{=BC_Marriage_ChooseMatrilineal}A matrilineal marriage. {BC_GROOM} would join {BC_BRIDE_HOUSE}."
-                    : "{=BC_Marriage_ChoosePatrilineal}A patrilineal marriage. {BC_BRIDE} would join {BC_GROOM_HOUSE}.",
+                    ? "{=BC_Marriage_ChooseMatrilineal}A matrilineal marriage. The children shall belong to {BC_BRIDE_HOUSE}."
+                    : "{=BC_Marriage_ChoosePatrilineal}A patrilineal marriage. The children shall belong to {BC_GROOM_HOUSE}.",
                     null, () => SelectHousehold(choice), 120,
                     (out TextObject reason) => CanChooseHousehold(choice, out reason), null);
             }
@@ -299,7 +299,7 @@ namespace BellumCivile.Behaviors
             MarriageBarterable marriageBarterable = new MarriageBarterable(Hero.MainHero, PartyBase.MainParty, playerHero, otherHero);
             PlayerMarriagePricing.BindAgreement(marriageBarterable, agreement);
 
-            using (new NpcMarriageClanContext(playerHero, otherHero, agreement.Destination))
+            using (new NpcMarriageClanContext(playerHero, otherHero, agreement.Destination, agreement.Separate))
             BarterManager.Instance.StartBarterOffer(
                 Hero.MainHero,
                 target,
@@ -372,12 +372,15 @@ namespace BellumCivile.Behaviors
             agreement.RetainerElevationNegotiated = AskingForRetainer;
             bool playerReceives = destination == agreement.PlayerHouse;
             int quote = DirectMarriageNegotiation.AdjustDowry(PlayerMarriagePricing.NegotiatedQuote(agreement), score, threshold, playerReceives);
-            TextObject terms = agreement.HouseholdText();
+            TextObject terms = agreement.Separate
+                ? new TextObject("{=BC_Marriage_SeparateTerms}Neither can forsake their house. Let each keep their lands and duties, and let their children belong to {HOUSE}.")
+                    .SetTextVariable("HOUSE", destination.Name)
+                : agreement.HouseholdText();
             if (pledge)
             {
                 var betrothal = new BetrothalRecord { First = agreement.Player, Second = agreement.Other,
                     FirstHouse = agreement.PlayerHouse, SecondHouse = agreement.OtherHouse, Destination = destination,
-                    Dowry = quote, RetainerElevation = agreement.RetainerElevationNegotiated };
+                    Dowry = quote, RetainerElevation = agreement.RetainerElevationNegotiated, Separate = agreement.Separate };
                 if (!playerReceives && !BetrothalBehavior.CanFundDeposit(betrothal))
                 { _termsFailure = MarriagePayments.Unaffordable(destination, betrothal.Deposit); return; }
                 _betrothal = betrothal;
@@ -399,7 +402,7 @@ namespace BellumCivile.Behaviors
                     .SetTextVariable("TERMS", terms).SetTextVariable("GOLD", quote);
                 terms = new TextObject("{=BC_Marriage_DirectWedding}Then let us arrange the wedding. {TERMS}").SetTextVariable("TERMS", terms);
             }
-            if (new MarriageHouseholdPolicy().CrownHeirs.Contains(agreement.Departing))
+            if (!agreement.Separate && new MarriageHouseholdPolicy().CrownHeirs.Contains(agreement.Departing))
                 terms = new TextObject("{=BC_Marriage_TermsWithCrown}{TERMS} {CROWN}")
                     .SetTextVariable("TERMS", terms).SetTextVariable("CROWN", agreement.CrownWarning());
             bool dynastic = MarriageParticipantPolicy.IsDynasticPair(agreement.Player, agreement.Other);
@@ -520,7 +523,7 @@ namespace BellumCivile.Behaviors
                     ? PlayerMarriageAgreement.Create(player, other, player.Clan, true) : null;
                 if (preview != null) preview.RetainerElevationNegotiated = true;
                 using (preview == null ? null : new PlayerMarriageValidationScope(preview))
-                    if (!Campaign.Current.Models.MarriageModel.IsCoupleSuitableForMarriage(player, other))
+                    if (!BellumMarriageModel.CanPropose(player, other))
                         reason = new TextObject("{=BC_Marriage_CandidatePairRestricted}{HERO} cannot marry {OTHER} under the current marriage rules.")
                             .SetTextVariable("HERO", player.Name).SetTextVariable("OTHER", other.Name);
             }

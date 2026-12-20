@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using System.Reflection;
 using BellumCivile;
+using BellumCivile.Behaviors;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 
@@ -270,11 +271,58 @@ internal static partial class MarriageHouseholdTests
             Spouses.Clear(); Houses[second] = secondHouse; Ages[first] = 17; Ages[second] = 18;
             payerStart = payer.Gold; payeeStart = payee.Gold;
             check(Creation(), "A protected heir test begins with a valid direction");
+            var alliances = new MarriageAllianceBehavior();
             Heirs[secondHouse] = second; Ages[first] = 18; Review();
-            check(Spouses.Count == 0 && Records().Count == 0 && _pledgeMemoryHits == 1
-                && payer.Gold == payerStart && payee.Gold == payeeStart,
-                "A newly protected heir lapses stale terms without swapping the receiving house or blaming either side");
+            check(Records().Count == 1 && ((BetrothalRecord)Pledge()).Separate && payer.Gold == payerStart - held,
+                "An heir's promotion preserves the pledge, the original deposit and player consent");
+            Call("HonorPlayerPledge", Pledge());
+            check(Spouses[first] == second && Spouses[second] == first && Records().Count == 0 && _pledgeMemoryHits == 1
+                && first.Clan == firstHouse && second.Clan == secondHouse && _moves == 1
+                && payer.Gold == payerStart - dowry && payee.Gold == payeeStart + dowry,
+                "An accepted pledge honors the original price and both households after succession");
+            var savedLines = new OfferStore();
+            alliances.SyncData(savedLines);
+            savedLines.IsLoading = true;
+            new MarriageAllianceBehavior().SyncData(savedLines);
+            var mother = first.IsFemale ? first : second;
+            var father = first.IsFemale ? second : first;
+            check(BellumCivile.Patches.SeparateSpouseBirthClanPatch.ResolveBirthClan(second, mother, father) == firstHouse,
+                "After reload the newborn follows the agreed house, not the native destination");
+            Spouses.Clear();
             Heirs[secondHouse] = oldSecondHeir;
+
+            Ages[first] = 17;
+            check(Creation(), "A new pledge can be made before a cadet succession");
+            var cadet = Blank<Clan>(); cadet.StringId = "succession_cadet";
+            Houses[second] = cadet; Leaders[cadet] = second;
+            Call("FollowSuccession", second, secondHouse, cadet);
+            check(Reserved(second) && (bool)Call("HasAcceptedPledge", cadet, firstHouse)
+                && !(bool)Call("HasAcceptedPledge", secondHouse, firstHouse)
+                && ((BetrothalRecord)Pledge()).Separate && ((BetrothalRecord)Pledge()).Destination == firstHouse,
+                "The founder's pledge follows a verified succession and preserves the agreed lineage");
+            Houses[second] = secondHouse;
+            Review();
+            check(Records().Count == 0 && !Reserved(first) && !Reserved(second),
+                "A subsequent unrelated clan change still invalidates the agreement");
+
+            check(Creation(), "A pledge can precede both successions");
+            var pledgedTerms = (BetrothalRecord)Pledge();
+            int originalBalance = pledgedTerms.Balance;
+            int originalPrice = pledgedTerms.Dowry;
+            Patch(AccessTools.Method(typeof(Hero), "CanMarry"), nameof(BetrothalAvailable));
+            Leaders[firstHouse] = first; Leaders[secondHouse] = second;
+            first.Gold = originalBalance; second.Gold = 0;
+            Ages[first] = 18;
+            Review();
+            check(pledgedTerms.Separate && Records().Count == 1 && !pledgedTerms.PlayerConsentedToWedding,
+                "Two new rulers keep the old pledge and still require the player's consent");
+            Call("HonorPlayerPledge", pledgedTerms);
+            check(first.Spouse == second && second.Spouse == first && firstHouse.Leader == first && secondHouse.Leader == second
+                && first.Clan == firstHouse && second.Clan == secondHouse && Records().Count == 0
+                && first.Gold == 0 && second.Gold == originalPrice,
+                "The two rulers keep their crowns and settle the original deposit plus balance exactly once");
+            Leaders[firstHouse] = payer; Leaders[secondHouse] = payee;
+            Spouses.Clear();
 
             Ages[first] = 17; Ages[second] = 18; _player = null;
             check(Creation(), "Two NPC houses can seal a valid dynastic pledge");
@@ -294,8 +342,8 @@ internal static partial class MarriageHouseholdTests
                 && !(bool)expired.Invoke(null, new object[] { 10, 39 }) && (bool)expired.Invoke(null, new object[] { 10, 40 }),
                 "Hostility must remain at -60 or worse for thirty days, and recovers immediately above the threshold");
             check(recordType.GetFields(BindingFlags.NonPublic | BindingFlags.Instance).Count(f =>
-                f.GetCustomAttributes(false).Any(a => a.GetType().Name == "SaveableFieldAttribute")) == 17,
-                "Betrothal saves include identity, consent, timing, notification, escrow and negotiated retainer terms");
+                f.GetCustomAttributes(false).Any(a => a.GetType().Name == "SaveableFieldAttribute")) == 18,
+                "Betrothal saves include identity, consent, timing, notification, escrow, retainer and separate-house terms");
         }
         finally
         {

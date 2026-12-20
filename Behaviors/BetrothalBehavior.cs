@@ -82,6 +82,21 @@ namespace BellumCivile.Behaviors
             && (IsReserved(first) || IsReserved(second));
         internal static bool BlocksParticipant(Hero hero) => _wedding?.Includes(hero) != true && IsReserved(hero);
         internal bool HasAcceptedPledge(Clan first, Clan second) => IsCampaignThread && _pledgedHouses.Contains((first, second));
+
+        // Only a verified succession transfer of the founder carries their pledge.
+        // A defection, recruitment or unrelated clan change still voids the terms.
+        internal void FollowSuccession(Hero founder, Clan former, Clan successor)
+        {
+            if (founder == null || former == null || successor == null || founder.Clan != successor
+                || !_byHero.TryGetValue(founder, out var p) || !p.Accepted || p.RetainerElevation
+                || (p.First == founder ? p.FirstHouse : p.SecondHouse) != former
+                || p.Involves(successor)) return;
+            if (p.First == founder) p.FirstHouse = successor;
+            else p.SecondHouse = successor;
+            if (p.Destination == former) p.Destination = successor;
+            else p.Separate = true;
+            Changed(p, "succession_house");
+        }
         internal bool HasIncomingOffer => IsIncomingOfferCurrent(_incomingOffer);
 
         internal bool IsIncomingOfferCurrent(BetrothalRecord pledge) => IsCampaignThread && pledge != null
@@ -124,7 +139,10 @@ namespace BellumCivile.Behaviors
 
         internal static bool CompatiblePair(Hero first, Hero second) => first != null && second != null && first != second
             && first.Clan != null && second.Clan != null && first.Clan != second.Clan && first.IsFemale != second.IsFemale
-            && (first.IsChild || second.IsChild) && !AtWar(first.Clan, second.Clan) && !KinWithin(first, second, 3)
+            && (first.IsChild || second.IsChild) && CompatibleFamilies(first, second);
+
+        internal static bool CompatibleFamilies(Hero first, Hero second) =>
+            !AtWar(first.Clan, second.Clan) && !KinWithin(first, second, 3)
             && (Romance.GetCourtedHeroInOtherClan(first, second) is Hero firstChoice ? firstChoice == second : true)
             && (Romance.GetCourtedHeroInOtherClan(second, first) is Hero secondChoice ? secondChoice == first : true);
 
@@ -145,7 +163,15 @@ namespace BellumCivile.Behaviors
         {
             if (destination == null || destination != first.Clan && destination != second.Clan) return false;
             Hero leaving = destination == first.Clan ? second : first;
-            return leaving != Hero.MainHero && !policy.MustRemain(leaving) && !policy.IsLastContinuation(leaving);
+            return leaving == Hero.MainHero || policy.MustRemain(leaving)
+                ? policy.Separate(first, second) : !policy.IsLastContinuation(leaving);
+        }
+
+        private static bool ProposalTermsCurrent(BetrothalRecord terms)
+        {
+            var policy = new MarriageHouseholdPolicy();
+            return CanSetDestination(terms.First, terms.Second, terms.Destination, policy)
+                && terms.Separate == policy.Separate(terms.First, terms.Second);
         }
 
         internal bool Create(Hero first, Hero second, Clan destination, bool offerToPlayer)
@@ -172,6 +198,7 @@ namespace BellumCivile.Behaviors
                 || _byHero.ContainsKey(first) || _byHero.ContainsKey(second)
                 || !CanSetDestination(first, second, destination, policy)) return false;
             var p = new BetrothalRecord { First = first, Second = second, FirstHouse = first.Clan, SecondHouse = second.Clan,
+                Separate = !retainerElevation && policy.Separate(first, second),
                 Destination = destination, Dowry = dowry ?? BetrothalDowry(first, second, destination, policy),
                 OfferExpiresDay = Day + 7, NextReviewDay = Day, RetainerElevation = retainerElevation };
             if (offerToPlayer && (!p.IsPlayerPledge || HasIncomingOffer)) return false;
@@ -188,8 +215,7 @@ namespace BellumCivile.Behaviors
         {
             if (!_pledges.Contains(p) || p.Accepted || Day > p.OfferExpiresDay || !CanArrange || !p.IsPlayerPledge
                 || !IdentityValid(p) || !CompatiblePair(p.First, p.Second)
-                || !CanSetDestination(p.First, p.Second, p.Destination, new MarriageHouseholdPolicy())) return false;
-            if (!FundPledge(p)) return false;
+                || !ProposalTermsCurrent(p) || !FundPledge(p)) return false;
             Changed(p, "pledged");
             ShowBetrothalOutcome(p, "pledged", null);
             return true;
@@ -209,7 +235,7 @@ namespace BellumCivile.Behaviors
             if (p.Accepted || credit < p.Deposit || credit > p.Dowry || cash < 0 || cash > credit
                 || !MarriagePayments.CanPay(p.Destination, cash) || credit > 0 && MarriagePayments.Wallet(p.SendingHouse) == null
                 || goods.Any(good => !good.HasStock())) return false;
-            p.SendingHouseHadUrgentNeed = p.SendingHouse == Clan.PlayerClan || HasUrgentDeparture(p);
+            p.SendingHouseHadUrgentNeed = p.Separate || p.SendingHouse == Clan.PlayerClan || HasUrgentDeparture(p);
             p.OriginalDepositor = MarriagePayments.Wallet(p.Destination);
             foreach (var good in goods)
                 good.OriginalParty.ItemRoster.AddToCounts(good.ItemRosterElement.EquipmentElement, -good.CurrentAmount);
@@ -318,7 +344,7 @@ namespace BellumCivile.Behaviors
                     Clan sending = p.SendingHouse;
                     bool npcRenounces = sending != Clan.PlayerClan && !p.SendingHouseHadUrgentNeed
                         && sending.Leader?.GetTraitLevel(DefaultTraits.Honor) < 0
-                        && CanSetDestination(p.First, p.Second, p.Destination, new MarriageHouseholdPolicy()) && HasUrgentDeparture(p);
+                        && !p.Separate && CanSetDestination(p.First, p.Second, p.Destination, new MarriageHouseholdPolicy()) && HasUrgentDeparture(p);
                     if (!npcRenounces || !End(p, "npc_renounced", sending)) End(p, "lapsed_after_hostility");
                     continue;
                 }
@@ -334,12 +360,26 @@ namespace BellumCivile.Behaviors
         internal static bool IsWeddingRetainer(Hero hero) => _wedding?.Second == hero && hero != null
             && AllowsRetainerWedding(_wedding.First, hero);
 
+        // Revalidate duties, not willingness. Succession can change where the
+        // spouses live, never the lineage, price or balance of an accepted pledge.
+        private static bool WeddingHousehold(BetrothalRecord p)
+        {
+            if (p.Separate) return true;
+            var policy = new MarriageHouseholdPolicy();
+            if (p.Accepted && !p.RetainerElevation && (p.Departing == Hero.MainHero || policy.MustRemain(p.Departing)))
+            {
+                p.Separate = true;
+                return true;
+            }
+            return CanSetDestination(p.First, p.Second, p.Destination, policy);
+        }
+
         private void ReviewWedding(BetrothalRecord p)
         {
             if (!BothOfAge(p) || Day < p.NextReviewDay) return;
             p.NextReviewDay = Day + BetrothalRules.WeddingRetryDays;
             if (TemporaryBlocker(p)) { DelayWedding(p); return; }
-            if (!CanSetDestination(p.First, p.Second, p.Destination, new MarriageHouseholdPolicy()))
+            if (!WeddingHousehold(p))
             { End(p, "household_terms_no_longer_possible"); return; }
             if (!CanFundWedding(p) || !CanExecuteWedding(p)) { DelayWedding(p); return; }
             if (!p.IsPlayerPledge || p.PlayerConsentedToWedding) CompleteWedding(p);
@@ -370,7 +410,7 @@ namespace BellumCivile.Behaviors
             try
             {
                 var model = Campaign.Current?.Models?.MarriageModel;
-                using (new NpcMarriageClanContext(p.First, p.Second, p.Destination))
+                using (new NpcMarriageClanContext(p.First, p.Second, p.Destination, p.Separate))
                 {
                     if (model == null || !model.IsCoupleSuitableForMarriage(p.First, p.Second)
                         || model.GetClanAfterMarriage(p.First, p.Second) != p.Destination) return false;

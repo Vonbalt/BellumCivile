@@ -236,7 +236,10 @@ internal static partial class MarriageHouseholdTests
             check(reads == _clanReads + _crownReads + _rosterReads,
                 "Repeated routine offers reuse heir and roster snapshots");
             Heirs[player.Clan] = player;
-            check(Offer(heiress) == null, "Two lawful heirs cannot use an automatic marriage to take either one out of their house");
+            var splitOffer = Offer(heiress);
+            var terms = AccessTools.Property(splitOffer.GetType(), "Outcome").GetValue(splitOffer);
+            check((bool)AccessTools.Property(terms.GetType(), "Separate").GetValue(terms),
+                "A willing match between two lawful heirs always keeps both in their houses");
             Heirs[player.Clan] = oldHeir;
             _routineClaim = 45; _secondScore = 90;
             check(Offer(heiress) == null, "A significant outgoing claim needs a stronger case than an ordinary political match");

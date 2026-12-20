@@ -155,7 +155,8 @@ namespace BellumCivile.Patches
             bool matrilineal = offer.Destination == (offer.First.IsFemale ? offer.FirstHouse : offer.SecondHouse);
             void Add(TextObject text) => __instance.ConsequencesList.Add(new BindingListStringItem("- " + text));
             Add(new TextObject(matrilineal ? "{=BC_Marriage_Matrilineal}Matrilineal marriage" : "{=BC_Marriage_Patrilineal}Patrilineal marriage"));
-            Add(new TextObject("{=BC_Betrothal_OfferTransfer}At the wedding, {HERO} will join {HOUSE}.")
+            Add(offer.Separate ? PlayerMarriageAgreement.SeparateText()
+                : new TextObject("{=BC_Betrothal_OfferTransfer}At the wedding, {HERO} will join {HOUSE}.")
                 .SetTextVariable("HERO", offer.Departing.Name).SetTextVariable("HOUSE", offer.Destination.Name));
             Add(new TextObject("{=BC_Marriage_FutureChildren}Future children will belong to {HOUSE}.")
                 .SetTextVariable("HOUSE", offer.Destination.Name));

@@ -82,9 +82,12 @@ namespace BellumCivile.Behaviors
                     }
                     else { health.Unendowed++; health.UnendowedMembers.Add(hero); }
                 }
-                if (!hero.IsFemale || hero.Age < SuccessionLawHelper.GetAgeOfMajority() || hero.Age > 45
-                    || hero.Spouse?.IsAlive != true || hero.Spouse.Clan != clan) continue;
-                float reproductive = MarriageHealthRules.ReproductiveCoverage(hero.Age);
+                Hero spouse = hero.Spouse;
+                if (spouse?.IsAlive != true || !hero.IsFemale && spouse.Clan == clan) continue;
+                Hero mother = hero.IsFemale ? hero : spouse;
+                if (mother.Age < SuccessionLawHelper.GetAgeOfMajority() || mother.Age > 45
+                    || MarriageAllianceBehavior.ChildrenHouse(mother, hero.IsFemale ? spouse : hero) != clan) continue;
+                float reproductive = MarriageHealthRules.ReproductiveCoverage(mother.Age);
                 serviceCoverage += reproductive;
                 if (!blood && !HouseholdMembership.IsBloodRelative(hero.Spouse, head)) continue;
                 health.HasFertileCouple = true;

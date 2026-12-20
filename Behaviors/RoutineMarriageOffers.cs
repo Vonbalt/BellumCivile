@@ -68,7 +68,8 @@ namespace BellumCivile.Behaviors
                     if (reason == MatrilinealJustification.None) return false;
                 }
                 Hero leaving = destination == first.Clan ? second : first;
-                return leaving != Hero.MainHero && !_households.MustRemain(leaving) && !_households.IsLastContinuation(leaving);
+                return leaving == Hero.MainHero || _households.MustRemain(leaving)
+                    ? _households.Separate(first, second) : !_households.IsLastContinuation(leaving);
             }
 
             private readonly Dictionary<Clan, (float Value, bool Domestic, bool SameCourt)> _playerTies
@@ -102,7 +103,7 @@ namespace BellumCivile.Behaviors
                         && Health(npc.Clan).ManpowerRisk >= .25f;
                 // Reuse the market's directional claim forecast; cash never raises this score.
                 float claim = 0f;
-                if (family)
+                if (family && !_households.Separate(player, npc))
                 {
                     _claimScratch.Clear();
                     claim = IncomingClaimValue(receives ? player.Clan : npc.Clan, receives ? npc : player, _claimScratch, canFoundLine);

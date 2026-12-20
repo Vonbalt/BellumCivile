@@ -27,12 +27,18 @@ namespace BellumCivile.Patches
 
         private static void Postfix(PropertyBasedTooltipVM __0, object[] __1)
         {
-            if (__1 == null || __1.Length == 0 || !(__1[0] is Hero hero) || !hero.IsChild
+            if (__1 == null || __1.Length == 0 || !(__1[0] is Hero hero) || !hero.IsChild && hero.Spouse == null
                 || CampaignUIHelper.IsHeroInformationHidden(hero, out _)) return;
+            if (hero.Spouse != null && hero.Clan != hero.Spouse.Clan
+                && MarriageAllianceBehavior.AgreedLineage(hero, hero.Spouse) is Clan lineage)
+                __0.AddProperty(new TextObject("{=BC_Marriage_ChildrenHouse}Children's house").ToString(), lineage.Name.ToString());
+            if (!hero.IsChild) return;
             var pledge = BetrothalBehavior.Instance?.Find(hero);
             if (pledge?.Accepted != true) return;
             __0.AddProperty(new TextObject("{=BC_Betrothal_Partner}Betrothed to").ToString(), pledge.PartnerOf(hero).Name.ToString());
             __0.AddProperty(new TextObject("{=BC_Betrothal_WeddingExpected}Wedding expected").ToString(), pledge.ExpectedDate(BetrothalBehavior.Adulthood).ToString());
+            if (pledge.Separate && pledge.Destination != null)
+                __0.AddProperty(new TextObject("{=BC_Marriage_ChildrenHouse}Children's house").ToString(), pledge.Destination.Name.ToString());
         }
     }
 }

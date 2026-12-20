@@ -19,7 +19,7 @@ namespace BellumCivile.Behaviors
         private static bool DynasticUnfinished(CourtAgendaRecord a) => IsDynastic(a) && a.Dynastic != null && !a.ResultApplied
             && (a.State == CourtAgendaState.Announced || a.IsOngoingObjective);
         private static bool DynasticMarried(CourtDynasticRecord p) => p.First?.IsAlive == true && p.Second?.IsAlive == true
-            && p.First.Spouse == p.Second && p.Second.Spouse == p.First && p.First.Clan == p.Destination && p.Second.Clan == p.Destination;
+            && MarriagePayments.IsWedding(p.First, p.Second, p.Destination);
         private static bool DynasticIdentity(CourtDynasticRecord p) => p.First?.IsAlive == true && p.Second?.IsAlive == true
             && p.First.Clan == p.OurHouse && p.Second.Clan == p.TheirHouse && p.First.Spouse == null && p.Second.Spouse == null
             && (p.Destination == p.OurHouse || p.Destination == p.TheirHouse);
@@ -162,7 +162,7 @@ namespace BellumCivile.Behaviors
         private static TextObject DynasticStatus(CourtAgendaRecord a) => DynasticText(a, new TextObject(a.State == CourtAgendaState.Completed
             ? "{=BC_CourtDynasticComplete}The named marriage is complete. Participating houses retain +15 preference for an alliance with {TARGET} until {DATE}; an NPC Crown shares it while favoring Nobility. Your vote remains yours."
             : a.ResultApplied ? "{=BC_CourtDynasticClosed}This marriage initiative has ended."
-            : "{=BC_CourtDynasticStatus}Proposed couple: {FIRST} and {SECOND}. Household: {HOUSE}. Marriage by {DATE} fulfills the objective (+10 mood); expiry brings -10. An aligned NPC ruler receives +15 marriage consideration; participating houses receive +15 alliance preference this term. Both houses must consent. A formal alliance is not required."));
+            : "{=BC_CourtDynasticStatus}Proposed couple: {FIRST} and {SECOND}. Children's house: {HOUSE}. Marriage by {DATE} fulfills the objective (+10 mood); expiry brings -10. An aligned NPC ruler receives +15 marriage consideration; participating houses receive +15 alliance preference this term. Both houses must consent. A formal alliance is not required."));
 
         internal TextObject DynasticHint(Kingdom realm, FactionObject faction)
         {

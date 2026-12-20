@@ -14,6 +14,7 @@ namespace BellumCivile.Behaviors
         public Clan SecondHouse { get; }
         public Clan Destination { get; }
         public Clan NewbornHouse => Destination;
+        internal bool Separate { get; set; }
         public bool HasReproductiveOpportunity { get; }
         public bool FirstIsCrownHeir { get; }
         public bool SecondIsCrownHeir { get; }

@@ -242,7 +242,7 @@ namespace BellumCivile.Behaviors
             if (!BellumMarriageStrategyHelper.MarriageParticipantReady(match.Suitor)
                 || !BellumMarriageStrategyHelper.MarriageParticipantReady(match.Candidate)) return;
             if (match.Outcome?.StillMatches() != true
-                || !Campaign.Current.Models.MarriageModel.IsCoupleSuitableForMarriage(match.Suitor, match.Candidate))
+                || !BellumMarriageModel.CanPropose(match.Suitor, match.Candidate))
             {
                 _yearlySummary.VanillaModelRejectedBellumMatch++;
                 _yearlySummary.RecordRejectedScore(match.Score);
@@ -265,7 +265,7 @@ namespace BellumCivile.Behaviors
             try
             {
                 using (payment)
-                using (new NpcMarriageClanContext(match.Suitor, match.Candidate, match.Outcome.Destination))
+                using (new NpcMarriageClanContext(match.Suitor, match.Candidate, match.Outcome.Destination, match.Outcome.Separate))
                     MarriageAction.Apply(match.Suitor, match.Candidate);
             }
             catch (Exception ex)
@@ -273,8 +273,7 @@ namespace BellumCivile.Behaviors
                 BellumCivileLogger.Log($"Strategic marriage action failed; first={match.Suitor.StringId}; second={match.Candidate.StringId}; error={ex}");
                 return;
             }
-            if (match.Suitor.Spouse != match.Candidate || match.Candidate.Spouse != match.Suitor
-                || match.Suitor.Clan != match.Outcome.Destination || match.Candidate.Clan != match.Outcome.Destination)
+            if (!payment.Settled)
             {
                 TraceMarriage("marriage outcome did not match its forecast; completion not recorded.");
                 return;

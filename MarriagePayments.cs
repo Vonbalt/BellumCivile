@@ -54,7 +54,9 @@ namespace BellumCivile
         }
 
         internal static bool IsWedding(Hero first, Hero second, Clan destination) =>
-            first.Spouse == second && second.Spouse == first && first.Clan == destination && second.Clan == destination;
+            first.Spouse == second && second.Spouse == first
+            && (first.Clan == destination && second.Clan == destination
+                || first.Clan != second.Clan && Behaviors.MarriageAllianceBehavior.AgreedLineage(first, second) == destination);
 
         internal static bool CanFundWedding(Clan payer, Clan payee, int balance, int held = 0) =>
             (balance == 0 && held == 0) || payer != payee && CanPay(payer, balance) && HasRoom(Wallet(payee), balance + held);

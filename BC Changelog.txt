@@ -974,3 +974,4 @@ Added automatic compatibility with Traits of Calradia mod, integrating its expan
 Added automatic compatibility with Faiths of Calradia mod, introducing religious relations, the Tradition court faction, religious diplomacy and a new Chaplain council office with unique assignments and incidents.
 Fixed destroyed and subsequently restored kingdoms appearing multiple times in the hierarchy menu.
 Added configurable War Enthusiasm recovery and postwar reluctance, encouraging longer periods of peace between military campaigns.
+Clan leaders and their heirs can now marry without abandoning their respective houses, and existing betrothals are no longer invalidated by succession.

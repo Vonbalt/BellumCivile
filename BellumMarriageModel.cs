@@ -38,6 +38,18 @@ namespace BellumCivile
                 && hero.Age >= (hero.IsFemale ? MinimumMarriageAgeFemale : MinimumMarriageAgeMale);
         }
 
+        // Only Bellum's proposal paths may preview two heads. A vanilla wedding
+        // without a household agreement must never move a leader into another clan.
+        internal static bool CanPropose(Hero first, Hero second)
+        {
+            var model = Campaign.Current.Models.MarriageModel;
+            if (first.Clan?.Leader != first || second.Clan?.Leader != second
+                || !BellumCivileOptions.EnableBellumStrategicMarriageLogic)
+                return model.IsCoupleSuitableForMarriage(first, second);
+            using (new NpcMarriageClanContext(first, second, first.Clan, true))
+                return model.IsCoupleSuitableForMarriage(first, second);
+        }
+
         public override bool IsCoupleSuitableForMarriage(Hero firstHero, Hero secondHero)
         {
             if (BetrothalBehavior.BlocksWedding(firstHero, secondHero)
@@ -60,7 +72,18 @@ namespace BellumCivile
                 && !PlayerMarriageAgreementBehavior.CanFund(agreement)) return false;
             using (agreement == null && PlayerMarriageValidationScope.Current == null
                 ? null : new PlayerMarriageValidationScope(agreement))
+            {
+                // Mirror DefaultMarriageModel's other checks, including mod vetoes
+                // dispatched through Hero.CanMarry, for this one exceptional pairing.
+                if (firstHero.Clan?.Leader == firstHero && secondHero.Clan?.Leader == secondHero
+                    && (NpcMarriageClanContext.Separate(firstHero, secondHero) || agreement?.Separate == true))
+                    return IsClanSuitableForMarriage(firstHero.Clan) && IsClanSuitableForMarriage(secondHero.Clan)
+                        && firstHero.IsFemale != secondHero.IsFemale
+                        && MarriageParticipantPolicy.IsDynasticPair(firstHero, secondHero)
+                        && BetrothalBehavior.CompatibleFamilies(firstHero, secondHero)
+                        && firstHero.CanMarry() && secondHero.CanMarry();
                 return base.IsCoupleSuitableForMarriage(firstHero, secondHero);
+            }
         }
 
         public override Clan GetClanAfterMarriage(Hero firstHero, Hero secondHero)

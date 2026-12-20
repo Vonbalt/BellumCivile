@@ -2016,7 +2016,7 @@ namespace BellumCivile
 
             if (selected.Outcome?.StillMatches() != true
                 || StrategicMarriageBehavior.HasMarriageOfferFor(playerClanHero) || StrategicMarriageBehavior.HasMarriageOfferFor(otherClanHero)
-                || !Campaign.Current.Models.MarriageModel.IsCoupleSuitableForMarriage(playerClanHero, otherClanHero))
+                || !BellumMarriageModel.CanPropose(playerClanHero, otherClanHero))
                 return $"Error: Selected match no longer meets the agreed household or eligibility requirements: {playerClanHero.Name} + {otherClanHero.Name}.";
 
             if (!PlayerMarriageAgreementBehavior.TryCreateOffer(selected))
@@ -2090,7 +2090,7 @@ namespace BellumCivile
             BellumCivileLogger.Log($"Betrothal offer console selection: player={selected.Second.StringId}; other={selected.First.StringId}; "
                 + $"destination={selected.Destination.StringId}; npc_score={selected.Score:0.##}; published={published}.");
             return $"Success! Betrothal offered between {selected.Second.Name} ({selected.Second.StringId}) and "
-                + $"{selected.First.Name} ({selected.First.StringId}) of {selected.First.Clan.Name}. Future household: {selected.Destination.Name}. "
+                + $"{selected.First.Name} ({selected.First.StringId}) of {selected.First.Clan.Name}. Children's house: {selected.Destination.Name}. "
                 + (published ? "Close the console and open the betrothal notification. " : "Close the console and let one campaign hour pass to receive the offer. ")
                 + "No wedding has taken place.";
         }
@@ -2791,7 +2791,8 @@ namespace BellumCivile
             if (firstHero.IsFemale == secondHero.IsFemale)
                 return "Marriage did not proceed: the current Bannerlord marriage model only permits opposite-sex couples.";
 
-            if (firstHero.Clan?.Leader == firstHero && secondHero.Clan?.Leader == secondHero)
+            if (!BellumCivileOptions.EnableBellumStrategicMarriageLogic
+                && firstHero.Clan?.Leader == firstHero && secondHero.Clan?.Leader == secondHero)
                 return "Marriage did not proceed: Bannerlord does not permit two reigning clan leaders to marry each other.";
 
             var marriageModel = Campaign.Current?.Models?.MarriageModel;
@@ -2816,7 +2817,7 @@ namespace BellumCivile
                 return $"Marriage did not proceed: {blockedNames} cannot currently marry under the active campaign rules, possibly because of an engagement or another mod restriction.";
             }
 
-            if (!marriageModel.IsCoupleSuitableForMarriage(firstHero, secondHero))
+            if (!BellumMarriageModel.CanPropose(firstHero, secondHero))
                 return $"Marriage did not proceed: the active campaign marriage model considers {firstHero.Name} and {secondHero.Name} an unsuitable couple, possibly because they are close relatives or committed to another courtship.";
 
             return null;
@@ -2892,7 +2893,13 @@ namespace BellumCivile
 
             try
             {
-                marriageMethod.Invoke(null, invokeArgs);
+                // This command has no lineage selector. Use the normal paternal
+                // default when both spouses are bound to their existing houses.
+                bool separate = BellumCivileOptions.EnableBellumStrategicMarriageLogic
+                    && new MarriageHouseholdPolicy().Separate(firstHero, secondHero);
+                using (separate ? new NpcMarriageClanContext(firstHero, secondHero,
+                    firstHero.IsFemale ? secondHero.Clan : firstHero.Clan, true) : null)
+                    marriageMethod.Invoke(null, invokeArgs);
 
                 if (firstHero.Spouse != secondHero || secondHero.Spouse != firstHero)
                 {

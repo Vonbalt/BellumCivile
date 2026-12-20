@@ -17,6 +17,7 @@ namespace BellumCivile.Behaviors
             private readonly Dictionary<Clan, HouseHealth> _health = new Dictionary<Clan, HouseHealth>();
             public readonly HashSet<Hero> CrownHeirs = new HashSet<Hero>();
             private readonly MarriageHouseholdPolicy _households = new MarriageHouseholdPolicy();
+            internal MarriageHouseholdPolicy Households => _households;
             private readonly Dictionary<Hero, List<Hero>> _parentalEstates = new Dictionary<Hero, List<Hero>>();
             private readonly Dictionary<Hero, List<Hero>> _parentHeirs = new Dictionary<Hero, List<Hero>>();
             private readonly Dictionary<Hero, bool> _bloodMembers = new Dictionary<Hero, bool>();
@@ -92,6 +93,8 @@ namespace BellumCivile.Behaviors
                 if (first.Clan != Clan.PlayerClan && second.Clan != Clan.PlayerClan)
                 {
                     if (preferred != null) yield return preferred;
+                    if (preferred != null && _households.Separate(first, second))
+                        yield return preferred == first.Clan ? second.Clan : first.Clan;
                     yield break;
                 }
                 // Share the same heir/health snapshot while considering both player-offer arrangements.
@@ -105,7 +108,8 @@ namespace BellumCivile.Behaviors
                 reason = null;
                 if (first.Clan == Clan.PlayerClan || second.Clan == Clan.PlayerClan)
                     return _households.CanOfferToPlayer(first, second, destination, out reason);
-                return destination != null && HouseholdDestination(first, second) == destination;
+                return destination != null && (HouseholdDestination(first, second) == destination
+                    || (destination == first.Clan || destination == second.Clan) && _households.Separate(first, second));
             }
 
             public float PoliticalValue(Clan house, Clan other)
@@ -122,7 +126,7 @@ namespace BellumCivile.Behaviors
             public float HouseholdDepartureCost(Hero member, MarriageOutcome outcome, bool foreignRoyal)
             {
                 var house = member.Clan;
-                if (outcome.Destination == house) return 0;
+                if (outcome.Separate || outcome.Destination == house) return 0;
                 var health = Health(house);
                 if (health.BloodProspects == null)
                     health.BloodProspects = new HashSet<Hero>(health.Prospects.Where(IsBloodMember));
@@ -547,7 +551,7 @@ namespace BellumCivile.Behaviors
 
         private static BellumMarriageMatch EvaluateOutcome(Hero first, Hero second, EvaluationContext context, bool requireAcceptance = true)
         {
-            if (first.Clan != Clan.PlayerClan && second.Clan != Clan.PlayerClan)
+            if (first.Clan != Clan.PlayerClan && second.Clan != Clan.PlayerClan && !context.Households.Separate(first, second))
                 return EvaluateHousehold(first, second, context, context.HouseholdDestination(first, second), requireAcceptance);
             BellumMarriageMatch best = null;
             foreach (Clan destination in context.HouseholdDestinations(first, second))
@@ -567,6 +571,7 @@ namespace BellumCivile.Behaviors
             if (!MarriageParticipantPolicy.SameMarriageStanding(first, second)) return null;
             var outcome = new MarriageOutcome(first, second, destination,
                 context.CrownHeirs.Contains(first), context.CrownHeirs.Contains(second));
+            outcome.Separate = context.Households.Separate(first, second);
             outcome.FirstParentalEstateProspects = context.ParentalEstateProspects(first);
             outcome.SecondParentalEstateProspects = context.ParentalEstateProspects(second);
             var match = new BellumMarriageMatch { Suitor = first, Candidate = second, Outcome = outcome };
@@ -601,7 +606,8 @@ namespace BellumCivile.Behaviors
             if (match.HasRoyalPolitics) match.Reasons.Add("royal pacification");
             if (match.HasForeignPolitics) match.Reasons.Add("foreign royal alliance");
             Hero bride = first.IsFemale ? first : second;
-            if (destination == bride.Clan) match.Reasons.Add("matrilineal household: husband joins bride's house");
+            if (outcome.Separate) match.Reasons.Add("separate households; lineage=" + destination.StringId);
+            else if (destination == bride.Clan) match.Reasons.Add("matrilineal household: husband joins bride's house");
             match.Reasons.Add($"acceptance: {first.Clan.StringId}={match.SuitorAcceptance:0}; {second.Clan.StringId}={match.CandidateAcceptance:0}; household={destination.StringId}");
             return match;
         }
@@ -618,7 +624,13 @@ namespace BellumCivile.Behaviors
             float preference = MarriageHealthRules.PreferenceScale(risk);
             float strategy = MarriageHealthRules.StrategyScale(risk);
             float score = realm == otherRealm ? C.MarriageScoreSameKingdom
-                : -MarriageHealthRules.ForeignDistanceCost(risk, outcome.Destination != house);
+                : -MarriageHealthRules.ForeignDistanceCost(risk, !outcome.Separate && outcome.Destination != house);
+            if (outcome.Separate)
+            {
+                float penalty = context.Households.AuthorityCost(member, spouse, outcome.NewbornHouse);
+                score -= penalty;
+                reasons.Add($"{house.StringId}: divided authority and lineage -{penalty:0}");
+            }
             if (AreKingdomsAllied(realm, otherRealm)) score += C.MarriageScoreAlliedKingdom;
             if (member.Culture == spouse.Culture) score += C.MarriageScoreSameCulture;
             score += house.GetRelationWithClan(other) * C.MarriageScoreClanRelationScale;
@@ -634,7 +646,7 @@ namespace BellumCivile.Behaviors
                 score += ordinary;
                 reasons.Add($"{house.StringId}: household marriage +{ordinary:0}");
             }
-            float staff = outcome.Destination == house ? health.StaffIncomingValue(member, spouse) : 0;
+            float staff = !outcome.Separate && outcome.Destination == house ? health.StaffIncomingValue(member, spouse) : 0;
             score += staff;
             if (staff > 0) reasons.Add($"{house.StringId}: incoming service +{staff:0.##}");
 
@@ -650,7 +662,7 @@ namespace BellumCivile.Behaviors
                     ? MarriageHealthRules.Continuity(bloodline ? risk : 0, true, outcome.NewbornHouse == house, bloodMember) : 0;
                 score += continuity;
                 reasons.Add($"{house.StringId}: household/bloodline continuity +{continuity:0}");
-                if (context.CrownHeirs.Contains(member))
+                if (context.CrownHeirs.Contains(member) && (!outcome.Separate || outcome.NewbornHouse == house))
                 {
                     float heirValue = member.Children.Any(h => h.IsAlive)
                         ? C.MarriageHeirWithChildrenValue : C.MarriageHeirWithoutChildrenValue;
@@ -671,7 +683,7 @@ namespace BellumCivile.Behaviors
             float politics = dynasticPair ? context.PoliticalValue(house, other) * strategy : 0;
             score += politics;
             if (politics != 0f) reasons.Add($"{house.StringId}: political ties {politics:+0;-0}");
-            if (outcome.Destination == house)
+            if (!outcome.Separate && outcome.Destination == house)
                 score += context.IncomingClaimValue(house, spouse, reasons, outcome.HasReproductiveOpportunity);
             float prestige = dynasticPair ? MarriageHealthRules.Prestige(house.Tier, other.Tier) * strategy : 0;
             score += prestige;

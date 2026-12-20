@@ -67,7 +67,7 @@ namespace BellumCivile.Behaviors
             Hero other = player == match.Suitor ? match.Candidate : match.Suitor;
             if (player.Clan != Clan.PlayerClan || other.Clan == Clan.PlayerClan
                 || native.IsHeroEngaged(player) || native.IsHeroEngaged(other)) return false;
-            using (new NpcMarriageClanContext(player, other, match.Outcome.Destination))
+            using (new NpcMarriageClanContext(player, other, match.Outcome.Destination, match.Outcome.Separate))
                 native.CreateMarriageOffer(player, other);
             var record = behavior.Find(player, other);
             if (ActivePlayer == player && ActiveOther == other && record?.Destination == match.Outcome.Destination)
@@ -101,7 +101,7 @@ namespace BellumCivile.Behaviors
                 || StrategicMarriageBehavior.HasMarriageOfferFor(record.Other)))
             { reason = new TextObject("{=BC_Marriage_AlreadyPromised}One of the betrothed is already promised in another marriage offer."); return false; }
             using (new PlayerMarriageValidationScope(record))
-            using (new NpcMarriageClanContext(record.Player, record.Other, record.Destination))
+            using (new NpcMarriageClanContext(record.Player, record.Other, record.Destination, record.Separate))
             {
                 var model = Campaign.Current.Models.MarriageModel;
                 if (model.GetClanAfterMarriage(record.Player, record.Other) == record.Destination
@@ -152,7 +152,7 @@ namespace BellumCivile.Behaviors
         internal static void ConfirmDeparture(PlayerMarriageAgreement record, System.Action accept, System.Action cancel)
         {
             var policy = new MarriageHouseholdPolicy();
-            if (record.Departing != record.Player || !policy.MustRemain(record.Player)) { accept(); return; }
+            if (record.Separate || record.Departing != record.Player || !policy.MustRemain(record.Player)) { accept(); return; }
             TextObject warning = new TextObject("{=BC_Marriage_ConfirmHeirDeparture}{TERMS} This is an heir of your house. Do you agree to this departure?")
                 .SetTextVariable("TERMS", record.HouseholdText());
             if (policy.CrownHeirs.Contains(record.Player)) warning = new TextObject("{=BC_Marriage_HeirDepartureWithCrown}{WARNING}\n\n{CROWN}")

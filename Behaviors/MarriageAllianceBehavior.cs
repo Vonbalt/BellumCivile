@@ -23,6 +23,9 @@ namespace BellumCivile.Behaviors
         private readonly Dictionary<ClanPairKey, (Hero First, Hero Second)> _activeAlliancePairs = new Dictionary<ClanPairKey, (Hero, Hero)>();
         private readonly Dictionary<ClanPairKey, CampaignTime> _latestActiveWeddings = new Dictionary<ClanPairKey, CampaignTime>();
         private readonly HashSet<string> _householdSpousePairs = new HashSet<string>();
+        // Only explicitly separate weddings have terms. Remember the parent, not
+        // a clan that may cease to exist on a later succession.
+        private Dictionary<string, string> _lineageParents = new Dictionary<string, string>();
         private bool _activeAllianceCacheDirty = true;
 
         public static MarriageAllianceBehavior Instance { get; private set; }
@@ -46,6 +49,8 @@ namespace BellumCivile.Behaviors
             Instance = this;
             dataStore.SyncData("BellumCivile_MarriageAlliancePairs", ref _marriageAlliancePairs);
             dataStore.SyncData("BellumCivile_MarriageTruceWeddings", ref _marriageTruceWeddings);
+            dataStore.SyncData("BellumCivile_MarriageLineageParents", ref _lineageParents);
+            if (_lineageParents == null) _lineageParents = new Dictionary<string, string>();
             EnsureCollectionsInitialized();
             if (dataStore.IsLoading) MarkAllianceCacheDirty(invalidateRelationBaseline: false);
         }
@@ -99,6 +104,17 @@ namespace BellumCivile.Behaviors
         private static string SpouseKey(string first, string second) => string.CompareOrdinal(first, second) <= 0
             ? first + "|" + second : second + "|" + first;
 
+        internal static Clan AgreedLineage(Hero first, Hero second)
+        {
+            var parents = Instance?._lineageParents;
+            if (parents == null || parents.Count == 0 || first == null || second == null
+                || !parents.TryGetValue(SpouseKey(first.StringId, second.StringId), out string parent)) return null;
+            return parent == first.StringId ? first.Clan : parent == second.StringId ? second.Clan : null;
+        }
+
+        internal static Clan ChildrenHouse(Hero mother, Hero father) =>
+            mother?.Clan == father?.Clan ? mother?.Clan : AgreedLineage(mother, father) ?? mother?.Clan;
+
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
             EnsureCollectionsInitialized();
@@ -118,6 +134,10 @@ namespace BellumCivile.Behaviors
             }
             // Capture standing in the original houses, before the wedding transfers either spouse.
             bool dynastic = MarriageParticipantPolicy.IsDynasticPair(firstHero, secondHero);
+            if (NpcMarriageClanContext.Separate(firstHero, secondHero)
+                && NpcMarriageClanContext.TryResolve(firstHero, secondHero, out Clan lineage))
+                _lineageParents[SpouseKey(firstHero.StringId, secondHero.StringId)] =
+                    lineage == firstClan ? firstHero.StringId : secondHero.StringId;
             string key = GetRecordKey(firstClan, secondClan, firstHero, secondHero);
             if (!dynastic && !string.IsNullOrEmpty(key)) key = HouseholdRecordVersion + key.Substring(RecordVersion.Length);
             if (!string.IsNullOrEmpty(key) && !_marriageAlliancePairs.Contains(key))
@@ -137,8 +157,11 @@ namespace BellumCivile.Behaviors
 
         private void OnHeroKilled(Hero victim, Hero killer, KillCharacterAction.KillCharacterActionDetail detail, bool showNotification)
         {
-            if (victim != null)
-                MarkAllianceCacheDirty();
+            if (victim == null) return;
+            // A child conceived before a father's death still follows the agreement.
+            if (_lineageParents.Count != 0 && victim.Spouse is Hero spouse && (victim.IsFemale || !spouse.IsPregnant))
+                _lineageParents.Remove(SpouseKey(victim.StringId, spouse.StringId));
+            MarkAllianceCacheDirty();
         }
 
         private void OnHeroChangedClan(Hero hero, Clan oldClan)

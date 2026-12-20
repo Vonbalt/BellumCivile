@@ -40,7 +40,7 @@ namespace BellumCivile.Patches
                 if (!PlayerMarriageAgreementBehavior.CanFund(record))
                     __result.Add(MarriagePayments.Unaffordable(record.Destination, record.Dowry));
             }
-            if (new MarriageHouseholdPolicy().CrownHeirs.Contains(record.Departing)) __result.Add(record.CrownWarning());
+            if (!record.Separate && new MarriageHouseholdPolicy().CrownHeirs.Contains(record.Departing)) __result.Add(record.CrownWarning());
         }
     }
 
@@ -92,7 +92,7 @@ namespace BellumCivile.Patches
             internal WeddingScope(PlayerMarriageAgreement record, MarriagePayments.Reservation payment)
             {
                 _record = record; _payment = payment;
-                _household = new NpcMarriageClanContext(record.Player, record.Other, record.Destination);
+                _household = new NpcMarriageClanContext(record.Player, record.Other, record.Destination, record.Separate);
                 _validation = new PlayerMarriageValidationScope(record);
             }
             public void Dispose()

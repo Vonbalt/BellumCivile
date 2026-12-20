@@ -750,7 +750,7 @@ namespace BellumCivile.Behaviors
             if (!candidate.CanMarry())
                 return BellumMarriageRejectionReason.CannotMarry;
 
-            if (!Campaign.Current.Models.MarriageModel.IsCoupleSuitableForMarriage(suitor, candidate))
+            if (!BellumMarriageModel.CanPropose(suitor, candidate))
                 return BellumMarriageRejectionReason.VanillaRejected;
 
             return BellumMarriageRejectionReason.None;
@@ -822,7 +822,7 @@ namespace BellumCivile.Behaviors
                 return BellumMarriageRejectionReason.OppositeCivilWarSides;
 
             using (allowTemporary ? new MarriageProspectEvaluation() : null)
-                if (!Campaign.Current.Models.MarriageModel.IsCoupleSuitableForMarriage(suitor, candidate))
+                if (!BellumMarriageModel.CanPropose(suitor, candidate))
                     return BellumMarriageRejectionReason.VanillaRejected;
 
             return BellumMarriageRejectionReason.None;

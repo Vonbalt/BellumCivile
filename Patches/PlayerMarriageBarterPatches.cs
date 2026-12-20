@@ -136,7 +136,7 @@ namespace BellumCivile.Patches
             private readonly Hero _payee;
             internal WeddingScope(PlayerMarriageAgreement terms, MarriagePayments.Reservation payment, MarriageValuableBarterable[] goods)
             {
-                Household = new NpcMarriageClanContext(terms.Player, terms.Other, terms.Destination);
+                Household = new NpcMarriageClanContext(terms.Player, terms.Other, terms.Destination, terms.Separate);
                 _validation = new PlayerMarriageValidationScope(terms);
                 Payment = payment;
                 _payee = MarriagePayments.Wallet(terms.SendingHouse);
@@ -191,7 +191,9 @@ namespace BellumCivile.Patches
         private static void Postfix(MarriageBarterable __instance, ref TextObject __result)
         {
             if (!PlayerMarriagePricing.TryGet(__instance, out var quote)) return;
-            __result = new TextObject("{=BC_Marriage_BarterHousehold}{FORM}: {HERO} joins {HOUSE}")
+            __result = new TextObject(quote.Agreement.Separate
+                ? "{=BC_Marriage_BarterLineage}{FORM}: children of {HOUSE}"
+                : "{=BC_Marriage_BarterHousehold}{FORM}: {HERO} joins {HOUSE}")
                 .SetTextVariable("FORM", quote.Agreement.FormText()).SetTextVariable("HERO", quote.Agreement.Departing.Name)
                 .SetTextVariable("HOUSE", quote.Agreement.Destination.Name);
         }

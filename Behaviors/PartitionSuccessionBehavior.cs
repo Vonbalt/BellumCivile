@@ -594,7 +594,11 @@ namespace BellumCivile.Behaviors
                 }
                 finally
                 {
-                    if (member == heir) PreservePendingCadetHead(cadet, heir);
+                    if (member == heir)
+                    {
+                        PreservePendingCadetHead(cadet, heir);
+                        BetrothalBehavior.Instance?.FollowSuccession(heir, parent, cadet);
+                    }
                 }
                 if (member.Clan != cadet)
                     return DeferCadetPreparation(record, "household transfer incomplete: " + member.StringId);
@@ -727,6 +731,7 @@ namespace BellumCivile.Behaviors
                 .Where(s => s.Heir != heir).Select(s => s.Heir).ToList();
             TransferHouseholdToCadet(parentClan, cadetClan, heir, otherEstateHeirs);
             cadetClan.SetLeader(heir);
+            BetrothalBehavior.Instance?.FollowSuccession(heir, parentClan, cadetClan);
             cadetClan.ConsiderAndUpdateHomeSettlement();
             Campaign.Current.GetCampaignBehavior<CadetHouseholdBehavior>()?.EnsureFoundingMembers(cadetClan);
             CampaignEventDispatcher.Instance.OnClanCreated(cadetClan, isCompanion: false);

@@ -72,7 +72,13 @@ internal static partial class MarriageHouseholdTests
     private static bool NoAccession(ref CrownAccessionBehavior __result) { __result = null; return false; }
     private static bool Dispatcher(ref CampaignEventDispatcher __result) { __result = _events; return false; }
     private static bool BeforeWedding(Hero __0, Hero __1)
-    { _callbackHouse = _model.GetClanAfterMarriage(__0, __1); return false; }
+    {
+        _callbackHouse = _model.GetClanAfterMarriage(__0, __1);
+        if (MarriageAllianceBehavior.Instance != null)
+            AccessTools.Method(typeof(MarriageAllianceBehavior), "OnBeforeHeroesMarried")
+                .Invoke(MarriageAllianceBehavior.Instance, new object[] { __0, __1, false });
+        return false;
+    }
     private static bool Move(Hero hero, Clan clanAfterMarriage) { Houses[hero] = clanAfterMarriage; _moves++; return false; }
     private static bool Skip() => false;
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
@@ -166,7 +172,19 @@ internal static partial class MarriageHouseholdTests
             check(Choose(Policy()) == a && Choose(Policy(), groom, bride) == a,
                 "Lawful clan heiress receives husband in either proposal orientation");
             Heirs[b] = groom;
-            check(Choose(Policy()) == null, "A protected groom cannot be traded away instead");
+            float Cost(Clan lineage) => (float)AccessTools.Method(policyType, "AuthorityCost")
+                .Invoke(Policy(), new object[] { bride, groom, lineage });
+            check(Choose(Policy()) == b && Matches(a) && Matches(b) && Cost(a) == 20,
+                "Two immediate heirs can agree to either line with one 20-point authority penalty");
+            var originalA = Leaders[a]; var originalB = Leaders[b];
+            Leaders[a] = bride;
+            check(Cost(a) == 35, "A leader and an heir incur one 35-point penalty");
+            Leaders[b] = groom;
+            check(Cost(b) == 50, "Two leaders incur one 50-point penalty");
+            Dead.Add(originalA);
+            check(Cost(a) == 50 && Cost(b) == 90, "Only the last line without the children incurs another 40 points");
+            Dead.Remove(originalA);
+            Leaders[a] = originalA; Leaders[b] = originalB;
             Heirs[b] = spare;
             var minor = Hero(a, "first_minor_heir", age: 12);
             Heirs[a] = minor;
@@ -260,7 +278,7 @@ internal static partial class MarriageHouseholdTests
             check(!Matches(a), "Incompatible replacement marriage model is rejected before it can move the wrong spouse");
             AccessTools.PropertySetter(typeof(GameModels), "MarriageModel").Invoke(models, new object[] { _model });
             Heirs[b] = groom;
-            check(!Matches(a), "A newly inherited groom protection invalidates an already planned wedding");
+            check(Matches(a) && Matches(b), "Two heirs can retain the intended lineage when neither may move");
             Heirs[b] = spare; Heirs.Remove(a); Crowns.Clear();
             check(!Matches(a) && Matches(b), "Changed succession cannot silently flip the saved marriage terms");
             Heirs[a] = bride;
@@ -310,6 +328,8 @@ internal static partial class MarriageHouseholdTests
             Patch(AccessTools.PropertyGetter(typeof(CampaignEventDispatcher), "Instance"), nameof(Dispatcher));
             Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnBeforeHeroesMarried"), nameof(BeforeWedding));
             Patch(AccessTools.Method(typeof(MarriageAction), "HandleClanChangeAfterMarriageForHero"), nameof(Move));
+            check(harmony.CreateClassProcessor(assembly.GetType("BellumCivile.Patches.SeparateSpouseTransferPatch")).Patch().Count == 1,
+                "Household protection attaches to the native wedding transfer");
             Patch(AccessTools.Method(typeof(Romance), "EndAllCourtships"), nameof(Skip));
             Patch(AccessTools.Method(typeof(ChangeRomanticStateAction), "Apply"), nameof(Skip));
             using (Scope(a)) MarriageAction.Apply(bride, groom, false);
@@ -323,6 +343,46 @@ internal static partial class MarriageHouseholdTests
             check(harmony.CreateClassProcessor(vanillaDialogue).Patch().Count == 1,
                 "Dialogue toggle patches the installed native marriage-alliance condition");
             RunPlayer(check, harmony, campaign, bride, groom, a, b, spare);
+            // Exercise the installed model with its real two-leader veto, not the
+            // availability stub used in the proposal and escrow fixtures above.
+            harmony.Unpatch(AccessTools.Method(typeof(DefaultMarriageModel), "IsCoupleSuitableForMarriage"),
+                HarmonyPatchType.Prefix, harmony.Id);
+            Patch(AccessTools.Method(typeof(Romance), "GetCourtedHeroInOtherClan"), nameof(NoCourtship));
+            Patch(AccessTools.Method(typeof(Hero), "CanMarry"), nameof(BetrothalAvailable));
+            Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "Now"), nameof(Skip));
+            Leaders[a] = bride; Leaders[b] = groom;
+            _enabled = true; _pledgeAvailable = true;
+            Spouses.Clear(); Houses[bride] = a; Houses[groom] = b;
+            var preview = AccessTools.Method(typeof(BellumMarriageModel), "CanPropose");
+            bool CanPropose() => (bool)preview.Invoke(null, new object[] { bride, groom });
+            check(!_model.IsCoupleSuitableForMarriage(bride, groom) && CanPropose()
+                && !_model.IsCoupleSuitableForMarriage(groom, bride),
+                "Two reigning heads can negotiate without leaking permission into unscoped native weddings");
+            _pledgeAvailable = false;
+            check(!CanPropose(), "An individual marriage veto still blocks the two-head exception");
+            _pledgeAvailable = true; _enabled = false;
+            check(!CanPropose(), "Disabling strategic marriage restores the native two-leader veto");
+            _enabled = true;
+            foreach (Clan lineage in new[] { b, a })
+            {
+                var alliances = new MarriageAllianceBehavior();
+                int moves = _moves;
+                using ((IDisposable)Activator.CreateInstance(scopeType, BindingFlags.Instance | BindingFlags.NonPublic,
+                    null, new object[] { bride, groom, lineage, true }, null))
+                    MarriageAction.Apply(groom, bride, false);
+                check(_moves == moves && bride.Spouse == groom && groom.Spouse == bride
+                    && bride.Clan == a && groom.Clan == b && a.Leader == bride && b.Leader == groom,
+                    "A native two-head wedding preserves both reigning households");
+                var data = new OfferStore();
+                alliances.SyncData(data);
+                data.IsLoading = true;
+                new MarriageAllianceBehavior().SyncData(data);
+                check(BellumCivile.Patches.SeparateSpouseBirthClanPatch.ResolveBirthClan(
+                    lineage == a ? groom : bride, bride, groom) == lineage
+                    && ((List<string>)data.Data["BellumCivile_MarriageAlliancePairs"]).Count == 1,
+                    "The alliance and requested lineage survive reload: " + lineage.StringId);
+                Spouses.Clear();
+            }
         }
         finally
         {

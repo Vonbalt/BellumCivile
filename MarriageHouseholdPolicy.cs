@@ -68,6 +68,21 @@ namespace BellumCivile
 
         internal static Hero LegalHead(Clan clan) => RegencyBehavior.Instance?.GetLegalClanHead(clan) ?? clan?.Leader;
 
+        internal static bool IsHead(Hero hero) => hero?.Clan != null
+            && (hero == hero.Clan.Leader || hero == LegalHead(hero.Clan) || hero == Hero.MainHero);
+
+        // A protected spouse stays home. Prefer one shared household whenever the
+        // other spouse can join it; only two competing obligations require a split.
+        internal bool Separate(Hero first, Hero second) =>
+            MarriageParticipantPolicy.IsDynasticPair(first, second)
+            && (MustRemain(first) || first == Hero.MainHero) && (MustRemain(second) || second == Hero.MainHero);
+
+        internal float AuthorityCost(Hero member, Hero spouse, Clan lineage)
+        {
+            int heads = (IsHead(member) ? 1 : 0) + (IsHead(spouse) ? 1 : 0);
+            return 20 + heads * 15 + (lineage != member.Clan && IsLastContinuation(member) ? 40 : 0);
+        }
+
         internal bool IsContinuation(Hero hero)
         {
             if (hero?.Clan == null) return false;
@@ -106,10 +121,12 @@ namespace BellumCivile
                         || hero.Age <= BellumCivileConstants.MarriageFemaleMaximumAge);
                     Hero spouse = hero.Spouse;
                     Hero mother = hero.IsFemale ? hero : spouse;
-                    bool couple = spouse?.IsAlive == true && spouse.Clan == clan && mother?.IsFemale == true
+                    bool couple = spouse?.IsAlive == true && mother?.IsFemale == true
+                        && MarriageAllianceBehavior.ChildrenHouse(mother, hero.IsFemale ? spouse : hero) == clan
                         && mother.Age >= SuccessionLawHelper.GetAgeOfMajority() && mother.Age <= 45f;
                     // Captivity, armies and temporary recovery do not erase a family's future.
-                    if (young || unmarried || couple || hero.IsPregnant) remaining.Add(hero);
+                    if (young || unmarried || couple || hero.IsPregnant && MarriageAllianceBehavior.ChildrenHouse(hero, spouse) == clan)
+                        remaining.Add(hero);
                 }
                 _continuation[clan] = remaining;
             }
@@ -132,7 +149,13 @@ namespace BellumCivile
             if (MustRemain(bride)) destination = bride.Clan;
             Hero departing = destination == first.Clan ? second : first;
             // Protect either sex: changing the receiving house must not sacrifice another heir.
-            return !MustRemain(departing) && !IsLastContinuation(departing);
+            if (MustRemain(departing))
+            {
+                if (!Separate(first, second)) return false;
+                destination = bride == first ? second.Clan : first.Clan;
+                return true;
+            }
+            return !IsLastContinuation(departing);
         }
 
         internal static Clan Resolve(Hero first, Hero second)
@@ -150,7 +173,9 @@ namespace BellumCivile
             {
                 if (!new MarriageHouseholdPolicy().CanOfferToPlayer(first, second, destination, out _)) return false;
             }
-            else if (Resolve(first, second) != destination) return false;
+            else if (Resolve(first, second) != destination && !(BellumCivileOptions.EnableBellumStrategicMarriageLogic
+                && (destination == first.Clan || destination == second.Clan)
+                && new MarriageHouseholdPolicy().Separate(first, second))) return false;
             return MatchesNativeDestination(first, second, destination);
         }
 

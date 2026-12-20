@@ -190,6 +190,7 @@ namespace BellumCivile.Behaviors
         {
             QueueHouseholdRefresh(firstHero);
             QueueHouseholdRefresh(secondHero);
+            if (NpcMarriageClanContext.Separate(firstHero, secondHero)) return;
             if (firstHero?.Clan == null || secondHero?.Clan == null
                 || Campaign.Current?.Models?.MarriageModel == null) return;
             EnsureCollectionsInitialized();

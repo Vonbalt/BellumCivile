@@ -77,7 +77,7 @@ namespace BellumCivile.Behaviors
                     // Seal before native callbacks; a partial failure must not repeat a completed wedding.
                     p.NpcAttempted = true;
                     using (payment)
-                    using (new NpcMarriageClanContext(match.Suitor, match.Candidate, p.Destination))
+                    using (new NpcMarriageClanContext(match.Suitor, match.Candidate, p.Destination, match.Outcome.Separate))
                         MarriageAction.Apply(match.Suitor, match.Candidate);
                     if (!DynasticMarried(p))
                     {

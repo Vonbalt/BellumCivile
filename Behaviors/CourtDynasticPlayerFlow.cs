@@ -42,7 +42,7 @@ namespace BellumCivile.Behaviors
                     new InquiryElement(2, new TextObject("{=BC_CourtDynasticDecline}I will not pursue this match.").ToString(), null) };
                 MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
                     new TextObject("{=BC_CourtDynasticTitle}A Bond Between Crowns").ToString(),
-                    DynasticText(a, new TextObject("{=BC_CourtDynasticApproach}The lords of the {FACTION} urge you to strengthen ties with {TARGET} through a marriage between {FIRST} and {SECOND}. They believe this union would serve both houses and will lend their voices to an alliance with that realm during this term.\n\nThe couple would make their household with {HOUSE}. Shall we approach {RULER} with this proposal?")).ToString(),
+                    DynasticText(a, new TextObject("{=BC_CourtDynasticApproach}The lords of the {FACTION} urge you to strengthen ties with {TARGET} through a marriage between {FIRST} and {SECOND}. They believe this union would serve both houses and will lend their voices to an alliance with that realm during this term.\n\nTheir children would belong to {HOUSE}. Shall we approach {RULER} with this proposal?")).ToString(),
                     options.ToList(), false, 1, 1, new TextObject("{=BC_CourtConfirmAgenda}Confirm").ToString(), null,
                     selected => {
                         if (_activePlayerInquiry != a) return;
@@ -56,7 +56,7 @@ namespace BellumCivile.Behaviors
             else
             {
                 InformationManager.ShowInquiry(new InquiryData(new TextObject("{=BC_CourtDynasticReplyTitle}An Answer to Your Proposal").ToString(),
-                    DynasticText(a, new TextObject("{=BC_CourtDynasticReply}{RULER} has answered your approach favorably and is willing to agree to the marriage of {FIRST} and {SECOND}. The couple would join {HOUSE}; no marriage payment is requested in this offer.\n\nYou may review the formal marriage offer before giving your final consent. An alliance between the realms remains a separate decision.")).ToString(),
+                    DynasticText(a, new TextObject("{=BC_CourtDynasticReply}{RULER} has answered your approach favorably and is willing to agree to the marriage of {FIRST} and {SECOND}. Their children would belong to {HOUSE}.\n\nYou may review the formal marriage offer before giving your final consent. An alliance between the realms remains a separate decision.")).ToString(),
                     true, true, new TextObject("{=BC_CourtDynasticReviewOffer}Review the marriage offer").ToString(),
                     new TextObject("{=BC_CourtDynasticDecline}I will not pursue this match.").ToString(), () => {
                         if (_activePlayerInquiry != a) return;

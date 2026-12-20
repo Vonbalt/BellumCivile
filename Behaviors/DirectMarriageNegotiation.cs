@@ -35,7 +35,7 @@ namespace BellumCivile.Behaviors
             {
                 var health = context.Health(npc.Clan);
                 bool family = HouseholdMembership.IsFamily(npc);
-                return BetrothalBehavior.BetrothalScore(npc, offered, destination, BetrothalBehavior.BetrothalDelay(npc, offered),
+                return BetrothalBehavior.ProposalScore(context.Households, npc, offered, destination, BetrothalBehavior.BetrothalDelay(npc, offered),
                     family ? health.Risk : health.ManpowerRisk,
                     MarriageParticipantPolicy.IsDynasticPair(npc, offered) ? context.PoliticalValue(npc.Clan, offered.Clan) : 0f);
             }
@@ -43,6 +43,7 @@ namespace BellumCivile.Behaviors
             // Score the agreed destination from the other house's perspective.
             var outcome = new MarriageOutcome(npc, offered, destination, context.CrownHeirs.Contains(npc), context.CrownHeirs.Contains(offered))
             {
+                Separate = context.Households.Separate(npc, offered),
                 FirstParentalEstateProspects = context.ParentalEstateProspects(npc),
                 SecondParentalEstateProspects = context.ParentalEstateProspects(offered)
             };

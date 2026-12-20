@@ -19,6 +19,7 @@ namespace BellumCivile
         [SaveableField(8)] public int Dowry;
         [SaveableField(9)] public bool StandingRequired;
         [SaveableField(10)] public bool DowrySettled;
+        [SaveableField(11)] public bool Separate;
         // Only the active in-person barter can authorize this exception.
         internal bool RetainerElevationNegotiated { get; set; }
         internal int? NegotiatedDowryQuote { get; set; }
@@ -37,10 +38,11 @@ namespace BellumCivile
             && CanElevateRetainer(Player, Other);
         internal static PlayerMarriageAgreement Create(Hero player, Hero other, Clan destination, bool negotiated)
             => new PlayerMarriageAgreement { Player = player, Other = other, PlayerHouse = player.Clan,
-                OtherHouse = other.Clan, Destination = destination, Negotiated = negotiated, StandingRequired = true };
+                OtherHouse = other.Clan, Destination = destination, Negotiated = negotiated, StandingRequired = true,
+                Separate = new MarriageHouseholdPolicy().Separate(player, other) };
 
         internal static bool CanChoose(Hero player, Hero other, Clan destination, bool negotiated,
-            MarriageHouseholdPolicy policy, out TextObject reason, bool preserveStanding = false)
+            MarriageHouseholdPolicy policy, out TextObject reason, bool preserveStanding = false, bool keepSeparate = false)
         {
             reason = null;
             if (player?.Clan == null || other?.Clan == null || player.Clan != Clan.PlayerClan
@@ -60,6 +62,7 @@ namespace BellumCivile
             else
             {
                 Hero leaving = destination == player.Clan ? other : player;
+                if (keepSeparate || policy.Separate(player, other)) return true;
                 if (leaving == Hero.MainHero || leaving == leaving.Clan.Leader
                     || leaving == MarriageHouseholdPolicy.LegalHead(leaving.Clan))
                     reason = new TextObject("{=BC_Marriage_HeadMustStay}The head of a house cannot leave it through marriage.");
@@ -77,11 +80,19 @@ namespace BellumCivile
             if (Player == null || Other == null || PlayerHouse == null || OtherHouse == null
                 || Player.Clan != PlayerHouse || Other.Clan != OtherHouse)
             { reason = new TextObject("{=BC_Marriage_HouseChanged}One of the betrothed has changed houses. A new marriage agreement is required."); return false; }
-            return CanChoose(Player, Other, Destination, Negotiated, new MarriageHouseholdPolicy(), out reason,
-                Accepted && !StandingRequired || AllowsRetainerElevation(Player, Other));
+            var policy = new MarriageHouseholdPolicy();
+            bool separateNow = policy.Separate(Player, Other);
+            if (!Accepted && Separate != separateNow)
+            { reason = new TextObject("{=BC_Marriage_AgreementChanged}This marriage can no longer proceed on the agreed terms."); return false; }
+            if (Accepted && (separateNow || MarriageHouseholdPolicy.IsHead(Departing)
+                && MarriageParticipantPolicy.IsDynasticPair(Player, Other))) Separate = true;
+            return CanChoose(Player, Other, Destination, Negotiated, policy, out reason,
+                Accepted && !StandingRequired || AllowsRetainerElevation(Player, Other), keepSeparate: Accepted && Separate);
         }
 
-        internal TextObject HouseholdText() => new TextObject("{=BC_Marriage_HouseholdTerms}{HERO} will leave {SOURCE} and join {HOUSE}.")
+        internal static TextObject SeparateText() => new TextObject("{=BC_Marriage_SeparateHouses}Each spouse will remain in their own house.");
+        internal TextObject HouseholdText() => Separate ? SeparateText()
+            : new TextObject("{=BC_Marriage_HouseholdTerms}{HERO} will leave {SOURCE} and join {HOUSE}.")
             .SetTextVariable("HERO", Departing.Name).SetTextVariable("SOURCE", Destination == PlayerHouse ? OtherHouse.Name : PlayerHouse.Name)
             .SetTextVariable("HOUSE", Destination.Name);
         internal TextObject FormText() => new TextObject(Matrilineal

@@ -8,13 +8,13 @@ namespace BellumCivile.Behaviors
     internal static partial class BellumMarriageStrategyHelper
     {
         internal static bool CourtMarriageParticipant(Hero hero) => hero?.Clan?.Leader != null
-            && hero != hero.Clan.Leader && SuccessionLawHelper.IsBloodRelative(hero, hero.Clan.Leader)
+            && (hero == hero.Clan.Leader || SuccessionLawHelper.IsBloodRelative(hero, hero.Clan.Leader))
             && MarriageParticipantReady(hero)
             && GetOfferParticipantRejectionReason(hero, true) == BellumMarriageRejectionReason.None
             && !StrategicMarriageBehavior.HasMarriageOfferFor(hero) && !BetrothalBehavior.IsReserved(hero);
 
         internal static bool CourtMarriageCandidate(Hero hero) => hero?.Clan?.Leader != null
-            && hero != hero.Clan.Leader && SuccessionLawHelper.IsBloodRelative(hero, hero.Clan.Leader)
+            && (hero == hero.Clan.Leader || SuccessionLawHelper.IsBloodRelative(hero, hero.Clan.Leader))
             && MarriageProspectEligible(hero) && !StrategicMarriageBehavior.HasMarriageOfferFor(hero) && !BetrothalBehavior.IsReserved(hero)
             && Campaign.Current?.GetCampaignBehavior<StrategicMarriageBehavior>()?.HasPendingProspect(hero) != true;
 
@@ -30,7 +30,7 @@ namespace BellumCivile.Behaviors
         }
 
         internal static bool CourtMarriageExecutionReady(BellumMarriageMatch match) => match?.Outcome?.StillMatches() == true
-            && Campaign.Current.Models.MarriageModel.IsCoupleSuitableForMarriage(match.Suitor, match.Candidate);
+            && BellumMarriageModel.CanPropose(match.Suitor, match.Candidate);
 
         internal static List<BellumMarriageMatch> FindCourtMarriages(Kingdom realm, IReadOnlyList<Kingdom> targets, CourtAgendaRecord excluded = null)
         {

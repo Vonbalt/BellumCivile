@@ -3748,6 +3748,7 @@ namespace BellumCivile.Behaviors
 
         private void OnBeforeHeroesMarried(Hero firstHero, Hero secondHero, bool showNotification)
         {
+            if (NpcMarriageClanContext.Separate(firstHero, secondHero)) return;
             if (firstHero?.Clan == null
                 || secondHero?.Clan == null
                 || Campaign.Current?.Models?.MarriageModel == null)

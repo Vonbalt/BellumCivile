@@ -4,7 +4,9 @@ using System.Linq;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using BellumCivile.Behaviors;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.Party;
@@ -13,6 +15,26 @@ using TaleWorlds.Core;
 
 namespace BellumCivile.Patches
 {
+    // Native offers poll suitability before the wedding, outside our payment
+    // scope. A pending offer alone must not authorize an unscoped clan transfer.
+    [HarmonyPatch(typeof(MarriageAction), nameof(MarriageAction.Apply))]
+    internal static class SeparateWeddingAuthorizationPatch
+    {
+        private static bool Prefix(Hero firstHero, Hero secondHero) =>
+            NpcMarriageClanContext.Separate(firstHero, secondHero)
+            || PlayerMarriageAgreementBehavior.Instance?.Find(firstHero, secondHero)?.Separate != true;
+    }
+
+    // Keep the native vows, events and romance cleanup, but never move a separate
+    // spouse, disband their party or remove their governorship.
+    [HarmonyPatch(typeof(MarriageAction), "HandleClanChangeAfterMarriageForHero")]
+    internal static class SeparateSpouseTransferPatch
+    {
+        [HarmonyPriority(Priority.First)]
+        private static bool Prefix(Hero hero, Clan clanAfterMarriage) =>
+            !NpcMarriageClanContext.RetainsHouse(hero, clanAfterMarriage);
+    }
+
     [HarmonyPatch(typeof(HeroCreator), nameof(HeroCreator.DeliverOffSpring))]
     public static class SeparateSpouseBirthClanPatch
     {
@@ -44,7 +66,7 @@ namespace BellumCivile.Patches
         // Parentage, culture, pregnancy and birth notifications remain native.
         public static Clan ResolveBirthClan(Hero nativeParent, Hero mother, Hero father) =>
             mother?.Clan != null && father?.Clan != null && mother.Clan != father.Clan
-                ? mother.Clan : nativeParent?.Clan;
+                ? MarriageAllianceBehavior.ChildrenHouse(mother, father) : nativeParent?.Clan;
 
         public static Occupation ResolveBirthOccupation(Hero nativeParent, Hero mother, Hero father)
         {
