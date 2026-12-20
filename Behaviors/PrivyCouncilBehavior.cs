@@ -102,6 +102,9 @@ namespace BellumCivile.Behaviors
             _campaignThreadId = Thread.CurrentThread.ManagedThreadId;
             CouncilAssignmentRuntimePatches.BindCouncilBehavior(this);
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
+            CampaignEvents.AfterMissionStarted.AddNonSerializedListener(this, PlaceTravellers);
+            CampaignEvents.OnSettlementLeftEvent.AddNonSerializedListener(this, ClearTravellers);
+            CampaignEvents.BeforeGameMenuOpenedEvent.AddNonSerializedListener(this, MeetSuspect);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, OnTick);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.WeeklyTickEvent.AddNonSerializedListener(this, OnWeeklyTick);
@@ -117,11 +120,15 @@ namespace BellumCivile.Behaviors
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
             _campaignThreadId = Thread.CurrentThread.ManagedThreadId;
+            RegisterCouncilTasks(starter);
         }
 
         public override void SyncData(IDataStore dataStore)
         {
             dataStore.SyncData("BC_CouncilSalaryCredits", ref _salaryCredits);
+            dataStore.SyncData("BC_CouncilOffer", ref _councilOffer);
+            dataStore.SyncData("BC_CouncilQuest", ref _councilQuest);
+            dataStore.SyncData("BC_LastCouncilTask", ref _lastTaskDay);
             _assignmentReviews.Sync(dataStore);
             dataStore.SyncData("BC_CouncilReviewDay", ref _assignmentReviewDay);
             dataStore.SyncData("BC_CouncilPayrollDay", ref _payrollDay);
@@ -153,6 +160,8 @@ namespace BellumCivile.Behaviors
 
         private void OnTick(float dt)
         {
+            if (_councilOffer != null && !_offeringTask) ShowCouncilTask();
+            if (TaskInHand?.GuardReport == true) PresentWarrant(TaskInHand);
             if (_isShowingPlayerDismissal
                 || _pendingPlayerDismissals.Count == 0
                 || InformationManager.IsAnyInquiryActive()
@@ -548,6 +557,7 @@ namespace BellumCivile.Behaviors
         private static bool IsRuntimeStateActive(CouncilOfficeRuntimeState state, string assignmentId)
         {
             return state?.Assignment != null
+                && !state.Record.Preparing && state.Record.Stage != CommissionStage.Setback
                 && !string.IsNullOrEmpty(assignmentId)
                 && state.Assignment.Office == state.Record.Office
                 && string.Equals(state.Assignment.Id, assignmentId, StringComparison.OrdinalIgnoreCase)
@@ -581,6 +591,21 @@ namespace BellumCivile.Behaviors
         public TextObject GetAssignmentDescription(
             PrivyCouncilAssignmentDefinition assignment,
             Kingdom kingdom = null)
+        {
+            var description = AssignmentDescription(assignment, kingdom);
+            if (kingdom == null || assignment == null || assignment.Office > PrivyCouncilOffice.Spymaster) return description;
+            if (assignment.Id.EndsWith("_none", StringComparison.Ordinal)) return IdleDescription(kingdom);
+            int days = PrivyCouncilOfficeRecord.DaysToPrepare(GetEffectiveCoreOfficeCompetence(kingdom, assignment.Office));
+            return new TextObject("{=BC_CommissionPreview}{TEXT}\nPreparation: {DAYS} days. The office is then committed for 30 days, whatever the outcome.")
+                .SetTextVariable("TEXT", description).SetTextVariable("DAYS", days);
+        }
+
+        private static TextObject IdleDescription(Kingdom kingdom) =>
+            new TextObject(kingdom.RulingClan == Clan.PlayerClan
+                ? "{=BC_WorkIdle}Available for a new undertaking. After a week without orders, this councillor loses 1 relation with you each week."
+                : "{=BC_WorkAwaiting}Awaiting orders from the Crown.");
+
+        private TextObject AssignmentDescription(PrivyCouncilAssignmentDefinition assignment, Kingdom kingdom)
         {
             if (assignment == null)
                 return TextObject.GetEmpty();
@@ -620,6 +645,12 @@ namespace BellumCivile.Behaviors
         public float GetAssignmentCooldownRemaining(Kingdom kingdom, PrivyCouncilOffice office)
         {
             PrivyCouncilOfficeRecord record = GetOfficeRecord(kingdom, office);
+            if (record != null && office <= PrivyCouncilOffice.Spymaster)
+            {
+                if (!record.Timed) return 0f;
+                if (record.Stage != CommissionStage.Standing)
+                    return Math.Max(1f, record.Remaining((float)CampaignTime.Now.ToDays) + (record.Preparing ? 30f : 0f));
+            }
             if (record == null || record.LastAssignmentChangedDay < 0f)
                 return 0f;
 
@@ -689,7 +720,11 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
-            record.SetAssignment(assignment.Id, (float)CampaignTime.Now.ToDays);
+            float now = (float)CampaignTime.Now.ToDays;
+            float skill = office <= PrivyCouncilOffice.Spymaster ? GetEffectiveCoreOfficeCompetence(kingdom, office) : 0f;
+            record.SetAssignment(assignment.Id, now);
+            if (record.Timed)
+                record.BeginWork(holder.Leader.StringId, now, skill, MBRandom.RandomFloat);
             if (Chaplaincy.IsChaplain(office)) Chaplaincy.MarkDirty();
             GetIncidentBehavior()?.ClearAssignmentAspectModifiers(kingdom, office);
             InvalidateRuntimeCache();
@@ -722,7 +757,7 @@ namespace BellumCivile.Behaviors
             if (requireFunding && !IsAssignmentFunded(state))
                 return 0f;
 
-            return state.EffectMultiplier;
+            return state.EffectMultiplier * state.Record.Benefit;
         }
 
         public float GetAssignmentDrawbackMultiplier(
@@ -732,7 +767,7 @@ namespace BellumCivile.Behaviors
         {
             CouncilOfficeRuntimeState state = GetRuntimeState(kingdom, office);
             return IsRuntimeStateActive(state, assignmentId)
-                ? state.DrawbackMultiplier
+                ? state.DrawbackMultiplier * state.Record.Scope
                 : 0f;
         }
 
@@ -760,7 +795,7 @@ namespace BellumCivile.Behaviors
                     PrivyCouncilOffice.Spymaster,
                     "spymaster_uncover_dissent",
                     CouncilIncidentAspects.DissentConspiracySuppression) ?? 1f;
-            return Clamp(1f - 0.15f * efficiency, 0.75f, 1f);
+            return Clamp(1f - 0.15f * efficiency + 0.1f * Setback(kingdom, PrivyCouncilOffice.Spymaster, "spymaster_uncover_dissent"), 0.75f, 1.15f);
         }
 
         public float GetFabricationProgressMultiplier(Clan fabricatingClan)
@@ -787,8 +822,9 @@ namespace BellumCivile.Behaviors
         {
             float modifier = 0f;
             Kingdom fabricatingKingdom = fabricatingClan?.Kingdom;
-            if (fabricatingKingdom?.RulingClan == fabricatingClan)
+            if (fabricatingKingdom != null && fabricatingKingdom.RulingClan == fabricatingClan)
             {
+                modifier += 0.1f * Setback(fabricatingKingdom, PrivyCouncilOffice.Chancellor, "chancellor_fabricate_grievances");
                 float incidentMultiplier = Campaign.Current?
                     .GetCampaignBehavior<CouncilIncidentBehavior>()?
                     .GetAssignmentAspectMultiplier(
@@ -974,6 +1010,10 @@ namespace BellumCivile.Behaviors
             if (assignment == null)
                 return TextObject.GetEmpty();
 
+            var seat = GetOfficeRecord(kingdom, office);
+            if (seat != null && seat.Stage != CommissionStage.Standing && seat.Stage != CommissionStage.Legacy)
+                return CommissionStatus(kingdom, seat);
+
             List<string> lines = new List<string>
             {
                 assignment.Name.ToString(),
@@ -1027,6 +1067,8 @@ namespace BellumCivile.Behaviors
 
             if (assignmentId.EndsWith("_none", StringComparison.OrdinalIgnoreCase))
             {
+                if (office <= PrivyCouncilOffice.Spymaster)
+                    return IdleDescription(kingdom);
                 return new TextObject("{=BC_Council_AssignmentStatusNone}No duties are assigned. The ruler loses 1 relation with this councillor each week.");
             }
 
@@ -1060,37 +1102,33 @@ namespace BellumCivile.Behaviors
                     summary.SetTextVariable("PRODUCTION", FormatNumber(10f * drawback * aspect(CouncilIncidentAspects.VillageProductionPenalty)));
                     return summary;
                 case "marshal_oversee_logistics":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusOverseeLogistics}Army cohesion loss is reduced by {COHESION}% and food consumption by {FOOD}%. Generates {CONTROVERSY} Marshal controversy each week.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusOverseeLogistics}Army cohesion loss is reduced by {COHESION}% and food consumption by {FOOD}%.");
                     summary.SetTextVariable("COHESION", FormatNumber(15f * effect * aspect(CouncilIncidentAspects.ArmyCohesionRetention)));
                     summary.SetTextVariable("FOOD", FormatNumber(15f * effect * aspect(CouncilIncidentAspects.ArmyFoodEfficiency)));
-                    summary.SetTextVariable("CONTROVERSY", FormatNumber(drawback * aspect(CouncilIncidentAspects.LogisticsWeeklyControversy)));
                     return summary;
                 case "chancellor_appease_nobles":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusAppeaseNobles}Builds approximately {RELATION} relation each week with the most estranged loyal vassal, stopping at +25. Generates {CONTROVERSY} Chancellor controversy each week.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusAppeaseNobles}Builds approximately {RELATION} relation each week with the most estranged loyal vassal, stopping at +25.");
                     summary.SetTextVariable("RELATION", FormatNumber(effect * aspect(CouncilIncidentAspects.NobleAppeasementStrength)));
-                    summary.SetTextVariable("CONTROVERSY", FormatNumber(drawback * aspect(CouncilIncidentAspects.NobleAppeasementWeeklyControversy)));
                     return summary;
                 case "chancellor_improve_foreign_relations":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusImproveForeignRelations}Builds approximately {RELATION} relation each week with the most estranged neighboring ruler at peace with the realm, stopping at +25. Generates {CONTROVERSY} Chancellor controversy each week.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusImproveForeignRelations}Builds approximately {RELATION} relation each week with the most estranged neighboring ruler at peace with the realm, stopping at +25.");
                     summary.SetTextVariable("RELATION", FormatNumber(effect * aspect(CouncilIncidentAspects.ForeignRelationsStrength)));
-                    summary.SetTextVariable("CONTROVERSY", FormatNumber(drawback * aspect(CouncilIncidentAspects.ForeignRelationsWeeklyControversy)));
                     return summary;
                 case "chancellor_fabricate_grievances":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusFabricateGrievances}Ruling-clan claim fabrication is {PROGRESS}% faster, with {DISCOVERY} additional percentage points of discovery risk. Generates {CONTROVERSY} Chancellor controversy each week.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusFabricateGrievances}Ruling-clan claim fabrication is {PROGRESS}% faster, with {DISCOVERY} additional percentage points of discovery risk.");
                     summary.SetTextVariable("PROGRESS", FormatNumber(25f * effect * aspect(CouncilIncidentAspects.FabricationProgress)));
                     summary.SetTextVariable("DISCOVERY", FormatNumber(5f * drawback * aspect(CouncilIncidentAspects.FabricationDiscoveryRisk)));
-                    summary.SetTextVariable("CONTROVERSY", FormatNumber(drawback * aspect(CouncilIncidentAspects.FabricationWeeklyControversy)));
                     return summary;
                 case DefensivePactThreatRules.ChancellorAssignmentId:
-                    summary = new TextObject("{=BC_Council_AssignmentStatusReassureRealms}Threat decays {BONUS}% faster after the realm-size adjustment. Generates {CONTROVERSY} {OFFICE} controversy each week.");
-                    summary.SetTextVariable("BONUS", FormatNumber((float)DefensivePactThreatRules.ChancellorEffect(
-                        IsAssignmentActive(kingdom, office, assignmentId), GetEffectiveCoreOfficeCompetence(kingdom, office)) * 100f));
-                    summary.SetTextVariable("CONTROVERSY", FormatNumber(drawback));
+                    summary = new TextObject("{=BC_Council_AssignmentStatusReassureRealms}Threat decays {BONUS}% faster after the realm-size adjustment.");
+                    summary.SetTextVariable("BONUS", FormatNumber((float)Reassurance(kingdom) * 100f));
                     return summary;
+                case "seneschal_restore_order":
+                    return new TextObject("{=BC_CouncilOrderRate}Towns and castles below 40 loyalty gain {RATE} loyalty each day.")
+                        .SetTextVariable("RATE", FormatNumber(effect * 0.5f));
                 case "seneschal_audit_vassals":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusAuditVassals}Feudal service income reaching the crown is increased by {SERVICE}%. Generates {CONTROVERSY} Seneschal controversy each week.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusAuditVassals}Feudal service income reaching the crown is increased by {SERVICE}%.");
                     summary.SetTextVariable("SERVICE", FormatNumber(GetAuditVassalsServiceBonusRate(kingdom) * 100f));
-                    summary.SetTextVariable("CONTROVERSY", FormatNumber(drawback * aspect(CouncilIncidentAspects.AuditWeeklyControversy)));
                     return summary;
                 case "seneschal_subsidize_infrastructure":
                     summary = new TextObject("{=BC_Council_AssignmentStatusSubsidizeInfrastructure}Provides +{CONSTRUCTION}% construction in {STRONGHOLDS} strongholds while fully funded. Daily cost: {COST} denars.");
@@ -1124,16 +1162,14 @@ namespace BellumCivile.Behaviors
                     summary.SetTextVariable("OFFENSE", FormatNumber(5f * drawback * aspect(CouncilIncidentAspects.CounterEspionageOffensePenalty)));
                     return summary;
                 case "spymaster_uncover_dissent":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusUncoverDissent}Covert rebel conspiracies grow {SUPPRESSION}% slower and hostile claim discovery gains {DISCOVERY} percentage points. Generates {CONTROVERSY} Spymaster controversy each week.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusUncoverDissent}Covert rebel conspiracies grow {SUPPRESSION}% slower and hostile claim discovery gains {DISCOVERY} percentage points.");
                     summary.SetTextVariable("SUPPRESSION", FormatNumber((1f - GetRebelConspiracyGrowthMultiplier(kingdom)) * 100f));
                     summary.SetTextVariable("DISCOVERY", FormatNumber(10f * effect * aspect(CouncilIncidentAspects.DissentClaimDiscovery)));
-                    summary.SetTextVariable("CONTROVERSY", FormatNumber(drawback * aspect(CouncilIncidentAspects.DissentWeeklyControversy)));
                     return summary;
                 case "spymaster_sow_rumors":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusSowRumors}Provides +{OFFENSE} offensive intrigue against rival courts, while imposing -{DEFENSE} defensive intrigue. Generates {CONTROVERSY} Spymaster controversy each week.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusSowRumors}Provides +{OFFENSE} offensive intrigue against rival courts, while imposing -{DEFENSE} defensive intrigue.");
                     summary.SetTextVariable("OFFENSE", FormatNumber(15f * effect * aspect(CouncilIncidentAspects.RumorOffense)));
                     summary.SetTextVariable("DEFENSE", FormatNumber(5f * drawback * aspect(CouncilIncidentAspects.RumorDefensePenalty)));
-                    summary.SetTextVariable("CONTROVERSY", FormatNumber(drawback * aspect(CouncilIncidentAspects.RumorWeeklyControversy)));
                     return summary;
             }
 
@@ -1303,7 +1339,6 @@ namespace BellumCivile.Behaviors
             ApplySidelinedCouncillorRelations(kingdom);
             ApplyAppeaseNobility(kingdom);
             ApplyImproveForeignRelations(kingdom);
-            ApplyAssignmentUpkeepControversy(kingdom);
 
             float mediationEfficiency = GetCombinedAdvisorAssignmentEfficiency(
                 kingdom,
@@ -1473,107 +1508,6 @@ namespace BellumCivile.Behaviors
                 RelationMemoryScope.Personal);
         }
 
-        private void ApplyAssignmentUpkeepControversy(Kingdom kingdom)
-        {
-            if (IsAssignmentActive(kingdom, PrivyCouncilOffice.Marshal, "marshal_oversee_logistics"))
-            {
-                float incidentMultiplier = Campaign.Current?
-                    .GetCampaignBehavior<CouncilIncidentBehavior>()?
-                    .GetAssignmentAspectMultiplier(
-                        kingdom,
-                        PrivyCouncilOffice.Marshal,
-                        "marshal_oversee_logistics",
-                        CouncilIncidentAspects.LogisticsWeeklyControversy) ?? 1f;
-                AddAssignmentControversy(
-                    kingdom,
-                    PrivyCouncilOffice.Marshal,
-                    "marshal_oversee_logistics",
-                    incidentMultiplier,
-                    "the burdens of army logistics");
-            }
-
-            PrivyCouncilAssignmentDefinition chancellorAssignment = GetOfficeAssignment(
-                kingdom,
-                PrivyCouncilOffice.Chancellor);
-            if (chancellorAssignment != null
-                && !chancellorAssignment.Id.EndsWith("_none", StringComparison.Ordinal)
-                && IsAssignmentActive(kingdom, PrivyCouncilOffice.Chancellor, chancellorAssignment.Id))
-            {
-                string controversyAspect;
-                switch (chancellorAssignment.Id)
-                {
-                    case "chancellor_appease_nobles": controversyAspect = CouncilIncidentAspects.NobleAppeasementWeeklyControversy; break;
-                    case "chancellor_improve_foreign_relations": controversyAspect = CouncilIncidentAspects.ForeignRelationsWeeklyControversy; break;
-                    case DefensivePactThreatRules.ChancellorAssignmentId: controversyAspect = null; break;
-                    default: controversyAspect = CouncilIncidentAspects.FabricationWeeklyControversy; break;
-                }
-                float incidentMultiplier = controversyAspect == null ? 1f : Campaign.Current?
-                    .GetCampaignBehavior<CouncilIncidentBehavior>()?
-                    .GetAssignmentAspectMultiplier(
-                        kingdom,
-                        PrivyCouncilOffice.Chancellor,
-                        chancellorAssignment.Id,
-                        controversyAspect) ?? 1f;
-                AddAssignmentControversy(
-                    kingdom,
-                    PrivyCouncilOffice.Chancellor,
-                    chancellorAssignment.Id,
-                    incidentMultiplier,
-                    "political resentment over chancery policy");
-            }
-
-            if (IsAssignmentActive(kingdom, PrivyCouncilOffice.Seneschal, "seneschal_audit_vassals"))
-            {
-                float incidentMultiplier = Campaign.Current?
-                    .GetCampaignBehavior<CouncilIncidentBehavior>()?
-                    .GetAssignmentAspectMultiplier(
-                        kingdom,
-                        PrivyCouncilOffice.Seneschal,
-                        "seneschal_audit_vassals",
-                        CouncilIncidentAspects.AuditWeeklyControversy) ?? 1f;
-                AddAssignmentControversy(
-                    kingdom,
-                    PrivyCouncilOffice.Seneschal,
-                    "seneschal_audit_vassals",
-                    incidentMultiplier,
-                    "resentment over vassal audits");
-            }
-
-            if (IsAssignmentActive(kingdom, PrivyCouncilOffice.Spymaster, "spymaster_uncover_dissent"))
-            {
-                float incidentMultiplier = Campaign.Current?
-                    .GetCampaignBehavior<CouncilIncidentBehavior>()?
-                    .GetAssignmentAspectMultiplier(
-                        kingdom,
-                        PrivyCouncilOffice.Spymaster,
-                        "spymaster_uncover_dissent",
-                        CouncilIncidentAspects.DissentWeeklyControversy) ?? 1f;
-                AddAssignmentControversy(
-                    kingdom,
-                    PrivyCouncilOffice.Spymaster,
-                    "spymaster_uncover_dissent",
-                    incidentMultiplier,
-                    "resentment over domestic surveillance");
-            }
-
-            if (IsAssignmentActive(kingdom, PrivyCouncilOffice.Spymaster, "spymaster_sow_rumors"))
-            {
-                float incidentMultiplier = Campaign.Current?
-                    .GetCampaignBehavior<CouncilIncidentBehavior>()?
-                    .GetAssignmentAspectMultiplier(
-                        kingdom,
-                        PrivyCouncilOffice.Spymaster,
-                        "spymaster_sow_rumors",
-                        CouncilIncidentAspects.RumorWeeklyControversy) ?? 1f;
-                AddAssignmentControversy(
-                    kingdom,
-                    PrivyCouncilOffice.Spymaster,
-                    "spymaster_sow_rumors",
-                    incidentMultiplier,
-                    "exposure to covert intrigue");
-            }
-        }
-
         private void ApplySidelinedCouncillorRelations(Kingdom kingdom)
         {
             Hero ruler = kingdom?.RulingClan?.Leader;
@@ -1582,6 +1516,10 @@ namespace BellumCivile.Behaviors
 
             foreach (PrivyCouncilOfficeRecord record in GetOfficeRecords(kingdom))
             {
+                if (record.Office <= PrivyCouncilOffice.Spymaster
+                    && (kingdom.RulingClan != Clan.PlayerClan
+                        || CampaignTime.Now.ToDays - Math.Max(record.LastAssignmentChangedDay, record.AppointedDay) < 7))
+                    continue;
                 Clan holder = ResolveClan(record?.HolderClanId);
                 if (holder?.Leader == null
                     || holder.Leader == ruler
@@ -1602,27 +1540,6 @@ namespace BellumCivile.Behaviors
                     ruler == Hero.MainHero || holder.Leader == Hero.MainHero,
                     RelationMemorySources.SidelinedFromCouncil, RelationMemoryScope.Personal);
             }
-        }
-
-        private void AddAssignmentControversy(
-            Kingdom kingdom,
-            PrivyCouncilOffice office,
-            string assignmentId,
-            float amount,
-            string reason)
-        {
-            PrivyCouncilOfficeRecord record = GetOfficeRecord(kingdom, office);
-            if (record == null || string.IsNullOrEmpty(record.HolderClanId))
-                return;
-
-            float drawbackMultiplier = GetAssignmentDrawbackMultiplier(
-                kingdom,
-                office,
-                assignmentId);
-            record.ChangeControversy(
-                amount * Math.Max(0.5f, drawbackMultiplier),
-                reason,
-                (float)CampaignTime.Now.ToDays);
         }
 
         private float GetCombinedAdvisorCappedBonus(
@@ -1762,6 +1679,7 @@ namespace BellumCivile.Behaviors
             float currentDay = _assignmentReviewDay;
             List<PrivyCouncilOfficeRecord> dueRecords = GetOfficeRecords(kingdom)
                 .Where(record => record != null
+                    && !record.Timed
                     && IsOfficeUnlocked(kingdom, record.Office)
                     && GetOfficeHolder(kingdom, record.Office)?.Leader?.IsPrisoner == false
                     && record.NextAssignmentReviewDay > 0f
@@ -1905,8 +1823,11 @@ namespace BellumCivile.Behaviors
                         : -100f;
                     break;
                 case "seneschal_audit_vassals":
-                    score = snapshot.VassalClans * 6f
+                    score = Math.Min(40f, snapshot.VassalClans * 6f)
                         + Math.Max(0f, 50000f - snapshot.CrownGold) / 2500f;
+                    break;
+                case "seneschal_restore_order":
+                    score = context.Kingdom.Fiefs.Count(f => f != null && f.Loyalty < 30f) * 30f;
                     break;
                 case "seneschal_subsidize_infrastructure":
                     float infrastructureCostMultiplier = Clamp(
@@ -2441,6 +2362,9 @@ namespace BellumCivile.Behaviors
             }
 
             // A spymaster acting in person already contributes their own Roguery.
+            if (!actingSide)
+                assignmentModifier -= 10f * (Setback(kingdom, PrivyCouncilOffice.Spymaster, "spymaster_counter_espionage")
+                    + Setback(kingdom, PrivyCouncilOffice.Spymaster, "spymaster_sow_rumors"));
             return spymaster.Leader == agent ? assignmentModifier : (competence - 50f) * 0.5f + assignmentModifier;
         }
 
@@ -2891,6 +2815,8 @@ namespace BellumCivile.Behaviors
         {
             InvalidateRuntimeCache(recordsChanged: true);
             float currentDay = (float)CampaignTime.Now.ToDays;
+            try { ReviewCouncilTask(currentDay); }
+            catch (Exception ex) { BellumCivileLogger.Log($"Council errand review failed: {ex}"); }
             var threatBehavior = Campaign.Current?.GetCampaignBehavior<DefensivePactThreatBehavior>();
             foreach (Kingdom kingdom in Kingdom.All.Where(IsEligiblePermanentRealm).ToList())
             {
@@ -2904,6 +2830,12 @@ namespace BellumCivile.Behaviors
                             continue;
 
                         Clan holder = ResolveClan(record.HolderClanId);
+                        if (record.Timed && holder?.Leader != null)
+                        {
+                            AdvanceCommission(kingdom, record, holder.Leader, currentDay);
+                            if (record.Controversy >= 100f && TryDismissDisgracedOfficeHolder(kingdom, record, currentDay))
+                                continue;
+                        }
                         if (holder?.Leader?.IsPrisoner == true)
                         {
                             record.ChangeControversy(
@@ -2936,7 +2868,7 @@ namespace BellumCivile.Behaviors
                 }
                 catch (Exception ex)
                 {
-                    BellumCivileLogger.Log($"Privy council daily update failed for {kingdom?.StringId ?? "null"}: {ex.Message}");
+                    BellumCivileLogger.Log($"Privy council daily update failed for {kingdom?.StringId ?? "null"}: {ex}");
                 }
             }
         }
@@ -2970,6 +2902,8 @@ namespace BellumCivile.Behaviors
                     ApplySeneschalPressures(kingdom);
                     ApplySpymasterPressures(kingdom);
                     ApplyWeeklyAssignmentEffects(kingdom);
+                    foreach (var seat in GetOfficeRecords(kingdom))
+                        seat.CloseWeek();
                     _assignmentReviews.Enqueue(kingdom);
                 }
                 catch (Exception ex)
@@ -3012,17 +2946,59 @@ namespace BellumCivile.Behaviors
             }
         }
 
+        internal static float DistressPressure(int troubled, int total) =>
+            Math.Min(3f, 6f * troubled / Math.Max(6, total));
+
+        internal void OnConspiracyErupted(Kingdom kingdom)
+        {
+            if (GetOfficeHolder(kingdom, PrivyCouncilOffice.Spymaster)?.Leader?.IsPrisoner == false)
+                AddControversy(kingdom, PrivyCouncilOffice.Spymaster, 6f, "rebellion escaped detection");
+        }
+
+        private sealed class WeeklyPressure
+        {
+            private readonly PrivyCouncilOfficeRecord _record;
+            private readonly float _scale;
+            private float _raw;
+            private float _applied;
+            private string _reasons;
+
+            internal WeeklyPressure(PrivyCouncilBehavior council, Kingdom kingdom, PrivyCouncilOffice office)
+            {
+                var seat = council.GetOfficeRecord(kingdom, office);
+                seat?.RecordPressure(0f, null);
+                if (seat == null || council.GetOfficeHolder(kingdom, office)?.Leader?.IsPrisoner != false) return;
+                _record = seat;
+                _scale = GetShockMultiplier(council.GetEffectiveCoreOfficeCompetence(kingdom, office));
+            }
+
+            internal void Add(float amount, string reason)
+            {
+                if (_record == null || amount <= 0f) return;
+                _reasons = _reasons == null ? reason : _reasons + ";" + reason;
+                float charge = Math.Min(amount, 3f - _raw);
+                if (charge > 0f)
+                {
+                    _raw += charge;
+                    _record.ChangeControversy(charge * _scale, reason, (float)CampaignTime.Now.ToDays);
+                    _applied += _record.LastChange;
+                }
+                _record.RecordPressure(_applied, _reasons);
+            }
+        }
+
         private void ApplyMarshalPressures(Kingdom kingdom)
         {
+            var pressure = new WeeklyPressure(this, kingdom, PrivyCouncilOffice.Marshal);
             int activeWars = Kingdom.All.Count(other => other != null
                 && other != kingdom
                 && !other.IsEliminated
                 && kingdom.IsAtWarWith(other));
             if (activeWars > 1)
-                AddControversy(kingdom, PrivyCouncilOffice.Marshal, (activeWars - 1) * 2f, "war on multiple fronts");
+                pressure.Add((activeWars - 1) * 2f, "war on multiple fronts");
 
             if (kingdom.RulingClan?.Leader?.IsPrisoner == true)
-                AddControversy(kingdom, PrivyCouncilOffice.Marshal, 3f, "ruler held captive");
+                pressure.Add(3f, "ruler held captive");
 
             WarScoreBehavior warScoreBehavior = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>();
             if (warScoreBehavior == null)
@@ -3033,13 +3009,14 @@ namespace BellumCivile.Behaviors
                 .DefaultIfEmpty(0f)
                 .Min();
             if (worstScore <= -60f)
-                AddControversy(kingdom, PrivyCouncilOffice.Marshal, 2f, "disastrous war progress");
+                pressure.Add(2f, "disastrous war progress");
             else if (worstScore <= -25f)
-                AddControversy(kingdom, PrivyCouncilOffice.Marshal, 1f, "poor war progress");
+                pressure.Add(1f, "poor war progress");
         }
 
         private void ApplyChancellorPressures(Kingdom kingdom)
         {
+            var pressure = new WeeklyPressure(this, kingdom, PrivyCouncilOffice.Chancellor);
             FactionManagerBehavior factionManager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
             List<FactionObject> ideologies = factionManager?.GetFactionsInKingdom(kingdom)
                 .Where(faction => faction != null && faction.IsIdeology)
@@ -3047,9 +3024,9 @@ namespace BellumCivile.Behaviors
 
             float averageMood = ideologies.Count == 0 ? 0f : ideologies.Average(faction => faction.Mood);
             if (averageMood < -50f)
-                AddControversy(kingdom, PrivyCouncilOffice.Chancellor, 2f, "court factions in open discontent");
+                pressure.Add(2f, "court factions in open discontent");
             else if (averageMood < -20f)
-                AddControversy(kingdom, PrivyCouncilOffice.Chancellor, 1f, "court factions dissatisfied");
+                pressure.Add(1f, "court factions dissatisfied");
 
             List<Clan> vassals = GetEligibleCouncilClans(kingdom, includePrisoners: true);
             Hero ruler = kingdom.RulingClan?.Leader;
@@ -3057,39 +3034,36 @@ namespace BellumCivile.Behaviors
             {
                 float averageRelation = (float)vassals.Average(clan => clan.Leader.GetRelation(ruler));
                 if (averageRelation < -50f)
-                    AddControversy(kingdom, PrivyCouncilOffice.Chancellor, 2f, "crown isolated from its vassals");
+                    pressure.Add(2f, "crown isolated from its vassals");
                 else if (averageRelation < -20f)
-                    AddControversy(kingdom, PrivyCouncilOffice.Chancellor, 1f, "strained relations with the nobility");
+                    pressure.Add(1f, "strained relations with the nobility");
             }
 
             ClaimFeudBehavior feudBehavior = Campaign.Current?.GetCampaignBehavior<ClaimFeudBehavior>();
             int activeFeuds = feudBehavior?.GetActiveFeuds().Count(feud => feud != null && feud.ParentKingdomId == kingdom.StringId) ?? 0;
             if (activeFeuds > 0)
-                AddControversy(kingdom, PrivyCouncilOffice.Chancellor, Math.Min(2f, activeFeuds * 0.5f), "unresolved noble feuds");
+                pressure.Add(Math.Min(2f, activeFeuds * 0.5f), "unresolved noble feuds");
         }
 
         private void ApplySeneschalPressures(Kingdom kingdom)
         {
-            List<Town> fiefs = kingdom.Fiefs.Where(fief => fief != null).ToList();
-            if (fiefs.Count == 0)
-                return;
+            var pressure = new WeeklyPressure(this, kingdom, PrivyCouncilOffice.Seneschal);
+            var record = GetOfficeRecord(kingdom, PrivyCouncilOffice.Seneschal);
+            if (record == null) return;
+            var fiefs = kingdom.Fiefs.Where(f => f != null).ToList();
+            int troubled = fiefs.Count(f => f.FoodStocks <= 0f || f.Loyalty < 30f);
+            if (troubled > 0)
+                pressure.Add(DistressPressure(troubled, fiefs.Count), "hungry or disloyal settlements");
 
-            int starving = fiefs.Count(fief => fief.FoodStocks <= 0f);
-            int disloyal = fiefs.Count(fief => fief.Loyalty < 30f);
-            if (starving > 0)
-                AddControversy(kingdom, PrivyCouncilOffice.Seneschal, Math.Min(3f, starving), "starving settlements");
-            if (disloyal > 0)
-                AddControversy(kingdom, PrivyCouncilOffice.Seneschal, Math.Min(3f, disloyal), "low settlement loyalty");
-
-            PrivyCouncilOfficeRecord record = GetOfficeRecord(kingdom, PrivyCouncilOffice.Seneschal);
-            float averageProsperity = fiefs.Average(fief => fief.Prosperity);
-            if (record.LastRealmMetric > 0f && averageProsperity < record.LastRealmMetric * 0.98f)
-                AddControversy(kingdom, PrivyCouncilOffice.Seneschal, 1f, "declining realm prosperity");
-            record.SetLastRealmMetric(averageProsperity);
+            // A newly conquered or lost fief changes the sample, not the quality of administration.
+            string holdings = string.Join("|", fiefs.Select(f => f.Settlement.StringId).OrderBy(id => id, StringComparer.Ordinal));
+            if (record.RecordProsperity(holdings, fiefs.Count == 0 ? 0f : fiefs.Average(f => f.Prosperity)))
+                pressure.Add(1f, "declining realm prosperity");
         }
 
         private void ApplySpymasterPressures(Kingdom kingdom)
         {
+            var pressure = new WeeklyPressure(this, kingdom, PrivyCouncilOffice.Spymaster);
             FactionManagerBehavior factionManager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
             if (factionManager == null)
                 return;
@@ -3102,11 +3076,11 @@ namespace BellumCivile.Behaviors
             int rebelliousIdeologies = factions.Count(faction => faction.IsIdeology && faction.Mood < -50f);
 
             if (conspiracies > 0)
-                AddControversy(kingdom, PrivyCouncilOffice.Spymaster, Math.Min(2f, conspiracies * 0.5f), "active conspiracies");
+                pressure.Add(Math.Min(2f, conspiracies * 0.5f), "active conspiracies");
             if (activeRebellions > 0)
-                AddControversy(kingdom, PrivyCouncilOffice.Spymaster, Math.Min(4f, activeRebellions * 2f), "rebellion escaped detection");
+                pressure.Add(Math.Min(1f, activeRebellions * 0.5f), "rebels in arms");
             if (rebelliousIdeologies > 0)
-                AddControversy(kingdom, PrivyCouncilOffice.Spymaster, Math.Min(2f, rebelliousIdeologies * 0.5f), "dangerous court agitation");
+                pressure.Add(Math.Min(2f, rebelliousIdeologies * 0.5f), "dangerous court agitation");
         }
 
         private void SeedInitialCouncil(Kingdom kingdom, IEnumerable<PrivyCouncilOfficeRecord> newlyCreated, float currentDay)
@@ -3283,6 +3257,7 @@ namespace BellumCivile.Behaviors
 
         private void ApplyDailyAssignmentEffect(Kingdom kingdom, PrivyCouncilOfficeRecord record)
         {
+            if (record.Preparing || record.Stage == CommissionStage.Setback) return;
             PrivyCouncilAssignmentDefinition assignment = GetOfficeAssignment(kingdom, record.Office);
             PrivyCouncilAssignmentContext context = BuildAssignmentContext(kingdom, record.Office);
             if (assignment != null && context != null)

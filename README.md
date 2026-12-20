@@ -246,23 +246,28 @@ Compatibility integrations should read these as separate metrics, not label a co
 
 ### Assignments and Incidents
 
-Assignments normally have a **30-day change cooldown**. Captivity preserves the selected assignment and its change date, suspends its effects and drawbacks, and prevents new assignments until release. The office's permanent operational benefits also pause; professional competence remains visible. `None` gives no administrative benefit and costs one relation per week with a free, sidelined councillor. The following are baseline effects; competence scales applicable costs/drawbacks and incidents can modify results. Tooltips show effective values.
+The four core offices use saved commissions. The ruler chooses work, then preparation takes 10-20 campaign days (20 minus rounded effective competence / 10). One saved roll yields full success with probability p = competence / 100, a setback with (1-p)^2, otherwise limited success. A full result reduces controversy by 6 and gives +2 ruler relation; failure does the opposite. A limited result halves the benefit and neither rewards nor penalizes. The consequence period lasts 30 days and is the cooldown. There are no weekly assignment charges. Existing standing core assignments transition to 30 days of their previous effects without a result roll. Advisors and the Chaplain retain standing duties and their 30-day change cooldown.
+
+Daily processing advances work independently of staggered weekly NPC selection. Captivity pauses work and effects. A change of officer during preparation cancels the work; a successor cannot claim credit. A free core officer left idle by a player ruler loses one relation per week after a week's grace. The normal office benefits are independent of selection. Funded benefits draw on the existing Crown finance path only during active results. The table gives successful effects at average competence, before petition and other modifiers.
+
+Recurring administrative pressure is capped at 3 per core office each week before competence adjustment. The Seneschal counts each hungry or low-loyalty stronghold once (6 times its share, with at least six holdings in the denominator); a prosperity decline above 2% counts only on comparable holdings. Ordinary new rebellions cost the Spymaster 6 at outbreak and 0.5 weekly each thereafter (up to 1 combined). Vacant or captive seats skip ordinary pressure. Event shocks, captivity, vacancy and actual recovery are separate. The tooltip records the last completed week.
 
 | Office | Assignment | Baseline effect and tradeoff |
 | --- | --- | --- |
 | Marshal | Organize Patrols | About 10% larger patrols, 15% faster formation; protection failures cause 25% more controversy |
 | Marshal | Train the Militia | +10% positive militia growth and veteran chance; -10% village production |
-| Marshal | Oversee Logistics | -15% army cohesion loss and army-party food consumption; weekly controversy |
-| Chancellor | Appease the Nobility | About +1 relation weekly with an estranged loyal vassal, up to +25; weekly controversy |
-| Chancellor | Improve Foreign Relations | About +1 relation weekly with an estranged neighboring ruler at peace, up to +25; weekly controversy |
-| Chancellor | Fabricate Grievances | Ruling-house fabrication 25% faster with +5 percentage points discovery risk; weekly controversy |
-| Chancellor | Reassure Other Realms | Up to 100% faster threat decay after the realm-size adjustment; +1 controversy per week at average competence |
-| Seneschal | Audit Vassals | +10% feudal service income to the Crown; weekly controversy |
+| Marshal | Oversee Logistics | -15% army cohesion loss and army-party food consumption |
+| Chancellor | Appease the Nobility | About +1 relation weekly with an estranged loyal vassal, up to +25 |
+| Chancellor | Improve Foreign Relations | About +1 relation weekly with an estranged neighboring ruler at peace, up to +25 |
+| Chancellor | Fabricate Grievances | Ruling-house fabrication 25% faster with +5 percentage points discovery risk |
+| Chancellor | Reassure Other Realms | Up to 100% faster threat decay after the realm-size adjustment |
+| Seneschal | Audit Vassals | +10% feudal service income to the Crown |
 | Seneschal | Subsidize Infrastructure | +10% construction; 50 denars per stronghold daily, only when the full cost is affordable |
 | Seneschal | Stockpile Provisions | Up to +2 food per stronghold daily; 30 denars per stronghold, all-or-nothing funding; HAP uses market requisition instead |
+| Seneschal | Restore Order | +0.5 daily loyalty where loyalty is below 40 |
 | Spymaster | Counter-Espionage | +15 defensive intrigue, +5 percentage points hostile-claim discovery, -5 offensive intrigue |
-| Spymaster | Uncover Dissent | 15% slower covert rebel growth, +10 percentage points hostile-claim discovery; weekly controversy |
-| Spymaster | Sow Rumors | +15 offensive intrigue, -5 defensive intrigue; weekly controversy |
+| Spymaster | Uncover Dissent | 15% slower covert rebel growth, +10 percentage points hostile-claim discovery |
+| Spymaster | Sow Rumors | +15 offensive intrigue, -5 defensive intrigue |
 | Advisor | Counsel the Crown | +5 effective core-office competence; two advisors cap at +8 |
 | Advisor | Mediate the Council | +5 support and about -1 weekly controversy at the worst core office; combined caps +8 and -1.5 |
 | Advisor | Represent Court Interests | +5 faction mood baseline and -5 rebellious intent; same-faction representation does not stack |
@@ -272,8 +277,11 @@ Assignments normally have a **30-day change cooldown**. Captivity preserves the 
 
 The staggered AI review uses religious differences between the Crown and vassals, the ruler's devotion and the presence of fiefs, without running a foreign-target search. The settlement callback only reads a cached answer; rebuild on the campaign thread after relevant changes, not once per settlement. Faiths controls conversion. No direct faith changes or new saved provider objects.
 
-`CouncilIncidentBehavior` runs incidents only for a player ruler. Reviews occur every 14-35 days, with a 10% roll per eligible assignment and at most one incident opened. Individual incidents have an 84-day cooldown. Full effects last 30 days and limited trials 15. Each active duty draws from three definitions. [Chaplain petitions](ChaplainIncidents.cs) reuse the Advisor outcomes in [CouncilIncidentRegistry](CouncilIncidentRegistry.cs). Keep event IDs stable: pending petitions, cooldowns and active effects use them.
+Player rulers have a 25% petition check around the midpoint of core work. Reuse the incident's narrative, not its independent result roll. Endorsement scales stakes to 125%, a veto to 75% and -2 councillor relation, a limited trial to 50%. Standing duties keep the 14-35 day reviews, 10% per eligible duty, 30-day endorsements and 15-day trials. Only one petition may be pending. All use an 84-day per-incident cooldown. Keep legacy incident IDs and effects readable.
 
+A player Chancellor, Seneschal or Spymaster may receive one optional personal errand at a time. Opportunity chance is 10% plus half the effective competence in percentage points. After answering, 14 days must pass before the next invitation. Success reduces controversy by 3, raises success chance by 15 points and prevents a setback. Accepted failure adds 2 controversy and lowers success chance by 15 points. Invalidated tasks are cancelled. The foreign investigation follows a real NPC mission instead, with a 20-point tip bonus for Counter-Espionage. Its verdict is consumed only by the original mission, after validation. A successful arrest guarantees exposure; a mistaken arrest subtracts 10 percentage points down to the normal floor. A missed tip or unanswered invitation leaves discovery alone.
+
+For testing, use `civilwars.appoint_council Seneschal` as a vassal, then `civilwars.council_task status` or `civilwars.council_task offer` during preparation. The latter bypasses only the opportunity roll. As ruler use `civilwars.trigger_council_incident` during preparation. Run `--council-captivity`, `--subterfuge`, and `--army-api` in the succession harness. Test town scenes and the menu alternative in game, including reloading during an investigation.
 The Chaplain's three choices follow these rules (success / neutral / failure):
 
 | Choice | Relation | Duty multiplier | Controversy |

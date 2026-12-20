@@ -2,7 +2,7 @@ using TaleWorlds.SaveSystem;
 
 namespace BellumCivile
 {
-    public sealed class PrivyCouncilOfficeRecord
+    public sealed partial class PrivyCouncilOfficeRecord
     {
         [SaveableField(1)] private string _recordId;
         [SaveableField(2)] private string _kingdomId;
@@ -23,6 +23,39 @@ namespace BellumCivile
         // Retained for saves made before captivity stopped vacating offices.
         [SaveableField(17)] private bool _captivityVacancy;
         [SaveableField(18)] private float _devotionRemainder;
+        [SaveableField(19)] private string _prosperityHoldings;
+        [SaveableField(20)] private float _weekRecovery;
+        [SaveableField(21)] private float _weekEvents;
+        [SaveableField(22)] private float _previousPressure;
+        [SaveableField(23)] private float _previousRecovery;
+        [SaveableField(24)] private float _previousEvents;
+        [SaveableField(25)] private string _pressureReasons;
+
+        internal float PreviousPressure => _previousPressure;
+        internal float PreviousRecovery => _previousRecovery;
+        internal float PreviousEvents => _previousEvents;
+        internal string PressureReasons => _pressureReasons;
+
+        internal bool RecordProsperity(string holdings, float average)
+        {
+            bool fell = holdings == _prosperityHoldings && _lastRealmMetric > 0f && average < _lastRealmMetric * 0.98f;
+            _prosperityHoldings = holdings;
+            _lastRealmMetric = average;
+            return fell;
+        }
+
+        internal void CloseWeek()
+        {
+            _previousRecovery = _weekRecovery;
+            _previousEvents = _weekEvents - _previousPressure;
+            _weekRecovery = _weekEvents = 0f;
+        }
+
+        internal void RecordPressure(float actual, string reasons)
+        {
+            _previousPressure = actual;
+            _pressureReasons = reasons;
+        }
 
         public bool IsCaptivityVacancy => _captivityVacancy && string.IsNullOrEmpty(_holderClanId);
 
@@ -94,6 +127,9 @@ namespace BellumCivile
             _controversy = 0f;
             _lastReason = string.Empty;
             _lastChange = 0f;
+            _weekRecovery = _weekEvents = _previousPressure = _previousRecovery = _previousEvents = 0f;
+            _pressureReasons = _prosperityHoldings = null;
+            ClearCommission();
         }
 
         public void Vacate(float currentDay)
@@ -103,6 +139,7 @@ namespace BellumCivile
 
             _holderClanId = string.Empty;
             _appointedDay = -1f;
+            ClearCommission();
             _vacancyStartedDay = currentDay;
             _lastUpdatedDay = currentDay;
             _isInitialized = true;
@@ -113,8 +150,14 @@ namespace BellumCivile
         {
             float previous = _controversy;
             _controversy = Clamp(_controversy + amount, 0f, 100f);
-            _lastChange = _controversy - previous;
-            _lastReason = reason ?? string.Empty;
+            if (reason == "competent administration")
+                _weekRecovery += _controversy - previous;
+            else
+            {
+                _lastChange = _controversy - previous;
+                _lastReason = reason ?? string.Empty;
+                _weekEvents += _lastChange;
+            }
             _lastUpdatedDay = currentDay;
         }
 
@@ -153,6 +196,7 @@ namespace BellumCivile
 
         public void RepairAssignment(string assignmentId, float lastChangedDay, float currentDay)
         {
+            ClearCommission();
             _devotionRemainder = 0f;
             _assignmentId = assignmentId ?? string.Empty;
             _lastAssignmentChangedDay = lastChangedDay;
@@ -161,6 +205,7 @@ namespace BellumCivile
 
         public void SetAssignment(string assignmentId, float currentDay)
         {
+            ClearCommission();
             if (_assignmentId != assignmentId) _devotionRemainder = 0f;
             _assignmentId = assignmentId ?? string.Empty;
             _lastAssignmentChangedDay = currentDay;

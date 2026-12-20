@@ -101,6 +101,7 @@ namespace BellumCivile.Behaviors
         private volatile int _campaignThreadId = Thread.CurrentThread.ManagedThreadId;
         private float _nextAspectIndexExpiryDay = float.PositiveInfinity;
         private float _nextIncidentCheckDay;
+        private int _pendingWork;
         private string _incidentScheduleKingdomId = string.Empty;
         private int _incidentSerial;
 
@@ -137,6 +138,7 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_CouncilIncident_AspectMultipliers", ref _aspectMultiplierByKey);
             dataStore.SyncData("BellumCivile_CouncilIncident_AspectExpiryDays", ref _aspectExpiryDayByKey);
             dataStore.SyncData("BellumCivile_CouncilIncident_NextCheckDay", ref _nextIncidentCheckDay);
+            dataStore.SyncData("BC_CouncilIncident_Work", ref _pendingWork);
             dataStore.SyncData("BellumCivile_CouncilIncident_ScheduleKingdom", ref _incidentScheduleKingdomId);
             dataStore.SyncData("BellumCivile_CouncilIncident_Serial", ref _incidentSerial);
             dataStore.SyncData("BellumCivile_CouncilIncident_PendingEvent", ref _pendingEventId);
@@ -413,7 +415,7 @@ namespace BellumCivile.Behaviors
             PrivyCouncilAssignmentDefinition assignment = council.GetOfficeAssignment(kingdom, definition.Office);
             if (assignment == null
                 || !string.Equals(assignment.Id, definition.AssignmentId, StringComparison.OrdinalIgnoreCase)
-                || !council.IsAssignmentActive(kingdom, definition.Office, definition.AssignmentId))
+                || !PetitionEligible(council, kingdom, definition.Office, definition.AssignmentId))
             {
                 result = "The required assignment is not active: " + definition.AssignmentId;
                 return false;
@@ -425,6 +427,24 @@ namespace BellumCivile.Behaviors
         }
 
         private bool HasPendingIncident => !string.IsNullOrEmpty(_pendingEventId);
+
+        private static bool PetitionEligible(PrivyCouncilBehavior council, Kingdom realm, PrivyCouncilOffice office, string duty)
+        {
+            var seat = council.GetOfficeRecord(realm, office);
+            if (office > PrivyCouncilOffice.Spymaster) return council.IsAssignmentActive(realm, office, duty);
+            return seat?.Preparing == true && seat.AssignmentId == duty && seat.Advice == CouncilAdvice.Ordinary
+                && !council.IsOfficeHolderCaptive(realm, office);
+        }
+
+        internal void ReviewPetition(Kingdom realm, PrivyCouncilBehavior council, PrivyCouncilOfficeRecord seat, float day)
+        {
+            if (HasPendingIncident || !seat.CheckPetition(day)) return;
+            seat.MarkPetitionChecked();
+            if (MBRandom.RandomFloat >= 0.25f) return;
+            var choices = CouncilIncidentRegistry.GetEligibleDefinitions(seat.Office, seat.AssignmentId)
+                .Where(d => !IsIncidentOnCooldown(realm, d, day)).ToList();
+            if (choices.Count > 0) QueueIncident(realm, council, SelectWeightedDefinition(choices));
+        }
 
         private void OnDailyTick()
         {
@@ -472,6 +492,7 @@ namespace BellumCivile.Behaviors
                 new List<IReadOnlyList<CouncilIncidentDefinition>>();
             foreach (PrivyCouncilOfficeRecord record in records)
             {
+                if (record.Office <= PrivyCouncilOffice.Spymaster) continue;
                 PrivyCouncilAssignmentDefinition assignment = council.GetOfficeAssignment(kingdom, record.Office);
                 if (assignment == null
                     || assignment.Id.EndsWith("_none", StringComparison.OrdinalIgnoreCase)
@@ -545,7 +566,10 @@ namespace BellumCivile.Behaviors
             _pendingAssignmentId = definition.AssignmentId;
             _pendingHolderClanId = holder?.StringId ?? string.Empty;
             _pendingOffice = (int)definition.Office;
-            _pendingQuality = (int)RollQuality(competence);
+            var seat = council.GetOfficeRecord(kingdom, definition.Office);
+            _pendingWork = seat.Preparing ? seat.Serial : 0;
+            if (seat.Preparing) seat.MarkPetitionChecked();
+            _pendingQuality = (int)(seat.Preparing ? CouncilIncidentQuality.Neutral : RollQuality(competence));
             _pendingCompetence = competence;
             _pendingCreatedDay = (float)CampaignTime.Now.ToDays;
             _pendingPresented = false;
@@ -559,6 +583,8 @@ namespace BellumCivile.Behaviors
             CouncilIncidentContext context)
         {
             List<CouncilIncidentOptionDefinition> options = definition.GetOptions(context);
+            if (_pendingWork != 0)
+                options = CommissionOptions(context, options, _pendingWork);
             if (options.Count == 0)
                 return null;
 
@@ -589,6 +615,35 @@ namespace BellumCivile.Behaviors
             }
 
             return incident;
+        }
+
+        private static List<CouncilIncidentOptionDefinition> CommissionOptions(CouncilIncidentContext context,
+            List<CouncilIncidentOptionDefinition> original, int serial)
+        {
+            // Existing petitions use the same order: endorse, veto, limited trial.
+            CouncilIncidentOptionDefinition Choice(int index, string fallback, string hint, CouncilAdvice advice)
+            {
+                var label = original.Count == 3 ? original[index].Text : new TextObject(fallback);
+                return new CouncilIncidentOptionDefinition(label, hint, c =>
+                {
+                    var seat = c.CouncilBehavior.GetOfficeRecord(c.Kingdom, c.Office);
+                    if (seat?.Serial != serial || !seat.Preparing || seat.Advice != CouncilAdvice.Ordinary
+                        || c.Kingdom.RulingClan?.Leader != Hero.MainHero || c.Holder?.Leader?.StringId != seat.Officer)
+                        return new List<TextObject>();
+                    seat.Advise(advice);
+                    if (advice == CouncilAdvice.Decline) c.ChangeHolderRelation(-2);
+                    return new List<TextObject> { new TextObject("{=BC_PetitionReply}Your orders have been sealed. The council awaits the final report.") };
+                });
+            }
+            return new List<CouncilIncidentOptionDefinition>
+            {
+                Choice(0, "{=BC_PetitionApprove}Very well. You have my full support.",
+                    "{=BC_PetitionApproveHint}Increase the scale of the undertaking, its costs and the controversy at stake by 25%.", CouncilAdvice.Endorse),
+                Choice(1, "{=BC_PetitionVeto}No. Keep to the old ways.",
+                    "{=BC_PetitionVetoHint}Reduce the scale and stakes by 25%. Lose 2 relation with the councillor.", CouncilAdvice.Decline),
+                Choice(2, "{=BC_PetitionTrial}You may try it on a smaller scale.",
+                    "{=BC_PetitionTrialHint}Halve the scale, costs and controversy at stake.", CouncilAdvice.Trial)
+            };
         }
 
         private List<TextObject> ApplyOptionSafely(
@@ -636,7 +691,10 @@ namespace BellumCivile.Behaviors
                 || holder.Leader.IsPrisoner
                 || holder.StringId != _pendingHolderClanId
                 || !string.Equals(assignment.Id, _pendingAssignmentId, StringComparison.OrdinalIgnoreCase)
-                || !council.IsAssignmentActive(kingdom, office, _pendingAssignmentId))
+                || (_pendingWork != 0
+                    ? !PetitionEligible(council, kingdom, office, _pendingAssignmentId)
+                        || council.GetOfficeRecord(kingdom, office)?.Serial != _pendingWork
+                    : !council.IsAssignmentActive(kingdom, office, _pendingAssignmentId)))
             {
                 return null;
             }
@@ -697,6 +755,7 @@ namespace BellumCivile.Behaviors
             _pendingAssignmentId = string.Empty;
             _pendingHolderClanId = string.Empty;
             _pendingOffice = -1;
+            _pendingWork = 0;
             _pendingQuality = -1;
             _pendingCompetence = 0f;
             _pendingCreatedDay = -1f;
@@ -769,7 +828,7 @@ namespace BellumCivile.Behaviors
             {
                 PrivyCouncilAssignmentDefinition assignment = council.GetOfficeAssignment(kingdom, office);
                 CouncilIncidentDefinition definition = assignment == null
-                    || !council.IsAssignmentActive(kingdom, office, assignment.Id)
+                    || !PetitionEligible(council, kingdom, office, assignment.Id)
                     ? null
                     : CouncilIncidentRegistry.GetEligibleDefinitions(office, assignment.Id).FirstOrDefault();
                 if (definition != null)

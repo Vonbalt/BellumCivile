@@ -155,6 +155,10 @@ namespace BellumCivile
             ExplainedNumber result = base.CalculateDailyCohesionChange(army, includeDescriptions);
             if (result.ResultNumber >= 0f)
                 return result;
+            float shortage = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>()?
+                .Setback(army?.Kingdom, PrivyCouncilOffice.Marshal, "marshal_oversee_logistics") ?? 0f;
+            if (shortage > 0f)
+                result.AddFactor(0.1f * shortage, new TextObject("{=BC_Council_AssignmentArmyLogistics}Council logistics"));
 
             float efficiency = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>()?
                 .GetAssignmentEffectMultiplier(

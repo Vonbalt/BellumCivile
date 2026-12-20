@@ -848,6 +848,17 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                     0, false, TooltipProperty.TooltipPropertyFlags.MultiLine));
 
             AddTooltipSeparator(properties);
+            if (record != null && office <= PrivyCouncilOffice.Spymaster)
+            {
+                string Signed(float value) => value.ToString("+0.00;-0.00;0.00");
+                AddTooltipRow(properties, new TextObject("{=BC_CouncilWeek}Last week's change"),
+                    Signed(record.PreviousPressure + record.PreviousRecovery + record.PreviousEvents));
+                if (!string.IsNullOrEmpty(record.PressureReasons))
+                    AddTooltipRow(properties, new TextObject("{=BC_CouncilPressure}Realm troubles"),
+                        Signed(record.PreviousPressure) + " (" + string.Join(", ", record.PressureReasons.Split(';').Select(LocalizeReason)) + ")");
+                AddTooltipRow(properties, new TextObject("{=BC_CouncilRecovered}Recovery"), Signed(record.PreviousRecovery));
+                AddTooltipRow(properties, new TextObject("{=BC_CouncilEvents}Other events"), Signed(record.PreviousEvents));
+            }
             AddTooltipRow(properties, new TextObject("{=BC_Council_TooltipLastDevelopment}Last development"), lastReason + " (" + lastChange + ")");
             return properties;
         }
@@ -899,6 +910,10 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
         {
             switch (reason)
             {
+                case "hungry or disloyal settlements": return new TextObject("{=BC_CouncilDistress}Hunger or low loyalty").ToString();
+                case "rebels in arms": return new TextObject("{=BC_CouncilArmed}Rebels in arms").ToString();
+                case "commission successful": return new TextObject("{=BC_CouncilWorkGood}Duty fulfilled").ToString();
+                case "commission failed": return new TextObject("{=BC_CouncilWorkBad}Duty neglected").ToString();
                 case "competent administration": return new TextObject("{=BC_Council_ReasonCompetentAdministration}Competent administration").ToString();
                 case "vacant council office": return new TextObject("{=BC_Council_ReasonVacantOffice}Vacant council office").ToString();
                 case "war on multiple fronts": return new TextObject("{=BC_Council_ReasonMultipleFronts}War on multiple fronts").ToString();

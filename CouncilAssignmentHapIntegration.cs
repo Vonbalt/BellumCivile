@@ -185,7 +185,8 @@ namespace BellumCivile
                     PrivyCouncilOffice.Marshal,
                     "marshal_train_militia") ?? 0f;
             if (drawbackMultiplier <= 0f)
-                return 0f;
+                return 0.1f * (CouncilAssignmentRuntimePatches.GetCouncilBehavior()?.Setback(
+                    kingdom, PrivyCouncilOffice.Marshal, "marshal_train_militia") ?? 0f);
 
             float incidentMultiplier = CouncilAssignmentRuntimePatches.GetIncidentBehavior()?
                 .GetAssignmentAspectMultiplier(

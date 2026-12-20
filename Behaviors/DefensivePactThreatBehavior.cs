@@ -161,11 +161,9 @@ namespace BellumCivile.Behaviors
         private static double CampaignWeeklyRate(Kingdom realm, double baseWeeklyDecay)
         {
             var council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
-            bool active = council?.IsAssignmentActive(realm, PrivyCouncilOffice.Chancellor,
-                DefensivePactThreatRules.ChancellorAssignmentId) == true;
-            double competence = active ? council.GetEffectiveCoreOfficeCompetence(realm, PrivyCouncilOffice.Chancellor) : 0d;
+            double setback = council?.Setback(realm, PrivyCouncilOffice.Chancellor, DefensivePactThreatRules.ChancellorAssignmentId) ?? 0f;
             return DefensivePactThreatRules.WeeklyDecay(baseWeeklyDecay, realm?.Fiefs?.Count ?? 0,
-                DefensivePactThreatRules.ChancellorEffect(active, competence));
+                council?.Reassurance(realm) ?? 0d) * (1d - 0.25d * setback);
         }
 
         private bool RecoverAppliedTreaties()

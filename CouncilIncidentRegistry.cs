@@ -174,6 +174,13 @@ namespace BellumCivile
             _effect = effect;
         }
 
+        internal CouncilIncidentOptionDefinition(TextObject text, string hint, Func<CouncilIncidentContext, List<TextObject>> effect)
+        {
+            Text = text;
+            _hintFactory = _ => new List<TextObject> { new TextObject(hint) };
+            _effect = effect;
+        }
+
         public TextObject Text { get; }
 
         public List<TextObject> GetHints(CouncilIncidentContext context)
@@ -390,6 +397,24 @@ namespace BellumCivile
 
         static CouncilIncidentRegistry()
         {
+            RegisterPetition("reassure_envoys", DefensivePactThreatRules.ChancellorAssignmentId, PrivyCouncilOffice.Chancellor,
+                "{=BC_PetitionVisitors}Guests at Court",
+                "{=BC_PetitionVisitorsBody}Our neighbours suspect that we intend to march against them. The Chancellor would invite their envoys to court and let them see for themselves how little we prepare for war.");
+            RegisterPetition("reassure_crossing", DefensivePactThreatRules.ChancellorAssignmentId, PrivyCouncilOffice.Chancellor,
+                "{=BC_PetitionCrossing}A Meeting on the Marches",
+                "{=BC_PetitionCrossingBody}The border lords have offered to swear before witnesses that their patrols shall keep to our side of the frontier. The Chancellor asks leave to arrange the meeting.");
+            RegisterPetition("reassure_merchants", DefensivePactThreatRules.ChancellorAssignmentId, PrivyCouncilOffice.Chancellor,
+                "{=BC_PetitionMerchants}Safe Conduct",
+                "{=BC_PetitionMerchantsBody}The Chancellor proposes to grant foreign merchants safe conduct under the royal seal. They will carry word of our goodwill to every market abroad.");
+            RegisterPetition("order_grievances", "seneschal_restore_order", PrivyCouncilOffice.Seneschal,
+                "{=BC_PetitionPetitions}The Petitioners",
+                "{=BC_PetitionPetitionsBody}The townsfolk claim their grievances have never reached the Crown. The Seneschal would hear them in the market square, over the objections of the bailiffs.");
+            RegisterPetition("order_tolls", "seneschal_restore_order", PrivyCouncilOffice.Seneschal,
+                "{=BC_PetitionTolls}An Unlawful Toll",
+                "{=BC_PetitionTollsBody}There is talk of an unlawful toll at the gates. The Seneschal asks leave to summon the collectors and have their accounts read before the townsfolk.");
+            RegisterPetition("order_watch", "seneschal_restore_order", PrivyCouncilOffice.Seneschal,
+                "{=BC_PetitionWatch}The Night Watch",
+                "{=BC_PetitionWatchBody}The townsfolk no longer trust the watch. The Seneschal would have each guild send a man to walk the rounds alongside the guards.");
             Register(CreateBolsterTownWatchEvent());
             Register(CreateRequisitionRemountsEvent());
             Register(CreateBrigandsOnRoadEvent());
@@ -429,6 +454,12 @@ namespace BellumCivile
             RegisterAdvisorIncidents(PrivyCouncilOffice.FirstAdvisor, "first_advisor");
             RegisterAdvisorIncidents(PrivyCouncilOffice.SecondAdvisor, "second_advisor");
             RegisterChaplainIncidents();
+        }
+
+        private static void RegisterPetition(string id, string assignment, PrivyCouncilOffice office, string title, string body)
+        {
+            Register(new CouncilIncidentDefinition(id, assignment, office, IncidentsCampaignBehaviour.IncidentType.FiefManagement,
+                1f, _ => new TextObject(title), _ => new TextObject(body), _ => new List<CouncilIncidentOptionDefinition>()));
         }
 
         public static void Register(CouncilIncidentDefinition definition)

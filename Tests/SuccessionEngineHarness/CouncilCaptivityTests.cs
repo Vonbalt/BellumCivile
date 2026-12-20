@@ -65,6 +65,8 @@ internal static class CouncilCaptivityTests
         }
     }
     private static Town _town;
+    private static float _loyalty;
+    private static bool Loyalty(ref float __result) { __result = _loyalty; return false; }
     private static Village _village;
     private static Settlement _seat, _hamlet;
     private static bool Fiefs(ref MBReadOnlyList<Town> __result)
@@ -94,6 +96,7 @@ internal static class CouncilCaptivityTests
     private static bool PatrolFaction(ref IFaction __result) { __result = _realm; return false; }
     private static bool Crown(ref Clan __result) { __result = _crown; return false; }
     private static bool Player(ref Clan __result) { __result = _player; return false; }
+    private static bool MainHero(ref Hero __result) { __result = Heads[_player]; return false; }
     private static bool Leader(Clan __instance, ref Hero __result) { __result = Heads[__instance]; return false; }
     private static bool Resolve(string clanId, ref Clan __result)
     { __result = Heads.Keys.FirstOrDefault(c => c.StringId == clanId); return false; }
@@ -240,31 +243,65 @@ internal static class CouncilCaptivityTests
                 && b.GetIntrigueSkillModifier(_realm, false) == -50, "Captured spymaster is unavailable for intrigue duties");
 
             Captives.Clear();
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "MainHero"), nameof(MainHero));
+            _player = _challenger;
+            var plot = ProxyWarBehavior.NpcMissionId("York", CampaignTime.Days(30));
+            var invitation = new CouncilBrief { PlotId = plot };
+            var offer = AccessTools.Field(type, "_councilOffer");
+            offer.SetValue(b, invitation);
+            b.ResolveInvestigation(ProxyWarBehavior.NpcMissionId("York", CampaignTime.Days(50)), false);
+            b.ResolveInvestigation(ProxyWarBehavior.NpcMissionId("England", CampaignTime.Days(30)), false);
+            check(offer.GetValue(b) == invitation, "Another sponsor or a later plot cannot consume an investigation");
+            check(b.ResolveInvestigation(plot, false) == 0 && offer.GetValue(b) == null,
+                "Revoked plot withdraws its invitation and causes no exposure");
+            var timed = Seat(PrivyCouncilOffice.Seneschal);
+            timed.SetAssignment("seneschal_restore_order", _day);
+            timed.BeginWork(Heads[_holder].StringId, _day, 60, .70f);
+            Invalidate();
+            float start = _day;
+            Daily();
+            check(timed.Preparing && timed.DueDay == start + 14 && b.GetAssignmentEffectMultiplier(_realm,
+                timed.Office, timed.AssignmentId) == 0f, "Daily work gives no benefits while preparing");
+            Captives.Add(Heads[_holder]);
+            Daily();
+            Daily();
+            Captives.Clear();
+            Daily();
+            check(timed.DueDay == start + 16 && timed.Preparing, "Two days in captivity postpone the due date by two days");
+            _day = timed.DueDay - 1;
+            Daily();
+            check(timed.Stage == CommissionStage.Limited && timed.DueDay == _day + 30 &&
+                Math.Abs(b.GetAssignmentEffectMultiplier(_realm, timed.Office, timed.AssignmentId) - .55f) < .001f,
+                "Daily resolution starts the limited result independently of AI selection");
+            _day = timed.DueDay - 1;
+            Daily();
+            check(!timed.Timed && timed.AssignmentId == "seneschal_none" && timed.NextAssignmentReviewDay == _day
+                && b.GetAssignmentCooldownRemaining(_realm, timed.Office) == 0,
+                "Result expires and releases the office for player and AI");
+            var earlier = Seat(PrivyCouncilOffice.Spymaster);
+            Daily();
+            check(earlier.Stage == CommissionStage.Legacy && earlier.DueDay == _day + 30
+                && earlier.Controversy == 19.75f, "Old standing work gets a remaining effect, not an unearned result");
+            earlier.BeginWork("different_officer", _day, 60, .4f);
+            Daily();
+            check(!earlier.Timed && earlier.Controversy == 19.5f, "A new clan head cannot inherit credit for ongoing work");
             var reassurance = Seat(PrivyCouncilOffice.Chancellor, 20);
             reassurance.SetAssignment("chancellor_reassure_realms", 2);
             Invalidate();
-            var assignmentUpkeep = AccessTools.Method(type, "ApplyAssignmentUpkeepControversy");
             var reassuranceDefinition = PrivyCouncilAssignmentRegistry.GetAssignment(reassurance.AssignmentId);
-            check(b.GetAssignmentDescription(reassuranceDefinition, _realm).ToString().Contains("1 Chancellor controversy each week")
-                && b.GetAssignmentStatusHint(_realm, PrivyCouncilOffice.Chancellor).ToString().Contains(
-                    $"{.9f:0.#} Chancellor controversy each week"),
-                "Reassurance description shows the base cost and its active tooltip shows the competence-adjusted cost");
-            assignmentUpkeep.Invoke(b, new object[] { _realm });
-            check(Math.Abs(reassurance.Controversy - 20.9f) < .001f,
-                "Reassuring realms generates competence-adjusted weekly controversy once");
-            _competence = 50;
-            Invalidate();
-            float beforeAverageUpkeep = reassurance.Controversy;
-            assignmentUpkeep.Invoke(b, new object[] { _realm });
-            check(Math.Abs(reassurance.Controversy - beforeAverageUpkeep - 1f) < .001f,
-                "Reassuring realms generates one controversy at average competence");
-            _competence = 60;
+            check(!b.GetAssignmentDescription(reassuranceDefinition, _realm).ToString().Contains("controversy each week")
+                && !b.GetAssignmentStatusHint(_realm, PrivyCouncilOffice.Chancellor).ToString().Contains("controversy each week"),
+                "Reassurance no longer charges weekly controversy");
+            check(b.Reassurance(_realm) > 0, "Legacy duty preserves reassurance");
+            reassurance.BeginWork("holder", _day, 60, .7f);
+            check(b.Reassurance(_realm) == 0 && b.GetAssignmentCooldownRemaining(_realm, reassurance.Office) == 44,
+                "No immediate benefit; preparation and effect share a lock");
+            reassurance.ResolveWork(_day + 14);
+            check(Math.Abs(b.Reassurance(_realm) - .3) < .001 && reassurance.Controversy == 20,
+                "Limited reassurance delivers half the usual rate without upkeep");
             Captives.Add(Heads[_holder]);
             Invalidate();
-            float beforeCaptiveUpkeep = reassurance.Controversy;
-            assignmentUpkeep.Invoke(b, new object[] { _realm });
-            check(reassurance.Controversy == beforeCaptiveUpkeep,
-                "A captive chancellor does not generate reassurance assignment upkeep");
+            check(b.Reassurance(_realm) == 0, "Captivity suspends the result");
             Captives.Clear();
             var options = type.Assembly.GetType("BellumCivile.BellumCivileOptions", true);
             var settingsType = type.Assembly.GetType("BellumCivile.BellumCivileSettings", true);
@@ -275,13 +312,10 @@ internal static class CouncilCaptivityTests
                 var settings = Activator.CreateInstance(settingsType, true);
                 AccessTools.Property(settingsType, "EnableDefensivePacts").SetValue(settings, false);
                 settingsField.SetValue(null, settings);
-                assignmentUpkeep.Invoke(b, new object[] { _realm });
-                check(reassurance.Controversy == beforeCaptiveUpkeep,
-                    "Reassurance upkeep stops when defensive pacts are disabled");
+                check(b.Reassurance(_realm) == 0, "Reassurance stops when defensive pacts are disabled");
             }
             finally { settingsField.SetValue(null, oldSettings); }
             Captives.Add(Heads[_holder]);
-
             // Exercise the native decision contract, then the behavior's save/load callback.
             var retained = Seat(PrivyCouncilOffice.Marshal, 35);
             var decision = new PrivyCouncilAppointmentDecision(_crown, PrivyCouncilOffice.Marshal,
@@ -409,6 +443,28 @@ internal static class CouncilCaptivityTests
             var patrolSeat = Seat(PrivyCouncilOffice.Marshal);
             patrolSeat.SetAssignment("marshal_organize_patrols", _day);
             RunAssignmentThreadChecks(check, b, Invalidate, Patch);
+
+            _player = _holder;
+            AccessTools.Field(typeof(Settlement), "Town").SetValue(_seat, _town);
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "OwnerClan"), nameof(Crown));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "IsUnderSiege"), nameof(No));
+            Patch(AccessTools.PropertyGetter(typeof(Town), "Loyalty"), nameof(Loyalty));
+            Patch(AccessTools.PropertyGetter(typeof(QuestBase), "IsOngoing"), nameof(Yes));
+            Patch(AccessTools.Method(typeof(CouncilErrandQuest), "Report"), nameof(Skip));
+            var relief = Seat(PrivyCouncilOffice.Seneschal);
+            relief.SetAssignment("seneschal_restore_order", _day);
+            relief.BeginWork(Heads[_holder].StringId, _day, 60, .95f);
+            var errand = Blank<CouncilErrandQuest>();
+            errand.Brief = new CouncilBrief { Realm = _realm, Ruler = Heads[_crown], Officer = Heads[_holder],
+                Site = _seat, Duty = relief.AssignmentId, Office = relief.Office, Serial = relief.Serial };
+            AccessTools.Field(type, "_councilQuest").SetValue(b, errand);
+            _loyalty = 39;
+            var finish = AccessTools.Method(type, "FinishTask");
+            Action restore = () => _loyalty += 3;
+            finish.Invoke(b, new object[] { errand.Brief, true, restore });
+            finish.Invoke(b, new object[] { errand.Brief, true, restore });
+            check(_loyalty == 42 && relief.Effort == 1 && relief.Controversy == 17,
+                "Relief that removes the original grievance still earns credit exactly once");
         }
         finally
         {

@@ -975,3 +975,4 @@ Added automatic compatibility with Faiths of Calradia mod, introducing religious
 Fixed destroyed and subsequently restored kingdoms appearing multiple times in the hierarchy menu.
 Added configurable War Enthusiasm recovery and postwar reluctance, encouraging longer periods of peace between military campaigns.
 Clan leaders and their heirs can now marry without abandoning their respective houses, and existing betrothals are no longer invalidated by succession.
+Revamped the Privy Council with competence-based assignments, rebalanced controversy, meaningful successes and setbacks, and new personal quests for players serving as Chancellor, Seneschal or Spymaster.

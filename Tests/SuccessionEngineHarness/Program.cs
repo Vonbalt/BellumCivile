@@ -561,6 +561,7 @@ internal static class Program
             }
             else if (args.Contains("--council-captivity"))
             {
+                CouncilCommissionTests.Run(Check);
                 CouncilCaptivityTests.Run(Check);
                 CouncilPayrollTests.Run(Check);
                 CouncilRecoveryTests.Run(Check);

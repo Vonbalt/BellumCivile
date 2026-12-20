@@ -54,6 +54,9 @@ namespace BellumCivile
         public override CampaignTime GetPatrolPartySpawnDuration(Settlement settlement, bool isNaval)
         {
             CampaignTime duration = _baseModel.GetPatrolPartySpawnDuration(settlement, isNaval);
+            float delays = CouncilAssignmentRuntimePatches.GetCouncilBehavior()?.Setback(
+                BellumCouncilAssignmentModelHelper.GetKingdom(settlement), PrivyCouncilOffice.Marshal, "marshal_organize_patrols") ?? 0f;
+            if (delays > 0f) return CampaignTime.Hours((float)duration.ToHours * (1f + 0.1f * delays));
             float efficiency = BellumCouncilAssignmentModelHelper.GetMultiplier(
                 settlement,
                 PrivyCouncilOffice.Marshal,

@@ -15,6 +15,7 @@
 * civilwars.force_faction_meeting [FactionType]
 * civilwars.trigger_council_incident
 * civilwars.appoint_council [office] (defaults to Marshal)
+* civilwars.council_task [status/offer]
 * civilwars.marshal_campaign [status/advance]
 * civilwars.marry [Hero One] | [Hero Two]
 * civilwars.force_marriage_offer [matrilineal/patrilineal/any] [player hero ID or name]
@@ -301,6 +302,16 @@ namespace BellumCivile
             return council.TryAppointOffice(realm, office, clan)
                 ? $"Appointed {label} of {realm.Name}."
                 : $"You are not currently eligible for appointment as {label}.";
+        }
+
+        [CommandLineFunctionality.CommandLineArgumentFunction("council_task", "civilwars")]
+        public static string CouncilTask(List<string> args)
+        {
+            string mode = args?.FirstOrDefault()?.ToLowerInvariant() ?? "status";
+            if (args?.Count > 1 || (mode != "status" && mode != "offer"))
+                return "Usage: civilwars.council_task [status/offer]";
+            return Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>()?.DebugTask(mode == "offer")
+                ?? "No active campaign with a Privy Council.";
         }
 
         [CommandLineFunctionality.CommandLineArgumentFunction("trigger_council_incident", "civilwars")]

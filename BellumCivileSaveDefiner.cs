@@ -34,6 +34,8 @@ namespace BellumCivile
             AddClassDefinition(typeof(MarshalCampaignQuest), 168);
             AddClassDefinition(typeof(Behaviors.MarshalCampaignEntry), 169);
             AddClassDefinition(typeof(Behaviors.FuryService), 170);
+            AddClassDefinition(typeof(CouncilBrief), 171);
+            AddClassDefinition(typeof(CouncilErrandQuest), 172);
             AddClassDefinition(typeof(CourtClientMotionDecision), 164);
             AddClassDefinition(typeof(CourtClientMotionDecision.MotionOutcome), 165);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);

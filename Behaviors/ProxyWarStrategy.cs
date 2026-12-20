@@ -92,6 +92,12 @@ namespace BellumCivile.Behaviors
                 BellumCivileLogger.Log($"Subterfuge {result}; sponsor={sponsor?.StringId}; target={target?.StringId}; victim={victim?.StringId}; action={action}");
         }
 
+        internal static string NpcMissionId(string sponsor, CampaignTime due) =>
+            "ai:" + sponsor.Length + ":" + sponsor + ":" + due.ToDays.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+        internal static float InvestigationChance(float ordinary, int verdict) =>
+            verdict > 0 ? 1f : verdict < 0 ? Math.Max(DISCOVERY_MIN_CHANCE, ordinary - .10f) : ordinary;
+
         private void ResolveNpcMissions()
         {
             if (_npcReturns.Count == 0) return;
@@ -110,10 +116,13 @@ namespace BellumCivile.Behaviors
                 _npcTargets.Remove(id);
                 _npcActions.Remove(id);
 
+                var council = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
+                string missionId = NpcMissionId(id, entry.Value);
                 Kingdom victim = null;
                 if (!BellumCivileOptions.EnableNpcSubterfugeMissions || sponsor?.RulingClan == Clan.PlayerClan
                     || !ValidMission(sponsor, target, action, victimId, payerId, sponsor?.RulingClan?.Leader?.StringId, out victim))
                 {
+                    council?.ResolveInvestigation(missionId, false);
                     var payer = Hero.FindFirst(h => h.StringId == payerId)
                         ?? Hero.DeadOrDisabledHeroes.FirstOrDefault(h => h.StringId == payerId);
                     RefundNpc(sponsor, target, victim, action, payer);
@@ -121,9 +130,10 @@ namespace BellumCivile.Behaviors
                 }
                 var ruler = sponsor.Leader;
                 var agent = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>()?.GetIntrigueProxy(sponsor) ?? ruler;
-                if (RollForDiscovery(agent, GetCounterIntrigueRuler(target, action), action))
+                int verdict = council?.ResolveInvestigation(missionId, true) ?? 0;
+                var defender = GetCounterIntrigueRuler(target, action);
+                if (verdict > 0 || MBRandom.RandomFloat < InvestigationChance(CalculateDiscoveryChance(agent, defender, action), verdict))
                 {
-                    string missionId = "ai:" + id.Length + ":" + id + ":" + entry.Value.ToDays.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
                     ApplyDiscoveryFallout(sponsor, victim, action, null, missionId);
                     Trace(sponsor, target, victim, action, "exposed");
                     continue;
@@ -298,6 +308,9 @@ namespace BellumCivile.Behaviors
                 _npcReturns[id] = CampaignTime.Now + CampaignTime.Days(MissionDays);
                 _aiCooldowns[id] = CampaignTime.Now + CampaignTime.Days(GetCooldownForAction(selected));
                 Trace(sponsor, plan.Target, plan.Victim, selected, "dispatched");
+                if (plan.Victim == Clan.PlayerClan?.Kingdom)
+                    Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>()?.OfferInvestigation(
+                        plan.Victim, NpcMissionId(id, _npcReturns[id]), selected, (float)_npcReturns[id].ToDays);
                 return;
             }
             if (BellumCivileOptions.ShowDebugMessagesInGame)

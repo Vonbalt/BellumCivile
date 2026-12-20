@@ -1469,6 +1469,8 @@ namespace BellumCivile
                 Campaign.Current.GetCampaignBehavior<WarScoreBehavior>()?.RegisterCivilWar(this, rebelKingdom);
                 Campaign.Current.GetCampaignBehavior<CivilWarInterventionBehavior>()?.ApplyLock(rebelKingdom, 30);
                 Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordCivilWarStarted(this, rebelKingdom);
+                if (!resumeChallenge)
+                    Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>()?.OnConspiracyErupted(ParentKingdom);
                 if (resumeChallenge) _challengeWarRegistered = true;
             }
             _rebellionCreationCompleted = true;

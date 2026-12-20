@@ -42,6 +42,9 @@ internal static class IntegrationSaveDefinitionTests
             // Startup registers every class and enum in the same context before resolving containers.
             AccessTools.Method(typeof(BellumCivileSaveDefiner), "DefineClassTypes").Invoke(definer, null);
             AccessTools.Method(typeof(BellumCivileSaveDefiner), "DefineEnumTypes").Invoke(definer, null);
+            check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 171))?.Type == typeof(CouncilBrief)
+                && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 172))?.Type == typeof(CouncilErrandQuest),
+                "Council offer and journal quest have separate, registered save IDs");
             check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 163))?.Type
                     == typeof(BellumCivileSaveDefiner).Assembly.GetType("BellumCivile.RebelFiefDisposition", true)
                 && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 166))?.Type == typeof(CourtClientMotionRecord),

@@ -24,6 +24,9 @@ internal static class SubterfugeTests
     internal static void Run(Action<bool, string> check)
     {
         check(!Proxy.ForeignParties("England", "York", "England", true), "Henry cannot finance York against England");
+        check(Proxy.InvestigationChance(.2f, 1) == 1f && Proxy.InvestigationChance(.2f, 0) == .2f
+            && Proxy.InvestigationChance(.2f, -1) == .1f && Proxy.InvestigationChance(.08f, -1) == .05f,
+            "Only an arrest changes the plot roll; a mistake respects the discovery floor");
         check(!Proxy.ForeignParties("York", "York", "England", true), "Rebels cannot sponsor themselves");
         check(Proxy.ForeignParties("Scotland", "York", "England", true), "Third-party intervention");
         check(Proxy.ForeignParties("Scotland", "England", "England", false), "Ordinary foreign sabotage");

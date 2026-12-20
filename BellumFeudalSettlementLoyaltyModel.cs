@@ -43,6 +43,16 @@ namespace BellumCivile
         public override ExplainedNumber CalculateLoyaltyChange(Town town, bool includeDescriptions = false)
         {
             ExplainedNumber result = _baseModel.CalculateLoyaltyChange(town, includeDescriptions);
+            var council = CouncilAssignmentRuntimePatches.GetCouncilBehavior();
+            var realm = town?.Settlement?.OwnerClan?.Kingdom;
+            if (realm != null && council != null && town.Loyalty < 40f)
+            {
+                const string order = "seneschal_restore_order";
+                float delta = 0.5f * council.GetAssignmentEffectMultiplier(realm, PrivyCouncilOffice.Seneschal, order)
+                    - 0.2f * council.Setback(realm, PrivyCouncilOffice.Seneschal, order);
+                if (delta != 0f)
+                    result.Add(delta, new TaleWorlds.Localization.TextObject("{=BC_CouncilRestoreOrder}Restore Order"));
+            }
             if (FeudalTitlePenaltyHelper.IsContestedLegalTitle(town, out FeudalTitleRecord _))
                 result.Add(C.FeudalTitleContestedLoyaltyPenalty, FeudalTitlePenaltyHelper.ContestedLegalTitleText);
 

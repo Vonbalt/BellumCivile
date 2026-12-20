@@ -155,26 +155,26 @@ namespace BellumCivile
                 "{=BC_Council_AssignmentTrainMilitiaHint}At average competence: +10% militia growth and +10% veteran militia chance across the realm, at the cost of 10% village production.");
             RegisterAssignment("marshal_oversee_logistics", PrivyCouncilOffice.Marshal,
                 "{=BC_Council_AssignmentOverseeLogistics}Oversee Logistics",
-                "{=BC_Council_AssignmentOverseeLogisticsHint}At average competence: armies lose 15% less cohesion and parties serving in armies consume 15% less food. Creates 1 {OFFICE} controversy each week.");
+                "{=BC_Council_AssignmentOverseeLogisticsHint}At average competence: armies lose 15% less cohesion and parties serving in armies consume 15% less food.");
 
             RegisterNoneAssignment(PrivyCouncilOffice.Chancellor, "chancellor");
             RegisterAssignment("chancellor_appease_nobles", PrivyCouncilOffice.Chancellor,
                 "{=BC_Council_AssignmentAppeaseNobles}Appease the Nobility",
-                "{=BC_Council_AssignmentAppeaseNoblesHint}At average competence: +1 weekly relation between the ruler and the most estranged loyal vassal, up to 25 relation. Creates 1 {OFFICE} controversy each week.");
+                "{=BC_Council_AssignmentAppeaseNoblesHint}At average competence: +1 weekly relation between the ruler and the most estranged loyal vassal, up to 25 relation.");
             RegisterAssignment("chancellor_improve_foreign_relations", PrivyCouncilOffice.Chancellor,
                 "{=BC_Council_AssignmentImproveForeignRelations}Improve Foreign Relations",
-                "{=BC_Council_AssignmentImproveForeignRelationsHint}At average competence: +1 weekly relation with the most estranged neighboring ruler not at war with the realm, up to 25 relation. Creates 1 {OFFICE} controversy each week.");
+                "{=BC_Council_AssignmentImproveForeignRelationsHint}At average competence: +1 weekly relation with the most estranged neighboring ruler not at war with the realm, up to 25 relation.");
             RegisterAssignment("chancellor_fabricate_grievances", PrivyCouncilOffice.Chancellor,
                 "{=BC_Council_AssignmentFabricateGrievances}Fabricate Grievances",
-                "{=BC_Council_AssignmentFabricateGrievancesHint}At average competence: +25% ruling-clan claim fabrication progress, but +5 percentage points to its discovery chance. Creates 1 {OFFICE} controversy each week.");
+                "{=BC_Council_AssignmentFabricateGrievancesHint}At average competence: +25% ruling-clan claim fabrication progress, but +5 percentage points to its discovery chance.");
             RegisterAssignment(DefensivePactThreatRules.ChancellorAssignmentId, PrivyCouncilOffice.Chancellor,
                 "{=BC_Council_AssignmentReassureRealms}Reassure Other Realms",
-                "{=BC_Council_AssignmentReassureRealmsHint}The chancellor reassures other realms of your peaceful intentions, increasing threat decay by up to 100% according to competence. This bonus applies after the realm-size adjustment. At average competence, this creates 1 {OFFICE} controversy each week. The assignment is suspended while the chancellor is captive.");
+                "{=BC_Council_AssignmentReassureRealmsHint}The chancellor reassures other realms of your peaceful intentions, increasing threat decay by up to 100% according to competence. This bonus applies after the realm-size adjustment. The assignment is suspended while the chancellor is captive.");
 
             RegisterNoneAssignment(PrivyCouncilOffice.Seneschal, "seneschal");
             RegisterAssignment("seneschal_audit_vassals", PrivyCouncilOffice.Seneschal,
                 "{=BC_Council_AssignmentAuditVassals}Audit Vassals",
-                "{=BC_Council_AssignmentAuditVassalsHint}At average competence: +10% feudal service income reaching the crown. Creates 1 {OFFICE} controversy each week.");
+                "{=BC_Council_AssignmentAuditVassalsHint}At average competence: +10% feudal service income reaching the crown.");
             RegisterAssignment("seneschal_subsidize_infrastructure", PrivyCouncilOffice.Seneschal,
                 "{=BC_Council_AssignmentSubsidizeInfrastructure}Subsidize Infrastructure",
                 "{=BC_Council_AssignmentSubsidizeInfrastructureHint}At average competence: +10% construction across the realm. The ruler pays 50 denars per city or castle each day. No benefit is applied unless the full daily cost can be paid.");
@@ -182,16 +182,20 @@ namespace BellumCivile
                 "{=BC_Council_AssignmentStockpileProvisions}Stockpile Provisions",
                 "{=BC_Council_AssignmentStockpileProvisionsHint}At average competence: up to 2 daily food per stronghold at a cost of 30 denars per stronghold each day. No benefit is applied unless the full daily cost can be paid.");
 
+            RegisterAssignment("seneschal_restore_order", PrivyCouncilOffice.Seneschal,
+                "{=BC_CouncilRestoreOrder}Restore Order",
+                "{=BC_CouncilRestoreOrderHint}At average competence, towns and castles below 40 loyalty gain 0.5 loyalty each day.");
+
             RegisterNoneAssignment(PrivyCouncilOffice.Spymaster, "spymaster");
             RegisterAssignment("spymaster_counter_espionage", PrivyCouncilOffice.Spymaster,
                 "{=BC_Council_AssignmentCounterEspionage}Counter-Espionage",
                 "{=BC_Council_AssignmentCounterEspionageHint}At average competence: +15 defensive intrigue, +5 percentage points to hostile claim discovery, and -5 offensive intrigue.");
             RegisterAssignment("spymaster_uncover_dissent", PrivyCouncilOffice.Spymaster,
                 "{=BC_Council_AssignmentUncoverDissent}Uncover Dissent",
-                "{=BC_Council_AssignmentUncoverDissentHint}At average competence: covert rebel conspiracies build 15% slower and hostile claim discovery gains 10 percentage points. Creates 1 {OFFICE} controversy each week.");
+                "{=BC_Council_AssignmentUncoverDissentHint}At average competence: covert rebel conspiracies build 15% slower and hostile claim discovery gains 10 percentage points.");
             RegisterAssignment("spymaster_sow_rumors", PrivyCouncilOffice.Spymaster,
                 "{=BC_Council_AssignmentSowRumors}Sow Rumors",
-                "{=BC_Council_AssignmentSowRumorsHint}At average competence: +15 offensive intrigue against rival courts and -5 defensive intrigue. Creates 1 {OFFICE} controversy each week.");
+                "{=BC_Council_AssignmentSowRumorsHint}At average competence: +15 offensive intrigue against rival courts and -5 defensive intrigue.");
 
             RegisterAdvisorAssignments(PrivyCouncilOffice.FirstAdvisor, "first_advisor");
             RegisterAdvisorAssignments(PrivyCouncilOffice.SecondAdvisor, "second_advisor");

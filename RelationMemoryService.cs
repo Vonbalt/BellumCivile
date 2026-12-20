@@ -15,6 +15,7 @@ namespace BellumCivile
         public const string ChancellorDiplomacy = "chancellor_diplomacy";
         public const string SidelinedFromCouncil = "sidelined_from_council";
         public const string MarshalCampaign = "marshal_campaign";
+        public const string CouncilWork = "council_work";
         public const string CivilWarLoyalty = "civil_war_loyalty";
         public const string CivilWarApathy = "civil_war_apathy";
         public const string CourtNeutrality = "court_neutrality";
@@ -148,6 +149,7 @@ namespace BellumCivile
             TextObject text;
             switch (sourceId ?? string.Empty)
             {
+                case CouncilWork: text = new TextObject("{=BC_CouncilWorkMemory}Service to the Crown"); break;
                 case "lordship_granted": text = new TextObject("{=BC_RelationMemory_LordshipGranted}Granted me a lordship"); break;
                 case "lordship_revoked": text = new TextObject("{=BC_RelationMemory_LordshipRevoked}Revoked my lordship"); break;
                 case "lordship_returned": text = new TextObject("{=BC_RelationMemory_LordshipReturned}Returned a granted lordship"); break;
