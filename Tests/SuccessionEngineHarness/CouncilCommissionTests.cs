@@ -12,8 +12,14 @@ internal static class CouncilCommissionTests
     {
         bool Near(float a, float b) => Math.Abs(a - b) < .001f;
         var spy = new CouncilBrief { Duty = "spymaster_sow_rumors", PlotId = "inbound" };
-        check(spy.Title.ToString() == new CouncilBrief { Duty = "spymaster_counter_espionage" }.Title.ToString()
+        check(spy.Title.ToString() != new CouncilBrief { Duty = "spymaster_counter_espionage" }.Title.ToString()
             && spy.Instructions().ToString().Contains("travellers"), "A real investigation takes precedence over the standing duty in the journal");
+        check(new CouncilBrief { Duty = "seneschal_stockpile_provisions" }.Quantity == 20
+            && new CouncilBrief { Duty = "seneschal_subsidize_infrastructure" }.Quantity == 10,
+            "Old accepted deliveries retain their original quantities");
+        check(Chaplaincy.DevotionAward(1, 14) == 1 && Chaplaincy.DevotionAward(1, 28) == 1
+            && Chaplaincy.DevotionAward(.25f, 28) == 1 && Chaplaincy.DevotionAward(1.25f, 28) == 2
+            && Chaplaincy.DevotionAward(1, 13) == 0, "Devotion awards follow work days, including trial and endorsement");
         foreach (var type in new[] { typeof(CouncilBrief), typeof(CouncilErrandQuest), typeof(PrivyCouncilOfficeRecord) })
         {
             var fields = type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);

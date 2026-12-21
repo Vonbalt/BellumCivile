@@ -108,13 +108,13 @@ namespace BellumCivile
                 {
                     float multiplier = incidents?.GetAssignmentAspectMultiplier(realm, Seat, Concord,
                         CouncilIncidentAspects.ChaplainConcord) ?? 1f;
-                    concord[realm] = ConcordRate(skill, multiplier);
+                    concord[realm] = ConcordRate(skill, multiplier * record.Benefit);
                     continue;
                 }
                 float spread = incidents?.GetAssignmentAspectMultiplier(realm, Seat, Spread,
                     CouncilIncidentAspects.ChaplainSpread) ?? 1f;
                 string[] pull = { PoliticalContextBehavior.Faith(realm.RulingClan.Leader),
-                    PullWeight(skill, spread).ToString("0.##", CultureInfo.InvariantCulture) };
+                    PullWeight(skill, spread * record.Benefit).ToString("0.##", CultureInfo.InvariantCulture) };
                 foreach (var town in realm.Fiefs)
                 {
                     if (town?.Settlement == null) continue;
@@ -130,17 +130,28 @@ namespace BellumCivile
             if (changed) Campaign.Current?.GetCampaignBehavior<DynamicRelationBehavior>()?.InvalidateBaselineCache();
         }
 
+        // Faiths accepts whole points. Divide the promised total between days 14 and 28.
+        internal static int DevotionAward(float benefit, int days)
+        {
+            int total = (int)Math.Round(2 * benefit, MidpointRounding.AwayFromZero);
+            return days == 14 ? total / 2 : days == 28 ? total - total / 2 : 0;
+        }
+
         internal static void Strengthen(Kingdom realm, PrivyCouncilBehavior council)
         {
-            if (!Enabled || _api?.HasFaith != true || (int)CampaignTime.Now.ToDays % 14 != 0
-                || !council.IsAssignmentActive(realm, Seat, Devotion)
-                || council.GetOfficeHolder(realm, Seat)?.Kingdom != realm
-                || Qualified(realm, council.GetOfficeHolder(realm, Seat)) != true) return;
+            if (!Enabled || _api?.HasFaith != true) return;
             var record = council.ExistingSixthSeat(realm);
             if (record?.AssignmentId != Devotion) return;
+            float day = (float)CampaignTime.Now.ToDays;
+            bool legacy = record.Stage == CommissionStage.Legacy || record.Stage == CommissionStage.Standing;
+            int elapsed = 30 - (int)Math.Round(record.Remaining(day));
+            if (legacy ? (int)day % 14 != 0 : elapsed != 14 && elapsed != 28) return;
+            if (!council.IsAssignmentActive(realm, Seat, Devotion)
+                || council.GetOfficeHolder(realm, Seat)?.Kingdom != realm
+                || Qualified(realm, council.GetOfficeHolder(realm, Seat)) != true) return;
             float gain = Campaign.Current?.GetCampaignBehavior<CouncilIncidentBehavior>()
                 ?.GetAssignmentAspectMultiplier(realm, Seat, Devotion, CouncilIncidentAspects.ChaplainDevotion) ?? 1f;
-            int points = record.AccrueDevotion(gain);
+            int points = legacy ? record.AccrueDevotion(gain) : DevotionAward(record.Benefit, elapsed);
             if (points == 0) return;
             string faith = PoliticalContextBehavior.Faith(realm.RulingClan?.Leader);
             foreach (Clan clan in realm.Clans)

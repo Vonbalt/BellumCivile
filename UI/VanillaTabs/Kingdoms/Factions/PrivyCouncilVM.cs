@@ -662,12 +662,12 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
             if (!IsUnlocked)
             {
                 enabled = false;
-                hint = new TextObject("{=BC_Council_AssignmentUnavailable}This council office is not available to the realm.");
+                hint = new TextObject("{=BC_Council_AssignmentUnavailable}This realm has no such office.");
             }
             else if (!HasHolder)
             {
                 enabled = false;
-                hint = new TextObject("{=BC_Council_AssignmentVacant}A vacant council office cannot be given an assignment.");
+                hint = new TextObject("{=BC_Council_AssignmentVacant}Appoint a councillor before assigning duties.");
             }
             else if (_behavior?.IsOfficeHolderCaptive(_kingdom, Office) == true)
             {
@@ -680,7 +680,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                 hint = CombineAssignmentHint(
                     assignmentStatus,
                     CourtInstitutionDisplayHelper.ApplyPrivyCouncilName(
-                        new TextObject("{=BC_Council_AssignmentRulerOnly}Only the ruler may assign work to the {COUNCIL_NAME}."),
+                        new TextObject("{=BC_Council_AssignmentRulerOnly}The ruler alone directs the work of the {COUNCIL_NAME}."),
                         _kingdom));
             }
             else
@@ -689,15 +689,17 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                 if (remaining > 0f)
                 {
                     enabled = false;
-                    TextObject cooldown = new TextObject("{=BC_Council_AssignmentCooldown}This councillor may be reassigned in {DAYS} days.");
+                    TextObject cooldown = new TextObject("{=BC_Council_AssignmentCooldown}New orders may be given in {DAYS} days.");
                     cooldown.SetTextVariable("DAYS", Math.Max(1, (int)Math.Ceiling(remaining)));
-                    hint = CombineAssignmentHint(assignmentStatus, cooldown);
+                    var stage = _behavior.GetOfficeRecord(_kingdom, Office)?.Stage;
+                    hint = stage == CommissionStage.Success || stage == CommissionStage.Limited || stage == CommissionStage.Setback
+                        ? assignmentStatus : CombineAssignmentHint(assignmentStatus, cooldown);
                 }
                 else
                 {
-                    hint = CombineAssignmentHint(
-                        assignmentStatus,
-                        new TextObject("{=BC_Council_AssignmentReassignmentAvailable}This councillor is available to be reassigned."));
+                    hint = current?.Id.EndsWith("_none", StringComparison.Ordinal) == true
+                        ? assignmentStatus : CombineAssignmentHint(assignmentStatus,
+                            new TextObject("{=BC_Council_AssignmentReassignmentAvailable}You may give new orders now."));
                 }
             }
 

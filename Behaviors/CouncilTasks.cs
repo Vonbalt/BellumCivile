@@ -34,8 +34,8 @@ namespace BellumCivile.Behaviors
         {
             var realm = Clan.PlayerClan?.Kingdom;
             var seat = realm == null ? null : GetOfficeRecords(realm).FirstOrDefault(r => r.HolderClanId == Clan.PlayerClan.StringId);
-            if (seat == null || seat.Office == PrivyCouncilOffice.Marshal || seat.Office > PrivyCouncilOffice.Spymaster)
-                return "Serve as Chancellor, Seneschal or Spymaster first.";
+            if (seat == null || seat.Office == PrivyCouncilOffice.Marshal || !PrivyCouncilOfficeRecord.UsesCommissions(seat.Office))
+                return "Serve as Chancellor, Seneschal, Spymaster or Chaplain first.";
             float day = (float)CampaignTime.Now.ToDays;
             string status = $"{seat.Office}: {seat.AssignmentId}, {seat.Stage}, {seat.Remaining(day):0.0} days left.";
             if ((_councilOffer ?? TaskInHand) is CouncilBrief task)
@@ -43,12 +43,19 @@ namespace BellumCivile.Behaviors
             if (!offer) return status;
             if (!seat.Preparing || seat.Effort != 0 || seat.Remaining(day) < 1f)
                 return status + " A fresh undertaking in preparation is required.";
-            if (seat.AssignmentId == "spymaster_counter_espionage")
-                return status + " An actual hostile mission is required.";
             if (!MayOffer(realm, day)) return status + " No opportunity available yet (14-day interval or unable to serve).";
             seat.MarkTaskChecked();
             ConsiderTask(realm, seat, day, true);
             return status + (_councilOffer == null ? " No valid target." : " Request queued for the map.");
+        }
+
+        private void CheckPersonalTask(Kingdom realm, PrivyCouncilOfficeRecord seat, float day)
+        {
+            if (seat.TaskChecked || !seat.Preparing) return;
+            seat.MarkTaskChecked();
+            if (seat.Office == PrivyCouncilOffice.Marshal) return;
+            try { ConsiderTask(realm, seat, day); }
+            catch (Exception ex) { BellumCivileLogger.Log($"Council invitation failed for {seat.AssignmentId}: {ex}"); }
         }
 
         private void ConsiderTask(Kingdom realm, PrivyCouncilOfficeRecord seat, float day, bool force = false)
@@ -76,19 +83,52 @@ namespace BellumCivile.Behaviors
                 case "seneschal_audit_vassals":
                 case "seneschal_restore_order":
                 case "chancellor_fabricate_grievances":
+                case Chaplaincy.Spread:
+                case Chaplaincy.Devotion:
+                case Chaplaincy.Concord:
+                case "spymaster_counter_espionage":
                 case "spymaster_uncover_dissent":
                 case "spymaster_sow_rumors":
-                    var sites = realm.Fiefs.Where(t => t?.Settlement != null && !t.Settlement.IsUnderSiege);
-                    if (task.Grain) sites = sites.Where(t => t.FoodStocks < 50f && t.FoodStocksUpperLimit() - t.FoodStocks >= task.Quantity);
-                    if (task.Duty == "seneschal_restore_order") sites = sites.Where(t => t.Loyalty < 40);
-                    if (task.Duty == "spymaster_uncover_dissent" && !HasPlotters(realm)) return;
-                    task.Site = sites.Select(t => t.Settlement)
-                        .OrderBy(s => s.GatePosition.DistanceSquared(MobileParty.MainParty.Position)).FirstOrDefault();
+                    if (task.Delivery) task.Load = task.Grain ? 30 : 20;
                     break;
                 default:
                     return;
             }
+            bool audience = task.Office == PrivyCouncilOffice.Chancellor && task.Duty != "chancellor_fabricate_grievances";
+            if (audience && task.Contact == null) return;
+            PlanStops(task, day);
             if (ValidTask(task)) _councilOffer = task;
+        }
+
+        private static bool NeedsVisit(CouncilBrief task, Settlement site)
+        {
+            if (site?.Town == null || site.OwnerClan?.Kingdom != task.Realm || site.IsUnderSiege) return false;
+            if (task.Grain) return site.Town.FoodStocks < 50f
+                && site.Town.FoodStocksUpperLimit() - site.Town.FoodStocks >= task.Quantity;
+            return task.Duty != "seneschal_restore_order" || site.Town.Loyalty < 40;
+        }
+
+        private static void PlanStops(CouncilBrief task, float day)
+        {
+            // Budget travel only once, at selection. Reserve time for supplies or a final audience.
+            var origin = MobileParty.MainParty.Position;
+            float budget = Math.Max(0, task.Due - day - 1) * 24 * (task.Contact == null ? 2 : 1);
+            var sites = task.Realm.Fiefs.Select(t => t?.Settlement).Where(s => NeedsVisit(task, s)).Distinct().ToList();
+            int max = task.Contact != null ? 1 : task.Grain ? 3 : 2;
+            for (int i = 0; i < max && sites.Count != 0; i++)
+            {
+                var next = sites.Where(s => s.GatePosition.DistanceSquared(origin) <= budget * budget)
+                    .OrderBy(s => task.Grain ? s.Town.FoodStocks : task.Duty == "seneschal_restore_order" ? s.Town.Loyalty : 0)
+                    .ThenBy(s => s.GatePosition.DistanceSquared(origin)).ThenBy(s => s.StringId, StringComparer.Ordinal)
+                    .FirstOrDefault();
+                if (next == null) break;
+                if (i == 0) task.Site = next;
+                else if (i == 1) task.Second = next;
+                else task.Third = next;
+                budget -= next.GatePosition.Distance(origin);
+                origin = next.GatePosition;
+                sites.Remove(next);
+            }
         }
 
         private static bool HasPlotters(Kingdom realm) =>
@@ -127,16 +167,26 @@ namespace BellumCivile.Behaviors
             if (task.Investigation)
                 return task.Site?.OwnerClan?.Kingdom == task.Realm && !task.Site.IsUnderSiege;
             if (!seat.Preparing || seat.Serial != task.Serial || seat.AssignmentId != task.Duty
+                || (task.Office == Chaplaincy.Seat && (!Chaplaincy.Enabled || Chaplaincy.Qualified(task.Realm, Clan.PlayerClan) == false))
+                || (task.Duty == Chaplaincy.Concord && !BellumCivileOptions.EnableDynamicRelationDrift)
                 || task.Duty == DefensivePactThreatRules.ChancellorAssignmentId && !BellumCivileOptions.DefensivePactsActive) return false;
             if (task.Contact != null)
                 return task.Contact.IsAlive && !task.Contact.IsPrisoner && task.Contact.Clan?.Leader == task.Contact
                     && (task.Foreign == null ? task.Contact.Clan.Kingdom == task.Realm :
                         task.Foreign.Leader == task.Contact && !task.Foreign.IsEliminated && !task.Realm.IsAtWarWith(task.Foreign));
-            if (task.Site?.Town == null || task.Site.OwnerClan?.Kingdom != task.Realm || task.Site.IsUnderSiege) return false;
-            if (task.Grain && (task.Site.Town.FoodStocks >= 50f ||
-                task.Site.Town.FoodStocks > task.Site.Town.FoodStocksUpperLimit() - task.Quantity)) return false;
-            if (task.Duty == "seneschal_restore_order" && task.Site.Town.Loyalty >= 40) return false;
+            if (task.Pending == 0 && task.Completed == 0) return false;
             return task.Duty != "spymaster_uncover_dissent" || HasPlotters(task.Realm);
+        }
+
+        private static void ReviewStops(CouncilBrief task, CouncilErrandQuest quest)
+        {
+            if (task == null || task.Investigation) return;
+            for (int bit = 1; bit <= 4; bit <<= 1)
+            {
+                if ((task.Pending & bit) == 0 || NeedsVisit(task, task.Stop(bit))) continue;
+                task.Excused |= bit;
+                quest?.ReportStop(task.Stop(bit), true);
+            }
         }
 
         private void ShowCouncilTask()
@@ -145,6 +195,7 @@ namespace BellumCivile.Behaviors
                 || map.AtMenu || map.MapConversationActive || map.NextIncident != null || PlayerEncounter.Current != null
                 || Campaign.Current.CurrentMenuContext != null || Campaign.Current.ConversationManager?.IsConversationFlowActive == true) return;
             var task = _councilOffer;
+            ReviewStops(task, null);
             if (!ValidTask(task) || task.Due <= CampaignTime.Now.ToDays) { _councilOffer = null; return; }
             _offeringTask = true;
             void Answer(bool accept)
@@ -158,8 +209,8 @@ namespace BellumCivile.Behaviors
                 _councilQuest.StartQuest();
             }
             InformationManager.ShowInquiry(new InquiryData(task.Title.ToString(), task.Letter().ToString(), true, true,
-                new TextObject("{=BC_TaskAccept}I shall see to it.").ToString(),
-                new TextObject("{=BC_TaskRefuse}Leave it to others.").ToString(), () => Answer(true), () => Answer(false)), true, false);
+                new TextObject("{=BC_TaskAccept}It shall be done.").ToString(),
+                new TextObject("{=BC_TaskRefuse}You must send another.").ToString(), () => Answer(true), () => Answer(false)), true, false);
         }
 
         private void ReviewCouncilTask(float day)
@@ -167,8 +218,11 @@ namespace BellumCivile.Behaviors
             if (_councilOffer != null && (_councilOffer.Due <= day || !ValidTask(_councilOffer))) _councilOffer = null;
             var task = TaskInHand;
             if (task == null) return;
+            ReviewStops(task, _councilQuest);
             if (!ValidTask(task) || (task.Investigation && day > task.Due + 1))
                 CancelTask();
+            else if (!task.Investigation && task.Contact == null && task.Pending == 0)
+                FinishTask(task, true);
             else if (!task.Investigation && day >= task.Due)
                 FinishTask(task, false);
         }
@@ -178,15 +232,27 @@ namespace BellumCivile.Behaviors
             var q = _councilQuest;
             _councilQuest = null;
             if (q?.IsOngoing == true)
-                q.CompleteQuestWithCancel(new TextObject("{=BC_TaskReleased}Circumstances have changed. The Crown has released you from this duty."));
+                q.CompleteQuestWithCancel(new TextObject("{=BC_TaskReleased}Word has come from court. The matter is no longer in your hands, and the Crown releases you from your charge."));
         }
 
-        private void FinishTask(CouncilBrief task, bool success, Action apply = null)
+        private void CompleteStop(CouncilBrief task, Settlement place, Action apply = null)
+        {
+            if (!AtTaskSite(task) || place != Settlement.CurrentSettlement || task.Investigation) return;
+            int bit = task.StopAt(place);
+            if (bit == 0) return;
+            // A delivery can itself remove the need that made the stop valid.
+            apply?.Invoke();
+            task.Completed |= bit;
+            ReviewStops(task, _councilQuest);
+            if (task.Pending == 0 && task.Contact == null) FinishTask(task, true);
+            else _councilQuest.ReportStop(place, false);
+        }
+
+        private void FinishTask(CouncilBrief task, bool success)
         {
             if (task == null || task != TaskInHand) return;
             if (!ValidTask(task)) { CancelTask(); return; }
-            // Delivering relief can itself remove the need that made this task valid.
-            apply?.Invoke();
+            if (success && !task.Investigation && task.Pending != 0) return;
             var q = _councilQuest;
             _councilQuest = null;
             var seat = GetOfficeRecord(task.Realm, task.Office);

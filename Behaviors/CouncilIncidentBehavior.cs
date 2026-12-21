@@ -431,7 +431,7 @@ namespace BellumCivile.Behaviors
         private static bool PetitionEligible(PrivyCouncilBehavior council, Kingdom realm, PrivyCouncilOffice office, string duty)
         {
             var seat = council.GetOfficeRecord(realm, office);
-            if (office > PrivyCouncilOffice.Spymaster) return council.IsAssignmentActive(realm, office, duty);
+            if (!PrivyCouncilOfficeRecord.UsesCommissions(office)) return council.IsAssignmentActive(realm, office, duty);
             return seat?.Preparing == true && seat.AssignmentId == duty && seat.Advice == CouncilAdvice.Ordinary
                 && !council.IsOfficeHolderCaptive(realm, office);
         }
@@ -492,7 +492,7 @@ namespace BellumCivile.Behaviors
                 new List<IReadOnlyList<CouncilIncidentDefinition>>();
             foreach (PrivyCouncilOfficeRecord record in records)
             {
-                if (record.Office <= PrivyCouncilOffice.Spymaster) continue;
+                if (PrivyCouncilOfficeRecord.UsesCommissions(record.Office)) continue;
                 PrivyCouncilAssignmentDefinition assignment = council.GetOfficeAssignment(kingdom, record.Office);
                 if (assignment == null
                     || assignment.Id.EndsWith("_none", StringComparison.OrdinalIgnoreCase)
@@ -632,17 +632,17 @@ namespace BellumCivile.Behaviors
                         return new List<TextObject>();
                     seat.Advise(advice);
                     if (advice == CouncilAdvice.Decline) c.ChangeHolderRelation(-2);
-                    return new List<TextObject> { new TextObject("{=BC_PetitionReply}Your orders have been sealed. The council awaits the final report.") };
+                    return new List<TextObject> { new TextObject("{=BC_PetitionReply}Your orders have gone out under seal. The council awaits word of the outcome.") };
                 });
             }
             return new List<CouncilIncidentOptionDefinition>
             {
                 Choice(0, "{=BC_PetitionApprove}Very well. You have my full support.",
-                    "{=BC_PetitionApproveHint}Increase the scale of the undertaking, its costs and the controversy at stake by 25%.", CouncilAdvice.Endorse),
+                    "{=BC_PetitionApproveHint}Give the undertaking your full backing. Its effects, costs and the controversy at stake rise by 25%.", CouncilAdvice.Endorse),
                 Choice(1, "{=BC_PetitionVeto}No. Keep to the old ways.",
-                    "{=BC_PetitionVetoHint}Reduce the scale and stakes by 25%. Lose 2 relation with the councillor.", CouncilAdvice.Decline),
+                    "{=BC_PetitionVetoHint}Restrict the work to three quarters of its scope. The councillor resents the rebuff (-2 relations).", CouncilAdvice.Decline),
                 Choice(2, "{=BC_PetitionTrial}You may try it on a smaller scale.",
-                    "{=BC_PetitionTrialHint}Halve the scale, costs and controversy at stake.", CouncilAdvice.Trial)
+                    "{=BC_PetitionTrialHint}Approve a smaller trial. Its effects, costs and the controversy at stake are halved.", CouncilAdvice.Trial)
             };
         }
 

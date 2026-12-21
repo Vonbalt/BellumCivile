@@ -149,53 +149,53 @@ namespace BellumCivile
             RegisterNoneAssignment(PrivyCouncilOffice.Marshal, "marshal");
             RegisterAssignment("marshal_organize_patrols", PrivyCouncilOffice.Marshal,
                 "{=BC_Council_AssignmentOrganizePatrols}Organize Patrols",
-                "{=BC_Council_AssignmentOrganizePatrolsHint}At average competence: patrol parties are 10% larger and form 15% faster. Failures to protect caravans and villages create 25% more {OFFICE} controversy.");
+                "{=BC_Council_AssignmentOrganizePatrolsHint}Keep the roads safe. Patrols are usually 10% larger and form 15% faster, but losses among caravans and villages bring the {OFFICE} about 25% more controversy.");
             RegisterAssignment("marshal_train_militia", PrivyCouncilOffice.Marshal,
                 "{=BC_Council_AssignmentTrainMilitia}Train the Militia",
-                "{=BC_Council_AssignmentTrainMilitiaHint}At average competence: +10% militia growth and +10% veteran militia chance across the realm, at the cost of 10% village production.");
+                "{=BC_Council_AssignmentTrainMilitiaHint}Call villagers away from the fields to drill. Militia growth and the chance of training veterans usually rise by 10%, while villages produce 10% less.");
             RegisterAssignment("marshal_oversee_logistics", PrivyCouncilOffice.Marshal,
                 "{=BC_Council_AssignmentOverseeLogistics}Oversee Logistics",
-                "{=BC_Council_AssignmentOverseeLogisticsHint}At average competence: armies lose 15% less cohesion and parties serving in armies consume 15% less food.");
+                "{=BC_Council_AssignmentOverseeLogisticsHint}Keep the armies supplied on the march. They usually consume 15% less food and lose cohesion 15% more slowly.");
 
             RegisterNoneAssignment(PrivyCouncilOffice.Chancellor, "chancellor");
             RegisterAssignment("chancellor_appease_nobles", PrivyCouncilOffice.Chancellor,
                 "{=BC_Council_AssignmentAppeaseNobles}Appease the Nobility",
-                "{=BC_Council_AssignmentAppeaseNoblesHint}At average competence: +1 weekly relation between the ruler and the most estranged loyal vassal, up to 25 relation.");
+                "{=BC_Council_AssignmentAppeaseNoblesHint}Mend the Crown's ties with the most disaffected loyal vassal. Relations usually improve by 1 a week, up to +25.");
             RegisterAssignment("chancellor_improve_foreign_relations", PrivyCouncilOffice.Chancellor,
                 "{=BC_Council_AssignmentImproveForeignRelations}Improve Foreign Relations",
-                "{=BC_Council_AssignmentImproveForeignRelationsHint}At average competence: +1 weekly relation with the most estranged neighboring ruler not at war with the realm, up to 25 relation.");
+                "{=BC_Council_AssignmentImproveForeignRelationsHint}Seek the friendship of the least friendly neighbouring ruler at peace with us. Relations usually improve by 1 a week, up to +25.");
             RegisterAssignment("chancellor_fabricate_grievances", PrivyCouncilOffice.Chancellor,
                 "{=BC_Council_AssignmentFabricateGrievances}Fabricate Grievances",
-                "{=BC_Council_AssignmentFabricateGrievancesHint}At average competence: +25% ruling-clan claim fabrication progress, but +5 percentage points to its discovery chance.");
+                "{=BC_Council_AssignmentFabricateGrievancesHint}Gather evidence for the Crown's claims. The work is usually 25% faster, but the chance of discovery rises by 5 percentage points.");
             RegisterAssignment(DefensivePactThreatRules.ChancellorAssignmentId, PrivyCouncilOffice.Chancellor,
                 "{=BC_Council_AssignmentReassureRealms}Reassure Other Realms",
-                "{=BC_Council_AssignmentReassureRealmsHint}The chancellor reassures other realms of your peaceful intentions, increasing threat decay by up to 100% according to competence. This bonus applies after the realm-size adjustment. The assignment is suspended while the chancellor is captive.");
+                "{=BC_Council_AssignmentReassureRealmsHint}Convince neighbouring rulers that our armies pose no danger to them. A skilled envoy can make our threat fall twice as fast.");
 
             RegisterNoneAssignment(PrivyCouncilOffice.Seneschal, "seneschal");
             RegisterAssignment("seneschal_audit_vassals", PrivyCouncilOffice.Seneschal,
                 "{=BC_Council_AssignmentAuditVassals}Audit Vassals",
-                "{=BC_Council_AssignmentAuditVassalsHint}At average competence: +10% feudal service income reaching the crown.");
+                "{=BC_Council_AssignmentAuditVassalsHint}Examine the accounts of the Crown's vassals. The treasury usually collects 10% more in feudal dues.");
             RegisterAssignment("seneschal_subsidize_infrastructure", PrivyCouncilOffice.Seneschal,
                 "{=BC_Council_AssignmentSubsidizeInfrastructure}Subsidize Infrastructure",
-                "{=BC_Council_AssignmentSubsidizeInfrastructureHint}At average competence: +10% construction across the realm. The ruler pays 50 denars per city or castle each day. No benefit is applied unless the full daily cost can be paid.");
+                "{=BC_Council_AssignmentSubsidizeInfrastructureHint}Hire builders throughout the realm. Work usually proceeds 10% faster while the Crown can pay 50 denars a day for every town and castle.");
             RegisterAssignment("seneschal_stockpile_provisions", PrivyCouncilOffice.Seneschal,
                 "{=BC_Council_AssignmentStockpileProvisions}Stockpile Provisions",
-                "{=BC_Council_AssignmentStockpileProvisionsHint}At average competence: up to 2 daily food per stronghold at a cost of 30 denars per stronghold each day. No benefit is applied unless the full daily cost can be paid.");
+                "{=BC_Council_AssignmentStockpileProvisionsHint}Lay in supplies for the garrisons. Each stronghold normally gains up to 2 food a day while the Crown can pay 30 denars per stronghold.");
 
             RegisterAssignment("seneschal_restore_order", PrivyCouncilOffice.Seneschal,
                 "{=BC_CouncilRestoreOrder}Restore Order",
-                "{=BC_CouncilRestoreOrderHint}At average competence, towns and castles below 40 loyalty gain 0.5 loyalty each day.");
+                "{=BC_CouncilRestoreOrderHint}Hear grievances where unrest is greatest. Towns and castles below 40 loyalty usually regain 0.5 loyalty a day.");
 
             RegisterNoneAssignment(PrivyCouncilOffice.Spymaster, "spymaster");
             RegisterAssignment("spymaster_counter_espionage", PrivyCouncilOffice.Spymaster,
                 "{=BC_Council_AssignmentCounterEspionage}Counter-Espionage",
-                "{=BC_Council_AssignmentCounterEspionageHint}At average competence: +15 defensive intrigue, +5 percentage points to hostile claim discovery, and -5 offensive intrigue.");
+                "{=BC_Council_AssignmentCounterEspionageHint}Watch for foreign agents. Typically grants 15 defensive intrigue and raises the chance of exposing false claims by 5 percentage points, at a cost of 5 offensive intrigue.");
             RegisterAssignment("spymaster_uncover_dissent", PrivyCouncilOffice.Spymaster,
                 "{=BC_Council_AssignmentUncoverDissent}Uncover Dissent",
-                "{=BC_Council_AssignmentUncoverDissentHint}At average competence: covert rebel conspiracies build 15% slower and hostile claim discovery gains 10 percentage points.");
+                "{=BC_Council_AssignmentUncoverDissentHint}Seek out conspirators. Rebel plots usually grow 15% more slowly, and the chance of exposing false claims rises by 10 percentage points.");
             RegisterAssignment("spymaster_sow_rumors", PrivyCouncilOffice.Spymaster,
                 "{=BC_Council_AssignmentSowRumors}Sow Rumors",
-                "{=BC_Council_AssignmentSowRumorsHint}At average competence: +15 offensive intrigue against rival courts and -5 defensive intrigue.");
+                "{=BC_Council_AssignmentSowRumorsHint}Send agents to rival courts. This usually gains 15 offensive intrigue at the cost of 5 defensive intrigue.");
 
             RegisterAdvisorAssignments(PrivyCouncilOffice.FirstAdvisor, "first_advisor");
             RegisterAdvisorAssignments(PrivyCouncilOffice.SecondAdvisor, "second_advisor");
@@ -203,13 +203,13 @@ namespace BellumCivile
             RegisterNoneAssignment(Chaplaincy.Seat, "chaplain");
             RegisterAssignment(Chaplaincy.Spread, Chaplaincy.Seat,
                 "{=BC_ChaplainSpread}Spread the Faith",
-                "{=BC_ChaplainSpreadHint}Encourage towns, castles and villages to adopt the ruler's faith over time. Base religious influence ranges from 1 to 10, with 5 at average competence.");
+                "{=BC_ChaplainSpreadHint}Send preachers to the towns, castles and villages of the realm. Their influence ranges from 1 to 10, depending on the Chaplain's skill.");
             RegisterAssignment(Chaplaincy.Devotion, Chaplaincy.Seat,
                 "{=BC_ChaplainDevotion}Strengthen Devotion",
-                "{=BC_ChaplainDevotionHint}Every fortnight, adult nobles of the ruler's faith in this realm gain 1 devotion.");
+                "{=BC_ChaplainDevotionHint}Remind the nobility of their vows. Nobles who share their ruler's faith normally gain 1 devotion every 14 days.");
             RegisterAssignment(Chaplaincy.Concord, Chaplaincy.Seat,
                 "{=BC_ChaplainConcord}Promote Religious Concord",
-                "{=BC_ChaplainConcordHint}Ease religious tensions between houses of the realm. Reduces penalties by 50% at average competence, up to 75% through skill alone. Incidents can raise this to 100%.");
+                "{=BC_ChaplainConcordHint}Make peace between houses of different faiths. A Chaplain of ordinary skill can halve the resentment between them.");
         }
 
         private static void RegisterAdvisorAssignments(PrivyCouncilOffice office, string idPrefix)
@@ -217,20 +217,20 @@ namespace BellumCivile
             RegisterNoneAssignment(office, idPrefix);
             RegisterAssignment(idPrefix + "_counsel_crown", office,
                 "{=BC_Council_AssignmentCounselCrown}Counsel the Crown",
-                "{=BC_Council_AssignmentCounselCrownHint}At average competence: +5 effective competence to all four core offices. Two advisors may contribute, capped at +8 total.");
+                "{=BC_Council_AssignmentCounselCrownHint}Advise the four chief officers. Each usually gains 5 competence, up to 8 with two advisors.");
             RegisterAssignment(idPrefix + "_mediate_council", office,
                 "{=BC_Council_AssignmentMediateCouncil}Mediate the Council",
-                "{=BC_Council_AssignmentMediateCouncilHint}At average competence: +5 support for core councillors and -1 weekly controversy from the most controversial core office.");
+                "{=BC_Council_AssignmentMediateCouncilHint}Settle quarrels in the council. The four chief officers usually gain 5 support, and the most controversial loses 1 controversy a week.");
             RegisterAssignment(idPrefix + "_represent_court", office,
                 "{=BC_Council_AssignmentRepresentCourt}Represent Court Interests",
-                "{=BC_Council_AssignmentRepresentCourtHint}At average competence: +5 mood baseline and -5 rebellious intent for the advisor's court faction. Duplicate representation does not stack.");
+                "{=BC_Council_AssignmentRepresentCourtHint}Give the advisor's faction a voice at court. Its mood usually rises by 5 and rebellious intent falls by 5. A second voice adds no further benefit.");
         }
 
         private static void RegisterNoneAssignment(PrivyCouncilOffice office, string idPrefix)
         {
             RegisterAssignment(idPrefix + "_none", office,
                 "{=BC_Council_AssignmentNone}None",
-                "{=BC_Council_AssignmentNoneHint}This councillor has no assignment. The ruler loses 1 relation with them each week while they remain sidelined.");
+                "{=BC_Council_AssignmentNoneHint}Leave this councillor without orders. Neglected councillors may resent being left idle.");
         }
 
         private static void RegisterAssignment(

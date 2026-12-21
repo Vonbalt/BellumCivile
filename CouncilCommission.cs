@@ -23,7 +23,9 @@ namespace BellumCivile
 
         internal CommissionStage Stage => (CommissionStage)_commissionStage;
         internal bool Preparing => Stage == CommissionStage.Preparing;
-        internal bool Timed => _office <= PrivyCouncilOffice.Spymaster && !string.IsNullOrEmpty(_assignmentId)
+        internal static bool UsesCommissions(PrivyCouncilOffice office) =>
+            office <= PrivyCouncilOffice.Spymaster || Chaplaincy.IsChaplain(office);
+        internal bool Timed => UsesCommissions(_office) && !string.IsNullOrEmpty(_assignmentId)
             && !_assignmentId.EndsWith("_none", StringComparison.Ordinal);
         internal float DueDay => _dueDay;
         internal string Officer => _officer;

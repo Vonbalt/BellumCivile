@@ -69,12 +69,20 @@ internal static class CouncilCaptivityTests
     private static bool Loyalty(ref float __result) { __result = _loyalty; return false; }
     private static Village _village;
     private static Settlement _seat, _hamlet;
+    private static Settlement _current;
+    private static readonly Dictionary<Town, Settlement> Sites = new Dictionary<Town, Settlement>();
+    private static readonly Dictionary<Town, float> Stocks = new Dictionary<Town, float>();
+    private static bool Stock(Fief __instance, ref float __result) { __result = Stocks[(Town)__instance]; return false; }
+    private static bool Capacity(ref int __result) { __result = 100; return false; }
+    private static bool Current(ref Settlement __result) { __result = _current; return false; }
+    private static bool Gate(Settlement __instance, ref CampaignVec2 __result)
+    { __result = new CampaignVec2(new Vec2(__instance.StringId == "far" ? 9999 : 5, 10), true); return false; }
     private static bool Fiefs(ref MBReadOnlyList<Town> __result)
-    { __result = new MBReadOnlyList<Town>(new[] { _town }); return false; }
+    { __result = new MBReadOnlyList<Town>(Sites.Count == 0 ? new[] { _town } : Sites.Keys.ToArray()); return false; }
     private static bool Villages(ref MBReadOnlyList<Village> __result)
     { __result = new MBReadOnlyList<Village>(new[] { _village }); return false; }
     private static bool Place(SettlementComponent __instance, ref Settlement __result)
-    { __result = __instance == _town ? _seat : _hamlet; return false; }
+    { __result = __instance is Town town && Sites.TryGetValue(town, out var site) ? site : __instance == _town ? _seat : _hamlet; return false; }
     private static bool Heroes(Clan __instance, ref MBReadOnlyList<Hero> __result)
     { __result = new MBReadOnlyList<Hero>(new[] { Heads[__instance] }); return false; }
     private static bool Skip() => false;
@@ -111,7 +119,8 @@ internal static class CouncilCaptivityTests
     private static bool Notice() { _notices++; return false; }
     private static bool Log(string message)
     {
-        if (message.Contains("daily update failed")) throw new InvalidOperationException(message);
+        if (message.Contains("daily update failed") || message.Contains("Council invitation failed") || message.Contains("errand review failed"))
+            throw new InvalidOperationException(message);
         return false;
     }
 
@@ -152,6 +161,7 @@ internal static class CouncilCaptivityTests
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { campaign });
             campaign.AddCampaignBehaviorManager(manager);
             Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "Now"), nameof(Now));
+            Patch(AccessTools.PropertyGetter(typeof(TaleWorlds.Core.MBRandom), "RandomFloat"), nameof(Zero));
             Patch(AccessTools.Method(typeof(CampaignTime), "HoursFromNow"), nameof(Now));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"), nameof(Kingdoms));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Clans"), nameof(Clans));
@@ -445,26 +455,82 @@ internal static class CouncilCaptivityTests
             RunAssignmentThreadChecks(check, b, Invalidate, Patch);
 
             _player = _holder;
+            _current = _seat;
             AccessTools.Field(typeof(Settlement), "Town").SetValue(_seat, _town);
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "CurrentSettlement"), nameof(Current));
             Patch(AccessTools.PropertyGetter(typeof(Settlement), "OwnerClan"), nameof(Crown));
             Patch(AccessTools.PropertyGetter(typeof(Settlement), "IsUnderSiege"), nameof(No));
             Patch(AccessTools.PropertyGetter(typeof(Town), "Loyalty"), nameof(Loyalty));
             Patch(AccessTools.PropertyGetter(typeof(QuestBase), "IsOngoing"), nameof(Yes));
             Patch(AccessTools.Method(typeof(CouncilErrandQuest), "Report"), nameof(Skip));
+            Patch(AccessTools.Method(typeof(CouncilErrandQuest), "ReportStop"), nameof(Skip));
             var relief = Seat(PrivyCouncilOffice.Seneschal);
             relief.SetAssignment("seneschal_restore_order", _day);
             relief.BeginWork(Heads[_holder].StringId, _day, 60, .95f);
             var errand = Blank<CouncilErrandQuest>();
             errand.Brief = new CouncilBrief { Realm = _realm, Ruler = Heads[_crown], Officer = Heads[_holder],
-                Site = _seat, Duty = relief.AssignmentId, Office = relief.Office, Serial = relief.Serial };
+                Site = _seat, Duty = relief.AssignmentId, Office = relief.Office, Serial = relief.Serial, Due = relief.DueDay };
             AccessTools.Field(type, "_councilQuest").SetValue(b, errand);
             _loyalty = 39;
-            var finish = AccessTools.Method(type, "FinishTask");
+            var finish = AccessTools.Method(type, "CompleteStop");
             Action restore = () => _loyalty += 3;
-            finish.Invoke(b, new object[] { errand.Brief, true, restore });
-            finish.Invoke(b, new object[] { errand.Brief, true, restore });
+            finish.Invoke(b, new object[] { errand.Brief, _seat, restore });
+            finish.Invoke(b, new object[] { errand.Brief, _seat, restore });
             check(_loyalty == 42 && relief.Effort == 1 && relief.Controversy == 17,
                 "Relief that removes the original grievance still earns credit exactly once");
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(Player));
+            Patch(AccessTools.PropertyGetter(typeof(MobileParty), "MainParty"), nameof(Patrol));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "GatePosition"), nameof(Gate));
+            Patch(AccessTools.PropertyGetter(typeof(Fief), "FoodStocks"), nameof(Stock));
+            Patch(AccessTools.Method(typeof(Town), "FoodStocksUpperLimit"), nameof(Capacity));
+            AccessTools.Field(typeof(MobileParty), "_position").SetValue(_patrol, new CampaignVec2(new Vec2(10, 10), true));
+            Settlement AddSite(string id, float food)
+            {
+                var town = Blank<Town>();
+                var site = Blank<Settlement>();
+                site.StringId = id;
+                AccessTools.Field(typeof(Settlement), "Town").SetValue(site, town);
+                Sites.Add(town, site);
+                Stocks.Add(town, food);
+                return site;
+            }
+            AddSite("far", 0);
+            AddSite("highest", 48);
+            var mid = AddSite("mid", 12);
+            var last = AddSite("last", 28);
+            var first = AddSite("first", 1);
+            check(b.TrySetOfficeAssignment(_realm, relief.Office, "seneschal_stockpile_provisions", _crown, true, out _)
+                && relief.TaskChecked, "The personal roll occurs on assignment, before a daily tick");
+            var route = (CouncilBrief)offer.GetValue(b);
+            check(route?.Site == first && route.Second == mid && route.Third == last && route.Quantity == 30
+                && route.Due == relief.DueDay, "The three hungriest reachable garrisons share the preparation deadline");
+            offer.SetValue(b, null);
+            errand.Brief = route;
+            AccessTools.Field(type, "_councilQuest").SetValue(b, errand);
+            int cargo = 90;
+            void Deliver(Settlement target)
+            {
+                _current = target;
+                Action deliver = () => { cargo -= route.Quantity; Stocks[target.Town] += route.Quantity; };
+                finish.Invoke(b, new object[] { route, target, deliver });
+            }
+            Deliver(last);
+            Deliver(last);
+            check(route.Completed == 4 && route.Pending == 3 && relief.Effort == 0 && cargo == 60,
+                "An out-of-order delivery cannot be repeated or complete the whole undertaking");
+            Stocks[mid.Town] = 75;
+            AccessTools.Method(type, "ReviewCouncilTask").Invoke(b, new object[] { _day });
+            check(route.Pending == 1 && route.Excused == 2 && relief.Effort == 0, "An independently supplied garrison drops out");
+            var loaded = Blank<CouncilBrief>();
+            foreach (var field in typeof(CouncilBrief).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+                .Where(f => f.IsDefined(typeof(TaleWorlds.SaveSystem.SaveableFieldAttribute), false)))
+                field.SetValue(loaded, field.GetValue(route));
+            route = errand.Brief = loaded;
+            check(route.Pending == 1 && route.StopAt(last) == 0 && route.StopAt(mid) == 0
+                && route.StopAt(first) == 1 && route.Quantity == 30 && route.Due == relief.DueDay,
+                "Saved fields preserve delivery credit, excused stops, cargo and deadline");
+            Deliver(first);
+            check(route.Pending == 0 && cargo == 30 && relief.Effort == 1, "Only the remaining garrison is required");
         }
         finally
         {
@@ -472,6 +538,7 @@ internal static class CouncilCaptivityTests
             _duringOfficeIndex = null; _patrol = null;
             TestFaiths.Pull = null; TestFaiths.Deeds.Clear();
             _town = null; _village = null; _seat = _hamlet = null;
+            Sites.Clear(); Stocks.Clear(); _current = null;
             h.UnpatchAll(h.Id); Heads.Clear(); Captives.Clear(); ticks.SetValue(null, oldTicks);
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { old });
         }
@@ -540,8 +607,15 @@ internal static class CouncilCaptivityTests
         check(results.Count == 63, "Nine Chaplain petitions each have seven distinct outcomes");
         incidents.ClearAssignmentAspectModifiers(_realm, office);
 
-        void Assign(string duty) => check(council.TrySetOfficeAssignment(_realm, office, duty, _crown, true, out _),
-            "The ruler can assign " + duty);
+        void Assign(string duty)
+        {
+            check(council.TrySetOfficeAssignment(_realm, office, duty, _crown, true, out _) && record.Preparing
+                && record.DueDay == _day + 15 && !council.IsAssignmentActive(_realm, office, duty),
+                "The Chaplain prepares orders without early benefits: " + duty);
+            // Simulate a pre-commission save to exercise the old petitions and their saved modifiers.
+            record.BeginWork(Heads[_holder].StringId, _day, 50, 0, legacy: true);
+            invalidate();
+        }
         void Endorse(string id, CouncilIncidentQuality quality)
         {
             var ctx = Context(record.AssignmentId, quality);
@@ -605,6 +679,31 @@ internal static class CouncilCaptivityTests
         record.Vacate(_day);
         record.Appoint(_holder.StringId, _day);
         check(record.AccrueDevotion(0.5f) == 0, "A new appointment does not inherit fractional devotion");
+        record.SetAssignment(Chaplaincy.Spread, _day);
+        record.BeginWork(Heads[_holder].StringId, _day, 50, .60f);
+        record.Advise(CouncilAdvice.Endorse);
+        _day = record.DueDay - 1;
+        daily();
+        Chaplaincy.Refresh(council);
+        check(record.Stage == CommissionStage.Limited && TestFaiths.Pull("seat")[1] == "3.13",
+            "A limited Chaplain result applies half the endorsed religious pull");
+        _day = record.DueDay - 1;
+        daily();
+        Chaplaincy.Refresh(council);
+        check(!record.Timed && TestFaiths.Pull("seat") == null, "Expired Chaplain work clears the Faiths snapshot");
+        TestFaiths.Deeds.Clear();
+        record.SetAssignment(Chaplaincy.Devotion, _day);
+        record.BeginWork(Heads[_holder].StringId, _day, 50, 0);
+        _day = record.DueDay;
+        record.ResolveWork(_day);
+        invalidate();
+        for (int day = 1; day <= 30; day++)
+        {
+            daily();
+            check(TestFaiths.Deeds.Count == 3 * (day / 14) && !TestFaiths.Deeds.Contains("challenger"),
+                "Only same-faith nobles gain devotion on service days 14 and 28, day " + day);
+        }
+        check(!record.Timed, "Strengthen Devotion releases the Chaplain at the end of the commission");
         manager.RemoveBehavior<CouncilIncidentBehavior>();
         AccessTools.Field(typeof(PrivyCouncilBehavior), "_incidentBehavior").SetValue(council, null);
     }

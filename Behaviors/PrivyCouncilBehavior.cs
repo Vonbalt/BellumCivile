@@ -276,7 +276,7 @@ namespace BellumCivile.Behaviors
                 return TextObject.GetEmpty();
 
             TextObject hint = new TextObject(
-                "{=BC_Council_AssignmentCaptive}{COUNCILLOR_NAME} is held captive. Their duties are suspended and will resume upon release; new assignments must wait until then.");
+                "{=BC_Council_AssignmentCaptive}{COUNCILLOR_NAME} is a prisoner. Council business must wait until their release.");
             hint.SetTextVariable("COUNCILLOR_NAME", councillor.Name);
             return hint;
         }
@@ -593,16 +593,16 @@ namespace BellumCivile.Behaviors
             Kingdom kingdom = null)
         {
             var description = AssignmentDescription(assignment, kingdom);
-            if (kingdom == null || assignment == null || assignment.Office > PrivyCouncilOffice.Spymaster) return description;
+            if (kingdom == null || assignment == null || !PrivyCouncilOfficeRecord.UsesCommissions(assignment.Office)) return description;
             if (assignment.Id.EndsWith("_none", StringComparison.Ordinal)) return IdleDescription(kingdom);
             int days = PrivyCouncilOfficeRecord.DaysToPrepare(GetEffectiveCoreOfficeCompetence(kingdom, assignment.Office));
-            return new TextObject("{=BC_CommissionPreview}{TEXT}\nPreparation: {DAYS} days. The office is then committed for 30 days, whatever the outcome.")
+            return new TextObject("{=BC_CommissionPreview}{TEXT}\nAllow {DAYS} days for preparation and 30 days to carry out the work.")
                 .SetTextVariable("TEXT", description).SetTextVariable("DAYS", days);
         }
 
         private static TextObject IdleDescription(Kingdom kingdom) =>
             new TextObject(kingdom.RulingClan == Clan.PlayerClan
-                ? "{=BC_WorkIdle}Available for a new undertaking. After a week without orders, this councillor loses 1 relation with you each week."
+                ? "{=BC_WorkIdle}Awaiting orders. After a week of idleness, relations with this councillor fall by 1 each week."
                 : "{=BC_WorkAwaiting}Awaiting orders from the Crown.");
 
         private TextObject AssignmentDescription(PrivyCouncilAssignmentDefinition assignment, Kingdom kingdom)
@@ -611,9 +611,9 @@ namespace BellumCivile.Behaviors
                 return TextObject.GetEmpty();
 
             if (Chaplaincy.Enabled && assignment.Id == "first_advisor_counsel_crown")
-                return new TextObject("{=BC_ChaplainSingleAdvisor}At average competence, the Advisor adds 5 competence to each of the four core offices.");
+                return new TextObject("{=BC_ChaplainSingleAdvisor}Advise the four chief officers. Each usually gains 5 competence.");
             if (assignment.Id == Chaplaincy.Concord && !BellumCivileOptions.EnableDynamicRelationDrift)
-                return new TextObject("{=BC_ChaplainMemoryOff}Religious concord requires Relationship Memory.");
+                return new TextObject("{=BC_ChaplainMemoryOff}Turn on Relationship Memory to let the Chaplain reconcile houses of different faiths.");
 
             if (CouncilAssignmentHapIntegration.IsExternalRequisitionApiActive
                 && string.Equals(
@@ -622,7 +622,7 @@ namespace BellumCivile.Behaviors
                     StringComparison.OrdinalIgnoreCase))
             {
                 return CourtInstitutionDisplayHelper.ApplyOfficeName(new TextObject(
-                    "{=BC_Council_AssignmentStockpileProvisionsHapHint}At average competence: requisitions up to 2% of eligible market food into each stronghold's granary every day. Actual transfers depend on market supply and available granary capacity. The ruler pays 30 denars per stronghold each day, and no requisition occurs unless the full daily cost can be paid."),
+                    "{=BC_Council_AssignmentStockpileProvisionsHapHint}Buy provisions for the garrisons. Each stronghold normally takes up to 2% of its market's food a day while the Crown can pay 30 denars per stronghold."),
                     assignment.Office,
                     kingdom);
             }
@@ -645,7 +645,7 @@ namespace BellumCivile.Behaviors
         public float GetAssignmentCooldownRemaining(Kingdom kingdom, PrivyCouncilOffice office)
         {
             PrivyCouncilOfficeRecord record = GetOfficeRecord(kingdom, office);
-            if (record != null && office <= PrivyCouncilOffice.Spymaster)
+            if (record != null && PrivyCouncilOfficeRecord.UsesCommissions(office))
             {
                 if (!record.Timed) return 0f;
                 if (record.Stage != CommissionStage.Standing)
@@ -669,14 +669,14 @@ namespace BellumCivile.Behaviors
             failureReason = TextObject.GetEmpty();
             if (!IsEligiblePermanentRealm(kingdom) || !IsOfficeUnlocked(kingdom, office))
             {
-                failureReason = new TextObject("{=BC_Council_AssignmentUnavailable}This council office is not available to the realm.");
+                failureReason = new TextObject("{=BC_Council_AssignmentUnavailable}This realm has no such office.");
                 return false;
             }
 
             if (assigningClan == null || assigningClan != kingdom.RulingClan)
             {
                 failureReason = CourtInstitutionDisplayHelper.ApplyPrivyCouncilName(
-                    new TextObject("{=BC_Council_AssignmentRulerOnly}Only the ruler may assign work to the {COUNCIL_NAME}."),
+                    new TextObject("{=BC_Council_AssignmentRulerOnly}The ruler alone directs the work of the {COUNCIL_NAME}."),
                     kingdom);
                 return false;
             }
@@ -685,7 +685,7 @@ namespace BellumCivile.Behaviors
             Clan holder = GetOfficeHolder(kingdom, office);
             if (record == null || holder == null)
             {
-                failureReason = new TextObject("{=BC_Council_AssignmentVacant}A vacant council office cannot be given an assignment.");
+                failureReason = new TextObject("{=BC_Council_AssignmentVacant}Appoint a councillor before assigning duties.");
                 return false;
             }
 
@@ -714,14 +714,14 @@ namespace BellumCivile.Behaviors
             float remaining = GetAssignmentCooldownRemaining(kingdom, office);
             if (!ignoreCooldown && remaining > 0f)
             {
-                TextObject cooldown = new TextObject("{=BC_Council_AssignmentCooldown}This councillor may be reassigned in {DAYS} days.");
+                TextObject cooldown = new TextObject("{=BC_Council_AssignmentCooldown}New orders may be given in {DAYS} days.");
                 cooldown.SetTextVariable("DAYS", Math.Max(1, (int)Math.Ceiling(remaining)));
                 failureReason = cooldown;
                 return false;
             }
 
             float now = (float)CampaignTime.Now.ToDays;
-            float skill = office <= PrivyCouncilOffice.Spymaster ? GetEffectiveCoreOfficeCompetence(kingdom, office) : 0f;
+            float skill = PrivyCouncilOfficeRecord.UsesCommissions(office) ? GetEffectiveCoreOfficeCompetence(kingdom, office) : 0f;
             record.SetAssignment(assignment.Id, now);
             if (record.Timed)
                 record.BeginWork(holder.Leader.StringId, now, skill, MBRandom.RandomFloat);
@@ -729,6 +729,8 @@ namespace BellumCivile.Behaviors
             GetIncidentBehavior()?.ClearAssignmentAspectModifiers(kingdom, office);
             InvalidateRuntimeCache();
             RefreshThreatDecayForCouncil(kingdom);
+            if (record.Preparing && holder.Leader == Hero.MainHero)
+                CheckPersonalTask(kingdom, record, now);
             BellumCivileLogger.Log($"Privy council assignment changed; kingdom={kingdom.StringId}; office={office}; assignment={assignment.Id}; ruler={assigningClan.StringId}.");
             return true;
         }
@@ -1030,7 +1032,7 @@ namespace BellumCivile.Behaviors
             if (modifiers != null && modifiers.Count > 0)
             {
                 lines.Add(string.Empty);
-                lines.Add(new TextObject("{=BC_Council_AssignmentActiveIncidents}Active incident effects:").ToString());
+                lines.Add(new TextObject("{=BC_Council_AssignmentActiveIncidents}Decisions of the Crown:").ToString());
                 foreach (ActiveCouncilAssignmentModifier modifier in modifiers)
                 {
                     TextObject line = new TextObject(
@@ -1067,71 +1069,81 @@ namespace BellumCivile.Behaviors
 
             if (assignmentId.EndsWith("_none", StringComparison.OrdinalIgnoreCase))
             {
-                if (office <= PrivyCouncilOffice.Spymaster)
+                if (PrivyCouncilOfficeRecord.UsesCommissions(office))
                     return IdleDescription(kingdom);
-                return new TextObject("{=BC_Council_AssignmentStatusNone}No duties are assigned. The ruler loses 1 relation with this councillor each week.");
+                return new TextObject("{=BC_Council_AssignmentStatusNone}This councillor has been left idle. Relations with the ruler fall by 1 each week.");
             }
 
             switch (assignmentId)
             {
                 case Chaplaincy.Spread:
-                    summary = new TextObject("{=BC_ChaplainSpreadStatus}The ruler's faith gains {PULL} religious influence in every town, castle and village of the realm.");
+                    summary = new TextObject("{=BC_ChaplainSpreadStatus}Preachers bring the ruler's faith to every town, castle and village. Religious influence: +{PULL}.");
                     summary.SetTextVariable("PULL", Chaplaincy.PullWeight(GetOfficeCompetence(kingdom, office),
-                        aspect(CouncilIncidentAspects.ChaplainSpread)).ToString("0.##"));
+                        aspect(CouncilIncidentAspects.ChaplainSpread) * GetOfficeRecord(kingdom, office).Benefit).ToString("0.##"));
                     return summary;
                 case Chaplaincy.Concord:
                     if (!BellumCivileOptions.EnableDynamicRelationDrift)
-                        return new TextObject("{=BC_ChaplainMemoryOff}Religious concord requires Relationship Memory.");
-                    summary = new TextObject("{=BC_ChaplainConcordStatus}Religious differences cause {RATE}% less resentment between houses of the realm.");
+                        return new TextObject("{=BC_ChaplainMemoryOff}Turn on Relationship Memory to let the Chaplain reconcile houses of different faiths.");
+                    summary = new TextObject("{=BC_ChaplainConcordStatus}Houses of different faiths bear {RATE}% less resentment towards one another.");
                     summary.SetTextVariable("RATE", FormatNumber(100f * Chaplaincy.ConcordRate(GetOfficeCompetence(kingdom, office),
-                        aspect(CouncilIncidentAspects.ChaplainConcord))));
+                        aspect(CouncilIncidentAspects.ChaplainConcord) * GetOfficeRecord(kingdom, office).Benefit)));
                     return summary;
                 case Chaplaincy.Devotion:
-                    return new TextObject("{=BC_ChaplainDevotionStatus}Adult nobles of the ruler's faith gain {GAIN} devotion per fortnight. Fractions carry over to the next fortnight.")
+                    var work = GetOfficeRecord(kingdom, office);
+                    if (work.Stage == CommissionStage.Success || work.Stage == CommissionStage.Limited)
+                    {
+                        int first = Chaplaincy.DevotionAward(work.Benefit, 14);
+                        int last = Chaplaincy.DevotionAward(work.Benefit, 28);
+                        if (first != last)
+                            return new TextObject(first == 0
+                                ? "{=BC_DevotionDay28}Nobles who share their ruler's faith gain 1 devotion on day 28."
+                                : "{=BC_DevotionDays}Nobles who share their ruler's faith gain 1 devotion on day 14 and 2 more on day 28.");
+                    }
+                    return new TextObject("{=BC_ChaplainDevotionStatus}Nobles who share their ruler's faith gain {GAIN} devotion every 14 days.")
                         .SetTextVariable("GAIN", aspect(CouncilIncidentAspects.ChaplainDevotion).ToString("0.####"));
                 case "marshal_organize_patrols":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusOrganizePatrols}Patrol parties are {SIZE}% larger and form {SPEED}% faster. Protection failures generate {CONTROVERSY}% more Marshal controversy.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusOrganizePatrols}Patrols are {SIZE}% larger and form {SPEED}% faster. Losing a caravan or village brings the Marshal {CONTROVERSY}% more controversy.");
                     summary.SetTextVariable("SIZE", FormatNumber(10f * effect * aspect(CouncilIncidentAspects.PatrolPartySize)));
                     summary.SetTextVariable("SPEED", FormatNumber(15f * effect * aspect(CouncilIncidentAspects.PatrolFormationSpeed)));
                     summary.SetTextVariable("CONTROVERSY", FormatNumber(25f * drawback * aspect(CouncilIncidentAspects.RoadFailureControversy)));
                     return summary;
                 case "marshal_train_militia":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusTrainMilitia}Positive militia growth is increased by {GROWTH}% and veteran militia chance by {VETERANS}%. Village production is reduced by {PRODUCTION}%.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusTrainMilitia}Militia ranks grow {GROWTH}% faster. Recruits are {VETERANS}% more likely to be veterans, but villages produce {PRODUCTION}% less.");
                     summary.SetTextVariable("GROWTH", FormatNumber(10f * effect * aspect(CouncilIncidentAspects.MilitiaGrowth)));
                     summary.SetTextVariable("VETERANS", FormatNumber(10f * effect * aspect(CouncilIncidentAspects.VeteranMilitiaChance)));
                     summary.SetTextVariable("PRODUCTION", FormatNumber(10f * drawback * aspect(CouncilIncidentAspects.VillageProductionPenalty)));
                     return summary;
                 case "marshal_oversee_logistics":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusOverseeLogistics}Army cohesion loss is reduced by {COHESION}% and food consumption by {FOOD}%.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusOverseeLogistics}Armies lose cohesion {COHESION}% more slowly and consume {FOOD}% less food.");
                     summary.SetTextVariable("COHESION", FormatNumber(15f * effect * aspect(CouncilIncidentAspects.ArmyCohesionRetention)));
                     summary.SetTextVariable("FOOD", FormatNumber(15f * effect * aspect(CouncilIncidentAspects.ArmyFoodEfficiency)));
                     return summary;
                 case "chancellor_appease_nobles":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusAppeaseNobles}Builds approximately {RELATION} relation each week with the most estranged loyal vassal, stopping at +25.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusAppeaseNobles}Relations with the most disaffected loyal vassal improve by about {RELATION} a week, up to +25.");
                     summary.SetTextVariable("RELATION", FormatNumber(effect * aspect(CouncilIncidentAspects.NobleAppeasementStrength)));
                     return summary;
                 case "chancellor_improve_foreign_relations":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusImproveForeignRelations}Builds approximately {RELATION} relation each week with the most estranged neighboring ruler at peace with the realm, stopping at +25.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusImproveForeignRelations}Relations with the least friendly neighbour at peace with us improve by about {RELATION} a week, up to +25.");
                     summary.SetTextVariable("RELATION", FormatNumber(effect * aspect(CouncilIncidentAspects.ForeignRelationsStrength)));
                     return summary;
                 case "chancellor_fabricate_grievances":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusFabricateGrievances}Ruling-clan claim fabrication is {PROGRESS}% faster, with {DISCOVERY} additional percentage points of discovery risk.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusFabricateGrievances}The Crown fabricates claims {PROGRESS}% faster. The risk of discovery rises by {DISCOVERY} percentage points.");
                     summary.SetTextVariable("PROGRESS", FormatNumber(25f * effect * aspect(CouncilIncidentAspects.FabricationProgress)));
                     summary.SetTextVariable("DISCOVERY", FormatNumber(5f * drawback * aspect(CouncilIncidentAspects.FabricationDiscoveryRisk)));
                     return summary;
                 case DefensivePactThreatRules.ChancellorAssignmentId:
-                    summary = new TextObject("{=BC_Council_AssignmentStatusReassureRealms}Threat decays {BONUS}% faster after the realm-size adjustment.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusReassureRealms}Other rulers are less fearful of our intentions. Our threat falls {BONUS}% faster.");
                     summary.SetTextVariable("BONUS", FormatNumber((float)Reassurance(kingdom) * 100f));
                     return summary;
                 case "seneschal_restore_order":
                     return new TextObject("{=BC_CouncilOrderRate}Towns and castles below 40 loyalty gain {RATE} loyalty each day.")
                         .SetTextVariable("RATE", FormatNumber(effect * 0.5f));
                 case "seneschal_audit_vassals":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusAuditVassals}Feudal service income reaching the crown is increased by {SERVICE}%.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusAuditVassals}The Crown collects {SERVICE}% more in feudal dues.");
                     summary.SetTextVariable("SERVICE", FormatNumber(GetAuditVassalsServiceBonusRate(kingdom) * 100f));
                     return summary;
                 case "seneschal_subsidize_infrastructure":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusSubsidizeInfrastructure}Provides +{CONSTRUCTION}% construction in {STRONGHOLDS} strongholds while fully funded. Daily cost: {COST} denars.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusSubsidizeInfrastructure}Builders work {CONSTRUCTION}% faster in {STRONGHOLDS} strongholds while the Crown pays {COST} denars a day.");
                     summary.SetTextVariable("CONSTRUCTION", FormatNumber(10f * effect
                         * aspect(CouncilIncidentAspects.InfrastructureConstructionStrength)
                         * aspect(CouncilIncidentAspects.InfrastructureEfficiency)));
@@ -1144,30 +1156,30 @@ namespace BellumCivile.Behaviors
                         * aspect(CouncilIncidentAspects.ProvisionsDistributionEfficiency);
                     if (CouncilAssignmentHapIntegration.IsExternalRequisitionApiActive)
                     {
-                        summary = new TextObject("{=BC_Council_AssignmentStatusStockpileProvisionsHap}Requisitions up to {PERCENT}% of eligible market food into the granaries of {STRONGHOLDS} strongholds each day while fully funded. Actual transfers depend on market supply and available granary capacity. Daily cost: {COST} denars.");
+                        summary = new TextObject("{=BC_Council_AssignmentStatusStockpileProvisionsHap}Our {STRONGHOLDS} strongholds draw up to {PERCENT}% of local market food into their granaries each day at a cost of {COST} denars.");
                         summary.SetTextVariable("PERCENT", FormatNumber(food));
                         summary.SetTextVariable("STRONGHOLDS", kingdom.Fiefs.Count(town => town != null));
                         summary.SetTextVariable("COST", GetFundedAssignmentDailyCost(kingdom, assignmentId));
                         return summary;
                     }
-                    summary = new TextObject("{=BC_Council_AssignmentStatusStockpileProvisions}Provides up to +{FOOD} food per day in {STRONGHOLDS} strongholds while fully funded. Daily cost: {COST} denars.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusStockpileProvisions}Each of our {STRONGHOLDS} strongholds gains up to {FOOD} food a day while the Crown pays {COST} denars a day.");
                     summary.SetTextVariable("FOOD", FormatNumber(food));
                     summary.SetTextVariable("STRONGHOLDS", kingdom.Fiefs.Count(town => town != null));
                     summary.SetTextVariable("COST", GetFundedAssignmentDailyCost(kingdom, assignmentId));
                     return summary;
                 case "spymaster_counter_espionage":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusCounterEspionage}Provides +{DEFENSE} defensive intrigue and +{DISCOVERY} percentage points to hostile claim discovery, while imposing -{OFFENSE} offensive intrigue.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusCounterEspionage}The watch for spies raises the chance of exposing false claims by {DISCOVERY} percentage points.\nDefensive intrigue: +{DEFENSE}. Offensive intrigue: -{OFFENSE}.");
                     summary.SetTextVariable("DEFENSE", FormatNumber(15f * effect * aspect(CouncilIncidentAspects.CounterEspionageDefense)));
                     summary.SetTextVariable("DISCOVERY", FormatNumber(5f * effect * aspect(CouncilIncidentAspects.CounterEspionageClaimDiscovery)));
                     summary.SetTextVariable("OFFENSE", FormatNumber(5f * drawback * aspect(CouncilIncidentAspects.CounterEspionageOffensePenalty)));
                     return summary;
                 case "spymaster_uncover_dissent":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusUncoverDissent}Covert rebel conspiracies grow {SUPPRESSION}% slower and hostile claim discovery gains {DISCOVERY} percentage points.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusUncoverDissent}Rebel plots grow {SUPPRESSION}% more slowly. The chance of exposing false claims rises by {DISCOVERY} percentage points.");
                     summary.SetTextVariable("SUPPRESSION", FormatNumber((1f - GetRebelConspiracyGrowthMultiplier(kingdom)) * 100f));
                     summary.SetTextVariable("DISCOVERY", FormatNumber(10f * effect * aspect(CouncilIncidentAspects.DissentClaimDiscovery)));
                     return summary;
                 case "spymaster_sow_rumors":
-                    summary = new TextObject("{=BC_Council_AssignmentStatusSowRumors}Provides +{OFFENSE} offensive intrigue against rival courts, while imposing -{DEFENSE} defensive intrigue.");
+                    summary = new TextObject("{=BC_Council_AssignmentStatusSowRumors}Agents abroad leave us less guarded at home.\nOffensive intrigue: +{OFFENSE}. Defensive intrigue: -{DEFENSE}.");
                     summary.SetTextVariable("OFFENSE", FormatNumber(15f * effect * aspect(CouncilIncidentAspects.RumorOffense)));
                     summary.SetTextVariable("DEFENSE", FormatNumber(5f * drawback * aspect(CouncilIncidentAspects.RumorDefensePenalty)));
                     return summary;
@@ -1176,7 +1188,7 @@ namespace BellumCivile.Behaviors
             if (assignmentId.EndsWith("_counsel_crown", StringComparison.OrdinalIgnoreCase))
             {
                 float contribution = 5f * effect * aspect(CouncilIncidentAspects.AdvisorCounselCompetence);
-                summary = new TextObject("{=BC_Council_AssignmentStatusCounselCrown}Contributes +{CONTRIBUTION} effective competence to all four core offices. Combined advisor contribution: +{TOTAL}.");
+                summary = new TextObject("{=BC_Council_AssignmentStatusCounselCrown}This advisor gives each of the four chief officers +{CONTRIBUTION} competence. Total from counsel: +{TOTAL}.");
                 summary.SetTextVariable("CONTRIBUTION", FormatNumber(contribution));
                 summary.SetTextVariable("TOTAL", FormatNumber(GetCounselCrownCompetenceBonus(kingdom)));
                 return summary;
@@ -1192,7 +1204,7 @@ namespace BellumCivile.Behaviors
                     CouncilIncidentAspects.AdvisorMediationControversy,
                     1.5f,
                     2.5f);
-                summary = new TextObject("{=BC_Council_AssignmentStatusMediateCouncil}Contributes +{SUPPORT} support to core councillors and removes {CONTROVERSY} controversy each week. Combined totals: +{TOTAL_SUPPORT} support and -{TOTAL_CONTROVERSY} controversy.");
+                summary = new TextObject("{=BC_Council_AssignmentStatusMediateCouncil}This advisor gives the chief officers +{SUPPORT} support and eases the worst controversy by {CONTROVERSY} a week.\nTogether: +{TOTAL_SUPPORT} support and -{TOTAL_CONTROVERSY} controversy.");
                 summary.SetTextVariable("SUPPORT", FormatNumber(supportContribution));
                 summary.SetTextVariable("CONTROVERSY", FormatNumber(controversyContribution));
                 summary.SetTextVariable("TOTAL_SUPPORT", FormatNumber(GetMediateCouncilSupportBonus(kingdom)));
@@ -1207,7 +1219,7 @@ namespace BellumCivile.Behaviors
                     .GetCampaignBehavior<FactionManagerBehavior>()?
                     .GetIdeologicalFaction(holder);
                 if (faction == null)
-                    return new TextObject("{=BC_Council_AssignmentStatusRepresentCourtNone}This advisor is not affiliated with a court faction and therefore represents no factional interest.");
+                    return new TextObject("{=BC_Council_AssignmentStatusRepresentCourtNone}This advisor belongs to no court faction.");
 
                 float overall = aspect(CouncilIncidentAspects.AdvisorRepresentationOverall);
                 float mood = Math.Min(10f, 5f * effect
@@ -1216,7 +1228,7 @@ namespace BellumCivile.Behaviors
                 float intent = Math.Min(10f, 5f * effect
                     * aspect(CouncilIncidentAspects.AdvisorRepresentationIntent)
                     * overall);
-                summary = new TextObject("{=BC_Council_AssignmentStatusRepresentCourt}Represents the {FACTION}, providing +{MOOD} faction mood and -{INTENT} rebellious intent. Duplicate representation does not stack.");
+                summary = new TextObject("{=BC_Council_AssignmentStatusRepresentCourt}The advisor speaks for {FACTION} at court. Its mood rises by {MOOD} and rebellious intent falls by {INTENT}. Only one advisor can speak for each faction.");
                 summary.SetTextVariable("FACTION", NotificationHelper.GetFactionDisplayName(faction));
                 summary.SetTextVariable("MOOD", FormatNumber(mood));
                 summary.SetTextVariable("INTENT", FormatNumber(intent));
@@ -1516,7 +1528,7 @@ namespace BellumCivile.Behaviors
 
             foreach (PrivyCouncilOfficeRecord record in GetOfficeRecords(kingdom))
             {
-                if (record.Office <= PrivyCouncilOffice.Spymaster
+                if (PrivyCouncilOfficeRecord.UsesCommissions(record.Office)
                     && (kingdom.RulingClan != Clan.PlayerClan
                         || CampaignTime.Now.ToDays - Math.Max(record.LastAssignmentChangedDay, record.AppointedDay) < 7))
                     continue;

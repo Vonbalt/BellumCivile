@@ -89,10 +89,10 @@ namespace BellumCivile.Behaviors
         private void RegisterTravellerDialogue(CampaignGameStarter starter)
         {
             starter.AddDialogLine("bc_traveller", "start", "bc_question",
-                "{=BC_SpyGreeting}Do you want something of me? I am only passing through.",
+                "{=BC_SpyGreeting}What would you have of me? I have scarcely set foot in this town.",
                 () => TravellerIndex() >= 0 && AtTaskSite(TaskInHand), null, 250);
             starter.AddPlayerLine("bc_traveller_question", "bc_question", "bc_account",
-                "{=BC_SpyAsk}Which road brought you here, and what business have you in town?", null, null);
+                "{=BC_SpyAsk}Tell me how you came here. Who can vouch for you?", null, null);
             starter.AddDialogLine("bc_traveller_account", "bc_account", "bc_accuse", "{=BC_SpyAccount}{BC_TRAVELLER_STORY}",
                 () =>
                 {
@@ -103,9 +103,9 @@ namespace BellumCivile.Behaviors
                     return true;
                 }, () => NoteEvidence(TaskInHand, TravellerIndex()));
             starter.AddPlayerLine("bc_traveller_charge", "bc_accuse", "bc_denial",
-                "{=BC_SpyCharge}I know whose business you are about. Surrender in the name of the Crown.", null, null);
+                "{=BC_SpyCharge}Your story betrays you. In the Crown's name, lay down your arms.", null, null);
             starter.AddDialogLine("bc_traveller_defy", "bc_denial", "close_window",
-                "{=BC_SpyDefy}Stand back! I will not go to the dungeon on your word alone!", null, () =>
+                "{=BC_SpyDefy}I will not go to the dungeons on the word of a stranger. Stand aside!", null, () =>
                 {
                     var task = TaskInHand;
                     int index = TravellerIndex();
@@ -114,7 +114,7 @@ namespace BellumCivile.Behaviors
                     Campaign.Current.ConversationManager.ConversationEndOneShot += EndStreetEncounter;
                 });
             starter.AddPlayerLine("bc_traveller_leave", "bc_accuse", "close_window",
-                "{=BC_SpyGo}Very well. Stay in town until I send for you.", null, null);
+                "{=BC_SpyGo}That will do. Stay within the gates until I send for you.", null, null);
         }
 
         private void EndStreetEncounter()
@@ -189,8 +189,8 @@ namespace BellumCivile.Behaviors
             if (InformationManager.IsAnyInquiryActive() || !(Game.Current?.GameStateManager?.ActiveState is MapState)) return;
             task.GuardReport = false;
             var note = new TextObject(task.Verdict > 0
-                ? "{=BC_SpyProof}The watch finds a cipher and a sealed purse among the traveller's belongings. The captain looks up. \"By whose authority have you taken this prisoner?\""
-                : "{=BC_SpyMistake}The watch has lost the trail. By now the agent will know of our inquiries. The captain demands to see your warrant.");
+                ? "{=BC_SpyProof}The captain of the watch lays a sealed purse and a letter in cipher before you. \"These were sewn into the lining of the prisoner's coat. Have you a warrant for this arrest?\""
+                : "{=BC_SpyMistake}The captain shakes his head. \"We found nothing. Half the town knows who we are looking for by now. Let me see your warrant.\"");
             _councilQuest.Record(note);
             InformationManager.ShowInquiry(new InquiryData(task.Title.ToString(), note.ToString(), true, false,
                 new TextObject("{=BC_SpySeal}Show the royal seal").ToString(), null, null, null), true);

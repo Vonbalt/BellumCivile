@@ -20,7 +20,7 @@
     <string id="BC_Concept_leading_a_court_faction_Title" text="Leading a Court Faction" />
     <string id="BC_Concept_leading_a_court_faction_Text" text="A faction leader directs the political efforts of its members. Leadership gives the player an opportunity to pursue shared interests while choosing which available cause deserves the faction's attention.{newline}{newline}At the opening of a term, the members present their preferred motion. The player may approve it, block it or spend influence to substitute another eligible proposal. The alternatives depend on the faction's mood and the opportunities available in the realm.{newline}{newline}Policy and council motions can grant a mandate to act. During its filing window, a policy mandate allows the leader to propose eligible business through the Policies menu, while a council mandate allows an appointment proceeding through the Privy Council. The resulting decision then follows the realm's normal deliberation and voting process.{newline}{newline}Members expect their leader to use the authority they have granted. Allowing an unused mandate to expire can damage relations with them. Pursuing the promised motion gives the faction its hearing, even when other houses ultimately oppose the result.{newline}{newline}Player rulers exercise their own authority through the dedicated kingdom menus and Crown Actions. Those actions remain available under their ordinary costs and requirements throughout the term.{newline}{newline}{BC_CONCEPT_BELLUM_CIVILE_LINK}" />
     <string id="BC_Concept_the_privy_council_Title" text="The Privy Council" />
-    <string id="BC_Concept_the_privy_council_Text" text="The Privy Council gives nobles responsibility for the realm's military, diplomatic, administrative and clandestine affairs. Its offices provide their holders with influence and a salary, while their performance affects confidence in the Crown.{newline}{newline}The Marshal directs military affairs, the Chancellor attends to diplomacy and the court, the Seneschal oversees administration and feudal revenues, and the Spymaster conducts intrigue and counters hostile schemes. Larger realms can sustain additional advisory offices. Council seats are held by nobles serving the ruler.{newline}{newline}The Crown entrusts the Marshal with a campaign on each front. While the Marshal leads one host in person, other commanders may be sent to carry out the Crown's wishes elsewhere. In times of rebellion, the ruler may demand the capture of a pretender, the seizure of rebel strongholds or the defence of disputed lands. Private feuds are no concern of the Marshal.{newline}{newline}The Crown may send further orders as the need arises, one charge at a time. Any loyal force may capture a rebel leader or secure the lands named in the letter. To plunder a region, the realm's armies must raid every village there or take the stronghold and pillage or devastate it. For retaliatory raids, rescues and major engagements, the Marshal must take part in person. A major engagement must begin with at least 200 enemy troops in the field or outside a besieged stronghold. Faithful service brings influence and the ruler's favour, and quiets criticism at court. Failure costs the Marshal favour and adds to the controversy surrounding the office.{newline}{newline}A ruler may charge the four chief officers with particular duties. A skilled councillor needs less time to prepare and is more likely to succeed. A difficulty may be referred to the ruler for a ruling. When the work is done, the councillor reports to the Crown and remains occupied with the consequences for thirty days.{newline}{newline}The Chancellor may be asked to reconcile an estranged lord, the Seneschal to carry grain to an empty granary, or the Spymaster to unmask a foreign agent. A councillor may leave such errands to others. Those who give their word and see the matter through earn credit at court.{newline}{newline}Troubles in the realm bring criticism upon the officer responsible. A Seneschal, for instance, answers for hunger and unrest throughout the realm, not merely on the Crown's lands. Competent administration gradually restores a councillor's standing. A duty faithfully discharged can do so more swiftly.{newline}{newline}Controversy records failures associated with an office, while support reflects the councillor's standing among the court. A councillor can therefore be skilled yet politically isolated, or well connected despite a poor record. Dismissal and replacement affect both personal relations and faction approval. A new holder begins with the office's controversy cleared.{newline}{newline}Captured councillors retain their appointments, salary and influence while their duties are suspended. Each day in captivity adds controversy and weakens their standing at court, particularly when the Marshal is absent during a war. The court may vote to replace them, and reaching complete disrepute brings dismissal. Release allows their duties to resume and controversy to recover through competent service. Open the Privy Council in the Factions tab to inspect offices, assignments and appointment proceedings.{newline}{newline}{BC_CONCEPT_BELLUM_CIVILE_LINK}" />
+    <string id="BC_Concept_the_privy_council_Text" text="The Privy Council gives nobles responsibility for the realm's military, diplomatic, administrative and clandestine affairs. Its offices provide their holders with influence and a salary, while their performance affects confidence in the Crown.{newline}{newline}The Marshal directs military affairs, the Chancellor attends to diplomacy and the court, the Seneschal oversees administration and feudal revenues, and the Spymaster conducts intrigue and counters hostile schemes. Larger realms can sustain additional advisory offices. Council seats are held by nobles serving the ruler.{newline}{newline}The Crown entrusts the Marshal with a campaign on each front. While the Marshal leads one host in person, other commanders may be sent to carry out the Crown's wishes elsewhere. In times of rebellion, the ruler may demand the capture of a pretender, the seizure of rebel strongholds or the defence of disputed lands. Private feuds are no concern of the Marshal.{newline}{newline}The Crown may send further orders as the need arises, one charge at a time. Any loyal force may capture a rebel leader or secure the lands named in the letter. To plunder a region, the realm's armies must raid every village there or take the stronghold and pillage or devastate it. For retaliatory raids, rescues and major engagements, the Marshal must take part in person. A major engagement must begin with at least 200 enemy troops in the field or outside a besieged stronghold. Faithful service brings influence and the ruler's favour, and quiets criticism at court. Failure costs the Marshal favour and adds to the controversy surrounding the office.{newline}{newline}The ruler may entrust the chief officers with particular duties. In realms where a Chaplain sits on the council, the care of the faithful falls to that office. A skilled councillor needs less time to prepare and is more likely to succeed. A question of some consequence may be laid before the ruler. Once the council has heard the report, the officer remains at work for thirty days.{newline}{newline}A Chancellor may have to hear witnesses before seeking an audience, a Seneschal to supply several hungry garrisons, a Spymaster to test the watch or unmask a foreign agent, and a Chaplain to settle disputes between worshippers. The ruler's letter names the places to visit and the day by which an answer is expected. A councillor may leave the matter to others, but those who give their word and keep it earn favour at court.{newline}{newline}Troubles in the realm bring criticism upon the officer responsible. A Seneschal, for instance, answers for hunger and unrest throughout the realm, not merely on the Crown's lands. Competent administration gradually restores a councillor's standing. A duty faithfully discharged can do so more swiftly.{newline}{newline}Controversy records failures associated with an office, while support reflects the councillor's standing among the court. A councillor can therefore be skilled yet politically isolated, or well connected despite a poor record. Dismissal and replacement affect both personal relations and faction approval. A new holder begins with the office's controversy cleared.{newline}{newline}Captured councillors retain their appointments, salary and influence while their duties are suspended. Each day in captivity adds controversy and weakens their standing at court, particularly when the Marshal is absent during a war. The court may vote to replace them, and reaching complete disrepute brings dismissal. Release allows their duties to resume and controversy to recover through competent service. Open the Privy Council in the Factions tab to inspect offices, assignments and appointment proceedings.{newline}{newline}{BC_CONCEPT_BELLUM_CIVILE_LINK}" />
     <string id="BC_Concept_laws_and_political_deliberation_Title" text="Laws and Political Deliberation" />
     <string id="BC_Concept_laws_and_political_deliberation_Text" text="Laws shape the balance of power within a realm. They can strengthen the ruler, protect noble privileges or favor the prosperity of towns and villages. Houses judge proposed changes according to their interests and their confidence in the Crown.{newline}{newline}Court factions support, oppose or remain neutral toward individual policies. Their mood also affects their willingness to support centralizing measures: a pleased faction is more willing to entrust authority to the ruler. In the Policies menu, blue marks policies supported by the player's faction, red marks opposition and an unhighlighted card indicates neutrality.{newline}{newline}Important decisions in the player's realm allow a period of deliberation. During policy, fief, expulsion and council proceedings, the player can speak with clan leaders about their intended votes. Lords explain their reasons, and eligible persuasion or bribery can redirect their support.{newline}{newline}Where a decision permits it, the ruler may override opposition at an influence and relationship cost. The outcome can also affect relations between houses that supported or opposed one another.{newline}{newline}The Policies menu includes separate groups of succession laws, each with one active selection. {BC_CONCEPT_SUCCESSION_LAWS_AND_ELECTIVE_MANDATES_LINK} explains how these govern inheritance, elections and the duration of a ruler's mandate.{newline}{newline}{BC_CONCEPT_BELLUM_CIVILE_LINK}" />
     <string id="BC_Concept_rebellious_intent_Title" text="Rebellious Intent" />
@@ -315,22 +315,22 @@
     <string id="BC_ChaplainBurialReasonFailure" text="The refusal of passage to mourners" />
     <string id="BC_ChaplainBurialReasonTrialSuccess" text="An accord over ancestral graves" />
     <string id="BC_ChaplainBurialReasonTrialFailure" text="A dispute over unmarked graves" />
-    <string id="BC_ChaplainDevotionStatus" text="Adult nobles of the ruler's faith gain {GAIN} devotion per fortnight. Fractions carry over to the next fortnight." />
+    <string id="BC_ChaplainDevotionStatus" text="Nobles who share their ruler's faith gain {GAIN} devotion every 14 days." />
     <string id="BC_ChaplainAspectSpread" text="religious influence" />
     <string id="BC_ChaplainAspectDevotion" text="devotion gain" />
     <string id="BC_ChaplainAspectConcord" text="relief from religious differences" />
     <string id="BC_ChaplainOffice" text="Chaplain" />
     <string id="BC_ChaplainConcordOpinion" text="Religious concord: {DELTA}" />
-    <string id="BC_ChaplainSingleAdvisor" text="At average competence, the Advisor adds 5 competence to each of the four core offices." />
-    <string id="BC_ChaplainMemoryOff" text="Religious concord requires Relationship Memory." />
-    <string id="BC_ChaplainSpreadStatus" text="The ruler's faith gains {PULL} religious influence in every town, castle and village of the realm." />
-    <string id="BC_ChaplainConcordStatus" text="Religious differences cause {RATE}% less resentment between houses of the realm." />
-    <string id="BC_ChaplainDevotionHint" text="Every fortnight, adult nobles of the ruler's faith in this realm gain 1 devotion." />
+    <string id="BC_ChaplainSingleAdvisor" text="Advise the four chief officers. Each usually gains 5 competence." />
+    <string id="BC_ChaplainMemoryOff" text="Turn on Relationship Memory to let the Chaplain reconcile houses of different faiths." />
+    <string id="BC_ChaplainSpreadStatus" text="Preachers bring the ruler's faith to every town, castle and village. Religious influence: +{PULL}." />
+    <string id="BC_ChaplainConcordStatus" text="Houses of different faiths bear {RATE}% less resentment towards one another." />
+    <string id="BC_ChaplainDevotionHint" text="Remind the nobility of their vows. Nobles who share their ruler's faith normally gain 1 devotion every 14 days." />
     <string id="BC_ChaplainSpread" text="Spread the Faith" />
-    <string id="BC_ChaplainSpreadHint" text="Encourage towns, castles and villages to adopt the ruler's faith over time. Base religious influence ranges from 1 to 10, with 5 at average competence." />
+    <string id="BC_ChaplainSpreadHint" text="Send preachers to the towns, castles and villages of the realm. Their influence ranges from 1 to 10, depending on the Chaplain's skill." />
     <string id="BC_ChaplainDevotion" text="Strengthen Devotion" />
     <string id="BC_ChaplainConcord" text="Promote Religious Concord" />
-    <string id="BC_ChaplainConcordHint" text="Ease religious tensions between houses of the realm. Reduces penalties by 50% at average competence, up to 75% through skill alone. Incidents can raise this to 100%." />
+    <string id="BC_ChaplainConcordHint" text="Make peace between houses of different faiths. A Chaplain of ordinary skill can halve the resentment between them." />
     <string id="BC_SuccessionLaw_Tradition" text="Proclaim {LAW_NAME} for {COST} influence? The {FACTION} will lose {MOOD} mood. Its houses will lose {PENALTY} relation with yours, and other vassals will lose {RELATION}." />
     <string id="BC_ChaplainVacancy" text="Vacant: requires a practising or devout vassal of the ruler's faith." />
     <string id="BC_ChaplainRole" text="The {OFFICE} tends to the faith of the realm. Only practising or devout vassals of the ruler's faith may serve. Those excommunicated are barred." />
@@ -382,8 +382,8 @@
     <string id="BC_MCM_TreatyThreatGain" text="Treaty Threat Gain Multiplier (%)" />
     <string id="BC_MCM_TreatyThreatGain_Hint" text="Peace treaties can add up to 50 threat each. Set to 0% to stop threat gain from treaties alone. Default: 100%." />
     <string id="BC_Council_AssignmentReassureRealms" text="Reassure Other Realms" />
-    <string id="BC_Council_AssignmentReassureRealmsHint" text="The chancellor reassures other realms of your peaceful intentions, increasing threat decay by up to 100% according to competence. This bonus applies after the realm-size adjustment. The assignment is suspended while the chancellor is captive." />
-    <string id="BC_Council_AssignmentStatusReassureRealms" text="Threat decays {BONUS}% faster after the realm-size adjustment." />
+    <string id="BC_Council_AssignmentReassureRealmsHint" text="Convince neighbouring rulers that our armies pose no danger to them. A skilled envoy can make our threat fall twice as fast." />
+    <string id="BC_Council_AssignmentStatusReassureRealms" text="Other rulers are less fearful of our intentions. Our threat falls {BONUS}% faster." />
     <string id="BC_DefensivePact_CallTitle" text="A Call to Arms" />
     <string id="BC_DefensivePact_CallConfirm" text="I understand." />
     <string id="BC_DefensivePact_CallAttacked" text="A messenger brings word that {TARGET} has attacked our realm. By the defensive pact, the other signatory realms have been called to arms. Each will fight its own war against the aggressor." />
@@ -3824,39 +3824,39 @@
     <string id="BC_CouncilNomination_ReasonContinuity" text="The present councillor has served without enough cause to disturb the office." />
     <string id="BC_CouncilNomination_ReasonJudgment" text="After weighing the candidates, I consider them the soundest choice." />
     <string id="BC_Council_TooltipAssignment" text="Assignment" />
-    <string id="BC_Council_AssignmentUnavailable" text="This council office is not available to the realm." />
-    <string id="BC_Council_AssignmentRulerOnly" text="Only the ruler may assign work to the {COUNCIL_NAME}." />
-    <string id="BC_Council_AssignmentVacant" text="A vacant council office cannot be given an assignment." />
-    <string id="BC_Council_AssignmentCaptive" text="{COUNCILLOR_NAME} is held captive. Their duties are suspended and will resume upon release; new assignments must wait until then." />
+    <string id="BC_Council_AssignmentUnavailable" text="This realm has no such office." />
+    <string id="BC_Council_AssignmentRulerOnly" text="The ruler alone directs the work of the {COUNCIL_NAME}." />
+    <string id="BC_Council_AssignmentVacant" text="Appoint a councillor before assigning duties." />
+    <string id="BC_Council_AssignmentCaptive" text="{COUNCILLOR_NAME} is a prisoner. Council business must wait until their release." />
     <string id="BC_Council_CaptiveStatus" text="Held captive: duties suspended" />
     <string id="BC_Council_CaptivityEffects" text="Duties are suspended during captivity. Controversy rises by {CONTROVERSY} each day and appointment support scores are reduced by {PENALTY}. Salary and court representation continue." />
     <string id="BC_CouncilNomination_ReasonCaptiveIncumbent" text="The present councillor is held captive. I favor someone able to attend to the duties of the office." />
     <string id="BC_Council_AssignmentInvalid" text="That assignment is not available to this council office." />
-    <string id="BC_Council_AssignmentCooldown" text="This councillor may be reassigned in {DAYS} days." />
+    <string id="BC_Council_AssignmentCooldown" text="New orders may be given in {DAYS} days." />
     <string id="BC_Council_AssignmentCooldownDetailed" text="{ASSIGNMENT}&#xA;{DESCRIPTION}&#xA;&#xA;This councillor may be reassigned in {DAYS} days." />
     <string id="BC_Council_AssignmentAvailable" text="{ASSIGNMENT}&#xA;{DESCRIPTION}&#xA;&#xA;Select another assignment for this councillor." />
-    <string id="BC_Council_AssignmentReassignmentAvailable" text="This councillor is available to be reassigned." />
+    <string id="BC_Council_AssignmentReassignmentAvailable" text="You may give new orders now." />
     <string id="BC_Council_AssignmentUnknownIncident" text="Council incident" />
-    <string id="BC_Council_AssignmentActiveIncidents" text="Active incident effects:" />
+    <string id="BC_Council_AssignmentActiveIncidents" text="Decisions of the Crown:" />
     <string id="BC_Council_AssignmentIncidentEffect" text="{INCIDENT}: {CHANGE}% to {ASPECT} ({DAYS} days remaining)." />
-    <string id="BC_Council_AssignmentStatusNone" text="No duties are assigned. The ruler loses 1 relation with this councillor each week." />
-    <string id="BC_Council_AssignmentStatusOrganizePatrols" text="Patrol parties are {SIZE}% larger and form {SPEED}% faster. Protection failures generate {CONTROVERSY}% more Marshal controversy." />
-    <string id="BC_Council_AssignmentStatusTrainMilitia" text="Positive militia growth is increased by {GROWTH}% and veteran militia chance by {VETERANS}%. Village production is reduced by {PRODUCTION}%." />
-    <string id="BC_Council_AssignmentStatusOverseeLogistics" text="Army cohesion loss is reduced by {COHESION}% and food consumption by {FOOD}%." />
-    <string id="BC_Council_AssignmentStatusAppeaseNobles" text="Builds approximately {RELATION} relation each week with the most estranged loyal vassal, stopping at +25." />
-    <string id="BC_Council_AssignmentStatusImproveForeignRelations" text="Builds approximately {RELATION} relation each week with the most estranged neighboring ruler at peace with the realm, stopping at +25." />
-    <string id="BC_Council_AssignmentStatusFabricateGrievances" text="Ruling-clan claim fabrication is {PROGRESS}% faster, with {DISCOVERY} additional percentage points of discovery risk." />
-    <string id="BC_Council_AssignmentStatusAuditVassals" text="Feudal service income reaching the crown is increased by {SERVICE}%." />
-    <string id="BC_Council_AssignmentStatusSubsidizeInfrastructure" text="Provides +{CONSTRUCTION}% construction in {STRONGHOLDS} strongholds while fully funded. Daily cost: {COST} denars." />
-    <string id="BC_Council_AssignmentStatusStockpileProvisions" text="Provides up to +{FOOD} food per day in {STRONGHOLDS} strongholds while fully funded. Daily cost: {COST} denars." />
-    <string id="BC_Council_AssignmentStatusStockpileProvisionsHap" text="Requisitions up to {PERCENT}% of eligible market food into the granaries of {STRONGHOLDS} strongholds each day while fully funded. Actual transfers depend on market supply and available granary capacity. Daily cost: {COST} denars." />
-    <string id="BC_Council_AssignmentStatusCounterEspionage" text="Provides +{DEFENSE} defensive intrigue and +{DISCOVERY} percentage points to hostile claim discovery, while imposing -{OFFENSE} offensive intrigue." />
-    <string id="BC_Council_AssignmentStatusUncoverDissent" text="Covert rebel conspiracies grow {SUPPRESSION}% slower and hostile claim discovery gains {DISCOVERY} percentage points." />
-    <string id="BC_Council_AssignmentStatusSowRumors" text="Provides +{OFFENSE} offensive intrigue against rival courts, while imposing -{DEFENSE} defensive intrigue." />
-    <string id="BC_Council_AssignmentStatusCounselCrown" text="Contributes +{CONTRIBUTION} effective competence to all four core offices. Combined advisor contribution: +{TOTAL}." />
-    <string id="BC_Council_AssignmentStatusMediateCouncil" text="Contributes +{SUPPORT} support to core councillors and removes {CONTROVERSY} controversy each week. Combined totals: +{TOTAL_SUPPORT} support and -{TOTAL_CONTROVERSY} controversy." />
-    <string id="BC_Council_AssignmentStatusRepresentCourt" text="Represents the {FACTION}, providing +{MOOD} faction mood and -{INTENT} rebellious intent. Duplicate representation does not stack." />
-    <string id="BC_Council_AssignmentStatusRepresentCourtNone" text="This advisor is not affiliated with a court faction and therefore represents no factional interest." />
+    <string id="BC_Council_AssignmentStatusNone" text="This councillor has been left idle. Relations with the ruler fall by 1 each week." />
+    <string id="BC_Council_AssignmentStatusOrganizePatrols" text="Patrols are {SIZE}% larger and form {SPEED}% faster. Losing a caravan or village brings the Marshal {CONTROVERSY}% more controversy." />
+    <string id="BC_Council_AssignmentStatusTrainMilitia" text="Militia ranks grow {GROWTH}% faster. Recruits are {VETERANS}% more likely to be veterans, but villages produce {PRODUCTION}% less." />
+    <string id="BC_Council_AssignmentStatusOverseeLogistics" text="Armies lose cohesion {COHESION}% more slowly and consume {FOOD}% less food." />
+    <string id="BC_Council_AssignmentStatusAppeaseNobles" text="Relations with the most disaffected loyal vassal improve by about {RELATION} a week, up to +25." />
+    <string id="BC_Council_AssignmentStatusImproveForeignRelations" text="Relations with the least friendly neighbour at peace with us improve by about {RELATION} a week, up to +25." />
+    <string id="BC_Council_AssignmentStatusFabricateGrievances" text="The Crown fabricates claims {PROGRESS}% faster. The risk of discovery rises by {DISCOVERY} percentage points." />
+    <string id="BC_Council_AssignmentStatusAuditVassals" text="The Crown collects {SERVICE}% more in feudal dues." />
+    <string id="BC_Council_AssignmentStatusSubsidizeInfrastructure" text="Builders work {CONSTRUCTION}% faster in {STRONGHOLDS} strongholds while the Crown pays {COST} denars a day." />
+    <string id="BC_Council_AssignmentStatusStockpileProvisions" text="Each of our {STRONGHOLDS} strongholds gains up to {FOOD} food a day while the Crown pays {COST} denars a day." />
+    <string id="BC_Council_AssignmentStatusStockpileProvisionsHap" text="Our {STRONGHOLDS} strongholds draw up to {PERCENT}% of local market food into their granaries each day at a cost of {COST} denars." />
+    <string id="BC_Council_AssignmentStatusCounterEspionage" text="The watch for spies raises the chance of exposing false claims by {DISCOVERY} percentage points.{newline}Defensive intrigue: +{DEFENSE}. Offensive intrigue: -{OFFENSE}." />
+    <string id="BC_Council_AssignmentStatusUncoverDissent" text="Rebel plots grow {SUPPRESSION}% more slowly. The chance of exposing false claims rises by {DISCOVERY} percentage points." />
+    <string id="BC_Council_AssignmentStatusSowRumors" text="Agents abroad leave us less guarded at home.{newline}Offensive intrigue: +{OFFENSE}. Defensive intrigue: -{DEFENSE}." />
+    <string id="BC_Council_AssignmentStatusCounselCrown" text="This advisor gives each of the four chief officers +{CONTRIBUTION} competence. Total from counsel: +{TOTAL}." />
+    <string id="BC_Council_AssignmentStatusMediateCouncil" text="This advisor gives the chief officers +{SUPPORT} support and eases the worst controversy by {CONTROVERSY} a week.{newline}Together: +{TOTAL_SUPPORT} support and -{TOTAL_CONTROVERSY} controversy." />
+    <string id="BC_Council_AssignmentStatusRepresentCourt" text="The advisor speaks for {FACTION} at court. Its mood rises by {MOOD} and rebellious intent falls by {INTENT}. Only one advisor can speak for each faction." />
+    <string id="BC_Council_AssignmentStatusRepresentCourtNone" text="This advisor belongs to no court faction." />
     <string id="BC_Council_AspectPatrolPartySize" text="patrol party size" />
     <string id="BC_Council_AspectPatrolFormationSpeed" text="patrol formation speed" />
     <string id="BC_Council_AspectRoadFailureControversy" text="road-security controversy" />
@@ -3901,43 +3901,43 @@
     <string id="BC_Council_AspectAdvisorRepresentationOverall" text="court representation" />
     <string id="BC_Council_AspectUnknown" text="assignment effect" />
     <string id="BC_Council_AssignmentNone" text="None" />
-    <string id="BC_Council_AssignmentNoneHint" text="This councillor has no assignment. The ruler loses 1 relation with them each week while they remain sidelined." />
+    <string id="BC_Council_AssignmentNoneHint" text="Leave this councillor without orders. Neglected councillors may resent being left idle." />
 
     <string id="BC_Council_AssignmentOrganizePatrols" text="Organize Patrols" />
-    <string id="BC_Council_AssignmentOrganizePatrolsHint" text="At average competence: patrol parties are 10% larger and form 15% faster. Failures to protect caravans and villages create 25% more {OFFICE} controversy." />
+    <string id="BC_Council_AssignmentOrganizePatrolsHint" text="Keep the roads safe. Patrols are usually 10% larger and form 15% faster, but losses among caravans and villages bring the {OFFICE} about 25% more controversy." />
     <string id="BC_Council_AssignmentTrainMilitia" text="Train the Militia" />
-    <string id="BC_Council_AssignmentTrainMilitiaHint" text="At average competence: +10% militia growth and +10% veteran militia chance across the realm, at the cost of 10% village production." />
+    <string id="BC_Council_AssignmentTrainMilitiaHint" text="Call villagers away from the fields to drill. Militia growth and the chance of training veterans usually rise by 10%, while villages produce 10% less." />
     <string id="BC_Council_AssignmentOverseeLogistics" text="Oversee Logistics" />
-    <string id="BC_Council_AssignmentOverseeLogisticsHint" text="At average competence: armies lose 15% less cohesion and parties serving in armies consume 15% less food." />
+    <string id="BC_Council_AssignmentOverseeLogisticsHint" text="Keep the armies supplied on the march. They usually consume 15% less food and lose cohesion 15% more slowly." />
 
     <string id="BC_Council_AssignmentAppeaseNobles" text="Appease the Nobility" />
-    <string id="BC_Council_AssignmentAppeaseNoblesHint" text="At average competence: +1 weekly relation between the ruler and the most estranged loyal vassal, up to 25 relation." />
+    <string id="BC_Council_AssignmentAppeaseNoblesHint" text="Mend the Crown's ties with the most disaffected loyal vassal. Relations usually improve by 1 a week, up to +25." />
     <string id="BC_Council_AssignmentImproveForeignRelations" text="Improve Foreign Relations" />
-    <string id="BC_Council_AssignmentImproveForeignRelationsHint" text="At average competence: +1 weekly relation with the most estranged neighboring ruler not at war with the realm, up to 25 relation." />
+    <string id="BC_Council_AssignmentImproveForeignRelationsHint" text="Seek the friendship of the least friendly neighbouring ruler at peace with us. Relations usually improve by 1 a week, up to +25." />
     <string id="BC_Council_AssignmentFabricateGrievances" text="Fabricate Grievances" />
-    <string id="BC_Council_AssignmentFabricateGrievancesHint" text="At average competence: +25% ruling-clan claim fabrication progress, but +5 percentage points to its discovery chance." />
+    <string id="BC_Council_AssignmentFabricateGrievancesHint" text="Gather evidence for the Crown's claims. The work is usually 25% faster, but the chance of discovery rises by 5 percentage points." />
 
     <string id="BC_Council_AssignmentAuditVassals" text="Audit Vassals" />
-    <string id="BC_Council_AssignmentAuditVassalsHint" text="At average competence: +10% feudal service income reaching the crown." />
+    <string id="BC_Council_AssignmentAuditVassalsHint" text="Examine the accounts of the Crown's vassals. The treasury usually collects 10% more in feudal dues." />
     <string id="BC_Council_AssignmentSubsidizeInfrastructure" text="Subsidize Infrastructure" />
-    <string id="BC_Council_AssignmentSubsidizeInfrastructureHint" text="At average competence: +10% construction across the realm. The ruler pays 50 denars per city or castle each day. No benefit is applied unless the full daily cost can be paid." />
+    <string id="BC_Council_AssignmentSubsidizeInfrastructureHint" text="Hire builders throughout the realm. Work usually proceeds 10% faster while the Crown can pay 50 denars a day for every town and castle." />
     <string id="BC_Council_AssignmentStockpileProvisions" text="Stockpile Provisions" />
-    <string id="BC_Council_AssignmentStockpileProvisionsHint" text="At average competence: up to 2 daily food per stronghold at a cost of 30 denars per stronghold each day. No benefit is applied unless the full daily cost can be paid." />
-    <string id="BC_Council_AssignmentStockpileProvisionsHapHint" text="At average competence: requisitions up to 2% of eligible market food into each stronghold's granary every day. Actual transfers depend on market supply and available granary capacity. The ruler pays 30 denars per stronghold each day, and no requisition occurs unless the full daily cost can be paid." />
+    <string id="BC_Council_AssignmentStockpileProvisionsHint" text="Lay in supplies for the garrisons. Each stronghold normally gains up to 2 food a day while the Crown can pay 30 denars per stronghold." />
+    <string id="BC_Council_AssignmentStockpileProvisionsHapHint" text="Buy provisions for the garrisons. Each stronghold normally takes up to 2% of its market's food a day while the Crown can pay 30 denars per stronghold." />
 
     <string id="BC_Council_AssignmentCounterEspionage" text="Counter-Espionage" />
-    <string id="BC_Council_AssignmentCounterEspionageHint" text="At average competence: +15 defensive intrigue, +5 percentage points to hostile claim discovery, and -5 offensive intrigue." />
+    <string id="BC_Council_AssignmentCounterEspionageHint" text="Watch for foreign agents. Typically grants 15 defensive intrigue and raises the chance of exposing false claims by 5 percentage points, at a cost of 5 offensive intrigue." />
     <string id="BC_Council_AssignmentUncoverDissent" text="Uncover Dissent" />
-    <string id="BC_Council_AssignmentUncoverDissentHint" text="At average competence: covert rebel conspiracies build 15% slower and hostile claim discovery gains 10 percentage points." />
+    <string id="BC_Council_AssignmentUncoverDissentHint" text="Seek out conspirators. Rebel plots usually grow 15% more slowly, and the chance of exposing false claims rises by 10 percentage points." />
     <string id="BC_Council_AssignmentSowRumors" text="Sow Rumors" />
-    <string id="BC_Council_AssignmentSowRumorsHint" text="At average competence: +15 offensive intrigue against rival courts and -5 defensive intrigue." />
+    <string id="BC_Council_AssignmentSowRumorsHint" text="Send agents to rival courts. This usually gains 15 offensive intrigue at the cost of 5 defensive intrigue." />
 
     <string id="BC_Council_AssignmentCounselCrown" text="Counsel the Crown" />
-    <string id="BC_Council_AssignmentCounselCrownHint" text="At average competence: +5 effective competence to all four core offices. Two advisors may contribute, capped at +8 total." />
+    <string id="BC_Council_AssignmentCounselCrownHint" text="Advise the four chief officers. Each usually gains 5 competence, up to 8 with two advisors." />
     <string id="BC_Council_AssignmentMediateCouncil" text="Mediate the Council" />
-    <string id="BC_Council_AssignmentMediateCouncilHint" text="At average competence: +5 support for core councillors and -1 weekly controversy from the most controversial core office." />
+    <string id="BC_Council_AssignmentMediateCouncilHint" text="Settle quarrels in the council. The four chief officers usually gain 5 support, and the most controversial loses 1 controversy a week." />
     <string id="BC_Council_AssignmentRepresentCourt" text="Represent Court Interests" />
-    <string id="BC_Council_AssignmentRepresentCourtHint" text="At average competence: +5 mood baseline and -5 rebellious intent for the advisor's court faction. Duplicate representation does not stack." />
+    <string id="BC_Council_AssignmentRepresentCourtHint" text="Give the advisor's faction a voice at court. Its mood usually rises by 5 and rebellious intent falls by 5. A second voice adds no further benefit." />
     <string id="BC_Council_AssignmentMilitiaGrowth" text="Council militia training" />
     <string id="BC_Council_AssignmentMilitiaQuality" text="Council militia training" />
     <string id="BC_Council_AssignmentVillageProduction" text="Militia training levies" />
@@ -8995,12 +8995,12 @@
     <string id="BC_ClueMill" text="crossed the mill bridge after dusk and paid with a clipped silver coin" />
     <string id="BC_ClueNorth" text="arrived by the north road at dawn and asked for the old ferryman" />
     <string id="BC_ClueSalt" text="came in with the salt carts and asked to buy sealing wax" />
-    <string id="BC_CommissionFailure" text="{NAME} brings ill tidings. {DUTY}: {RESULT}" />
-    <string id="BC_CommissionMixed" text="{NAME} reports only modest progress. {DUTY}: {RESULT}" />
-    <string id="BC_CommissionPreparing" text="{NAME}: report due in {DAYS} days.{newline}Full success: {FULL}% | Setback: {RISK}%{newline}{EFFECT}" />
-    <string id="BC_CommissionPreview" text="{TEXT}{newline}Preparation: {DAYS} days. The office is then committed for 30 days, whatever the outcome." />
-    <string id="BC_CommissionResult" text="{NAME}: {OUTCOME} ({DAYS} days remaining){newline}{EFFECT}" />
-    <string id="BC_CommissionSuccess" text="{NAME} has carried out the Crown's wishes with distinction. {DUTY}: {RESULT}" />
+    <string id="BC_CommissionFailure" text="{NAME} sends unwelcome news to court. {DUTY}: {RESULT}" />
+    <string id="BC_CommissionMixed" text="{NAME} reports some progress, though less than the Crown had hoped. {DUTY}: {RESULT}" />
+    <string id="BC_CommissionPreparing" text="{NAME}{newline}The council expects a report in {DAYS} days.{newline}Full success: {FULL}% | Setback: {RISK}%{newline}{EFFECT}" />
+    <string id="BC_CommissionPreview" text="{TEXT}{newline}Allow {DAYS} days for preparation and 30 days to carry out the work." />
+    <string id="BC_CommissionResult" text="{NAME}: {OUTCOME}{newline}{EFFECT}{newline}{DAYS} days of service remain." />
+    <string id="BC_CommissionSuccess" text="The Crown commends {NAME} for a duty well done. {DUTY}: {RESULT}" />
     <string id="BC_CouncilArmed" text="Rebels in arms" />
     <string id="BC_CouncilDistress" text="Hunger or low loyalty" />
     <string id="BC_CouncilEvents" text="Other events" />
@@ -9009,29 +9009,29 @@
     <string id="BC_CouncilReady" text="Your {OFFICE} awaits new orders." />
     <string id="BC_CouncilRecovered" text="Recovery" />
     <string id="BC_CouncilRestoreOrder" text="Restore Order" />
-    <string id="BC_CouncilRestoreOrderHint" text="At average competence, towns and castles below 40 loyalty gain 0.5 loyalty each day." />
-    <string id="BC_CouncilTaskDone" text="You have carried out the Crown's wishes. Word of your service has been sent to court." />
-    <string id="BC_CouncilTaskLetter" text="A letter arrives bearing the seal of {RULER}.{newline}{newline}&quot;My {NAME},{newline}{newline}{ORDERS}{newline}{newline}Send word by {DATE}. If your other duties detain you, I shall leave the matter to my servants.&quot;" />
-    <string id="BC_CouncilTaskLost" text="The task you undertook for the Crown has come to nothing." />
+    <string id="BC_CouncilRestoreOrderHint" text="Hear grievances where unrest is greatest. Towns and castles below 40 loyalty usually regain 0.5 loyalty a day." />
+    <string id="BC_CouncilTaskDone" text="Your report has reached court. The Crown is pleased with your service." />
+    <string id="BC_CouncilTaskLetter" text="A messenger brings a letter under the seal of {RULER}.{newline}{newline}&quot;My {NAME},{newline}{newline}{ORDERS}{newline}{newline}I shall expect word by {DATE}. Should your duties keep you elsewhere, say so now and I will send another.&quot;" />
+    <string id="BC_CouncilTaskLost" text="The Crown has received word that you could not fulfil your charge." />
     <string id="BC_CouncilWeek" text="Last week's change" />
     <string id="BC_CouncilWorkBad" text="Duty neglected" />
     <string id="BC_CouncilWorkGood" text="Duty fulfilled" />
     <string id="BC_CouncilWorkMemory" text="Service to the Crown" />
     <string id="BC_PetitionApprove" text="Very well. You have my full support." />
-    <string id="BC_PetitionApproveHint" text="Increase the scale of the undertaking, its costs and the controversy at stake by 25%." />
+    <string id="BC_PetitionApproveHint" text="Give the undertaking your full backing. Its effects, costs and the controversy at stake rise by 25%." />
     <string id="BC_PetitionCrossing" text="A Meeting on the Marches" />
     <string id="BC_PetitionCrossingBody" text="The border lords have offered to swear before witnesses that their patrols shall keep to our side of the frontier. The Chancellor asks leave to arrange the meeting." />
     <string id="BC_PetitionMerchants" text="Safe Conduct" />
     <string id="BC_PetitionMerchantsBody" text="The Chancellor proposes to grant foreign merchants safe conduct under the royal seal. They will carry word of our goodwill to every market abroad." />
     <string id="BC_PetitionPetitions" text="The Petitioners" />
     <string id="BC_PetitionPetitionsBody" text="The townsfolk claim their grievances have never reached the Crown. The Seneschal would hear them in the market square, over the objections of the bailiffs." />
-    <string id="BC_PetitionReply" text="Your orders have been sealed. The council awaits the final report." />
+    <string id="BC_PetitionReply" text="Your orders have gone out under seal. The council awaits word of the outcome." />
     <string id="BC_PetitionTolls" text="An Unlawful Toll" />
     <string id="BC_PetitionTollsBody" text="There is talk of an unlawful toll at the gates. The Seneschal asks leave to summon the collectors and have their accounts read before the townsfolk." />
     <string id="BC_PetitionTrial" text="You may try it on a smaller scale." />
-    <string id="BC_PetitionTrialHint" text="Halve the scale, costs and controversy at stake." />
+    <string id="BC_PetitionTrialHint" text="Approve a smaller trial. Its effects, costs and the controversy at stake are halved." />
     <string id="BC_PetitionVeto" text="No. Keep to the old ways." />
-    <string id="BC_PetitionVetoHint" text="Reduce the scale and stakes by 25%. Lose 2 relation with the councillor." />
+    <string id="BC_PetitionVetoHint" text="Restrict the work to three quarters of its scope. The councillor resents the rebuff (-2 relations)." />
     <string id="BC_PetitionVisitors" text="Guests at Court" />
     <string id="BC_PetitionVisitorsBody" text="Our neighbours suspect that we intend to march against them. The Chancellor would invite their envoys to court and let them see for themselves how little we prepare for war." />
     <string id="BC_PetitionWatch" text="The Night Watch" />
@@ -9046,97 +9046,167 @@
     <string id="BC_SpyA1" text="I crossed by the mill after sundown. I slept in the stable in return for tending the horses. I had no coin for a bed." />
     <string id="BC_SpyA2" text="I paid with a clipped coin, true enough. But I came in by the river gate at noon. Ask the watch." />
     <string id="BC_SpyAccount" text="{BC_TRAVELLER_STORY}" />
-    <string id="BC_SpyAsk" text="Which road brought you here, and what business have you in town?" />
+    <string id="BC_SpyAsk" text="Tell me how you came here. Who can vouch for you?" />
     <string id="BC_SpyB0" text="The north road, at first light. I asked after the old man who works the ferry. Is there some law against that?" />
     <string id="BC_SpyB1" text="I came down the north road at sunrise. I asked for a farrier. My mare had thrown a shoe." />
     <string id="BC_SpyB2" text="I was looking for the ferryman, yes. I came up from the south with the drovers." />
     <string id="BC_SpyC0" text="I walked alongside the salt wagons. All I wanted was a little wax to seal a letter home." />
     <string id="BC_SpyC1" text="I drove one of the salt carts. Bought a leather strap for my harness and nothing else." />
     <string id="BC_SpyC2" text="Sealing wax? Aye, I asked for some. I came here on foot a day ahead of the salt merchants." />
-    <string id="BC_SpyCharge" text="I know whose business you are about. Surrender in the name of the Crown." />
-    <string id="BC_SpyDefy" text="Stand back! I will not go to the dungeon on your word alone!" />
-    <string id="BC_SpyGo" text="Very well. Stay in town until I send for you." />
-    <string id="BC_SpyGreeting" text="Do you want something of me? I am only passing through." />
-    <string id="BC_SpyMistake" text="The watch has lost the trail. By now the agent will know of our inquiries. The captain demands to see your warrant." />
+    <string id="BC_SpyCharge" text="Your story betrays you. In the Crown's name, lay down your arms." />
+    <string id="BC_SpyDefy" text="I will not go to the dungeons on the word of a stranger. Stand aside!" />
+    <string id="BC_SpyGo" text="That will do. Stay within the gates until I send for you." />
+    <string id="BC_SpyGreeting" text="What would you have of me? I have scarcely set foot in this town." />
+    <string id="BC_SpyMistake" text="The captain shakes his head. &quot;We found nothing. Half the town knows who we are looking for by now. Let me see your warrant.&quot;" />
     <string id="BC_SpyNext" text="Question another" />
-    <string id="BC_SpyProof" text="The watch finds a cipher and a sealed purse among the traveller's belongings. The captain looks up. &quot;By whose authority have you taken this prisoner?&quot;" />
+    <string id="BC_SpyProof" text="The captain of the watch lays a sealed purse and a letter in cipher before you. &quot;These were sewn into the lining of the prisoner's coat. Have you a warrant for this arrest?&quot;" />
     <string id="BC_SpySeal" text="Show the royal seal" />
     <string id="BC_SpyTraveller" text="Traveller {N}" />
     <string id="BC_SpyWarrant" text="Order an arrest" />
-    <string id="BC_TaskAccept" text="I shall see to it." />
-    <string id="BC_TaskAnswer" text="Proceed" />
+    <string id="BC_TaskAccept" text="It shall be done." />
+    <string id="BC_TaskAnswer" text="Give your answer" />
     <string id="BC_TaskAppeal" text="A Fragile Reconciliation" />
-    <string id="BC_TaskAppealOrder" text="I would sooner have {LORD} at my table than in the company of my enemies. Speak to this vassal on my behalf and seek a reconciliation." />
-    <string id="BC_TaskAppealTerms" text="Let us hear both sides before we judge. Surely neither of us wishes to make enemies over this." />
+    <string id="BC_TaskAppealOrder" text="I would sooner welcome {LORD} to my table than hear of another meeting with my enemies. Speak on my behalf and see what it will take to mend this quarrel." />
+    <string id="BC_TaskAppealTerms" text="Let us bring the witnesses together. Better an hour spent hearing them than a season nursing a grievance." />
     <string id="BC_TaskArrest" text="Arrest the couriers in the square." />
     <string id="BC_TaskAuditCase" text="The clerk lays out two receipts bearing the same seal. One says the missing tribute went to the garrison. The other makes no mention of it." />
-    <string id="BC_TaskBook" text="Accept the clerk's account without question." />
+    <string id="BC_TaskBook" text="Accept the receipt bearing the garrison's mark." />
     <string id="BC_TaskBooks" text="The Missing Tribute" />
-    <string id="BC_TaskBooksOrder" text="The reeve at {PLACE} swears he sent the full tribute. My clerk swears otherwise. Go there and examine the accounts before I call either man a liar." />
+    <string id="BC_TaskBooksOrder" text="Our treasury is short of silver, yet every reeve swears he paid in full. Examine the accounts at {PLACE} and find where the money went." />
     <string id="BC_TaskCharter" text="A Question of Birthright" />
-    <string id="BC_TaskCharterCase" text="The archivist unrolls two copies of the charter. The more generous grant bears a seal struck years after the grantor died." />
-    <string id="BC_TaskCharterOrder" text="My scribes tell me an old charter lies among the records at {PLACE}. Examine the seals yourself. I will not press a claim on the strength of a worthless deed." />
-    <string id="BC_TaskCourtCase" text="The watch has taken a second toll from every cart this week. The captain says the walls need repairs. The townsfolk demand their money back." />
-    <string id="BC_TaskCourtGreeting" text="I come in the Crown's name. Will you hear me out?" />
-    <string id="BC_TaskCourtReply" text="I have sent petition after petition to court. What good is another fine speech to me?" />
+    <string id="BC_TaskCharterCase" text="The archivist unrolls two charters. The more generous grant bears the seal of a man who died a year before the ink was laid." />
+    <string id="BC_TaskCharterOrder" text="My scribes disagree over the extent of our rights. Examine the charters kept at {PLACE}. I will not stake my name on a doubtful seal." />
+    <string id="BC_TaskCourtCase" text="The watch has taken a second toll from every cart this week. The captain swears it paid for repairs to the walls. The masons say they have yet to see a coin." />
+    <string id="BC_TaskCourtGreeting" text="I come on the Crown's behalf. I understand your petitions have gone unanswered." />
+    <string id="BC_TaskCourtReply" text="Three petitions, each bearing my seal. If the Crown has an answer for me at last, I would hear it." />
     <string id="BC_TaskDissentCase" text="Your informant knows the stable where the couriers change horses. Not one of them knows the name of the lord who pays them." />
     <string id="BC_TaskEmbassy" text="An Embassy of Goodwill" />
-    <string id="BC_TaskEmbassyOrder" text="Our merchants complain of the cold welcome they receive across the border. Seek an audience with {LORD} and speak of what both our realms stand to gain by friendship." />
-    <string id="BC_TaskForeignGreeting" text="I bear greetings from my sovereign. There is much our two realms might gain by friendship." />
-    <string id="BC_TaskForeignReply" text="So your sovereign says. Yet my merchants complain that your men trouble them at every crossing." />
+    <string id="BC_TaskEmbassyOrder" text="Merchants on both sides of the border are paying dearly for our quarrels. Seek an audience with {LORD} and find a way to open the roads to honest trade." />
+    <string id="BC_TaskForeignGreeting" text="I come with an offer of friendship. Our merchants could do good business together if we settled this quarrel over tolls." />
+    <string id="BC_TaskForeignReply" text="Friendship, you say? My merchants pay at the bridge, then your guards put out their hands again on the far bank." />
     <string id="BC_TaskGrain" text="Empty Granaries" />
-    <string id="BC_TaskGrainOrder" text="The granaries at {PLACE} are all but bare. Take {COUNT} sacks of grain there and see that they reach the storehouse." />
+    <string id="BC_TaskGrainOrder" text="Word has reached me that the granaries at {PLACE} are all but bare. See that each garrison receives {COUNT} sacks of grain before the men go hungry." />
     <string id="BC_TaskGrant" text="Send the larger grant to court." />
     <string id="BC_TaskHandOver" text="Unload the goods" />
-    <string id="BC_TaskHerald" text="Proclaim it in the name of the Crown." />
-    <string id="BC_TaskLost" text="And while we talk, the wrong goes unanswered. I have heard enough." />
+    <string id="BC_TaskHerald" text="Let him say he heard it from a royal envoy." />
+    <string id="BC_TaskLost" text="Another hearing, another delay. I have heard promises enough." />
     <string id="BC_TaskNotYet" text="Not yet" />
     <string id="BC_TaskPeace" text="A Restless Populace" />
-    <string id="BC_TaskPeaceOrder" text="The people of {PLACE} have laid a grievance before me. Hear them in my stead and settle the matter before there is blood in the streets." />
-    <string id="BC_TaskPledge" text="You have my word. I shall bring the matter before the council myself. [10 influence]" />
-    <string id="BC_TaskPledgeCost" text="Pledging your standing at court costs 10 influence." />
-    <string id="BC_TaskRefund" text="Make the captain account for every coin." />
-    <string id="BC_TaskRefuse" text="Leave it to others." />
-    <string id="BC_TaskReleased" text="Circumstances have changed. The Crown has released you from this duty." />
+    <string id="BC_TaskPeaceOrder" text="Petitions from {PLACE} lie unanswered on my table. Hold court there in my stead and hear what the people have to say before they take up arms." />
+    <string id="BC_TaskPledge" text="I give you my word. I shall answer for this before the council myself. [10 influence]" />
+    <string id="BC_TaskPledgeCost" text="You need 10 influence to pledge your word before the council." />
+    <string id="BC_TaskRefund" text="Summon the captain with his accounts." />
+    <string id="BC_TaskRefuse" text="You must send another." />
+    <string id="BC_TaskReleased" text="Word has come from court. The matter is no longer in your hands, and the Crown releases you from your charge." />
     <string id="BC_TaskRolls" text="Fetch the garrison's pay rolls." />
-    <string id="BC_TaskRumorCase" text="The merchant asks how he is to explain his sudden knowledge of another ruler's affairs." />
+    <string id="BC_TaskRumorCase" text="A merchant in your pay wonders why anyone would believe he knows what passes behind the doors of a rival court." />
     <string id="BC_TaskRumours" text="A Poisoned Reputation" />
-    <string id="BC_TaskRumoursOrder" text="At {PLACE} a merchant in our pay is about to leave for the frontier. Meet him and decide what tale he should carry abroad." />
+    <string id="BC_TaskRumoursOrder" text="A whisper in the right ear may do us more good than a hundred spears. Visit our friends at {PLACE} and give them a tale worth carrying across the border." />
     <string id="BC_TaskSeal" text="Take the older, lesser grant." />
-    <string id="BC_TaskSeize" text="Let the captain take what he needs." />
+    <string id="BC_TaskSeize" text="Let the captain settle the matter with the masons." />
     <string id="BC_TaskSpy" text="A Stranger in Our Midst" />
-    <string id="BC_TaskSpyOrder" text="An informant in {PLACE} sends word that {PLOT}. The stranger you seek {SIGN}. Question the three travellers there and take the culprit into custody under my seal." />
+    <string id="BC_TaskSpyOrder" text="A trusted friend in {PLACE} tells me that {PLOT}. The stranger we seek {SIGN}. Question the three travellers and take the guilty one into custody. My seal is your warrant." />
     <string id="BC_TaskTrail" text="Follow the next rider to his master." />
-    <string id="BC_TaskTruceGreeting" text="I have come to put your mind at ease about our intentions on the frontier." />
-    <string id="BC_TaskTruceReply" text="I have heard words of peace before, Chancellor. What assurance do I have that your lords will heed them?" />
-    <string id="BC_TaskTrust" text="Very well. I shall hold you to that promise." />
+    <string id="BC_TaskTruceGreeting" text="I bring my sovereign's word that the men at the ford have no orders to cross it." />
+    <string id="BC_TaskTruceReply" text="My shepherds tell me they have seen your banners three mornings running. What is to keep your lords on their own bank come the fourth?" />
+    <string id="BC_TaskTrust" text="Very well. I shall remember who gave me that assurance." />
     <string id="BC_TaskVisit" text="Attend to the Crown's business" />
     <string id="BC_TaskWait" text="Let me give the matter some thought." />
-    <string id="BC_TaskWhisper" text="Let it slip over a cup of wine." />
+    <string id="BC_TaskWhisper" text="Have him credit a talkative servant over a cup of wine." />
     <string id="BC_TaskWhispers" text="Whispers of Treason" />
-    <string id="BC_TaskWhispersOrder" text="Someone at {PLACE} has been paying messengers to ride by night. Meet our informant and learn whose business takes them out so late." />
-    <string id="BC_TaskWon" text="There is sense in what you say. Tell your sovereign that I will put this matter aside." />
+    <string id="BC_TaskWhispersOrder" text="Riders have been changing horses by night at {PLACE}. Speak with our informants there. Find out whose business takes these men abroad at such an hour." />
+    <string id="BC_TaskWon" text="A fair offer. Tell your sovereign I am willing to put this quarrel behind us." />
     <string id="BC_TaskWord" text="Assurances of Peace" />
-    <string id="BC_TaskWordOrder" text="Our neighbours mistake every muster for a threat. Speak with {LORD} and give assurances that we mean to keep the peace." />
+    <string id="BC_TaskWordOrder" text="Our neighbours see a threat in every banner we muster. Give {LORD} my word that we have no designs on their lands." />
     <string id="BC_TaskWorks" text="The Crown's Works" />
-    <string id="BC_TaskWorksOrder" text="The masons at {PLACE} are idle for want of scaffolding. Take them {COUNT} loads of hardwood and see the work resumed." />
+    <string id="BC_TaskWorksOrder" text="The masons draw their wages while the walls stand unfinished. See that the works at {PLACE} receive {COUNT} loads of hardwood apiece." />
     <string id="BC_WorkAudit" text="The collectors have offended the nobility without securing more revenue." />
     <string id="BC_WorkAwaiting" text="Awaiting orders from the Crown." />
     <string id="BC_WorkCompleted" text="Completed" />
     <string id="BC_WorkDeeds" text="The Crown's scribes are under suspicion. Their forgeries are easier to uncover." />
     <string id="BC_WorkForeign" text="Our embassy has been poorly received abroad." />
-    <string id="BC_WorkIdle" text="Available for a new undertaking. After a week without orders, this councillor loses 1 relation with you each week." />
-    <string id="BC_WorkMuster" text="The levies have left the fields untended and few recruits fit to serve." />
+    <string id="BC_WorkIdle" text="Awaiting orders. After a week of idleness, relations with this councillor fall by 1 each week." />
+    <string id="BC_WorkMuster" text="The levies have left the fields untended, yet few recruits are fit to serve." />
     <string id="BC_WorkPartial" text="Limited success" />
     <string id="BC_WorkPlots" text="Our inquiries have driven more nobles into the arms of the conspirators." />
     <string id="BC_WorkRoads" text="Conflicting orders delay the mustering of patrols." />
     <string id="BC_WorkSetback" text="Setback" />
-    <string id="BC_WorkSpies" text="Our informants have been exposed. Foreign agents now move more freely." />
+    <string id="BC_WorkSpies" text="Our informants have been exposed. Foreign agents now find it easier to escape our notice." />
     <string id="BC_WorkStores" text="The grain bought for the granaries has spoiled on the road." />
-    <string id="BC_WorkSupply" text="Delays in the baggage train are costing our armies cohesion." />
+    <string id="BC_WorkSupply" text="Delays in the baggage train have left our armies struggling to hold together." />
     <string id="BC_WorkThreat" text="Our neighbours doubt our intentions. Their fears will be slower to subside." />
     <string id="BC_WorkUnrest" text="The bailiffs' heavy hand has stirred fresh unrest." />
     <string id="BC_WorkVassals" text="An appeal for peace has given offence at court." />
     <string id="BC_WorkWorks" text="The builders have squandered the Crown's advance." />
+    <string id="BC_CouncilThreePlaces" text="{A}, {B} and {C}" />
+    <string id="BC_CouncilTwoPlaces" text="{A} and {B}" />
+    <string id="BC_DeliverGrain" text="The keeper of the granary at {PLACE} awaits {COUNT} sacks of grain for the garrison." />
+    <string id="BC_DeliverTimber" text="The master builder at {PLACE} needs {COUNT} loads of hardwood before work can resume." />
+    <string id="BC_DevotionDay28" text="Nobles who share their ruler's faith gain 1 devotion on day 28." />
+    <string id="BC_DevotionDays" text="Nobles who share their ruler's faith gain 1 devotion on day 14 and 2 more on day 28." />
+    <string id="BC_TaskAuditChest" text="The reeve shows you a chest of clipped silver. He insists the weight was true when it left the mint." />
+    <string id="BC_TaskBorderCase" text="Shepherds saw the same banner pass the ford on three successive mornings. Already people speak of three armies." />
+    <string id="BC_TaskBorderPatrol" text="Ask the watch when each patrol returned." />
+    <string id="BC_TaskBorderWarning" text="Send a warning that three armies are abroad." />
+    <string id="BC_TaskBoundary" text="An old grant marks the river as the boundary. The miller says the flood moved its course within his father's lifetime." />
+    <string id="BC_TaskBridgeCase" text="A merchant says he paid twice at the bridge. The toll keeper produces a single entry. The merchant still has his tally sticks." />
+    <string id="BC_TaskBridgeLedger" text="Take the entry in the ledger as proof." />
+    <string id="BC_TaskBridgePlanks" text="Have the crossing made safe before it is adorned." />
+    <string id="BC_TaskBridgeStone" text="Accept the stone in fulfilment of the vow." />
+    <string id="BC_TaskBridgeTally" text="Match the notches against the keeper's tallies." />
+    <string id="BC_TaskBridgeVow" text="A noble pledged to rebuild the pilgrims' bridge. His heir offers a fine stone bearing the family arms, but the crossing is still unsafe." />
+    <string id="BC_TaskBriefing" text="First, hear the witnesses at {PLACE}. I would have you know the truth of the matter before you speak in my name.{newline}{ORDERS}" />
+    <string id="BC_TaskConcordCase" text="Two congregations claim the same spring. The old keeper recalls that each drew water there at a different hour." />
+    <string id="BC_TaskConcordHours" text="Restore the hours witnessed by the keeper." />
+    <string id="BC_TaskConcordVote" text="Give the spring to the more numerous congregation." />
+    <string id="BC_TaskCount" text="Count the coins and seal the chest." />
+    <string id="BC_TaskGuardPunish" text="Dismiss the boy and leave the orders unchanged." />
+    <string id="BC_TaskGuardWord" text="Give the new word to the watch in person." />
+    <string id="BC_TaskInterpret" text="Ask the elder to interpret for his neighbours." />
+    <string id="BC_TaskLanguage" text="The crowd has fallen silent. An elder confides that few understand the tongue of the visiting preacher." />
+    <string id="BC_TaskNewRiver" text="Use the present bank as proof of the old boundary." />
+    <string id="BC_TaskOldRiver" text="Trace the old riverbed with the miller." />
+    <string id="BC_TaskOutstanding" text="{REPORT} Still to visit: {PLACES}." />
+    <string id="BC_TaskPassword" text="The guards have changed the watchword as ordered. A kitchen boy recites it to you before the new watch has even arrived." />
+    <string id="BC_TaskPasture" text="A bailiff has fenced off the common pasture. The villagers bring an old grant allowing their flocks to graze there until winter." />
+    <string id="BC_TaskPastureGrant" text="Uphold the grant until winter." />
+    <string id="BC_TaskPastureRent" text="Lease the land back to the villagers." />
+    <string id="BC_TaskPaymaster" text="Your men found a purse beneath a loose stone. Someone collects it each week, but nobody knows who leaves it there." />
+    <string id="BC_TaskPetitionAccuse" text="Send word that the steward has betrayed his oath." />
+    <string id="BC_TaskPetitionCase" text="The steward claims no petition ever reached court. A page recalls carrying three to the steward's own chambers." />
+    <string id="BC_TaskPetitionPage" text="Have the page show you where he left them." />
+    <string id="BC_TaskPreach" text="A Place to Preach" />
+    <string id="BC_TaskPreachCase" text="The elders offer the market square to your preachers, provided the grain stalls can stay open. It is the last market before the harvest." />
+    <string id="BC_TaskPreachMarket" text="Have them speak when the stalls close." />
+    <string id="BC_TaskPreachOrder" text="Those who carry our faith to {PLACE} have asked for my protection. Go and secure them a welcome. I would have the people hear them willingly." />
+    <string id="BC_TaskPreachStalls" text="Clear the square for the day under royal warrant." />
+    <string id="BC_TaskProcession" text="A procession will pass a house of mourning. The family asks for silence at the door, and the worshippers insist on their customary route." />
+    <string id="BC_TaskRepeat" text="Have the preacher repeat the sermon more slowly." />
+    <string id="BC_TaskSealAllow" text="Honour the seal and let him read the rolls." />
+    <string id="BC_TaskSealCase" text="A courier presents a sound seal, yet the hand on the letter is not that of the royal clerk. He asks to see the muster rolls." />
+    <string id="BC_TaskSealOrder" text="I am told a man need only show a scrap of wax to pass himself off as my courier. Inspect the watch at {PLACE} and see who can gain entry in my name." />
+    <string id="BC_TaskSealWait" text="Keep him waiting while a rider checks his warrant." />
+    <string id="BC_TaskSeals" text="Under the Royal Seal" />
+    <string id="BC_TaskSeekLord" text="{REPORT} Seek an audience with {LORD}." />
+    <string id="BC_TaskSeparate" text="Send one by a different road, with no letter." />
+    <string id="BC_TaskSilence" text="Keep the route, but have the singers fall silent there." />
+    <string id="BC_TaskTakePurse" text="Confiscate the purse and seal the hiding place." />
+    <string id="BC_TaskTogether" text="Have them swear to the same account together." />
+    <string id="BC_TaskTruce" text="Peace Among the Faithful" />
+    <string id="BC_TaskTruceOrder" text="I have subjects of many faiths, and all are entitled to my protection. Hear the grievances brought before you at {PLACE} and make peace between the worshippers." />
+    <string id="BC_TaskTurnBack" text="Forbid the procession to enter the street." />
+    <string id="BC_TaskTwoLetters" text="Two traders offer to carry your story. Both have been given letters in the same hand and will lodge at the same inn." />
+    <string id="BC_TaskVisited" text="Your business at {PLACE} is concluded." />
+    <string id="BC_TaskVowBread" text="Have the steward weigh out the promised bread." />
+    <string id="BC_TaskVowCase" text="A lord promised bread for the families of the fallen. His steward offers a feast for the veterans instead. The widows wait outside." />
+    <string id="BC_TaskVowFeast" text="Let the feast stand in place of the vow." />
+    <string id="BC_TaskVows" text="Promises Made in Battle" />
+    <string id="BC_TaskVowsOrder" text="Many a noble swore a solemn vow before battle. Now the fighting is over, few remember what they promised. Visit {PLACE} and see those vows honoured." />
+    <string id="BC_TaskWaived" text="The Crown no longer requires your presence at {PLACE}." />
+    <string id="BC_TaskWatchStone" text="Leave it and set a watch on the lane." />
+    <string id="BC_TaskWeigh" text="Weigh the coins against the royal standard." />
+    <string id="BC_WorkConcord" text="The gathering broke up in bitter argument. The old grievances remain." />
+    <string id="BC_WorkDevotion" text="The nobles took offence at being lectured on their duties to the faith." />
+    <string id="BC_WorkPreachers" text="The preachers found their hosts unwilling to hear them and have returned to court." />
   </strings>
 </base>
