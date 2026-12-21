@@ -11,6 +11,31 @@ internal static class CouncilCommissionTests
     internal static void Run(Action<bool, string> check)
     {
         bool Near(float a, float b) => Math.Abs(a - b) < .001f;
+        check(Near(PrivyCouncilBehavior.GetDailyRecovery(-1), .02f)
+            && Near(PrivyCouncilBehavior.GetDailyRecovery(4), .0264f)
+            && Near(PrivyCouncilBehavior.GetDailyRecovery(50), .10f)
+            && Near(PrivyCouncilBehavior.GetDailyRecovery(101), .18f),
+            "Daily recovery is continuous across competence and bounded at both ends");
+        check(Near(7 * PrivyCouncilBehavior.WeeklyControversyScale(3), 3 * PrivyCouncilBehavior.WeeklyControversyScale(7))
+            && Near(PrivyCouncilBehavior.WeeklyControversyScale(0), 1),
+            "Three-day and seven-day weeks deliver the same pressure and mediation over 21 days");
+        var trial = new PrivyCouncilOfficeRecord("realm", PrivyCouncilOffice.Seneschal, 0);
+        float Result(float skill, float roll, CouncilAdvice advice = default)
+        {
+            trial.BeginWork("holder", 1, skill, roll);
+            trial.Advise(advice);
+            trial.ResolveWork(trial.DueDay);
+            return PrivyCouncilBehavior.CommissionControversy(trial);
+        }
+        check(Near(Result(4, .99f), 15) && Near(Result(20, .99f), 13.2f) && Near(Result(40, .99f), 12)
+            && Near(Result(60, .99f), 10.8f) && Near(Result(80, .99f), 9),
+            "Assignment setbacks use the saved competence band once");
+        check(Near(Result(4, .99f, CouncilAdvice.Trial), 7.5f) && Near(Result(50, .99f, CouncilAdvice.Decline), 9)
+            && Near(Result(50, .99f, CouncilAdvice.Endorse), 15) && Near(Result(50, .6f), 0)
+            && Near(Result(50, .2f), -8) && Near(Result(50, .2f, CouncilAdvice.Endorse), -10),
+            "The scope of the commission scales rewards and penalties but limited progress stays neutral");
+        check(Result(4, .99f) - 50 * PrivyCouncilBehavior.GetDailyRecovery(4) > 13,
+            "A four-competence officer cannot recover from a setback before the next ordinary result");
         var spy = new CouncilBrief { Duty = "spymaster_sow_rumors", PlotId = "inbound" };
         check(spy.Title.ToString() != new CouncilBrief { Duty = "spymaster_counter_espionage" }.Title.ToString()
             && spy.Instructions().ToString().Contains("travellers"), "A real investigation takes precedence over the standing duty in the journal");

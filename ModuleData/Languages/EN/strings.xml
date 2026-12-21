@@ -3854,7 +3854,7 @@
     <string id="BC_Council_AssignmentStatusUncoverDissent" text="Rebel plots grow {SUPPRESSION}% more slowly. The chance of exposing false claims rises by {DISCOVERY} percentage points." />
     <string id="BC_Council_AssignmentStatusSowRumors" text="Agents abroad leave us less guarded at home.{newline}Offensive intrigue: +{OFFENSE}. Defensive intrigue: -{DEFENSE}." />
     <string id="BC_Council_AssignmentStatusCounselCrown" text="This advisor gives each of the four chief officers +{CONTRIBUTION} competence. Total from counsel: +{TOTAL}." />
-    <string id="BC_Council_AssignmentStatusMediateCouncil" text="This advisor gives the chief officers +{SUPPORT} support and eases the worst controversy by {CONTROVERSY} a week.{newline}Together: +{TOTAL_SUPPORT} support and -{TOTAL_CONTROVERSY} controversy." />
+    <string id="BC_Council_AssignmentStatusMediateCouncil" text="This advisor gives the chief officers +{SUPPORT} support and eases the worst controversy by {CONTROVERSY} every 7 days.{newline}Together: +{TOTAL_SUPPORT} support and -{TOTAL_CONTROVERSY} controversy." />
     <string id="BC_Council_AssignmentStatusRepresentCourt" text="The advisor speaks for {FACTION} at court. Its mood rises by {MOOD} and rebellious intent falls by {INTENT}. Only one advisor can speak for each faction." />
     <string id="BC_Council_AssignmentStatusRepresentCourtNone" text="This advisor belongs to no court faction." />
     <string id="BC_Council_AspectPatrolPartySize" text="patrol party size" />
@@ -3935,7 +3935,7 @@
     <string id="BC_Council_AssignmentCounselCrown" text="Counsel the Crown" />
     <string id="BC_Council_AssignmentCounselCrownHint" text="Advise the four chief officers. Each usually gains 5 competence, up to 8 with two advisors." />
     <string id="BC_Council_AssignmentMediateCouncil" text="Mediate the Council" />
-    <string id="BC_Council_AssignmentMediateCouncilHint" text="Settle quarrels in the council. The four chief officers usually gain 5 support, and the most controversial loses 1 controversy a week." />
+    <string id="BC_Council_AssignmentMediateCouncilHint" text="Settle quarrels in the council. The four chief officers usually gain 5 support, and the most controversial loses 1 controversy every 7 days." />
     <string id="BC_Council_AssignmentRepresentCourt" text="Represent Court Interests" />
     <string id="BC_Council_AssignmentRepresentCourtHint" text="Give the advisor's faction a voice at court. Its mood usually rises by 5 and rebellious intent falls by 5. A second voice adds no further benefit." />
     <string id="BC_Council_AssignmentMilitiaGrowth" text="Council militia training" />
@@ -9208,5 +9208,15 @@
     <string id="BC_WorkConcord" text="The gathering broke up in bitter argument. The old grievances remain." />
     <string id="BC_WorkDevotion" text="The nobles took offence at being lectured on their duties to the faith." />
     <string id="BC_WorkPreachers" text="The preachers found their hosts unwilling to hear them and have returned to court." />
+    <string id="BC_CouncilMilitarySuccess" text="Military success" />
+    <string id="BC_CouncilPlotExposed" text="Foreign plot exposed" />
+    <string id="BC_CouncilPlotMissed" text="Foreign plot went undetected" />
+    <string id="BC_CouncilSiegeLost" text="Stronghold lost" />
+    <string id="BC_CouncilSiegeWon" text="Stronghold taken" />
+    <string id="BC_CouncilTaskBad" text="Royal errand failed" />
+    <string id="BC_CouncilTaskGood" text="Royal errand fulfilled" />
+    <string id="BC_CouncilTownRevolt" text="Town in revolt" />
+    <string id="BC_CouncilTributePaid" text="Crown forced to pay tribute" />
+    <string id="BC_CouncilTributeWon" text="Tribute secured" />
   </strings>
 </base>

@@ -220,7 +220,7 @@ namespace BellumCivile
                 "{=BC_Council_AssignmentCounselCrownHint}Advise the four chief officers. Each usually gains 5 competence, up to 8 with two advisors.");
             RegisterAssignment(idPrefix + "_mediate_council", office,
                 "{=BC_Council_AssignmentMediateCouncil}Mediate the Council",
-                "{=BC_Council_AssignmentMediateCouncilHint}Settle quarrels in the council. The four chief officers usually gain 5 support, and the most controversial loses 1 controversy a week.");
+                "{=BC_Council_AssignmentMediateCouncilHint}Settle quarrels in the council. The four chief officers usually gain 5 support, and the most controversial loses 1 controversy every 7 days.");
             RegisterAssignment(idPrefix + "_represent_court", office,
                 "{=BC_Council_AssignmentRepresentCourt}Represent Court Interests",
                 "{=BC_Council_AssignmentRepresentCourtHint}Give the advisor's faction a voice at court. Its mood usually rises by 5 and rebellious intent falls by 5. A second voice adds no further benefit.");

@@ -258,30 +258,51 @@ namespace BellumCivile.Behaviors
             var seat = GetOfficeRecord(task.Realm, task.Office);
             if (!task.Investigation || (task.Duty == "spymaster_counter_espionage" && seat.Preparing && seat.Serial == task.Serial))
                 seat.ReportTask(success);
-            seat.ChangeControversy(success ? -3f : 2f, success ? "commission successful" : "commission failed",
+            seat.ChangeControversy(success ? -5f : 5f, success ? "task successful" : "task failed",
                 (float)CampaignTime.Now.ToDays);
             q.Report(success);
         }
 
-        // Called by the real mission resolver only, after checking the sponsor and victim.
-        internal int ResolveInvestigation(string mission, bool valid)
+        internal int InvestigationVerdict(string mission)
         {
-            if (_councilOffer?.PlotId == mission) _councilOffer = null;
-            var task = TaskInHand;
-            if (task == null || !task.Investigation || task.PlotId != mission) return 0;
-            int verdict = 0;
             try
             {
-                if (!valid || !ValidTask(task)) { CancelTask(); return 0; }
-                verdict = task.Verdict;
-                FinishTask(task, verdict == 1);
+                var task = TaskInHand;
+                return task?.Investigation == true && task.PlotId == mission && ValidTask(task) ? task.Verdict : 0;
             }
             catch (Exception ex)
             {
-                // The paid mission must still resolve or refund if the journal fails.
+                // The paid mission still needs to resolve or refund if the journal is unavailable.
+                BellumCivileLogger.Log($"Council investigation unavailable for {mission}: {ex}");
+                return 0;
+            }
+        }
+
+        internal void OnHostilePlotResolved(Kingdom victim, bool exposed, string mission = null)
+        {
+            // The personal investigation is this very plot, not a second success or failure.
+            if (mission != null && ResolveInvestigation(mission, true)) return;
+            if (victim != null && GetOfficeHolder(victim, PrivyCouncilOffice.Spymaster)?.Leader?.IsPrisoner == false)
+                AddControversy(victim, PrivyCouncilOffice.Spymaster, exposed ? -5f : 5f,
+                    exposed ? "foreign plot exposed" : "foreign plot succeeded");
+        }
+
+        internal bool ResolveInvestigation(string mission, bool valid)
+        {
+            if (_councilOffer?.PlotId == mission) _councilOffer = null;
+            var task = TaskInHand;
+            if (task == null || !task.Investigation || task.PlotId != mission) return false;
+            try
+            {
+                if (!valid || !ValidTask(task)) { CancelTask(); return false; }
+                FinishTask(task, task.Verdict == 1);
+            }
+            catch (Exception ex)
+            {
+                // A failing journal notification must not trigger a second assessment.
                 BellumCivileLogger.Log($"Council investigation failed for {mission}: {ex}");
             }
-            return verdict;
+            return true;
         }
     }
 }

@@ -10,6 +10,7 @@ using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Encounters;
+using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.CampaignSystem.MapEvents;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -70,6 +71,11 @@ internal static class MarshalBattleControversyTests
     private static MapEvent _playerBattle;
     private static Kingdom _caravanRealm;
     private static float _competence;
+    private static StanceLink _stance;
+    private static float _loyalty;
+    private static bool Stance(ref StanceLink __result) { __result = _stance; return false; }
+    private static bool Threshold(ref int __result) { __result = 37; return false; }
+    private static bool Loyalty(ref float __result) { __result = _loyalty; return false; }
     private static PartyBase _deferredParty;
     private static Hero _deferredVictim;
     private static bool _throwCapture;
@@ -92,7 +98,7 @@ internal static class MarshalBattleControversyTests
     private static bool ObjectId(MBObjectBase __instance, ref MBGUID __result)
     { if (!Ids.TryGetValue(__instance, out __result)) return true; return false; }
     private static bool Seat(Kingdom kingdom, PrivyCouncilOffice office, ref PrivyCouncilOfficeRecord __result)
-    { __result = office == PrivyCouncilOffice.Marshal && Seats.TryGetValue(kingdom, out var seat) ? seat : null; return false; }
+    { __result = Seats.TryGetValue(kingdom, out var seat) && office == seat.Office ? seat : null; return false; }
     private static bool Competence(ref float __result) { __result = _competence; return false; }
     private static bool MapManager(ref MapEventManager __result) { __result = _mapManager; return false; }
     private static bool PlayerBattle(ref MapEvent __result) { __result = _playerBattle; return false; }
@@ -123,6 +129,8 @@ internal static class MarshalBattleControversyTests
         AccessTools.Method(typeof(ControversyBehavior), method).Invoke(_behavior, args);
     private static Dictionary<string, float> Budget =>
         (Dictionary<string, float>)AccessTools.Field(typeof(ControversyBehavior), "_battleCasualtyIncreases").GetValue(_behavior);
+    private static Dictionary<string, float> Credits =>
+        (Dictionary<string, float>)AccessTools.Field(typeof(ControversyBehavior), "_battleCasualtyReductions").GetValue(_behavior);
     private static MBList<MapEvent> LiveBattles =>
         (MBList<MapEvent>)AccessTools.Field(typeof(MapEventManager), "_mapEvents").GetValue(_mapManager);
     private static MapEvent Battle()
@@ -159,13 +167,13 @@ internal static class MarshalBattleControversyTests
         var realm = Blank<Kingdom>(); realm.StringId = "marshal_cap";
         var ally = Blank<Kingdom>(); ally.StringId = "marshal_ally";
         var type = typeof(PrivyCouncilBehavior);
-        void Reset(float competence = 50)
+        void Reset(float competence = 50, PrivyCouncilOffice office = PrivyCouncilOffice.Marshal)
         {
             _competence = competence; _throwCapture = false; _playerBattle = null;
             _behavior = new ControversyBehavior(); Logs.Clear(); LiveBattles.Clear();
             foreach (var kingdom in new[] { realm, ally })
             {
-                var seat = new PrivyCouncilOfficeRecord(kingdom.StringId, PrivyCouncilOffice.Marshal, 0);
+                var seat = new PrivyCouncilOfficeRecord(kingdom.StringId, office, 0);
                 seat.Appoint("marshal_holder", 0); Seats[kingdom] = seat;
             }
         }
@@ -267,24 +275,35 @@ internal static class MarshalBattleControversyTests
             check(Near(Seats[realm].Controversy, 72), "Raids, caravans, siege losses and ongoing pressures do not consume the allowance");
             Seats[realm].SetControversy(90, "test", 100);
             for (int i = 0; i < 8; i++) Capture(ally, battle, captor);
-            check(Near(Seats[realm].Controversy, 66), "Successful-action reductions remain uncapped");
+            check(Near(Seats[realm].Controversy, 78), "The same battle can remove at most fifteen points independently of losses");
+            var another = Battle();
+            KillCharacterAction.ApplyByBattle(Noble(ally, another), Noble(realm, another));
+            KillCharacterAction.ApplyByBattle(Noble(ally, another), Noble(realm, another));
+            for (int i = 0; i < 4; i++) Capture(ally, another, captor);
+            check(Near(Seats[realm].Controversy, 63), "Deaths and captures share a fresh credit cap in another battle");
 
             Reset(); battle = Battle();
+            PartyBattles[captor] = battle;
+            Seats[realm].SetControversy(30, "test", 100);
+            Capture(ally, battle, captor); Capture(ally, battle, captor);
             Capture(realm, battle); Capture(realm, battle);
             var store = new Store(); _behavior.SyncData(store);
             _behavior = new ControversyBehavior(); store.IsSaving = false; _behavior.SyncData(store);
             var loadedBattle = Blank<MapEvent>(); Ids[loadedBattle] = Ids[battle];
             LiveBattles.Clear(); LiveBattles.Add(loadedBattle); battle = loadedBattle;
             for (int i = 0; i < 10; i++) Death(realm, battle);
-            check(Near(Seats[realm].Controversy, 15), "Save/load retains the allowance across a new native battle instance with its saved ID");
+            check(Near(Seats[realm].Controversy, 39), "Save/load retains the loss allowance for the saved battle ID");
+            PartyBattles[captor] = loadedBattle;
+            for (int i = 0; i < 10; i++) Capture(ally, loadedBattle, captor);
+            check(Near(Seats[realm].Controversy, 30), "Save/load also retains credits without netting them against losses");
             Call("OnDailyTick");
-            check(Budget.Count == 1, "Daily cleanup retains active battle budgets across day boundaries");
+            check(Budget.Count == 2 && Credits.Count == 1, "Daily cleanup retains active battle budgets across day boundaries");
             LiveBattles.Clear(); _playerBattle = battle; Call("OnDailyTick");
-            check(Budget.Count == 1, "A pending player encounter preserves its budget after manager removal");
+            check(Budget.Count == 2 && Credits.Count == 1, "A pending player encounter preserves its budget after manager removal");
             _playerBattle = null; Call("OnDailyTick");
-            check(Budget.Count == 0, "Finished battle budgets are pruned without retaining native battle objects");
+            check(Budget.Count == 0 && Credits.Count == 0, "Finished battle budgets are pruned without retaining native battle objects");
             var oldSave = new Store { IsSaving = false }; _behavior = new ControversyBehavior(); _behavior.SyncData(oldSave);
-            check(Budget.Count == 0, "Older saves without battle budgets initialize safely");
+            check(Budget.Count == 0 && Credits.Count == 0, "Older saves without battle budgets initialize safely");
 
             Reset(); battle = Battle(); Capture(realm, battle); Capture(realm, battle);
             _deferredParty = Blank<PartyBase>(); PartyBattles[_deferredParty] = battle;
@@ -322,6 +341,56 @@ internal static class MarshalBattleControversyTests
             Call("OnMobilePartyDestroyed", null, enemyParty);
             check(Near(Seats[realm].Controversy, 2) && Near(Seats[ally].Controversy, 9),
                 "Other party types and missing parties do not count as caravan losses");
+
+            Patch(AccessTools.Method(typeof(Kingdom), "GetStanceWith"), nameof(Stance));
+            _stance = Blank<StanceLink>();
+            AccessTools.Field(typeof(StanceLink), "<Faction1>k__BackingField").SetValue(_stance, realm);
+            AccessTools.Field(typeof(StanceLink), "<Faction2>k__BackingField").SetValue(_stance, ally);
+            foreach (var gold in new[] { 500, 0, -500 })
+            {
+                Reset(50, PrivyCouncilOffice.Chancellor);
+                foreach (var seat in Seats.Values) seat.SetControversy(40, "test", 100);
+                _stance.SetDailyTributePaid(realm, gold, 30);
+                Call("OnMakePeace", ally, realm, default(MakePeaceAction.MakePeaceDetail));
+                check(Near(Seats[realm].Controversy, 40 + 20 * Math.Sign(gold))
+                    && Near(Seats[ally].Controversy, 40 - 20 * Math.Sign(gold)),
+                    "Signed daily tribute scores the paying and receiving Chancellors once: " + gold);
+            }
+
+            Reset();
+            var fief = Blank<Settlement>();
+            AccessTools.Field(typeof(Settlement), "Town").SetValue(fief, Blank<Town>());
+            var original = Noble(realm, null);
+            var conqueror = Noble(ally, null);
+            void Transfer(Hero owner, ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail detail) =>
+                Call("OnSettlementOwnerChanged", fief, false, owner, original, null, detail);
+            var siege = ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege;
+            Seats[ally].SetControversy(30, "test", 100);
+            BellumTreatyTransferContext.Run(() => Transfer(conqueror, siege));
+            Transfer(Noble(realm, null), siege);
+            check(Seats[realm].Controversy == 0 && Seats[ally].Controversy == 30, "Treaty transfers and internal handoffs are not conquests");
+            Transfer(conqueror, siege);
+            check(Seats[realm].Controversy == 15 && Seats[ally].Controversy == 15, "A siege costs and relieves fifteen points for the respective Marshals");
+
+            Reset(50, PrivyCouncilOffice.Seneschal);
+            var models = Blank<GameModels>();
+            var loyalty = Blank<DefaultSettlementLoyaltyModel>();
+            Patch(AccessTools.PropertyGetter(typeof(DefaultSettlementLoyaltyModel), "RebellionStartLoyaltyThreshold"), nameof(Threshold));
+            AccessTools.PropertySetter(typeof(GameModels), "SettlementLoyaltyModel").Invoke(models, new object[] { loyalty });
+            AccessTools.Field(typeof(Campaign), "_gameModels").SetValue(campaign, models);
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "IsTown"), nameof(Yes));
+            Patch(AccessTools.PropertyGetter(typeof(Town), "Loyalty"), nameof(Loyalty));
+            var revolt = ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.ByRebellion;
+            var rebel = Noble(null, null);
+            _loyalty = 0;
+            Transfer(conqueror, revolt);
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "IsRebelClan"), nameof(Yes));
+            _loyalty = loyalty.RebellionStartLoyaltyThreshold + 1;
+            Transfer(rebel, revolt);
+            check(Seats[realm].Controversy == 0, "Neither noble defections nor high-loyalty transfers penalize a Seneschal");
+            _loyalty = loyalty.RebellionStartLoyaltyThreshold;
+            Transfer(rebel, revolt);
+            check(Seats[realm].Controversy == 10, "A low-loyalty rebel town costs its former Seneschal ten points");
 
             Reset(); battle = Battle(); manager.Items.Clear();
             for (int i = 0; i < 10; i++) { Capture(realm, battle); Death(realm, battle); }

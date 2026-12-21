@@ -25,9 +25,8 @@ namespace BellumCivile.Behaviors
         private Dictionary<string, int> _trackedControversyById = new Dictionary<string, int>();
         private Dictionary<string, int> _dailyDynamicCacheById = new Dictionary<string, int>();
         private Dictionary<string, float> _battleCasualtyIncreases = new Dictionary<string, float>();
+        private Dictionary<string, float> _battleCasualtyReductions = new Dictionary<string, float>();
 
-        private static MethodInfo _getDailyTributeMethod;
-        private static PropertyInfo _dailyTributeProp;
         private static Dictionary<string, PropertyInfo> _boolPropsCache = new Dictionary<string, PropertyInfo>();
         private static bool _stanceReflectionInitialized = false;
 
@@ -51,9 +50,11 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_Controversy", ref legacyTrackedControversy);
             dataStore.SyncData("BellumCivile_ControversyById", ref _trackedControversyById);
             dataStore.SyncData("BellumCivile_BattleCasualtyControversy", ref _battleCasualtyIncreases);
+            dataStore.SyncData("BellumCivile_BattleCasualtyReductions", ref _battleCasualtyReductions);
 
             if (_trackedControversyById == null) _trackedControversyById = new Dictionary<string, int>();
             if (_battleCasualtyIncreases == null) _battleCasualtyIncreases = new Dictionary<string, float>();
+            if (_battleCasualtyReductions == null) _battleCasualtyReductions = new Dictionary<string, float>();
 
             if (legacyTrackedControversy != null)
             {
@@ -65,19 +66,19 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private void AddControversy(Kingdom kingdom, int amount, string reason = null)
+        private void AddControversy(Kingdom kingdom, int amount, string reason)
         {
             AddControversy(kingdom, PrivyCouncilOffice.Marshal, amount, reason);
         }
 
-        private void AddControversy(Kingdom kingdom, PrivyCouncilOffice office, int amount, string reason = null)
+        private void AddControversy(Kingdom kingdom, PrivyCouncilOffice office, int amount, string reason)
         {
             if (kingdom == null || string.IsNullOrEmpty(kingdom.StringId)) return;
 
             PrivyCouncilBehavior council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
             if (council != null)
             {
-                council.AddControversy(kingdom, office, amount, reason ?? GetCouncilReason(office));
+                council.AddControversy(kingdom, office, amount, reason);
                 return;
             }
 
@@ -118,7 +119,7 @@ namespace BellumCivile.Behaviors
         private void OnDailyTick()
         {
             _dailyDynamicCacheById.Clear();
-            PruneBattleCasualtyIncreases();
+            PruneBattleCasualtyBudgets();
 
             if (Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>() != null)
                 return;
@@ -211,7 +212,7 @@ namespace BellumCivile.Behaviors
             {
                 MapEvent battle = MarshalBattleCasualtyContext.Current ?? prisoner.PartyBelongedTo?.MapEvent ?? captor?.MapEvent;
                 AddBattleCasualtyControversy(prisoner.Clan.Kingdom, 3, battle);
-                if (captor?.MapFaction is Kingdom captorKingdom) AddControversy(captorKingdom, -3);
+                if (captor?.MapFaction is Kingdom captorKingdom) AddBattleCasualtyControversy(captorKingdom, -3, battle);
             }
         }
 
@@ -219,89 +220,96 @@ namespace BellumCivile.Behaviors
         {
             if ((detail == KillCharacterAction.KillCharacterActionDetail.DiedInBattle || detail == KillCharacterAction.KillCharacterActionDetail.Executed) && victim?.Clan != null && !victim.Clan.IsMinorFaction)
             {
-                if (detail == KillCharacterAction.KillCharacterActionDetail.DiedInBattle)
-                    AddBattleCasualtyControversy(victim.Clan.Kingdom, 5,
-                        MarshalBattleCasualtyContext.Current ?? victim.PartyBelongedTo?.MapEvent);
-                else if (victim.Clan.Kingdom != null) AddControversy(victim.Clan.Kingdom, 5);
-                if (killer?.Clan?.Kingdom != null) AddControversy(killer.Clan.Kingdom, -5);
+                MapEvent battle = detail == KillCharacterAction.KillCharacterActionDetail.DiedInBattle
+                    ? MarshalBattleCasualtyContext.Current ?? victim.PartyBelongedTo?.MapEvent
+                    : null;
+                AddBattleCasualtyControversy(victim.Clan.Kingdom, 5, battle);
+                AddBattleCasualtyControversy(killer?.Clan?.Kingdom, -5, battle);
             }
         }
 
         private void AddBattleCasualtyControversy(Kingdom kingdom, int amount, MapEvent battle)
         {
             if (kingdom == null || string.IsNullOrEmpty(kingdom.StringId)) return;
-            if (battle == null) { AddControversy(kingdom, amount); return; }
+            string reason = amount < 0 ? "military success" : "military setback";
+            if (battle == null) { AddControversy(kingdom, amount, reason); return; }
 
             string key = BattleKeyPrefix(battle) + kingdom.StringId;
-            _battleCasualtyIncreases.TryGetValue(key, out float used);
+            // Credits and losses have independent budgets. Neither replenishes the other.
+            var budget = amount < 0 ? _battleCasualtyReductions : _battleCasualtyIncreases;
+            budget.TryGetValue(key, out float used);
             float remaining = Math.Max(0f, BattleCasualtyControversyCap - used);
             if (remaining <= 0f) return;
 
             PrivyCouncilBehavior council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
             float applied;
             if (council != null)
-                applied = council.AddControversyWithLimit(kingdom, PrivyCouncilOffice.Marshal, amount, GetCouncilReason(PrivyCouncilOffice.Marshal), remaining);
+                applied = council.AddControversyWithLimit(kingdom, PrivyCouncilOffice.Marshal, amount, reason, remaining);
             else
             {
                 _trackedControversyById.TryGetValue(kingdom.StringId, out int before);
-                AddControversy(kingdom, Math.Min(amount, (int)remaining));
+                AddControversy(kingdom, Math.Sign(amount) * Math.Min(Math.Abs(amount), (int)remaining), reason);
                 _trackedControversyById.TryGetValue(kingdom.StringId, out int after);
                 applied = after - before;
             }
-            float total = Math.Min(BattleCasualtyControversyCap, used + Math.Max(0f, applied));
-            _battleCasualtyIncreases[key] = total;
+            float total = Math.Min(BattleCasualtyControversyCap, used + Math.Abs(applied));
+            budget[key] = total;
             if (total >= BattleCasualtyControversyCap && used < BattleCasualtyControversyCap)
-                BellumCivileLogger.Log($"Marshal battle casualty controversy capped; battle={battle.Id}; kingdom={kingdom.StringId}; limit={BattleCasualtyControversyCap}.");
+                BellumCivileLogger.Log($"Marshal battle casualty controversy capped; battle={battle.Id}; kingdom={kingdom.StringId}; direction={Math.Sign(amount)}; limit={BattleCasualtyControversyCap}.");
         }
 
         private static string BattleKeyPrefix(MapEvent battle) =>
             battle.Id.InternalValue.ToString(CultureInfo.InvariantCulture) + "|";
 
-        private void PruneBattleCasualtyIncreases()
+        private void PruneBattleCasualtyBudgets()
         {
-            if (_battleCasualtyIncreases.Count == 0 || Campaign.Current?.MapEventManager == null) return;
+            if ((_battleCasualtyIncreases.Count == 0 && _battleCasualtyReductions.Count == 0)
+                || Campaign.Current?.MapEventManager == null) return;
             var live = new HashSet<string>(Campaign.Current.MapEventManager.MapEvents
                 .Where(battle => battle != null).Select(BattleKeyPrefix));
             if (PlayerEncounter.Battle != null) live.Add(BattleKeyPrefix(PlayerEncounter.Battle));
-            foreach (string key in _battleCasualtyIncreases.Keys.ToList())
+            PruneBudget(_battleCasualtyIncreases, live);
+            PruneBudget(_battleCasualtyReductions, live);
+        }
+
+        private static void PruneBudget(Dictionary<string, float> budget, HashSet<string> live)
+        {
+            foreach (string key in budget.Keys.ToList())
             {
                 int separator = key.IndexOf('|');
                 if (separator < 0 || !live.Contains(key.Substring(0, separator + 1)))
-                    _battleCasualtyIncreases.Remove(key);
+                    budget.Remove(key);
             }
         }
 
         private void OnSettlementOwnerChanged(Settlement settlement, bool openToClaim, Hero newOwner, Hero oldOwner, Hero capturerHero, ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail detail)
         {
-            if (BellumTreatyTransferContext.IsTreatyTransfer) return;
+            if (BellumTreatyTransferContext.IsTreatyTransfer || settlement?.Town == null) return;
+            var former = oldOwner?.Clan?.Kingdom;
+            var current = newOwner?.Clan?.Kingdom;
+            if (former == current) return;
             if (detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege)
             {
-                if (oldOwner?.Clan?.Kingdom != null) AddControversy(oldOwner.Clan.Kingdom, 10);
-                if (newOwner?.Clan?.Kingdom != null) AddControversy(newOwner.Clan.Kingdom, -10);
+                if (former != null) AddControversy(former, 15, "stronghold lost");
+                if (current != null) AddControversy(current, -15, "stronghold taken");
+            }
+            else if (detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.ByRebellion
+                && former != null && settlement.IsTown && newOwner?.Clan?.IsRebelClan == true
+                && settlement.Town.Loyalty <= Campaign.Current.Models.SettlementLoyaltyModel.RebellionStartLoyaltyThreshold)
+            {
+                // Native town revolts transfer ownership before resetting loyalty.
+                AddControversy(former, PrivyCouncilOffice.Seneschal, 10, "town uprising");
             }
         }
 
         private void OnMakePeace(IFaction side1Faction, IFaction side2Faction, MakePeaceAction.MakePeaceDetail detail)
         {
-            if (side1Faction is Kingdom k1 && side2Faction is Kingdom k2)
-            {
-                StanceLink stance = k1.GetStanceWith(k2);
-                if (stance != null)
-                {
-                    int k1TributePaid = GetSafeTribute(stance, k1);
+            if (!(side1Faction is Kingdom first) || !(side2Faction is Kingdom second)) return;
+            int tribute = first.GetStanceWith(second)?.GetDailyTributeToPay(first) ?? 0;
+            if (tribute == 0) return;
 
-                    if (k1TributePaid > 0)
-                    {
-                        AddControversy(k1, PrivyCouncilOffice.Chancellor, 25); 
-                        AddControversy(k2, PrivyCouncilOffice.Chancellor, -25); 
-                    }
-                    else if (k1TributePaid < 0)
-                    {
-                        AddControversy(k1, PrivyCouncilOffice.Chancellor, -25); 
-                        AddControversy(k2, PrivyCouncilOffice.Chancellor, 25); 
-                    }
-                }
-            }
+            AddControversy(tribute > 0 ? first : second, PrivyCouncilOffice.Chancellor, 20, "tribute conceded");
+            AddControversy(tribute > 0 ? second : first, PrivyCouncilOffice.Chancellor, -20, "tribute secured");
         }
 
         private int CalculateDynamicState(Kingdom kingdom)
@@ -328,7 +336,7 @@ namespace BellumCivile.Behaviors
                 }
                 else
                 {
-                    int tribute = GetSafeTribute(stance, kingdom);
+                    int tribute = stance.GetDailyTributeToPay(kingdom);
                     if (tribute > 0) dynamicScore += ScaleControversy(10);
                     else if (tribute < 0) dynamicScore += ScaleControversy(-10);
 
@@ -355,36 +363,11 @@ namespace BellumCivile.Behaviors
             if (_stanceReflectionInitialized) return;
             
             var stanceType = typeof(StanceLink);
-            _getDailyTributeMethod = stanceType.GetMethod("GetDailyTributePaid", BindingFlags.Public | BindingFlags.Instance);
-            _dailyTributeProp = stanceType.GetProperty("DailyTribute", BindingFlags.Public | BindingFlags.Instance);
-            
             _boolPropsCache["IsAllied"] = stanceType.GetProperty("IsAllied", BindingFlags.Public | BindingFlags.Instance);
             _boolPropsCache["HasTradeAgreement"] = stanceType.GetProperty("HasTradeAgreement", BindingFlags.Public | BindingFlags.Instance);
             _boolPropsCache["IsTradeAgreementActive"] = stanceType.GetProperty("IsTradeAgreementActive", BindingFlags.Public | BindingFlags.Instance);
             
             _stanceReflectionInitialized = true;
-        }
-
-        private int GetSafeTribute(StanceLink stance, Kingdom kingdom)
-        {
-            InitializeStanceReflection();
-            
-            try
-            {
-                if (_getDailyTributeMethod != null)
-                {
-                    return (int)_getDailyTributeMethod.Invoke(stance, new object[] { kingdom });
-                }
-
-                if (_dailyTributeProp != null)
-                {
-                    int val = (int)_dailyTributeProp.GetValue(stance);
-                    return (stance.Faction1 == kingdom) ? val : -val;
-                }
-            }
-            catch { }
-
-            return 0;
         }
 
         private bool GetSafeBool(object obj, string propertyName)
@@ -427,13 +410,6 @@ namespace BellumCivile.Behaviors
             _trackedControversyById.Remove(kingdom.StringId);
             _dailyDynamicCacheById.Remove(kingdom.StringId);
             return Math.Max(0, value);
-        }
-
-        private static string GetCouncilReason(PrivyCouncilOffice office)
-        {
-            return office == PrivyCouncilOffice.Chancellor
-                ? "unfavorable peace settlement"
-                : "military setback";
         }
     }
 }

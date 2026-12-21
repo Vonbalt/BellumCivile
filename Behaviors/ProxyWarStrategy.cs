@@ -129,11 +129,12 @@ namespace BellumCivile.Behaviors
                     continue;
                 }
                 var ruler = sponsor.Leader;
-                var agent = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>()?.GetIntrigueProxy(sponsor) ?? ruler;
-                int verdict = council?.ResolveInvestigation(missionId, true) ?? 0;
+                var agent = council?.GetIntrigueProxy(sponsor) ?? ruler;
+                int verdict = council?.InvestigationVerdict(missionId) ?? 0;
                 var defender = GetCounterIntrigueRuler(target, action);
                 if (verdict > 0 || MBRandom.RandomFloat < InvestigationChance(CalculateDiscoveryChance(agent, defender, action), verdict))
                 {
+                    council?.OnHostilePlotResolved(victim, true, missionId);
                     ApplyDiscoveryFallout(sponsor, victim, action, null, missionId);
                     Trace(sponsor, target, victim, action, "exposed");
                     continue;
@@ -141,9 +142,11 @@ namespace BellumCivile.Behaviors
                 var outcome = ApplyEspionageEffects(sponsor, target, action);
                 if (outcome.AbortMission)
                 {
+                    council?.ResolveInvestigation(missionId, false);
                     RefundNpc(sponsor, target, victim, action, ruler);
                     continue;
                 }
+                council?.OnHostilePlotResolved(victim, false, missionId);
                 if (action >= ACTION_FOREIGN_ADVISORS && outcome.SpecificTarget?.IsAlive == true && !outcome.SpecificTarget.IsDisabled)
                     RelationMemoryService.ApplyChangeWithDefaultDuration(ruler, outcome.SpecificTarget, REBEL_ASSIST_RELATION_BONUS, false,
                         RelationMemorySources.SupportedMyRebellion, RelationMemoryScope.Personal);

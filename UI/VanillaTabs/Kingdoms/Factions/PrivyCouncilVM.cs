@@ -844,13 +844,13 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                     0, false, TooltipProperty.TooltipPropertyFlags.MultiLine));
             var council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
             AddTooltipRow(properties, new TextObject("{=BC_Council_TooltipRecovery}Daily recovery"),
-                (council?.GetDailyOfficeRecovery(kingdom, office) ?? 0f).ToString("0.00"));
+                (council?.GetDailyOfficeRecovery(kingdom, office) ?? 0f).ToString("0.00##"));
             if (council?.IsOfficeHolderCaptive(kingdom, office) == true)
                 properties.Add(new TooltipProperty(string.Empty, council.GetCaptivityEffectsHint(kingdom, office).ToString(),
                     0, false, TooltipProperty.TooltipPropertyFlags.MultiLine));
 
             AddTooltipSeparator(properties);
-            if (record != null && office <= PrivyCouncilOffice.Spymaster)
+            if (record != null)
             {
                 string Signed(float value) => value.ToString("+0.00;-0.00;0.00");
                 AddTooltipRow(properties, new TextObject("{=BC_CouncilWeek}Last week's change"),
@@ -936,6 +936,16 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                 case "dangerous court agitation": return new TextObject("{=BC_Council_ReasonCourtAgitation}Dangerous court agitation").ToString();
                 case "legacy ruler controversy": return new TextObject("{=BC_Council_ReasonLegacyControversy}Inherited ruler controversy").ToString();
                 case "unfavorable peace settlement": return new TextObject("{=BC_Council_ReasonUnfavorablePeace}Unfavorable peace settlement").ToString();
+                case "task successful": return new TextObject("{=BC_CouncilTaskGood}Royal errand fulfilled").ToString();
+                case "task failed": return new TextObject("{=BC_CouncilTaskBad}Royal errand failed").ToString();
+                case "stronghold taken": return new TextObject("{=BC_CouncilSiegeWon}Stronghold taken").ToString();
+                case "stronghold lost": return new TextObject("{=BC_CouncilSiegeLost}Stronghold lost").ToString();
+                case "town uprising": return new TextObject("{=BC_CouncilTownRevolt}Town in revolt").ToString();
+                case "tribute conceded": return new TextObject("{=BC_CouncilTributePaid}Crown forced to pay tribute").ToString();
+                case "tribute secured": return new TextObject("{=BC_CouncilTributeWon}Tribute secured").ToString();
+                case "foreign plot exposed": return new TextObject("{=BC_CouncilPlotExposed}Foreign plot exposed").ToString();
+                case "foreign plot succeeded": return new TextObject("{=BC_CouncilPlotMissed}Foreign plot went undetected").ToString();
+                case "military success": return new TextObject("{=BC_CouncilMilitarySuccess}Military success").ToString();
                 case "military setback": return new TextObject("{=BC_Council_ReasonMilitarySetback}Military setback").ToString();
                 // Incident reasons are saved as plain text; translate them only when displayed.
                 case "a well received petition": return new TextObject("{=BC_ChaplainPetitionGood}A petition well received").ToString();

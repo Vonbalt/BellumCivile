@@ -31,6 +31,14 @@ namespace BellumCivile.Behaviors
                 CheckPersonalTask(realm, seat, day);
         }
 
+        internal static float CommissionControversy(PrivyCouncilOfficeRecord seat)
+        {
+            // Use competence at the start, just like the saved outcome roll.
+            if (seat.Stage == CommissionStage.Setback)
+                return 12f * GetShockMultiplier(seat.Skill) * seat.Scope;
+            return seat.Stage == CommissionStage.Success ? -8f * seat.Scope : 0f;
+        }
+
         private void AdvanceCommission(Kingdom realm, PrivyCouncilOfficeRecord seat, Hero officer, float day)
         {
             if (seat.Stage == CommissionStage.Standing)
@@ -63,7 +71,7 @@ namespace BellumCivile.Behaviors
             bool good = seat.Stage == CommissionStage.Success;
             if (seat.Stage != CommissionStage.Limited)
             {
-                seat.ChangeControversy((good ? -6f : 6f) * seat.Scope,
+                seat.ChangeControversy(CommissionControversy(seat),
                     good ? "commission successful" : "commission failed", day);
                 if (ruler != null && officer != ruler)
                     RelationMemoryService.ApplyChangeWithDefaultDuration(ruler, officer,

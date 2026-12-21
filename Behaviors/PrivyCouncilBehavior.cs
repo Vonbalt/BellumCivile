@@ -1204,7 +1204,7 @@ namespace BellumCivile.Behaviors
                     CouncilIncidentAspects.AdvisorMediationControversy,
                     1.5f,
                     2.5f);
-                summary = new TextObject("{=BC_Council_AssignmentStatusMediateCouncil}This advisor gives the chief officers +{SUPPORT} support and eases the worst controversy by {CONTROVERSY} a week.\nTogether: +{TOTAL_SUPPORT} support and -{TOTAL_CONTROVERSY} controversy.");
+                summary = new TextObject("{=BC_Council_AssignmentStatusMediateCouncil}This advisor gives the chief officers +{SUPPORT} support and eases the worst controversy by {CONTROVERSY} every 7 days.\nTogether: +{TOTAL_SUPPORT} support and -{TOTAL_CONTROVERSY} controversy.");
                 summary.SetTextVariable("SUPPORT", FormatNumber(supportContribution));
                 summary.SetTextVariable("CONTROVERSY", FormatNumber(controversyContribution));
                 summary.SetTextVariable("TOTAL_SUPPORT", FormatNumber(GetMediateCouncilSupportBonus(kingdom)));
@@ -1369,7 +1369,7 @@ namespace BellumCivile.Behaviors
             if (mostControversial?.Controversy > 0f)
             {
                 mostControversial.ChangeControversy(
-                    -mediationEfficiency,
+                    -mediationEfficiency * WeeklyControversyScale(CampaignTime.DaysInWeek),
                     "council mediation",
                     (float)CampaignTime.Now.ToDays);
             }
@@ -2726,7 +2726,7 @@ namespace BellumCivile.Behaviors
             AddControversyWithLimit(kingdom, office, amount, reason, float.MaxValue);
         }
 
-        internal float AddControversyWithLimit(Kingdom kingdom, PrivyCouncilOffice office, float amount, string reason, float maximumIncrease)
+        internal float AddControversyWithLimit(Kingdom kingdom, PrivyCouncilOffice office, float amount, string reason, float maximumChange)
         {
             if (kingdom == null || amount == 0f)
                 return 0f;
@@ -2773,7 +2773,8 @@ namespace BellumCivile.Behaviors
                 }
             }
 
-            if (scaledAmount > 0f) scaledAmount = Math.Min(scaledAmount, Math.Max(0f, maximumIncrease));
+            if (maximumChange <= 0f) return 0f;
+            scaledAmount = Clamp(scaledAmount, -maximumChange, maximumChange);
             if (scaledAmount == 0f) return 0f;
             float before = record.Controversy;
             record.ChangeControversy(scaledAmount, reason, (float)CampaignTime.Now.ToDays);
@@ -2964,7 +2965,7 @@ namespace BellumCivile.Behaviors
         internal void OnConspiracyErupted(Kingdom kingdom)
         {
             if (GetOfficeHolder(kingdom, PrivyCouncilOffice.Spymaster)?.Leader?.IsPrisoner == false)
-                AddControversy(kingdom, PrivyCouncilOffice.Spymaster, 6f, "rebellion escaped detection");
+                AddControversy(kingdom, PrivyCouncilOffice.Spymaster, 12f, "rebellion escaped detection");
         }
 
         private sealed class WeeklyPressure
@@ -2981,7 +2982,8 @@ namespace BellumCivile.Behaviors
                 seat?.RecordPressure(0f, null);
                 if (seat == null || council.GetOfficeHolder(kingdom, office)?.Leader?.IsPrisoner != false) return;
                 _record = seat;
-                _scale = GetShockMultiplier(council.GetEffectiveCoreOfficeCompetence(kingdom, office));
+                _scale = GetShockMultiplier(council.GetEffectiveCoreOfficeCompetence(kingdom, office))
+                    * WeeklyControversyScale(CampaignTime.DaysInWeek);
             }
 
             internal void Add(float amount, string reason)
@@ -3433,14 +3435,12 @@ namespace BellumCivile.Behaviors
             return 0.75f;
         }
 
-        private static float GetDailyRecovery(float competence)
-        {
-            if (competence < 20f) return 0.10f;
-            if (competence < 40f) return 0.15f;
-            if (competence < 60f) return 0.20f;
-            if (competence < 80f) return 0.25f;
-            return 0.30f;
-        }
+        internal static float GetDailyRecovery(float competence) =>
+            0.02f + Clamp(competence, 0f, 100f) * 0.0016f;
+
+        // Weekly ticks can be just three days apart on the fast calendar.
+        internal static float WeeklyControversyScale(int daysInWeek) =>
+            daysInWeek > 0 ? daysInWeek / 7f : 1f;
 
         private static bool IsRoadSecurityFailure(string reason)
         {

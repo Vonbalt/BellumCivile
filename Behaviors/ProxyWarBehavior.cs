@@ -706,6 +706,7 @@ namespace BellumCivile.Behaviors
                         {
                             string missionId = "player:" + heroId.Length + ":" + heroId + ":"
                                 + _playerMissionReturnDates[heroId].ToDays.ToString("R", CultureInfo.InvariantCulture);
+                            Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>()?.OnHostilePlotResolved(discoveryFalloutKingdom, true);
                             ApplyDiscoveryFallout(Clan.PlayerClan.Kingdom, discoveryFalloutKingdom, action, null, missionId);
                             Trace(sponsor, target, discoveryFalloutKingdom, action, "player exposed");
 
@@ -744,6 +745,7 @@ namespace BellumCivile.Behaviors
                             }
                             else
                             {
+                                Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>()?.OnHostilePlotResolved(discoveryFalloutKingdom, false);
                                 TextObject successMsg = new TextObject("{=BC_Proxy_MissionSuccess}The mission was a complete success, and {AGENT_NAME} left no trace.");
                                 successMsg.SetTextVariable("AGENT_NAME", companion.Name);
                                 BellumCivileNotifications.ShowPersonal(successMsg, BellumNotificationColors.Success);
