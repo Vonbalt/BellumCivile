@@ -27,6 +27,21 @@ namespace BellumCivile
             Finite(own) && Finite(enemy) && Finite(fiefValue) && own >= 0 && enemy > 0
             && enemy >= 2 * own && fiefCount > 0 && fiefValue >= 0 && fiefValue < 150;
 
+        // A peacetime oath has no named enemy. Judge the protector's advantage over
+        // the applicant, not the combined strength against an invading army.
+        internal static CourtProtectionScore PeacetimeScore(double own, double protector, CourtProtectionReach reach,
+            bool lawful, bool allied, int relation, int valor, int ambition)
+        {
+            if (reach == CourtProtectionReach.None || !Finite(own) || !Finite(protector)
+                || own < 0 || protector <= own) return null;
+            return new CourtProtectionScore {
+                Military = own == 0 ? 10 : Clamp(10 * (protector / own - 1), 0, 10),
+                StrategicValue = (reach == CourtProtectionReach.Land ? 5 : 3) + (lawful ? 5 : 0) + (allied ? 5 : 0),
+                Relations = Clamp(relation * 0.1, -10, 10),
+                Personality = Clamp(2.5 * (valor + ambition), -5, 5)
+            };
+        }
+
         internal static CourtProtectionScore Score(double ratio, double otherLoad, double value,
             double relation, double personality, bool alreadyAtWar)
         {

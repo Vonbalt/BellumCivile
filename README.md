@@ -759,7 +759,11 @@ The Crown can grant an eligible personally held barony to a client, excluding pe
 
 A player suzerain can release a client in person through dialogue with its ruler. This ends clientage, converts the forced diplomatic ties to ordinary alliance/trade agreements, and gives +40 gratitude for 15 calendar years at the default memory multiplier. NPCs do not use that dialogue path.
 
-A weak threatened realm can seek protection; acceptance includes joining its defensive war. Liberation preparation encourages the existing path rather than bypassing declaration rules.
+An independent player ruler with no clients can [offer fealty in person](Behaviors/ClientVoluntarySubmission.cs) to a stronger independent ruler within land or maritime reach. Both need land, peace at home and abroad, and no conflicting commitments. Recheck before the oath: ordinary clientage aligns wars and must not erase an ongoing war. The pledge costs no influence and needs no vote. [PeacetimeScore](CourtProtectionRules.cs) starts at 50 and requires 60: strength advantage up to +10, land +5 or sea +3, rightful overlord +5, alliance +5, ruler relations up to +/-10 and personality up to +/-5. Only the final oath establishes voluntary clientage.
+
+The rulers gain +5 relations. Dissent is a personal grievance against the submitting ruler for five campaign years at the default memory multiplier, separate from Liberty Desire: Glory -10, Liberty -5 where the house differs in culture from the overlord, Nobility -5 for an unlawful overlord, Tradition -5 if its professed faith differs from the foreign ruler's (unknown faith is neutral). Active memories do not stack or renew. The confirmation preview and the actual oath use the same dissent rules.
+
+During war a weak threatened realm can instead seek protection through Crown actions; acceptance includes joining its defensive war. Liberation preparation encourages the existing path rather than bypassing declaration rules.
 
 #### Crown Motions on Clients
 
@@ -1355,7 +1359,7 @@ For newer systems, pass one focused switch at a time using the same harness invo
 | Matchmaking, payments and betrothals | `--marriage-revision`, `--marriage-households`, `--marriage-dowry-simulation` |
 | Feuds and wartime settlements | `--claim-feud-cooldowns`, `--claim-feud-tooltips`, `--landless-civil-war`, `--fief-redistribution`, `--civil-war-settlement`, `--restitution-inquiry` |
 | Village grants, appointments and asylum | `--lordships`, `--lordship-appointments`, `--retainer-indentures`, `--asylum-visits` |
-| Foreign diplomacy | `--peacetime-pact-rules`, `--defensive-pact-threat`, `--defensive-pact-votes`, `--diplomacy-overview` |
+| Foreign diplomacy | `--client-voluntary-submission`, `--client-voluntary-release`, `--peacetime-pact-rules`, `--defensive-pact-threat`, `--defensive-pact-votes`, `--diplomacy-overview` |
 | New starts and encyclopedia | `--advanced-start-titles`, `--prefab-finalization`, `--encyclopedia-family-registry` |
 | Campaign performance | `--feudal-politics`, `--title-maintenance-performance`, `--war-target-performance`, `--war-reconciliation` |
 

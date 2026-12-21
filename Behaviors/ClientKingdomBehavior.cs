@@ -5,6 +5,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.Encounters;
 using TaleWorlds.Core;
 using TaleWorlds.Localization;
 using C = BellumCivile.BellumCivileConstants;
@@ -640,7 +641,12 @@ namespace BellumCivile.Behaviors
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
             ClearReleaseOffer();
-            if (starter != null) AddVoluntaryReleaseDialogues(starter);
+            ClearSubmissionOffer();
+            if (starter != null)
+            {
+                AddVoluntaryReleaseDialogues(starter);
+                AddVoluntarySubmissionDialogues(starter);
+            }
             if (_startingClientagePending) return;
             ReconcileClientKingdoms();
             ReconcileDiplomacyNonAggressionPacts();
@@ -1023,6 +1029,31 @@ namespace BellumCivile.Behaviors
                 && !kingdom.IsEliminated
                 && kingdom.RulingClan?.Leader != null
                 && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom);
+        }
+
+        private static bool IsRulerConversation()
+        {
+            var context = Campaign.Current?.CurrentConversationContext;
+            return context == ConversationContext.Default || context == ConversationContext.PartyEncounter;
+        }
+
+        private bool CanNegotiateAsRulers(Hero player, Hero recipient, Kingdom own, Kingdom other)
+        {
+            return !_startingClientagePending && player != null && recipient != null
+                && player == Hero.MainHero && player.Clan == Clan.PlayerClan
+                && IsValidPermanentRealm(own) && IsValidPermanentRealm(other) && own != other
+                && player.Clan?.Kingdom == own && recipient.Clan?.Kingdom == other
+                && own.RulingClan.Leader == player && other.RulingClan.Leader == recipient
+                && own.RulingClan == player.Clan && other.RulingClan == recipient.Clan
+                && !player.Clan.IsEliminated && !recipient.Clan.IsEliminated && !IsClientKingdom(own)
+                && player.IsAlive && recipient.IsAlive && player.IsActive && recipient.IsActive
+                && !player.IsPrisoner && !recipient.IsPrisoner && PlayerEncounter.Current?.IsJoinedBattle != true
+                && player.PartyBelongedTo?.MapEvent == null && recipient.PartyBelongedTo?.MapEvent == null
+                && !own.IsAtWarWith(other)
+                && CrownAccessionBehavior.Instance?.IsRealmUnionProtected(own) != true
+                && CrownAccessionBehavior.Instance?.IsRealmUnionProtected(other) != true
+                && ElectiveSuccessionBehavior.Instance?.PendingDeposition(own) == null
+                && ElectiveSuccessionBehavior.Instance?.PendingDeposition(other) == null;
         }
 
         private static Kingdom ResolveKingdom(string kingdomId)

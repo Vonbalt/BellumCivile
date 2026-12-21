@@ -8448,6 +8448,30 @@
     <string id="BC_ClientRelease_Failure" text="{BC_RELEASE_FAILURE}" />
     <string id="BC_ClientRelease_Hint" text="Grants independence without payment. The alliance and trade agreement continue on ordinary terms. Existing wars and alliance obligations remain unchanged. Grants +{RELATION} personal relations for {YEARS} years; an active gratitude memory cannot stack or be renewed." />
     <string id="BC_RelationMemory_GrantedRealmIndependence" text="Granted my realm its independence" />
+    <string id="BC_Submit_Changed" text="Much has changed since we began these talks. Let us leave the matter for another day." />
+    <string id="BC_Submit_Clients" text="You have rulers sworn to you already. I will not take their oaths at second hand." />
+    <string id="BC_Submit_Landless" text="Let us speak of such an oath when we both have lands to defend." />
+    <string id="BC_Submit_Strife" text="While our own lords take up arms against one another, what is an oath between us worth?" />
+    <string id="BC_Submit_ClientWar" text="You would have me take up your quarrel. If you seek aid in this war, send a formal appeal for protection through your court." />
+    <string id="BC_Submit_ProtectorWar" text="My armies are already in the field. I cannot pledge them to your defence until this war is over." />
+    <string id="BC_Submit_Unsettled" text="There is business still before our courts that must be settled before we can swear such an oath." />
+    <string id="BC_Submit_Pact" text="There are pledges standing between us and other rulers. Let us settle those before we make new ones." />
+    <string id="BC_Submit_Strength" text="You command a host that rivals my own, yet you would have me answer for your defence? I see little wisdom in such an arrangement." />
+    <string id="BC_Submit_Distance" text="By the time my banners reached your borders, your enemies would have made themselves at home." />
+    <string id="BC_Submit_Trust" text="An oath is worth little between those who cannot trust one another. I must decline." />
+    <string id="BC_Submit_Decline" text="I would be bound to defend your lands as well as my own. Your oath alone is not worth so dear a pledge." />
+    <string id="BC_Submit_Hint" text="You keep your crown, lands and laws. {REALM} will defend you and decide matters of war and peace. Your other alliances and trade agreements will end." />
+    <string id="BC_Submit_Binding" text="You cannot seek independence for {DAYS} days. Your overlord may later seek to annex your realm." />
+    <string id="BC_Submit_Favor" text="Relations with {RULER}: +{AMOUNT}" />
+    <string id="BC_Submit_Objection" text="{FACTION} ({COUNT}): {AMOUNT} relations" />
+    <string id="BC_Submit_Open" text="I would speak of placing my realm under your protection." />
+    <string id="BC_Submit_Question" text="You have my ear. What would you offer in return?" />
+    <string id="BC_Submit_Propose" text="I would swear fealty to you, provided I keep my crown and the right to govern my own people." />
+    <string id="BC_Submit_Reply" text="{BC_SUBMIT_REPLY}" />
+    <string id="BC_Submit_Accept" text="Then keep your crown. Your lords shall still answer to you, but in matters of war and peace you shall answer to me. Will you swear to that?" />
+    <string id="BC_Submit_Confirm" text="I swear it. From this day forth, my realm shall owe allegiance to {BC_SUBMIT_REALM}." />
+    <string id="BC_Submit_Sworn" text="Then let it be known that your realm is under my protection. Whoever takes up arms against you shall answer to me." />
+    <string id="BC_RelationMemory_SurrenderedIndependence" text="Surrendered our independence" />
     <string id="BC_CouncilIncident_ReasonSuccessfulPatrolRecruitment" text="Successful patrol recruitment" />
     <string id="BC_CouncilIncident_ReasonFailedPatrolRecruitment" text="Failed patrol recruitment" />
     <string id="BC_CouncilIncident_ReasonSuccessfulLimitedPatrolRecruitment" text="Successful limited patrol recruitment" />

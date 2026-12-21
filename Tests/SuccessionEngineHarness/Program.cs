@@ -702,6 +702,11 @@ internal static class Program
                 DiplomacyOverviewTests.Run(Check, _game);
                 Console.WriteLine($"{_checks} client liberation checks passed.");
             }
+            else if (args.Contains("--client-voluntary-submission"))
+            {
+                ClientVoluntaryReleaseTests.Run(Check, submission: true);
+                Console.WriteLine($"{_checks} voluntary submission checks passed.");
+            }
             else if (args.Contains("--client-voluntary-release"))
             {
                 ClientVoluntaryReleaseTests.Run(Check);

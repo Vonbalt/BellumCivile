@@ -31,22 +31,9 @@ namespace BellumCivile.Behaviors
         internal bool CanVoluntarilyRelease(ReleaseOffer offer, out TextObject reason)
         {
             reason = new TextObject("{=BC_ClientRelease_Changed}The circumstances have changed. We must discuss your realm's independence another time.");
-            if (_startingClientagePending || offer?.Player == null || offer.Recipient == null || offer.Record == null
-                || offer.Player != Hero.MainHero || offer.Player.Clan != Clan.PlayerClan
-                || !IsValidPermanentRealm(offer.Suzerain) || !IsValidPermanentRealm(offer.Client) || offer.Suzerain == offer.Client
-                || offer.Player.Clan?.Kingdom != offer.Suzerain || offer.Recipient.Clan?.Kingdom != offer.Client
-                || offer.Suzerain.RulingClan != offer.Player.Clan || offer.Player.Clan.Leader != offer.Player
-                || offer.Client.RulingClan != offer.Recipient.Clan || offer.Recipient.Clan.Leader != offer.Recipient
-                || offer.Player.Clan.IsEliminated || offer.Recipient.Clan.IsEliminated || IsClientKingdom(offer.Suzerain)
-                || !offer.Player.IsAlive || !offer.Recipient.IsAlive || !offer.Player.IsActive || !offer.Recipient.IsActive
-                || offer.Player.IsPrisoner || offer.Recipient.IsPrisoner || PlayerEncounter.Current?.IsJoinedBattle == true
-                || offer.Player.PartyBelongedTo?.MapEvent != null || offer.Recipient.PartyBelongedTo?.MapEvent != null
-                || GetClientRecord(offer.Client) != offer.Record || offer.Record.SuzerainKingdomId != offer.Suzerain.StringId
-                || offer.Client.IsAtWarWith(offer.Suzerain)
-                || CrownAccessionBehavior.Instance?.IsRealmUnionProtected(offer.Suzerain) == true
-                || CrownAccessionBehavior.Instance?.IsRealmUnionProtected(offer.Client) == true
-                || ElectiveSuccessionBehavior.Instance?.PendingDeposition(offer.Suzerain) != null
-                || ElectiveSuccessionBehavior.Instance?.PendingDeposition(offer.Client) != null) return false;
+            if (offer?.Record == null || !CanNegotiateAsRulers(offer.Player, offer.Recipient, offer.Suzerain, offer.Client)
+                || GetClientRecord(offer.Client) != offer.Record || offer.Record.SuzerainKingdomId != offer.Suzerain.StringId)
+                return false;
             reason = null;
             return true;
         }
@@ -87,8 +74,7 @@ namespace BellumCivile.Behaviors
 
         private bool CanDiscussVoluntaryRelease()
         {
-            var context = Campaign.Current?.CurrentConversationContext;
-            return (context == ConversationContext.Default || context == ConversationContext.PartyEncounter)
+            return IsRulerConversation()
                 && PlayerEncounter.Current?.IsJoinedBattle != true
                 && CreateReleaseOffer(Hero.MainHero, Hero.OneToOneConversationHero) != null;
         }

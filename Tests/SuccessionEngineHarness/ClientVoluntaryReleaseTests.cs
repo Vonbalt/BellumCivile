@@ -15,7 +15,7 @@ using TaleWorlds.CampaignSystem.Conversation;
 using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.Localization;
 
-internal static class ClientVoluntaryReleaseTests
+internal static partial class ClientVoluntaryReleaseTests
 {
     private sealed class Manager : ICampaignBehaviorManager
     {
@@ -60,7 +60,7 @@ internal static class ClientVoluntaryReleaseTests
     private static readonly Type Adapter = Clients.Assembly.GetType("BellumCivile.ClientReleaseAgreements", true);
     private static Kingdom _client, _overlord;
     private static Clan _playerHouse;
-    private static Hero _player, _recipient, _speaker;
+    private static Hero _player, _recipient, _speaker, _vassal;
     private static DynamicRelationBehavior _relations;
     private static double _day;
     private static float _multiplier;
@@ -73,7 +73,8 @@ internal static class ClientVoluntaryReleaseTests
     private static bool House(ref Clan __result) { __result = _playerHouse; return false; }
     private static bool Speaker(ref Hero __result) { __result = _speaker; return false; }
     private static bool ResolveHero(string heroId, ref Hero __result)
-    { __result = heroId == _player?.StringId ? _player : heroId == _recipient?.StringId ? _recipient : null; return false; }
+    { __result = heroId == _player?.StringId ? _player : heroId == _recipient?.StringId ? _recipient
+        : heroId == _vassal?.StringId ? _vassal : null; return false; }
     private static bool Name(Kingdom __instance, ref TextObject __result) { __result = new TextObject("{=!}" + __instance.StringId); return false; }
     private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Days((float)_day); return false; }
     private static bool Past(CampaignTime __instance, ref bool __result) { __result = __instance.ToDays <= _day; return false; }
@@ -100,7 +101,7 @@ internal static class ClientVoluntaryReleaseTests
         return false;
     }
 
-    internal static void Run(Action<bool, string> check)
+    internal static void Run(Action<bool, string> check, bool submission = false)
     {
         var h = new Harmony("bellum.tests.voluntary-client-release");
         var oldCampaign = Campaign.Current; var oldClients = ClientKingdomBehavior.Instance;
@@ -193,6 +194,19 @@ internal static class ClientVoluntaryReleaseTests
             double AllianceEnd() => alliances.GetAllianceEndDate(_client, _overlord).ToDays;
             void Open() => Lines["bc_client_release_open"].Consequence.DynamicInvoke();
             Reset();
+            if (submission)
+            {
+                records.Clear();
+                calls.Clear();
+                trades[0] = new TradeAgreementsCampaignBehavior.TradeAgreement(_client, _overlord, CampaignTime.Days(200));
+                _player = clientHouse.Leader; _playerHouse = clientHouse;
+                _speaker = _recipient = _overlord.RulingClan.Leader;
+                _vassal = stranger;
+                Ruler("third_party", out _, out var third);
+                trades.Add(new TradeAgreementsCampaignBehavior.TradeAgreement(_client, third, CampaignTime.Days(200)));
+                RunSubmission(check, h, clients, strangerHouse, memories, manager, third);
+                return;
+            }
             Call(Clients, "AddVoluntaryReleaseDialogues", clients, Blank<CampaignGameStarter>());
             check((bool)Lines["bc_client_release_open"].Condition.DynamicInvoke(), "A player suzerain can offer independence to their actual client ruler");
             foreach (string state in new[] { "bc_client_release_proposal", "bc_client_release_confirmation" })
@@ -316,7 +330,7 @@ internal static class ClientVoluntaryReleaseTests
             h.UnpatchAll(h.Id); Instance(Clients, oldClients); Instance(typeof(DynamicRelationBehavior), oldRelations);
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { oldCampaign }); ticks.SetValue(null, oldTicks);
             Lines.Clear(); Variables.Clear(); _client = _overlord = null; _playerHouse = null;
-            _player = _recipient = _speaker = null; _relations = null;
+            _player = _recipient = _speaker = _vassal = null; _relations = null;
         }
     }
 }

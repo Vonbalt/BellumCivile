@@ -40,6 +40,7 @@ namespace BellumCivile
         public const string TreatySeparation = "treaty_separation";
         public const string ForcedVassalization = "forced_vassalization";
         public const string VoluntaryClientage = "voluntary_clientage";
+        public const string SurrenderedIndependence = "surrendered_independence";
         public const string ForcedClientage = "forced_clientage";
         public const string SupportedMyRebellion = "supported_my_rebellion";
         public const string ExposedForeignInterference = "exposed_foreign_interference";
@@ -187,6 +188,7 @@ namespace BellumCivile
                 case TreatySeparation: text = new TextObject("{=BC_RelationMemory_TreatySeparation}Separation from our former liege by treaty"); break;
                 case ForcedVassalization: text = new TextObject("{=BC_RelationMemory_ForcedVassalization}Forced our realm into vassalage"); break;
                 case VoluntaryClientage: text = new TextObject("{=BC_RelationMemory_VoluntaryClientage}Accepted our voluntary clientage"); break;
+                case SurrenderedIndependence: text = new TextObject("{=BC_RelationMemory_SurrenderedIndependence}Surrendered our independence"); break;
                 case ForcedClientage: text = new TextObject("{=BC_RelationMemory_ForcedClientage}Forced our realm into clientage"); break;
                 case SupportedMyRebellion: text = new TextObject("{=BC_RelationMemory_SupportedMyRebellion}Supported my rebellion"); break;
                 case ExposedForeignInterference: text = new TextObject("{=BC_RelationMemory_ExposedForeignInterference}Discovered foreign interference in our realm"); break;
