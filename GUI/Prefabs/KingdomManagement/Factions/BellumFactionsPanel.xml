@@ -209,7 +209,7 @@
                                         </Widget>
                                         <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32">
                                           <Children>
-                                            <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                            <ListPanel IsVisible="@ShowDismissCost" WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight">
                                               <Children>
                                                 <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" MaxWidth="160" CanBreakWords="false" Brush="Kingdom.GeneralButtons.Text" Brush.FontSize="24" Brush.TextVerticalAlignment="Center" Text="@DismissInfluenceCostText" MarginRight="4" VerticalAlignment="Center" />
                                                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="17" SuggestedHeight="27" Sprite="SPKingdom\influence_icon_small" VerticalAlignment="Center" />

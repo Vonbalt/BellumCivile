@@ -123,6 +123,7 @@ namespace BellumCivile
         public const string ExiledMyHouse = "exiled_my_house";
         public const string EnforcedPeaceOnMyFeud = "enforced_peace_on_my_feud";
         public const string AppointedMeToCouncil = "appointed_me_to_council";
+        public const string CouncilResignation = "council_resignation";
         public const string DismissedMeFromCouncil = "dismissed_me_from_council";
         public const string RelievedDuringCaptivity = "relieved_during_captivity";
         public const string OverruledMyCouncilVote = "overruled_my_council_vote";
@@ -378,6 +379,9 @@ namespace BellumCivile
                     break;
                 case AppointedMeToCouncil:
                     text = new TextObject("{=BC_RelationMemory_AppointedMeToCouncil}Appointed me to the council");
+                    break;
+                case CouncilResignation:
+                    text = new TextObject("{=BC_RelationMemory_CouncilResignation}Resigned from the council");
                     break;
                 case DismissedMeFromCouncil:
                     text = new TextObject("{=BC_RelationMemory_DismissedMeFromCouncil}Dismissed me from the council");

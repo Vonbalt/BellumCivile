@@ -22,7 +22,8 @@ Check ($source.Contains('incumbent == null ? "fill" : "replace"')) 'Fill and rep
 Check ($source.Contains('GetOfficeTenureDays(facts.Realm, office) >= BellumCivileOptions.CourtTermDays')) 'Ordinary replacement tenure follows the court term instead of a fixed 365 days.'
 Check ($council.Contains('agenda.ObjectiveData?.Kind == CourtExecutiveRules.Decree')) 'Vacancy priority respects royal decree business.'
 Check ($queue.Contains('CourtAgendaBehavior.Current?.IsCouncilOfficeSettled(kingdom, office)')) 'Office cooldown queries use only term-owned restrictions.'
-Check ($agenda.Contains('_objectiveSelector.SelectBatch(context,')) 'Term opening uses batch arbitration.'
+Check ($agenda.Contains('SelectTermObjectives(realm, selecting)') -and
+    $agenda.Contains('_objectiveSelector.SelectBatch(') -and $agenda.Contains('new[] { "council_appointment",')) 'Term opening uses batch arbitration for council seats.'
 Check ($queue.Contains('_pendingVoteDate[pendingKey] = scheduledVoteDate;')) 'New filing requires and preserves the frozen agenda date.'
 Check (!$queue.Contains('if (!scheduledVoteDate.HasValue')) 'NPC votes have no immediate unscheduled fallback.'
 Check ($queue.Contains('"court_agenda", out failureReason, voteDate, agendaId')) 'The agenda entry point passes its date to the existing queue.'
@@ -37,4 +38,9 @@ foreach ($field in @('_appliedCandidate', '_aftermathApplied', '_outcomeAttempte
 foreach ($id in @('BC_CourtCouncilCandidateObjective', 'BC_CourtCouncilTermOnly', 'BC_CourtCouncilNominationHint')) {
     Check (@($strings.base.strings.string | Where-Object id -eq $id).Count -eq 1) "Unique council localization: $id"
 }
-'29 source/XML contracts passed. Campaign votes and save roundtrips still require live tests.'
+[xml]$panel = Read 'GUI/Prefabs/KingdomManagement/Factions/BellumFactionsPanel.xml'
+$cost = $panel.SelectNodes('//ListPanel[@IsVisible="@ShowDismissCost"]')
+Check ($cost.Count -eq 1 -and $cost[0].SelectSingleNode('.//TextWidget[@Text="@DismissInfluenceCostText"]') -and
+    $cost[0].SelectSingleNode('.//Widget[contains(@Sprite,"influence_icon")]') -and
+    !$cost[0].SelectSingleNode('.//TextWidget[@Text="@ProposalInfluenceCostText"]')) 'Resignation hides only the dismissal price and its icon.'
+'30 source/XML contracts passed. Campaign votes and save roundtrips still require live tests.'

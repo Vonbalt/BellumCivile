@@ -130,9 +130,9 @@ internal static class PoliticalPersonalityTests
             && Chaplaincy.Qualified("", "a", "devout", false) == null,
             "Chaplain must share Crown faith and practise it; missing information is not grounds for dismissal");
         check(Chaplaincy.PullWeight(50) == 5 && Chaplaincy.PullWeight(120) == 10
-            && Chaplaincy.Relief(-20, Chaplaincy.ConcordRate(50)) == 10
-            && Chaplaincy.Relief(-20, Chaplaincy.ConcordRate(100)) == 15
-            && Chaplaincy.Relief(20, Chaplaincy.ConcordRate(100)) == 0,
+            && Chaplaincy.Relief(DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Hostile, null), Chaplaincy.ConcordRate(50)) == 5
+            && Chaplaincy.Relief(DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Different, null), Chaplaincy.ConcordRate(100)) == 4
+            && Chaplaincy.Relief(DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Same, null), Chaplaincy.ConcordRate(100)) == 0,
             "Chaplain influence is capped; concord softens only negative religious opinions");
         Provider.Ready = true;
         Provider.Registrations = Provider.Blessings = 0;
@@ -216,13 +216,13 @@ internal static class PoliticalPersonalityTests
                 && api.Compare("a", "d") == FaithAffinity.Different, "Five faith outcomes");
             Provider.HeroFaith = "a";
             int Opinion() => DynamicRelationBaselineHelper.FaithOpinion(api.Compare("a", api.Faith("hero")), null);
-            check(Opinion() == 20 && DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Different, null) == -10
+            check(Opinion() == 10 && DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Different, null) == -5
                 && DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Unknown, null) == 0, "Known and unknown starting faith");
             dirty.Clear();
             Provider.Convert(false);
-            check(Opinion() == 10, "NPC conversion replaces shared faith with communion");
+            check(Opinion() == 5, "NPC conversion replaces shared faith with communion");
             Provider.Convert(true);
-            check(Opinion() == -20 && dirty.Count == 2, "Player conversion replaces previous bonus with hostility");
+            check(Opinion() == -10 && dirty.Count == 2, "Player conversion replaces previous bonus with hostility");
             api.Refresh();
             check(api.Faith("hero") == "a" && dirty.Count == 3, "Bounded silent identity refresh");
         }

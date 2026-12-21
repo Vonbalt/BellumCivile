@@ -137,6 +137,12 @@ namespace BellumCivile.Behaviors
                 && Rebellion(enemy)?.ParentKingdom == realm;
         }
 
+        internal void CancelAllCampaigns()
+        {
+            while (_fronts.Count > 0) Cancel(_fronts[_fronts.Count - 1]);
+            _nextReview = _nextLetter = 0;
+        }
+
         private void Tick() => Update(false);
 
         private void Update(bool advance)
@@ -145,8 +151,7 @@ namespace BellumCivile.Behaviors
             var office = WarPeaceRevampBehavior.IsRevampEnabled() ? Office(realm) : null;
             if (office == null)
             {
-                while (_fronts.Count > 0) Cancel(_fronts[_fronts.Count - 1]);
-                _nextReview = _nextLetter = 0;
+                CancelAllCampaigns();
                 return;
             }
 

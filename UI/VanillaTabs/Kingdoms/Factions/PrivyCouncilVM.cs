@@ -25,6 +25,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
         private string _proposalInfluenceCostText;
         private HintViewModel _proposeHint;
         private bool _isDismissEnabled;
+        private bool _showDismissCost;
         private string _dismissText;
         private string _dismissInfluenceCostText;
         private HintViewModel _dismissHint;
@@ -139,6 +140,24 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                 return;
 
             PrivyCouncilOffice office = SelectedOffice.Office;
+            if (SelectedOffice.HeldByPlayer)
+            {
+                var prompt = new TextObject("{=BC_Council_ResignConfirm}Will you lay down the office of {OFFICE}? You will be released from your duties, but you will lose {LOSS} relation with {RULER}.")
+                    .SetTextVariable("OFFICE", SelectedOffice.OfficeName)
+                    .SetTextVariable("LOSS", -BellumCivileConstants.CouncilResignationRelationPenalty)
+                    .SetTextVariable("RULER", _kingdom.RulingClan.Leader.Name);
+                InformationManager.ShowInquiry(new InquiryData(
+                    new TextObject("{=BC_Council_ResignTitle}Resign from the Council").ToString(),
+                    prompt.ToString(), true, true, DismissText, new TextObject("{=BC_UI_Cancel}Cancel").ToString(),
+                    () =>
+                    {
+                        if (!behavior.TryResignPlayerOffice(_kingdom, office, out var reason))
+                            BellumCivileNotifications.ShowPersonal(reason, BellumNotificationColors.Warning);
+                        Refresh();
+                    }, null), true);
+                return;
+            }
+
             TextObject description = new TextObject("{=BC_Council_DismissConfirmDesc}Dismiss {COUNCILOR_NAME} as {OFFICE}? This will cost {COST} influence, damage relations, and anger their court faction. The office will remain vacant until a new appointment is proposed.");
             description.SetTextVariable("COUNCILOR_NAME", SelectedOffice.HolderName);
             description.SetTextVariable("OFFICE", SelectedOffice.OfficeName);
@@ -181,7 +200,8 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
             IsProposeEnabled = enabled;
             ProposeHint = new HintViewModel(reason);
 
-            DismissText = new TextObject("{=BC_Council_Dismiss}Dismiss").ToString();
+            ShowDismissCost = SelectedOffice?.HeldByPlayer != true;
+            DismissText = new TextObject(ShowDismissCost ? "{=BC_Council_Dismiss}Dismiss" : "{=BC_Council_Resign}Resign").ToString();
             DismissInfluenceCostText = PrivyCouncilBehavior.DirectDismissalInfluenceCost.ToString();
             TextObject dismissReason = GetDismissReason(behavior, out bool dismissEnabled);
             IsDismissEnabled = dismissEnabled;
@@ -214,6 +234,15 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
             enabled = false;
             if (SelectedOffice == null)
                 return new TextObject("{=BC_Council_DismissVacant}Select an occupied council office before dismissing a councillor.");
+
+            if (SelectedOffice.HeldByPlayer && behavior != null)
+            {
+                enabled = behavior.CanPlayerResign(_kingdom, SelectedOffice.Office, out var reason);
+                return enabled
+                    ? new TextObject("{=BC_Council_ResignHint}Leave the council at no influence cost. You will lose {LOSS} relation with the ruler.")
+                        .SetTextVariable("LOSS", -BellumCivileConstants.CouncilResignationRelationPenalty)
+                    : reason;
+            }
 
             if (_kingdom == null || Clan.PlayerClan?.Kingdom != _kingdom || _kingdom.RulingClan != Clan.PlayerClan)
                 return new TextObject("{=BC_Council_DismissOnlyRuler}Only the ruler may outright dismiss a councillor.");
@@ -379,6 +408,18 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
         }
 
         [DataSourceProperty]
+        public bool ShowDismissCost
+        {
+            get => _showDismissCost;
+            private set
+            {
+                if (value == _showDismissCost) return;
+                _showDismissCost = value;
+                OnPropertyChangedWithValue(value, nameof(ShowDismissCost));
+            }
+        }
+
+        [DataSourceProperty]
         public string DismissInfluenceCostText
         {
             get => _dismissInfluenceCostText;
@@ -519,6 +560,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
         [DataSourceProperty] public string ControversyValueText { get; }
         [DataSourceProperty] public string StatusText { get; }
         [DataSourceProperty] public bool IsUnlocked { get; }
+        internal bool HeldByPlayer => _portraitClan != null && _portraitClan == Clan.PlayerClan && _portraitClan.Leader == Hero.MainHero;
         [DataSourceProperty] public bool HasHolder { get; }
         [DataSourceProperty] public bool IsVacant { get; }
         [DataSourceProperty] public bool ShowStatusText { get; }

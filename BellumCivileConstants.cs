@@ -996,6 +996,7 @@ namespace BellumCivile
         public const int CouncilRetentionRelationGain = 5;
         public const int CouncilOverrideRelationPenalty = -5;
         public const int CouncilDismissalRelationPenalty = -15;
+        public const int CouncilResignationRelationPenalty = -5;
         public const int SuccessionVoteSupportRelationGain = 10;
         public const int SuccessionVoteOppositionRelationPenalty = -10;
 

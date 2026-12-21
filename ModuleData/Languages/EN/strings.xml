@@ -9218,5 +9218,14 @@
     <string id="BC_CouncilTownRevolt" text="Town in revolt" />
     <string id="BC_CouncilTributePaid" text="Crown forced to pay tribute" />
     <string id="BC_CouncilTributeWon" text="Tribute secured" />
+    <string id="BC_Council_Resign" text="Resign" />
+    <string id="BC_Council_ResignConfirm" text="Will you lay down the office of {OFFICE}? You will be released from your duties, but you will lose {LOSS} relation with {RULER}." />
+    <string id="BC_Council_ResignDisgraced" text="The Crown has already resolved to dismiss you." />
+    <string id="BC_Council_ResignHint" text="Leave the council at no influence cost. You will lose {LOSS} relation with the ruler." />
+    <string id="BC_Council_ResignNotHeld" text="You may only resign an office you hold." />
+    <string id="BC_Council_ResignPending" text="The court must settle the appointment to this office before you can resign." />
+    <string id="BC_Council_ResignTitle" text="Resign from the Council" />
+    <string id="BC_Council_Resigned" text="You have laid down the office of {OFFICE}." />
+    <string id="BC_RelationMemory_CouncilResignation" text="Resigned from the council" />
   </strings>
 </base>

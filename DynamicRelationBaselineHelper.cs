@@ -171,16 +171,16 @@ namespace BellumCivile
             switch (affinity)
             {
                 case FaithAffinity.Same:
-                    Add(ref score, reasons, 20, "{=BC_Faith_Same}Shared faith: {DELTA}");
+                    Add(ref score, reasons, 10, "{=BC_Faith_Same}Shared faith: {DELTA}");
                     break;
                 case FaithAffinity.Communion:
-                    Add(ref score, reasons, 10, "{=BC_Faith_Communion}Our faiths are in communion: {DELTA}");
+                    Add(ref score, reasons, 5, "{=BC_Faith_Communion}Our faiths are in communion: {DELTA}");
                     break;
                 case FaithAffinity.Hostile:
-                    Add(ref score, reasons, -20, "{=BC_Faith_Hostile}Rival faiths: {DELTA}");
+                    Add(ref score, reasons, -10, "{=BC_Faith_Hostile}Rival faiths: {DELTA}");
                     break;
                 case FaithAffinity.Different:
-                    Add(ref score, reasons, -10, "{=BC_Faith_Different}Different faiths: {DELTA}");
+                    Add(ref score, reasons, -5, "{=BC_Faith_Different}Different faiths: {DELTA}");
                     break;
             }
 

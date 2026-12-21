@@ -27,6 +27,12 @@ namespace BellumCivile.Behaviors
             a != except && a.Realm == realm && IsCouncil(a) && (a.IsFiled || !IsDirectCrownBusiness(except) && a.IsUnopened)
             && a.State != CourtAgendaState.Crisis && a.State != CourtAgendaState.AwaitingNomination);
 
+        internal static bool HasFiledCouncilAppointment(Kingdom realm, PrivyCouncilOffice office) =>
+            Current?._agendas.Any(a => a.Realm == realm && IsCouncil(a) && a.IsFiled
+                && CouncilOffice(a, out var pendingOffice) && pendingOffice == office) == true
+            || CouncilAppointmentDeliberationBehavior.Current?.HasPendingAppointment(realm, office) == true
+            || realm.UnresolvedDecisions.OfType<PrivyCouncilAppointmentDecision>().Any(d => d.Office == office);
+
         internal bool IsCouncilOfficeSettled(Kingdom realm, PrivyCouncilOffice office)
         {
             if (realm == null) return false;
@@ -36,10 +42,7 @@ namespace BellumCivile.Behaviors
             // Old versions stamped a settlement before the ballot. A still-vacant
             // office without a live proceeding must not inherit that cooldown.
             if (record != null && string.IsNullOrEmpty(record.HolderClanId)
-                && !_agendas.Any(a => a.Realm == realm && IsCouncil(a) && a.IsFiled
-                    && CouncilOffice(a, out var pendingOffice) && pendingOffice == office)
-                && CouncilAppointmentDeliberationBehavior.Current?.HasPendingAppointment(realm, office) != true
-                && !realm.UnresolvedDecisions.OfType<PrivyCouncilAppointmentDecision>().Any(d => d.Office == office))
+                && !HasFiledCouncilAppointment(realm, office))
             {
                 _councilSettledUntil.Remove(key);
                 _councilContestedDay.Remove(key);

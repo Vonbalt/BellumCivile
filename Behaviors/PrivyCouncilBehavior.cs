@@ -2595,6 +2595,57 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
+        internal bool CanPlayerResign(Kingdom kingdom, PrivyCouncilOffice office, out TextObject reason)
+        {
+            var clan = Clan.PlayerClan;
+            if (!IsEligiblePermanentRealm(kingdom) || kingdom.RulingClan?.Leader == null
+                || clan?.Kingdom != kingdom || clan == kingdom.RulingClan
+                || Hero.MainHero == null || clan.Leader != Hero.MainHero || GetOfficeHolder(kingdom, office) != clan)
+            {
+                reason = new TextObject("{=BC_Council_ResignNotHeld}You may only resign an office you hold.");
+                return false;
+            }
+            if (GetOfficeRecord(kingdom, office).Controversy >= 100f)
+            {
+                reason = new TextObject("{=BC_Council_ResignDisgraced}The Crown has already resolved to dismiss you.");
+                return false;
+            }
+            if (CourtAgendaBehavior.HasFiledCouncilAppointment(kingdom, office))
+            {
+                reason = new TextObject("{=BC_Council_ResignPending}The court must settle the appointment to this office before you can resign.");
+                return false;
+            }
+            reason = TextObject.GetEmpty();
+            return true;
+        }
+
+        internal bool TryResignPlayerOffice(Kingdom kingdom, PrivyCouncilOffice office, out TextObject reason)
+        {
+            if (!CanPlayerResign(kingdom, office, out reason)) return false;
+
+            var record = GetOfficeRecord(kingdom, office);
+            float day = (float)CampaignTime.Now.ToDays;
+            record.Vacate(day);
+            ReleaseCommission(kingdom, record, day);
+            RefreshThreatDecayForCouncil(kingdom);
+
+            if (_councilOffer?.Realm == kingdom && _councilOffer.Office == office) _councilOffer = null;
+            if (TaskInHand is CouncilBrief task && task.Realm == kingdom && task.Office == office) CancelTask();
+            if (office == PrivyCouncilOffice.Marshal)
+            {
+                Campaign.Current.GetCampaignBehavior<MarshalCampaignBehavior>()?.CancelAllCampaigns();
+                Campaign.Current.GetCampaignBehavior<RoyalArmyOrdersBehavior>()?.ReleaseMarshalOrders(kingdom);
+            }
+
+            var name = GetLocalizedOfficeName(office, kingdom);
+            RelationMemoryService.ApplyChangeWithDefaultDuration(kingdom.RulingClan?.Leader, Hero.MainHero,
+                BellumCivileConstants.CouncilResignationRelationPenalty, true, RelationMemorySources.CouncilResignation,
+                RelationMemoryScope.Personal, name.ToString());
+            BellumCivileNotifications.ShowPersonal(new TextObject("{=BC_Council_Resigned}You have laid down the office of {OFFICE}.")
+                .SetTextVariable("OFFICE", name), BellumNotificationColors.Neutral);
+            return true;
+        }
+
         public bool TryDismissOfficeHolderByRuler(
             Kingdom kingdom,
             PrivyCouncilOffice office,

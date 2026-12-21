@@ -6,6 +6,9 @@ using System.Runtime.Serialization;
 using System.Threading;
 using BellumCivile;
 using BellumCivile.Behaviors;
+using BellumCivile.UI.VanillaTabs.Kingdoms.Factions;
+using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.Election;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
@@ -444,9 +447,9 @@ internal static class CouncilCaptivityTests
             sixth.SetAssignment(Chaplaincy.Concord, _day);
             Invalidate();
             Chaplaincy.Refresh(b);
-            check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 5
+            check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 3
                 && Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_crown]) == 0,
-                "An active Chaplain halves the different-faith penalty, never a shared-faith bonus");
+                "Half relief rounds up for a five-point faith penalty and leaves shared faith alone");
             Captives.Add(Heads[_holder]);
             Invalidate();
             Chaplaincy.Refresh(b);
@@ -586,6 +589,61 @@ internal static class CouncilCaptivityTests
                 "Saved fields preserve delivery credit, excused stops, cargo and deadline");
             Deliver(first);
             check(route.Pending == 0 && cargo == 30 && relief.Effort == 1, "Only the remaining garrison is required");
+
+            Votes.Clear();
+            _resignations = _cancelled = 0;
+            _influence = 0;
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "UnresolvedDecisions"), nameof(Decisions));
+            Patch(AccessTools.Method(typeof(RelationMemoryService), "ApplyChangeWithDefaultDuration"), nameof(Resignation));
+            Patch(AccessTools.Method(typeof(ChangeClanInfluenceAction), "Apply"), nameof(Influence));
+            Patch(AccessTools.Method(typeof(QuestBase), "CompleteQuestWithCancel"), nameof(Cancelled));
+            var view = Blank<PrivyCouncilVM>();
+            var selected = Blank<PrivyCouncilOfficeVM>();
+            AccessTools.Field(typeof(PrivyCouncilVM), "_kingdom").SetValue(view, _realm);
+            AccessTools.Field(typeof(PrivyCouncilVM), "_selectedOffice").SetValue(view, selected);
+            AccessTools.Field(typeof(PrivyCouncilOfficeVM), "_portraitClan").SetValue(selected, _holder);
+            AccessTools.Field(typeof(PrivyCouncilOfficeVM), "<Office>k__BackingField").SetValue(selected, relief.Office);
+            AccessTools.Field(typeof(PrivyCouncilOfficeVM), "<HasHolder>k__BackingField").SetValue(selected, true);
+            void RefreshActions() => AccessTools.Method(typeof(PrivyCouncilVM), "RefreshProposalState").Invoke(view, new object[] { b });
+            _player = _challenger;
+            RefreshActions();
+            check(view.DismissText == "Dismiss" && view.ShowDismissCost && !view.IsDismissEnabled
+                && !b.TryResignPlayerOffice(_realm, relief.Office, out _), "A vassal cannot resign another clan's seat");
+            _player = _holder;
+            RefreshActions();
+            check(view.DismissText == "Resign" && !view.ShowDismissCost && view.IsDismissEnabled,
+                "Selecting your seat offers resignation with no influence price");
+            var vote = Blank<PrivyCouncilAppointmentDecision>();
+            AccessTools.Field(typeof(PrivyCouncilAppointmentDecision), "_office").SetValue(vote, relief.Office);
+            Votes.Add(vote);
+            check(!b.TryResignPlayerOffice(_realm, relief.Office, out _) && _resignations == 0,
+                "A vote filed after opening the confirmation protects the incumbent");
+            AccessTools.Field(typeof(PrivyCouncilAppointmentDecision), "_office").SetValue(vote, PrivyCouncilOffice.Marshal);
+            relief.SetControversy(100, "test", _day);
+            check(!b.TryResignPlayerOffice(_realm, relief.Office, out _), "Resignation cannot preempt disgrace");
+            relief.SetControversy(30, "test", _day);
+            int dismissals = _dismissals;
+            AccessTools.Field(type, "_councilQuest").SetValue(b, errand);
+            check(b.TryResignPlayerOffice(_realm, relief.Office, out _) && _resignations == 1 && _influence == 0
+                && _cancelled == 1 && _dismissals == dismissals && !relief.Timed && relief.VacancyStartedDay == _day
+                && b.GetOfficeHolder(_realm, relief.Office) == null, "Unrelated votes allow free resignation and cancellation of council duties");
+            Votes.Clear();
+            relief.Appoint(_challenger.StringId, _day);
+            check(!b.TryResignPlayerOffice(_realm, relief.Office, out _) && _resignations == 1
+                && b.GetOfficeHolder(_realm, relief.Office) == _challenger, "Stale confirmation cannot displace a successor");
+            var campaigns = new MarshalCampaignBehavior();
+            var orders = new RoyalArmyOrdersBehavior();
+            manager.AddBehavior(campaigns);
+            manager.AddBehavior(orders);
+            var fronts = (List<MarshalCampaignEntry>)AccessTools.Field(typeof(MarshalCampaignBehavior), "_fronts").GetValue(campaigns);
+            fronts.Add(new MarshalCampaignEntry { Realm = _realm });
+            var riders = (Dictionary<Army, RoyalArmyOrder>)AccessTools.Field(typeof(RoyalArmyOrdersBehavior), "_pending").GetValue(orders);
+            var army = Blank<Army>();
+            riders[army] = new RoyalArmyOrder { Army = army, Realm = _realm, Issuer = Heads[_holder], PayingClan = _holder, ReservedInfluence = 50 };
+            Seat(PrivyCouncilOffice.Marshal);
+            check(b.TryResignPlayerOffice(_realm, PrivyCouncilOffice.Marshal, out _) && _resignations == 2
+                && fronts.Count == 0 && riders.Count == 0 && _influence == 50,
+                "Resigning the Marshal's office withdraws pending campaigns and refunds undelivered orders");
         }
         finally
         {
@@ -599,6 +657,21 @@ internal static class CouncilCaptivityTests
         }
     }
 
+    private static readonly List<KingdomDecision> Votes = new List<KingdomDecision>();
+    private static bool Decisions(ref MBReadOnlyList<KingdomDecision> __result)
+    { __result = new MBReadOnlyList<KingdomDecision>(Votes); return false; }
+    private static int _resignations, _cancelled;
+    private static float _influence;
+    private static bool Resignation(Hero firstHero, Hero secondHero, int relationChange, string sourceId, RelationMemoryScope scope)
+    {
+        if (firstHero != Heads[_crown] || secondHero != Heads[_holder] || relationChange != -5
+            || sourceId != RelationMemorySources.CouncilResignation || scope != RelationMemoryScope.Personal)
+            throw new InvalidOperationException("Unexpected resignation consequence");
+        _resignations++;
+        return false;
+    }
+    private static bool Cancelled() { _cancelled++; return false; }
+    private static bool Influence(float __1) { _influence += __1; return false; }
     private static int _chaplainRelation;
     private static bool CaptureRelation(int __0) { _chaplainRelation += __0; return false; }
 
@@ -712,7 +785,7 @@ internal static class CouncilCaptivityTests
         Endorse("chaplain_concord_petition", CouncilIncidentQuality.Success);
         Endorse("chaplain_concord_feast", CouncilIncidentQuality.Neutral);
         Chaplaincy.Refresh(council);
-        check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 10,
+        check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 5,
             "Overlapping concessions never turn a faith penalty into a bonus");
         Assign(Chaplaincy.Devotion);
         Chaplaincy.Refresh(council);

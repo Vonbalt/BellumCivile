@@ -930,6 +930,14 @@ namespace BellumCivile.Behaviors
             }
         }
 
+        internal void ReleaseMarshalOrders(Kingdom realm)
+        {
+            foreach (var message in _pending.Values.Where(o => o.Realm == realm && o.Issuer == Hero.MainHero).ToArray())
+                CancelMessage(message, false);
+            foreach (var order in _orders.Values.Where(o => o.Realm == realm && o.Issuer == Hero.MainHero).ToArray())
+                End(order, null);
+        }
+
         internal void Release(Army army)
         {
             if (Block(army, true) != null) return;
