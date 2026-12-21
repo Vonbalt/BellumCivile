@@ -1069,6 +1069,8 @@ Additive API extensions keep version 1; probe for the particular method/event wh
 | `GetHostageStatus(hero)` | Returns a copied status, or null when no relevant reservation/captivity remains. Distinguishes reserved, active peace pledge, awaiting disposition and ordinary retained prisoner; also exposes expiry, agreement validity, protection and actual treaty custody. |
 | `IsPlayerNominalFief(village)`, `GetPlayerNominalFiefIds()` | Read-only queries for the active player character's valid personal village lordship. Returns a boolean or a copied zero-or-one village StringId list, excluding native holdings and grants to other household members. |
 | `GetCourtAgendas(realm)` | Copies current/retained agendas with persistent IDs, objective kind/target/action, enact/repeal direction, state and dates. Session dates are scheduling data, not record identity. |
+| `GetClaimFeuds(realm)`, `ClaimFeudPetitionReady` | Read active private disputes and receive newly queued petitions before normal judgment. |
+| `CanJudgeClaimFeud`, `TryJudgeClaimFeud` | Validate a court hearing and deliver the current ruler's verdict through Bellum's ordinary petition rules. |
 | `GetPendingVotes(realm)` | Read-only snapshots of open expulsion, fief allocation and council appointment votes, covering deliberation and unresolved ballots. Includes stable IDs, subjects, proposers and current candidate houses. |
 | `CouncilAppointmentDecided`, `GetRecentCouncilAppointments()` | Verified council ballot results, delivered on a later campaign tick and retained in saved recent history. Includes incumbent confirmations. |
 | `TryPledgePolicyVote`, `TryPledgeExpulsionVote`, `TryPledgeFiefVote`, `TryPledgeCouncilVote` | Validate a pending Bellum ballot, eligible choice and influence reservation before calling the existing setters. Return false with a localized reason when unavailable; existing promises are not overwritten. |
@@ -1102,6 +1104,32 @@ These queries never include villages merely attached to a player-owned castle/to
 the player's relatives/retainers. Settlement.OwnerClan, Hero.OwnedSettlements and clan holdings remain
 native: local greetings and banner image bindings are adapted separately, and village tax revenue is
 redirected through clan finance. A village raid alone does not revoke a grant.
+
+**Private claim hearings.** [GetClaimFeuds](BellumIntegrationClaimFeuds.cs) lists active private feuds by
+parent kingdom, not unpressed claims or rebellions against the Crown. Each `ClaimFeudSnapshot` includes
+the realm and ruler, claimant and holder clans and leaders, title ID and localized name, claim strength,
+stage, intensity, judgment and `CanJudge`. The copied supporter lists exclude principals and projected
+support. Native object references remain live. Use the snapshot's opaque `Id`, not the title or hero
+pair: it survives save/load but changes if the same feud starts again.
+
+Subscribe to `BellumIntegration.ClaimFeudPetitionReady` (`Action<ClaimFeudSnapshot>`) each campaign.
+It fires when an NPC claimant queues a petition at 100% intensity. It does not reserve the hearing.
+If nobody answers before the next daily evaluation, Bellum proceeds with the normal ruler inquiry
+or AI judgment. A queued/open Bellum inquiry blocks late answers. After **Decide Later**, an eligible
+petition can be found again via `GetClaimFeuds`. Loading a save does not replay the event. The player's
+own choice to petition early or abandon a feud is never delegated.
+
+```csharp
+// Check before opening a hearing, then submit the ruler's actual choice on the campaign thread.
+if (!BellumIntegration.CanJudgeClaimFeud(petition.Ruler, petition.Id, out var reason)) return;
+if (!BellumIntegration.TryJudgeClaimFeud(petition.Ruler, petition.Id, verdict, out reason)) return;
+// Only now report that the ruler has ruled. The losing house may still defy the judgment.
+```
+
+Use `ClaimFeudVerdict.UpholdClaimant`, `UpholdHolder` or `Abstain`. A successful ruling consumes the
+petition without a second judgment popup. Bellum owns compliance, player responses, title changes,
+relation memories and any resulting private war. Do not award the same relations again. Royal Peace
+is a separate Crown action. Both calls return a localized reason on refusal.
 
 The influence pledge methods record an already negotiated agreement; the caller owns persuasion, payment
 and dialogue. Invoke the checked setter **before** taking payment and honor its return value. Policy
@@ -1357,7 +1385,7 @@ For newer systems, pass one focused switch at a time using the same harness invo
 | --- | --- |
 | Crown and court | `--civil-war-grace`, `--crown-rebellion-safety`, `--court-term-preparation`, `--client-crown-motions`, `--vote-pledges`, `--integration` |
 | Matchmaking, payments and betrothals | `--marriage-revision`, `--marriage-households`, `--marriage-dowry-simulation` |
-| Feuds and wartime settlements | `--claim-feud-cooldowns`, `--claim-feud-tooltips`, `--landless-civil-war`, `--fief-redistribution`, `--civil-war-settlement`, `--restitution-inquiry` |
+| Feuds and wartime settlements | `--claim-feud-api`, `--claim-feud-cooldowns`, `--claim-feud-tooltips`, `--landless-civil-war`, `--fief-redistribution`, `--civil-war-settlement`, `--restitution-inquiry` |
 | Village grants, appointments and asylum | `--lordships`, `--lordship-appointments`, `--retainer-indentures`, `--asylum-visits` |
 | Foreign diplomacy | `--client-voluntary-submission`, `--client-voluntary-release`, `--peacetime-pact-rules`, `--defensive-pact-threat`, `--defensive-pact-votes`, `--diplomacy-overview` |
 | New starts and encyclopedia | `--advanced-start-titles`, `--prefab-finalization`, `--encyclopedia-family-registry` |

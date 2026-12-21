@@ -249,6 +249,11 @@ internal static class Program
                 FiefRedistributionTests.Run(Check);
                 Console.WriteLine($"{_checks} fief redistribution checks passed.");
             }
+            else if (args.Contains("--claim-feud-api"))
+            {
+                ClaimFeudCooldownTests.Run(Check, integration: true);
+                Console.WriteLine($"{_checks} claim-feud API checks passed.");
+            }
             else if (args.Contains("--claim-feud-cooldowns"))
             {
                 ClaimFeudCooldownTests.Run(Check);

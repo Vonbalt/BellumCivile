@@ -18,7 +18,7 @@ using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
-internal static class ClaimFeudCooldownTests
+internal static partial class ClaimFeudCooldownTests
 {
     private sealed class Manager : ICampaignBehaviorManager
     {
@@ -245,7 +245,7 @@ internal static class ClaimFeudCooldownTests
         return (TextObject)AccessTools.Method(vm, "BuildRevocationHint").Invoke(FormatterServices.GetUninitializedObject(vm), new object[] { preview });
     }
 
-    internal static void Run(Action<bool, string> check)
+    internal static void Run(Action<bool, string> check, bool integration = false)
     {
         var h = new Harmony("bellum.tests.claim_feud_cooldowns");
         _manager = new Manager(); _campaign = Blank<Campaign>(); _campaign.AddCampaignBehaviorManager(_manager);
@@ -283,6 +283,11 @@ internal static class ClaimFeudCooldownTests
             Patch(AccessTools.Method(mod.GetType("BellumCivile.FeudalTitleDisplayHelper"), "FormatTitleName",
                 new[] { typeof(FeudalTitleRecord), typeof(Clan) }), nameof(TitleName));
             Patch(AccessTools.Method(mod.GetType("BellumCivile.NpcInfluenceBudgetService"), "TrySpend"), nameof(Spend));
+            if (integration)
+            {
+                RunPetitionApiCases(check, Patch);
+                return;
+            }
             RunUsurpationControlCases(check);
             RunCases(check);
             Getter(typeof(Kingdom), "UnresolvedDecisions", nameof(Decisions));

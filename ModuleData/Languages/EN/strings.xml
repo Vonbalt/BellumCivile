@@ -7747,6 +7747,10 @@
     <string id="BC_TitleStyle_Immersive_culture_Rhodok_Kingdom_titleFormat" text="{TITLE_NOUN} {TITLE_NAME}" />
     <string id="BC_TitleStyle_Immersive_culture_Rhodok_Kingdom_titleName" text="Hougekunicriich" />
     <string id="BC_Integration_VoteUnavailable" text="This vote or its requested choice is no longer available, or this house has already promised its vote." />
+    <string id="BC_Integration_PetitionUnavailable" text="This feud is not awaiting judgment by this ruler." />
+    <string id="BC_Integration_PetitionOpen" text="The ruler is already hearing this petition." />
+    <string id="BC_Integration_PetitionSuspended" text="The Crown cannot hear this dispute at present." />
+    <string id="BC_Integration_PetitionVerdict" text="That is not a valid ruling on a private feud." />
     <string id="BC_Integration_IllegitimateHeir" text="This person is excluded from hereditary inheritance by illegitimacy." />
     <string id="BC_EstatePreview_Beneficiary" text="{HEIR} of {HOUSE}" />
     <string id="BC_EstatePreview_Caveat" text="Expected inheritance reflects current circumstances, not a guarantee. Pending inheritance is recorded but not yet fully settled." />

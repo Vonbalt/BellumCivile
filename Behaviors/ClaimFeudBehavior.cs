@@ -1140,6 +1140,7 @@ namespace BellumCivile.Behaviors
                 "claim feud",
                 $"Claim feud petition queued for next daily tick; claimant={claimant.Name} ({claimant.StringId}); holder={holder.Name} ({holder.StringId}); title={title.Name} ({title.TitleId}); strength={record.ClaimStrength}.",
                 requestInGameDisplay: true);
+            NotifyPetitionReady(record, claimant, holder, titleBehavior, title);
         }
 
         private void TryShowPlayerFeudEscalation(FeudalTitleBehavior titleBehavior, ClaimFeudRecord record,
@@ -1257,7 +1258,8 @@ namespace BellumCivile.Behaviors
             ClaimFeudRecord record,
             Clan claimant,
             Clan holder,
-            FeudalTitleRecord title)
+            FeudalTitleRecord title,
+            ClaimFeudJudgment judgment = ClaimFeudJudgment.None)
         {
             if (record == null || claimant == null || holder == null || title == null)
                 return;
@@ -1283,7 +1285,7 @@ namespace BellumCivile.Behaviors
             bool playerIsHolder = holder == Clan.PlayerClan;
             bool playerIsRuler = kingdom.RulingClan == Clan.PlayerClan;
 
-            if (playerIsRuler && !playerIsClaimant && !playerIsHolder)
+            if (judgment == ClaimFeudJudgment.None && playerIsRuler && !playerIsClaimant && !playerIsHolder)
             {
                 record.RecordRuling(
                     ClaimFeudJudgment.None,
@@ -1306,16 +1308,9 @@ namespace BellumCivile.Behaviors
                 return;
             }
 
-            ClaimFeudJudgment judgment = ChooseRulerJudgment(
-                titleBehavior,
-                kingdom,
-                ruler,
-                claimant,
-                holder,
-                title,
-                record.ClaimStrength,
-                claimantPower,
-                holderPower);
+            if (judgment == ClaimFeudJudgment.None)
+                judgment = ChooseRulerJudgment(titleBehavior, kingdom, ruler, claimant, holder, title,
+                    record.ClaimStrength, claimantPower, holderPower);
 
             GetRulingResponses(
                 judgment,
@@ -1714,7 +1709,7 @@ namespace BellumCivile.Behaviors
             if (record == null || record.State != ClaimFeudState.AwaitingPlayerRulerJudgment)
                 return;
 
-            if (_shownPlayerRulerJudgmentInquiries.Contains(record.RecordId))
+            if (_shownPlayerRulerJudgmentInquiries.Contains(record.IntegrationId))
                 return;
 
             Kingdom kingdom = claimant?.Kingdom ?? holder?.Kingdom;
@@ -1746,7 +1741,8 @@ namespace BellumCivile.Behaviors
             if (kingdom.RulingClan != Clan.PlayerClan || CourtAgendaBehavior.Current?.HasPendingRoyalPeace(kingdom) == true)
                 return;
 
-            _shownPlayerRulerJudgmentInquiries.Add(record.RecordId);
+            string petitionId = record.IntegrationId;
+            if (!_shownPlayerRulerJudgmentInquiries.Add(petitionId)) return;
 
             List<Clan> claimantSide = BuildFeudSide(titleBehavior, claimant, holder, kingdom, record);
             List<Clan> holderSide = BuildFeudSide(titleBehavior, holder, claimant, kingdom, record);
@@ -1803,8 +1799,8 @@ namespace BellumCivile.Behaviors
                 1,
                 new TextObject("{=BC_ClaimFeud_PlayerRuler_Confirm}Pass Judgment").ToString(),
                 new TextObject("{=BC_ClaimFeud_PlayerRuler_Defer}Decide Later").ToString(),
-                selected => OnPlayerRulerJudgmentSelected(record.RecordId, selected),
-                _ => _shownPlayerRulerJudgmentInquiries.Remove(record.RecordId));
+                selected => OnPlayerRulerJudgmentSelected(petitionId, selected),
+                _ => _shownPlayerRulerJudgmentInquiries.Remove(petitionId));
 
             MBInformationManager.ShowMultiSelectionInquiry(inquiry, true);
         }
@@ -1887,10 +1883,9 @@ namespace BellumCivile.Behaviors
                 : new TextObject("{=BC_ClaimFeud_PlayerRuler_ResponseAccept}is likely to accept this ruling").ToString();
         }
 
-        private void OnPlayerRulerJudgmentSelected(string recordId, List<InquiryElement> selected)
+        private void OnPlayerRulerJudgmentSelected(string petitionId, List<InquiryElement> selected)
         {
-            _shownPlayerRulerJudgmentInquiries.Remove(recordId);
-            if (selected == null || selected.Count == 0)
+            if (!_shownPlayerRulerJudgmentInquiries.Remove(petitionId) || selected == null || selected.Count == 0)
                 return;
 
             ClaimFeudJudgment judgment;
@@ -1910,12 +1905,12 @@ namespace BellumCivile.Behaviors
                     break;
             }
 
-            ResolvePlayerRulerJudgment(recordId, judgment);
+            ResolvePlayerRulerJudgment(petitionId, judgment);
         }
 
-        private void ResolvePlayerRulerJudgment(string recordId, ClaimFeudJudgment judgment)
+        private void ResolvePlayerRulerJudgment(string petitionId, ClaimFeudJudgment judgment)
         {
-            ClaimFeudRecord record = _feuds.FirstOrDefault(feud => feud != null && feud.RecordId == recordId);
+            ClaimFeudRecord record = _feuds.FirstOrDefault(feud => feud?.IntegrationId == petitionId);
             if (record == null || record.State != ClaimFeudState.AwaitingPlayerRulerJudgment)
                 return;
 
@@ -1946,43 +1941,7 @@ namespace BellumCivile.Behaviors
                 return;
             }
 
-            List<Clan> claimantSide = BuildFeudSide(titleBehavior, claimant, holder, kingdom, record);
-            List<Clan> holderSide = BuildFeudSide(titleBehavior, holder, claimant, kingdom, record);
-            float claimantPower = RebellionPowerHelper.CalculateFactionPower(claimantSide);
-            float holderPower = RebellionPowerHelper.CalculateFactionPower(holderSide);
-            RefreshRecordedSupporters(record, claimantSide, holderSide, claimantPower, holderPower);
-            GetRulingResponses(
-                judgment,
-                kingdom,
-                ruler,
-                claimant,
-                holder,
-                title,
-                record.ClaimStrength,
-                claimantPower,
-                holderPower,
-                out ClaimFeudResponse claimantResponse,
-                out ClaimFeudResponse holderResponse,
-                out string claimantAssessment,
-                out string holderAssessment);
-
-            record.RecordRuling(
-                judgment,
-                claimantResponse,
-                holderResponse,
-                CurrentDay,
-                claimantPower,
-                holderPower,
-                string.Join(",", claimantSide.Select(clan => clan.StringId)),
-                string.Join(",", holderSide.Select(clan => clan.StringId)));
-
-            ApplyRulingOutcome(titleBehavior, record, kingdom, ruler, claimant, holder, title, judgment, claimantResponse, holderResponse);
-            NotificationHelper.ShowClaimFeudRuling(kingdom, ruler, claimant, holder, title, judgment, claimantResponse, holderResponse);
-
-            BellumCivileDebug.Trace(
-                "claim feud",
-                $"Player ruler judged claim feud; kingdom={kingdom.StringId}; claimant={claimant.StringId}; holder={holder.StringId}; title={title.TitleId}; judgment={judgment}; responses={claimantResponse}/{holderResponse}; power={claimantPower:0}/{holderPower:0}; claimant_assessment={claimantAssessment}; holder_assessment={holderAssessment}; state={record.State}.",
-                requestInGameDisplay: true);
+            ResolvePetition(titleBehavior, record, claimant, holder, title, judgment);
         }
 
         private void ShowPlayerRulingInquiry(

@@ -35,6 +35,10 @@ namespace BellumCivile
         [SaveableField(26)] private float _pausedDay;
         [SaveableField(27)] private string _withdrawnClanIds;
         [SaveableField(28)] private Dictionary<string, int> _supportReasons;
+        // RecordId identifies the dispute across cooldowns. An outside verdict must
+        // only apply to the particular occurrence the caller actually heard.
+        [SaveableField(29)] private string _integrationId = Guid.NewGuid().ToString("N");
+        internal string IntegrationId => string.IsNullOrEmpty(_integrationId) ? "legacy:" + _recordId : _integrationId;
 
         internal void ClearSupportReasons() => _supportReasons?.Clear();
 
@@ -225,6 +229,7 @@ namespace BellumCivile
             string sourceClaimId,
             string debugReason)
         {
+            _integrationId = Guid.NewGuid().ToString("N");
             _parentKingdomId = parentKingdomId ?? string.Empty;
             _claimStrength = claimStrength;
             _state = ClaimFeudState.Agitating;
