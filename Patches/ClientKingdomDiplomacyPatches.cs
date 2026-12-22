@@ -42,10 +42,25 @@ namespace BellumCivile.Patches
         }
 
         [HarmonyPrefix]
-        private static bool Prefix(IFaction __0, IFaction __1, DeclareWarAction.DeclareWarDetail __2)
+        private static bool Prefix(IFaction __0, ref IFaction __1, DeclareWarAction.DeclareWarDetail __2)
         {
             Kingdom initiator = __0 as Kingdom;
             Kingdom target = __1 as Kingdom;
+            if (initiator != null && target != null)
+            {
+                if (FeudingVassals.IsShell(initiator))
+                    return FeudingVassals.IsShell(target) && (ClaimFeudWarBehavior.IsPeaceHandlingSuppressed
+                        || FeudingVassals.Current.War(initiator) != null
+                        && FeudingVassals.Current.War(initiator) == FeudingVassals.Current.War(target));
+                if (FeudingVassals.IsShell(target))
+                {
+                    target = FeudingVassals.Current.Parent(target);
+                    if (target == null || target == initiator || initiator.IsAtWarWith(target)
+                        || initiator.AlliedKingdoms?.Contains(target) == true
+                        || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(initiator)) return false;
+                    __1 = target;
+                }
+            }
             ClientKingdomBehavior clients = ClientKingdomBehavior.Instance;
             if (clients == null || clients.TryAuthorizePunitiveDeclaration(initiator, target, __2)
                 || clients.CanDeclareWar(initiator, target, out string reason))
@@ -69,6 +84,13 @@ namespace BellumCivile.Patches
         {
             Kingdom first = __0 as Kingdom;
             Kingdom second = __1 as Kingdom;
+            if (first != null && second != null && FeudingVassals.ExternalPair(first, second))
+            {
+                var a = FeudingVassals.Realm(first);
+                var b = FeudingVassals.Realm(second);
+                return ClaimFeudWarBehavior.IsPeaceHandlingSuppressed || FeudingVassals.IsShell(a)
+                    || FeudingVassals.IsShell(b) || a.IsEliminated || b.IsEliminated || !a.IsAtWarWith(b);
+            }
             ClientKingdomBehavior clients = ClientKingdomBehavior.Instance;
             if (clients == null || clients.CanMakePeace(first, second, out string reason))
                 return true;

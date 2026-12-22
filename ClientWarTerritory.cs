@@ -21,6 +21,8 @@ namespace BellumCivile
             if (war.ConflictType != WarScoreConflictType.ForeignWar || Campaign.Current == null) return;
             var clients = ClientKingdomBehavior.Instance;
             var attacker = Realm(war.AttackerKingdomId); var defender = Realm(war.DefenderKingdomId);
+            AddVassals(attacker, 1);
+            AddVassals(defender, -1);
             if (clients == null || attacker == null || defender == null || clients.IsAuxiliaryClientWar(attacker, defender)) return;
             AddClients(clients, attacker, defender, 1);
             AddClients(clients, defender, attacker, -1);
@@ -43,7 +45,14 @@ namespace BellumCivile
             foreach (var client in clients.GetClients(principal))
                 if (!client.IsEliminated && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(client)
                     && client.IsAtWarWith(enemy) && !client.IsAtWarWith(principal) && !_sides.ContainsKey(client.StringId))
+                {
                     _sides.Add(client.StringId, side);
+                    AddVassals(client, side);
+                }
+        }
+        private void AddVassals(Kingdom realm, int side)
+        {
+            foreach (var house in FeudingVassals.Current.Houses(realm)) _sides[house.StringId] = side;
         }
         internal int Side(string realmId) => realmId != null && _sides.TryGetValue(realmId, out int side) ? side : 0;
         internal bool OnSide(Kingdom realm, Kingdom principal) => realm != null && principal != null
@@ -65,7 +74,7 @@ namespace BellumCivile
             {
                 if (snapshot == null || context.Side(snapshot.OwnerKingdomId) != context.Side(from.StringId)) continue;
                 var fief = Settlement.All.FirstOrDefault(s => s.StringId == snapshot.SettlementId);
-                var owner = fief?.OwnerClan; var client = owner?.Kingdom;
+                var owner = fief?.OwnerClan; var client = FeudingVassals.Realm(owner?.Kingdom);
                 if (fief?.Town == null || owner == null || owner.IsEliminated || client == to || !context.OnSide(client, to)
                     || ClientKingdomBehavior.Instance?.GetSuzerain(client) != to) continue;
                 result.Add(new ClientOccupationCandidate(fief, client, owner,

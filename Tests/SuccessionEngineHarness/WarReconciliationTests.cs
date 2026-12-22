@@ -15,7 +15,7 @@ using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.ObjectSystem;
 
-internal static class WarReconciliationTests
+internal static partial class WarReconciliationTests
 {
     private sealed class Manager : ICampaignBehaviorManager
     {
@@ -306,6 +306,7 @@ internal static class WarReconciliationTests
                 .Invoke(null, new object[] { samples, 84f, 168f });
             check(gaps.SequenceEqual(new[] { 20f, 0f, 21f }),
                 "Yearly intervals include cross-year and same-day peace but exclude overlaps, civil wars and client liberation");
+            FeudingVassalCases(check, manager, Realm, Patch, harmony);
         }
         finally
         {

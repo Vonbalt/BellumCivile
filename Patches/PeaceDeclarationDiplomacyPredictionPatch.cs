@@ -61,7 +61,8 @@ namespace BellumCivile.Patches
         private static void Postfix(KingdomDiplomacyVM __instance, KingdomWarItemVM item)
         {
             if (!WarPeaceRevampBehavior.IsRevampEnabled() || __instance == null
-                || !(item?.Faction2 is Kingdom target) || target.Leader?.Clan == null)
+                || !(item?.Faction2 is Kingdom target) || target.Leader?.Clan == null
+                || FeudingVassals.ExternalPair(item.Faction1 as Kingdom, target))
                 return;
 
             int durationInDays;

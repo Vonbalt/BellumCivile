@@ -33,11 +33,15 @@ namespace BellumCivile.Behaviors
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.OnSettlementOwnerChangedEvent.AddNonSerializedListener(this, OnObjectiveSettlementOwnerChanged);
             CampaignEvents.KingdomDestroyedEvent.AddNonSerializedListener(this, OnKingdomDestroyed);
+            CampaignEvents.WarDeclared.AddNonSerializedListener(this, ForeignWar);
+            CampaignEvents.MakePeace.AddNonSerializedListener(this, ForeignPeace);
+            CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, _ => Vassals.Reconcile(true));
         }
 
         public override void SyncData(IDataStore dataStore)
         {
             dataStore.SyncData("BellumCivile_ClaimFeudWars", ref _wars);
+            _vassals = null;
             dataStore.SyncData("BellumCivile_ClaimFeudYearlyClaimantVictories", ref _yearlyClaimantVictories);
             dataStore.SyncData("BellumCivile_ClaimFeudYearlyHolderVictories", ref _yearlyHolderVictories);
             dataStore.SyncData("BellumCivile_ClaimFeudYearlyWhitePeaces", ref _yearlyWhitePeaces);
@@ -143,7 +147,9 @@ namespace BellumCivile.Behaviors
                 || war.ClaimantLeaderClanId != feud.ClaimantClanId || war.HolderLeaderClanId != feud.HolderClanId
                 || war.TargetTitleId != feud.TargetTitleId) return false;
             report = "pending war resolution";
-            if (war.PendingResolutionOutcome != ClaimFeudWarOutcome.None) return false;
+            if (war.PendingResolutionOutcome != ClaimFeudWarOutcome.None
+                && OutsideOwner(war, Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>()?.GetTitle(war.TargetTitleId)) == null)
+                return false;
             report = "pending capture";
             if (!string.IsNullOrEmpty(war.PendingCaptureWinnerClanId)) return false;
             report = "invalid temporary kingdoms";
@@ -235,7 +241,7 @@ namespace BellumCivile.Behaviors
             if (AreOpposingFeudKingdoms(first, second))
                 return false;
 
-            reason = new TextObject("{=BC_Diplo_NoFeudIntervention}They are locked in a private feud; outside intervention is forbidden.");
+            reason = new TextObject("{=BC_Diplo_NoFeudIntervention}Only their liege may answer a foreign declaration of war.");
             return true;
         }
 
@@ -308,6 +314,7 @@ namespace BellumCivile.Behaviors
         {
             EnsureCollectionsInitialized();
             RepairOrphanedTemporaryFeudKingdoms();
+            Vassals.Reconcile(false);
             StartPendingFeudWars();
             TickActiveFeudWars();
         }
@@ -441,6 +448,7 @@ namespace BellumCivile.Behaviors
             war.InitializeObjectiveControl(GetObjectiveController(titleBehavior, title,
                 claimantSide.Select(clan => clan.StringId), holderSide.Select(clan => clan.StringId)) == true);
             _wars.Add(war);
+            _vassals = null;
             Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>()?.RegisterClaimFeudWar(war);
             UpdateObjectiveScorePressure(war);
             feud.SetState(ClaimFeudState.WarActive);
@@ -482,7 +490,19 @@ namespace BellumCivile.Behaviors
             FeudalTitleRecord title = titleBehavior?.GetTitle(war.TargetTitleId);
             if (title == null || !title.IsActive)
                 return ClaimFeudWarOutcome.WhitePeace;
+            if (OutsideOwner(war, title) is Kingdom owner && ResolveKingdom(war.ParentKingdomId) is Kingdom parent
+                && !parent.IsEliminated && !parent.IsAtWarWith(owner))
+                return ClaimFeudWarOutcome.WhitePeace;
             return ClaimFeudWarOutcome.None;
+        }
+
+        private static Kingdom OutsideOwner(ClaimFeudWarRecord war, FeudalTitleRecord title)
+        {
+            if (title?.TitleType != FeudalTitleType.Barony) return null;
+            var owner = Settlement.Find(title.CapitalSettlementId)?.OwnerClan?.Kingdom
+                ?? ResolveClan(title.DeFactoHolderClanId)?.Kingdom;
+            return owner == null || owner.StringId == war.ClaimantKingdomId || owner.StringId == war.HolderKingdomId
+                || owner.StringId == war.ParentKingdomId ? null : owner;
         }
 
         internal void ReconcileObjectiveControlScores()
@@ -605,22 +625,35 @@ namespace BellumCivile.Behaviors
                 return;
 
             float paidCrownInfluence = peaceEnforcer?.Influence ?? 0f;
+            FeudalTitleBehavior titleBehavior = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
+            FeudalTitleRecord title = titleBehavior?.GetTitle(war.TargetTitleId);
+            Kingdom originalParent = ResolveKingdom(war.ParentKingdomId);
+            var outside = OutsideOwner(war, title);
+            if (outside != null && outcome != ClaimFeudWarOutcome.WhitePeace)
+            {
+                // A title award must not evict an invader. Wait for the territory
+                // to return; a permanent cession instead leaves the claim unsettled.
+                if (originalParent?.IsEliminated == false && originalParent.IsAtWarWith(outside))
+                {
+                    war.QueueResolution(outcome, reason);
+                    return;
+                }
+                outcome = ClaimFeudWarOutcome.WhitePeace;
+            }
 
             // Mark resolved before cleanup so peace and kingdom-destruction events cannot re-enter
             // this same feud war and announce a second, contradictory outcome.
             war.SetActive(false);
+            _vassals = null;
 
-            FeudalTitleBehavior titleBehavior = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
             ClaimFeudBehavior feudBehavior = Campaign.Current?.GetCampaignBehavior<ClaimFeudBehavior>();
             ClaimFeudRecord feud = feudBehavior?.GetActiveFeuds().FirstOrDefault(record => record != null && record.RecordId == war.FeudRecordId);
             Clan claimant = ResolveClan(war.ClaimantLeaderClanId);
             Clan holder = ResolveClan(war.HolderLeaderClanId);
             Kingdom parent = ResolveReturnKingdom(war);
-            Kingdom originalParent = ResolveKingdom(war.ParentKingdomId);
             if (peaceEnforcer != null) parent = originalParent;
             Kingdom claimantKingdom = ResolveKingdom(war.ClaimantKingdomId);
             Kingdom holderKingdom = ResolveKingdom(war.HolderKingdomId);
-            FeudalTitleRecord title = titleBehavior?.GetTitle(war.TargetTitleId);
 
             BellumCivileLogger.Log(
                 $"Resolving claim feud destination; war={war.WarId}; original_parent={originalParent?.StringId ?? war.ParentKingdomId ?? "none"}; " +
@@ -649,6 +682,11 @@ namespace BellumCivile.Behaviors
             }
             string resultKind = "feud_peace";
             string claimConsequence = null;
+            if (outside != null && originalParent?.IsAtWarWith(outside) == false)
+            {
+                resultKind = "ended";
+                ConflictOutcomeBehavior.Capture(resultNotice, "CAUSE", new TextObject("{=BC_Feud_LostAbroad}The disputed holding has passed beyond the Crown's authority. Neither house may settle its claim by private war."));
+            }
             if (title == null || !title.IsActive)
             {
                 resultKind = "ended";
@@ -661,7 +699,7 @@ namespace BellumCivile.Behaviors
 
             if (outcome == ClaimFeudWarOutcome.ClaimantVictory && titleBehavior != null && claimant != null && title != null)
             {
-                RestoreFiefSnapshot(war.FiefSnapshot, title.TitleType == FeudalTitleType.Barony ? title.CapitalSettlementId : null);
+                RestoreFiefSnapshot(war, title.TitleType == FeudalTitleType.Barony ? title.CapitalSettlementId : null);
                 if (titleBehavior.TryResolveClaimFeudForClaimant(
                     claimant,
                     holder,
@@ -678,7 +716,7 @@ namespace BellumCivile.Behaviors
                     BellumCivileLogger.Log(
                         $"Claim feud claimant award failed; war={war.WarId}; feud={war.FeudRecordId}; title={title.TitleId}; " +
                         $"claimant={claimant.StringId}; reason={claimantAwardResult ?? "unknown"}. Reverting the disputed fief and resolving as white peace.");
-                    RestoreFiefSnapshot(war.FiefSnapshot, null);
+                    RestoreFiefSnapshot(war, null);
                     outcome = ClaimFeudWarOutcome.WhitePeace;
                     resultKind = "ended";
                     ConflictOutcomeBehavior.Capture(resultNotice, "CAUSE", new TextObject("{=BC_Result_FeudUnawarded}The fighting has ended, but the disputed claim could not be settled. No title was awarded by this settlement."));
@@ -687,7 +725,7 @@ namespace BellumCivile.Behaviors
             }
             else if (outcome == ClaimFeudWarOutcome.HolderVictory && titleBehavior != null && claimant != null && holder != null && title != null)
             {
-                RestoreFiefSnapshot(war.FiefSnapshot, null);
+                RestoreFiefSnapshot(war, null);
                 bool applied = titleBehavior.TryResolveClaimFeudForHolder(claimant, holder, title, feud?.ClaimStrength ?? FeudalClaimStrength.Weak, "open claim feud holder victory", out _);
                 feud?.SetState(ClaimFeudState.Settled);
                 if (applied)
@@ -705,7 +743,7 @@ namespace BellumCivile.Behaviors
             }
             else
             {
-                RestoreFiefSnapshot(war.FiefSnapshot, null);
+                RestoreFiefSnapshot(war, null);
                 feud?.SetState(peaceEnforcer != null ? ClaimFeudState.SuppressedCooldown : ClaimFeudState.Cooldown);
             }
 
@@ -766,6 +804,7 @@ namespace BellumCivile.Behaviors
 
         private void OnKingdomDestroyed(Kingdom kingdom)
         {
+            _vassals = null;
             if (kingdom == null)
                 return;
 
@@ -1071,6 +1110,7 @@ namespace BellumCivile.Behaviors
                 if (!kingdom.Clans.Any(c => c != null && !c.IsEliminated))
                 {
                     factionManager?.ClearTemporaryKingdomRepair(kingdom);
+                    FeudingVassals.Retire(kingdom);
                     DestroyKingdomAction.Apply(kingdom);
                 }
             };
@@ -1335,21 +1375,28 @@ namespace BellumCivile.Behaviors
             return string.Join(";", entries);
         }
 
-        private static void RestoreFiefSnapshot(string snapshot, string excludedSettlementId)
+        internal static bool IsPrivateEstate(ClaimFeudWarRecord war, Kingdom owner) =>
+            owner != null && (owner.StringId == war.ClaimantKingdomId || owner.StringId == war.HolderKingdomId);
+
+        private static void RestoreFiefSnapshot(ClaimFeudWarRecord war, string excludedSettlementId)
         {
-            foreach (string entry in (snapshot ?? string.Empty).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            var foreign = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>()?.GetActiveWars()
+                .Where(w => w.ConflictType == WarScoreConflictType.ForeignWar).ToList();
+            foreach (var estate in SnapshotEstates(war))
             {
-                string[] parts = entry.Split(':');
-                if (parts.Length != 2)
-                    continue;
-
-                string settlementId = parts[0];
-                if (!string.IsNullOrWhiteSpace(excludedSettlementId) && settlementId == excludedSettlementId)
-                    continue;
-
-                Settlement settlement = Settlement.All.FirstOrDefault(s => s != null && s.StringId == settlementId);
-                Clan owner = ResolveClan(parts[1]);
-                if (settlement != null && settlement.OwnerClan != owner && owner?.Leader != null)
+                var settlement = estate.Key;
+                var owner = estate.Value;
+                if (settlement.StringId == excludedSettlementId || owner?.Leader == null) continue;
+                // An invasion may have started during an internal occupation.
+                // Any later restitution must go to the restored house.
+                if (foreign != null)
+                    foreach (var invasion in foreign)
+                    {
+                        var basis = invasion.GetSnapshot(settlement.StringId);
+                        if (basis?.OwnerKingdomId == war.ParentKingdomId)
+                            basis.RecordVoluntaryGrant(war.ParentKingdomId, basis.OwnerClanId, war.ParentKingdomId, owner.StringId);
+                    }
+                if (settlement.OwnerClan != owner && IsPrivateEstate(war, settlement.OwnerClan?.Kingdom))
                     ChangeOwnerOfSettlementAction.ApplyByDefault(owner.Leader, settlement);
             }
         }

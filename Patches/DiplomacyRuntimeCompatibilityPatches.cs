@@ -251,6 +251,12 @@ namespace BellumCivile.Patches
             if (playerKingdom == null || opponent == null || Clan.PlayerClan == null)
                 return true;
 
+            if (FeudingVassals.IsShell(opponent) || FeudingVassals.IsShell(playerKingdom))
+            {
+                FeudingVassalDiplomacyPatch.Confirm(playerKingdom, opponent, FeudingVassals.Current.Parent(opponent),
+                    _ => DiplomacyRuntimeCompatibilityHelper.Refresh(__instance));
+                return false;
+            }
             if (ClientKingdomBehavior.Instance?.BlocksWarAgainstClient(playerKingdom, opponent) == true)
             {
                 DiplomacyRuntimeCompatibilityHelper.ShowUnavailable(OwnClientWarBallot.DisabledReason());

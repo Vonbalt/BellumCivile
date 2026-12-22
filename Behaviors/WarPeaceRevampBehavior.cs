@@ -564,7 +564,7 @@ namespace BellumCivile.Behaviors
                 return false;
 
             Kingdom source = decision.Kingdom;
-            Kingdom target = decision.FactionToDeclareWarOn as Kingdom;
+            Kingdom target = FeudingVassals.Realm(decision.FactionToDeclareWarOn as Kingdom);
             if (source == null || target == null || voter.Kingdom != source)
                 return false;
 
@@ -592,7 +592,7 @@ namespace BellumCivile.Behaviors
                 if (additional > 0f)
                 {
                     float pactPenalty = DefensivePactWarRisk.AdditionalTargetPenalty(source.CurrentTotalStrength,
-                        target.CurrentTotalStrength, additional);
+                        FeudingVassals.DefensiveStrength(target), additional);
                     raw -= DefensivePactWarRisk.CouncilPenalty(pactPenalty, targetScore?.DefensivePactPenaltyApplied ?? 0f);
                 }
                 WarFrontReadinessAssessment frontReadiness = WarFrontReadinessService.Assess(source, target);
@@ -1613,6 +1613,8 @@ namespace BellumCivile.Behaviors
             WarScoreBehavior warScore = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>();
             foreach (Kingdom opponent in GetActiveDirectWarKingdoms(kingdom))
             {
+                // The liege already accounts for these auxiliary stances.
+                if (FeudingVassals.IsShell(opponent) && FeudingVassals.ExternalPair(kingdom, opponent)) continue;
                 // Quest-locked fronts still count for strategic readiness, not passive fatigue.
                 if (enthusiasmOnly && StorylineWarProtectionHelper.IsPeaceBlocked(kingdom, opponent)) continue;
                 WarScoreConflictType conflictType = warScore?.GetActiveWar(kingdom, opponent)?.ConflictType

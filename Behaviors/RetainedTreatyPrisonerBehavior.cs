@@ -102,7 +102,7 @@ namespace BellumCivile.Behaviors
                 return false;
 
             EnsureInitialized();
-            Kingdom captorKingdom = GetCaptorKingdom(hero);
+            Kingdom captorKingdom = FeudingVassals.Realm(GetCaptorKingdom(hero));
             Hero gratefulLeader = hero.Clan?.Leader;
             Hero releasingRuler = captorKingdom?.RulingClan?.Leader;
             if (gratefulLeader != null
@@ -225,8 +225,8 @@ namespace BellumCivile.Behaviors
         {
             if (hero == null || hero == Hero.MainHero || !hero.IsAlive || !hero.IsPrisoner || hero.Clan?.Kingdom == null)
                 return false;
-            Kingdom captiveRealm = hero.Clan.Kingdom;
-            Kingdom captorRealm = GetCaptorKingdom(hero);
+            Kingdom captiveRealm = FeudingVassals.Realm(hero.Clan.Kingdom);
+            Kingdom captorRealm = FeudingVassals.Realm(GetCaptorKingdom(hero));
             return (captiveRealm == first && captorRealm == second)
                 || (captiveRealm == second && captorRealm == first);
         }

@@ -601,7 +601,7 @@ namespace BellumCivile.Behaviors
 
             Kingdom oldKingdom = oldOwner?.Clan?.Kingdom;
             Kingdom newKingdom = newOwner?.Clan?.Kingdom ?? settlement.OwnerClan?.Kingdom;
-            ClearResolvedLandlessPressureAfterSettlementGain(newKingdom);
+            ClearResolvedLandlessPressureAfterSettlementGain(FeudingVassals.Realm(newKingdom));
             WarScoreEventType eventType = settlement.IsTown ? WarScoreEventType.TownCaptured : WarScoreEventType.CastleCaptured;
             foreach (var war in GetActiveWars().ToList())
             {
@@ -639,12 +639,14 @@ namespace BellumCivile.Behaviors
             if (major)
                 score = Math.Min(C.WarScoreBattleMaximum, score + C.WarScoreMajorBattleBonus);
 
-            foreach (Kingdom winner in winners)
+            var credited = winners.Count > 1 || losers.Count > 1 ? new HashSet<WarScoreRecord>() : null;
+            foreach (Kingdom winningRealm in winners)
             {
-                foreach (Kingdom loser in losers)
+                foreach (Kingdom losingRealm in losers)
                 {
+                    var (winner, loser) = FeudingVassals.ScorePair(winningRealm, losingRealm);
                     WarScoreRecord war = GetActiveWar(winner, loser);
-                    if (war == null)
+                    if (war == null || credited?.Add(war) == false)
                         continue;
 
                     float delta = SignedDeltaFor(war, winner, score);
@@ -663,6 +665,7 @@ namespace BellumCivile.Behaviors
 
             Kingdom victim = village?.Settlement?.OwnerClan?.Kingdom;
             Kingdom attacker = village?.Settlement?.LastAttackerParty?.MapFaction as Kingdom;
+            (attacker, victim) = FeudingVassals.ScorePair(attacker, victim);
             WarScoreRecord war = GetActiveWar(attacker, victim);
             if (war == null)
                 return;
@@ -681,6 +684,7 @@ namespace BellumCivile.Behaviors
 
             Kingdom victim = prisoner?.Clan?.Kingdom;
             Kingdom captorKingdom = captor?.MobileParty?.LeaderHero?.Clan?.Kingdom ?? captor?.MapFaction as Kingdom;
+            (captorKingdom, victim) = FeudingVassals.ScorePair(captorKingdom, victim);
             WarScoreRecord war = GetActiveWar(captorKingdom, victim);
             if (war == null)
                 return;
@@ -1109,7 +1113,7 @@ namespace BellumCivile.Behaviors
 
         private static int CountStrongholds(Kingdom kingdom)
         {
-            return kingdom?.Settlements?.Count(settlement => settlement != null && (settlement.IsTown || settlement.IsCastle)) ?? 0;
+            return FeudingVassals.Estates(kingdom)?.Count(settlement => settlement != null && (settlement.IsTown || settlement.IsCastle)) ?? 0;
         }
 
         private void ClearResolvedLandlessPressureAfterSettlementGain(Kingdom kingdom)
@@ -1680,11 +1684,12 @@ namespace BellumCivile.Behaviors
             return 0f;
         }
 
-        private static IEnumerable<WarScoreFiefSnapshotRecord> BuildFiefSnapshot(Kingdom attacker, Kingdom defender)
+        private static IEnumerable<WarScoreFiefSnapshotRecord> BuildFiefSnapshot(Kingdom attacker, Kingdom defender, bool foreign)
         {
             foreach (Kingdom kingdom in new[] { attacker, defender }.Where(IsValidWarScoreSnapshotKingdom))
             {
-                foreach (Settlement settlement in kingdom.Settlements.Where(settlement => settlement != null && (settlement.IsTown || settlement.IsCastle)))
+                var estates = foreign ? FeudingVassals.Estates(kingdom) : kingdom.Settlements;
+                foreach (Settlement settlement in estates.Where(settlement => settlement != null && (settlement.IsTown || settlement.IsCastle)))
                 {
                     yield return new WarScoreFiefSnapshotRecord(
                         settlement.StringId,
@@ -1717,7 +1722,7 @@ namespace BellumCivile.Behaviors
             if (existing != null)
                 return existing;
 
-            var snapshot = BuildFiefSnapshot(primary, opposing);
+            var snapshot = BuildFiefSnapshot(primary, opposing, conflictType == WarScoreConflictType.ForeignWar);
             if (openingOccupations?.Count > 0)
             {
                 var disputed = new HashSet<string>(openingOccupations.Select(f => f.SettlementId));

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BellumCivile.Behaviors;
 using BellumCivile.UI.Map;
+using BellumCivile.ViewModelMixin;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.Core.ViewModelCollection.ImageIdentifiers;
@@ -30,8 +31,33 @@ namespace BellumCivile.UI.Diplomacy
             var clients = Add("{=BC_Overview_Clients}Client States");
             Fill(first, wars.Left, allies.Left, pacts.Left, defensive?.Left, clients.Left);
             Fill(second, wars.Right, allies.Right, pacts.Right, defensive?.Right, clients.Right);
+            var vassals = FeudingVassals.Current;
+            if (vassals.Houses(first).Count > 0 || vassals.Houses(second).Count > 0
+                || vassals.Parent(first) != null || vassals.Parent(second) != null)
+            {
+                var feuds = Add("{=BC_Overview_FeudingVassals}Feuding Vassals");
+                FillFeuds(first, feuds.Left, vassals);
+                FillFeuds(second, feuds.Right, vassals);
+            }
             foreach (var section in Sections) section.RefreshHeight();
         }
+
+        private static void FillFeuds(Kingdom realm, MBBindingList<DiplomacyOverviewRealmVM> entries,
+            FeudingVassals vassals)
+        {
+            var liege = vassals.Parent(realm);
+            if (liege != null)
+                entries.Add(new DiplomacyOverviewRealmVM(liege, () => FeudHint(realm, liege),
+                    new TextObject("{=BC_Overview_Liege}Liege: {REALM}").SetTextVariable("REALM", liege.Name).ToString()));
+            foreach (var house in vassals.Houses(realm))
+                entries.Add(new DiplomacyOverviewRealmVM(house, () => FeudHint(house, realm), house.RulingClan?.Name?.ToString()));
+        }
+
+        private static List<TooltipProperty> FeudHint(Kingdom house, Kingdom liege) => new List<TooltipProperty>
+        {
+            Title(house.RulingClan?.Name ?? house.Name), Separator(),
+            Paragraph(FeudLiegeBanner.Description(house, liege) ?? new TextObject("{=BC_Overview_AgreementEnded}This agreement is no longer in force."))
+        };
 
         private DiplomacyOverviewSectionVM Add(string title)
         {
@@ -45,7 +71,8 @@ namespace BellumCivile.UI.Diplomacy
             MBBindingList<DiplomacyOverviewRealmVM> defensive, MBBindingList<DiplomacyOverviewRealmVM> clients)
         {
             foreach (var enemy in realm.FactionsAtWarWith.OfType<Kingdom>()
-                .Where(k => k != realm && !k.IsEliminated).Distinct().OrderBy(k => k.Name.ToString()))
+                .Where(k => k != realm && !k.IsEliminated && (!FeudingVassals.IsShell(k)
+                    || !FeudingVassals.ExternalPair(realm, k))).Distinct().OrderBy(k => k.Name.ToString()))
                 wars.Add(new DiplomacyOverviewRealmVM(enemy, () => WarHint(realm, enemy)));
 
             var alliances = Campaign.Current?.GetCampaignBehavior<IAllianceCampaignBehavior>();
@@ -138,6 +165,7 @@ namespace BellumCivile.UI.Diplomacy
 
         private static List<TooltipProperty> WarHint(Kingdom realm, Kingdom enemy)
         {
+            (realm, enemy) = FeudingVassals.ScorePair(realm, enemy);
             var war = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>()?.GetActiveWar(realm, enemy);
             if (WarPeaceRevampBehavior.IsRevampEnabled() && war != null)
                 return WarScoreTooltip.Build(war, realm, enemy);
@@ -245,7 +273,8 @@ namespace BellumCivile.UI.Diplomacy
             Banner = new BannerImageIdentifierVM(realm.Banner, true);
             _hint = new BasicTooltipViewModel(tooltip);
         }
-        public void ExecuteLink() => Campaign.Current?.EncyclopediaManager.GoToLink(_realm.EncyclopediaLink);
+        public void ExecuteLink() => Campaign.Current?.EncyclopediaManager.GoToLink(
+            FeudingVassals.IsShell(_realm) && _realm.RulingClan != null ? _realm.RulingClan.EncyclopediaLink : _realm.EncyclopediaLink);
         public void ExecuteBeginHint() => _hint.ExecuteBeginHint();
         public void ExecuteEndHint() => _hint.ExecuteEndHint();
         public override void OnFinalize() { _hint.ExecuteEndHint(); base.OnFinalize(); }

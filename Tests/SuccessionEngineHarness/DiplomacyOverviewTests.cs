@@ -57,6 +57,19 @@ internal static class DiplomacyOverviewTests
             && Label(Describe(Action("{=BC_DefensivePact_LeaveActionSupport}Leave defensive pact (Good support)"))) == "Leave Defensive Pact",
             "Native and Bellum action identities do not depend on translated display text");
         var custom = Action("A custom diplomatic action");
+        var feud = Action("{=BC_Feud_WarSupport}Attack the house and face its liege. Council support: Low.", 120);
+        var feudChoice = (InquiryElement)buildChoice.Invoke(null, new object[] { feud });
+        check(feudChoice.Title.StartsWith("Declare War") && feudChoice.Title.Contains("120")
+            && !feudChoice.Title.Contains("liege") && feudChoice.Hint.Contains("liege")
+            && Label(Describe(Action("{=BC_Feud_NoSeparatePeace}Treat only with their liege."))) == "Negotiate Peace",
+            "Vassal warnings stay in the hint and keep the short war and peace labels");
+        foreach (var type in new[] { "KingdomTruceClientSuzerainPrefabExtension", "KingdomWarClientSuzerainPrefabExtension" })
+        {
+            var extension = Activator.CreateInstance(assembly.GetType("BellumCivile.ViewModelMixin." + type, true));
+            var xml = (XmlDocument)AccessTools.Method(extension.GetType(), "GetPrefabExtension").Invoke(extension, null);
+            check(xml.SelectSingleNode("//Widget[@IsVisible='@HasFeudLiege']//HintWidget[@DataSource='{FeudLiegeHint}']") != null,
+                type + " binds the feud tooltip only to a protected house");
+        }
         check(Label(Describe(custom)) == custom.Explanation && Matches(Describe(custom), Describe(Action("A custom diplomatic action"))),
             "Unrecognized mod actions keep their original text and can be safely matched after refresh");
         var pending = new PendingActions { War = Empty<DeclareWarDecision>(), Peace = Empty<MakePeaceKingdomDecision>() };

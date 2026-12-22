@@ -1861,7 +1861,17 @@
     <string id="BC_Notification_ClaimFeudWarClaimantFailure" text="With {CLAIMANT_NAME} of the {CLAIMANT_CLAN} unable to assert {POSSESSIVE} claim to the {TITLE_NAME}, retainers and supporters begin deserting {POSSESSIVE} cause. The feud collapses into a humiliating defeat, and the {HOLDER_CLAN} stands vindicated." />
     <string id="BC_Notification_ClaimFeudWarWhitePeace" text="The feud between the {CLAIMANT_CLAN} and the {HOLDER_CLAN} over the {TITLE_NAME} has been forced into an uneasy peace. No right has been settled, and both houses withdraw under watchful eyes." />
     <string id="BC_ClaimFeud_TempKingdomName" text="{CLAN_NAME} Feud" />
-    <string id="BC_Diplo_NoFeudIntervention" text="They are locked in a private feud; outside intervention is forbidden." />
+    <string id="BC_Diplo_NoFeudIntervention" text="Only their liege may answer a foreign declaration of war." />
+    <string id="BC_Feud_VassalHint" text="Feuding Vassal&#xA;Liege: {REALM}&#xA;At feud with: {RIVAL}&#xA;Disputed title: {TITLE}&#xA;&#xA;An attack on this house brings its liege and fellow vassals into the war." />
+    <string id="BC_Feud_WarSupport" text="{WARNING} Council support: {SUPPORT}." />
+    <string id="BC_Feud_NoSeparatePeace" text="Only the liege can settle this war. Negotiate peace with {REALM}." />
+    <string id="BC_Feud_ForeignAffairs" text="The liege conducts foreign affairs on behalf of these houses." />
+    <string id="BC_Feud_WarWarning" text="Despite its private quarrel, {HOUSE} remains sworn to {RULER}. To attack this house is to declare war on {REALM} and all its vassals." />
+    <string id="BC_Feud_WarTitle" text="A Declaration of War" />
+    <string id="BC_Feud_WarProceed" text="Proceed" />
+    <string id="BC_Overview_FeudingVassals" text="Feuding Vassals" />
+    <string id="BC_Overview_Liege" text="Liege: {REALM}" />
+    <string id="BC_Feud_LostAbroad" text="The disputed holding has passed beyond the Crown's authority. Neither house may settle its claim by private war." />
     <string id="BC_ClaimFeud_PlayerRuling_Title" text="Message from {RULER_TITLE} {RULER_NAME}" />
     <string id="BC_ClaimFeud_PlayerRuling_Accept" text="Accept Judgment" />
     <string id="BC_ClaimFeud_PlayerRuling_Refuse" text="Refuse &amp; Fight" />

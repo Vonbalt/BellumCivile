@@ -35,18 +35,20 @@ namespace BellumCivile.Behaviors
             // One prisoner scan per reconciliation, not one full hero scan per war.
             var prisoners = Hero.AllAliveHeroes.Where(h => h.IsPrisoner && !HostageCustodyGuard.IsProtected(h))
                 .Select(h => new { Hero = h, Captor = RetainedTreatyPrisonerBehavior.GetCaptorKingdom(h), Victim = h.Clan?.Kingdom })
-                .Where(p => p.Captor != null && p.Victim != null && p.Captor != p.Victim).ToList();
+                .Where(p => p.Captor != null && p.Victim != null && p.Captor != p.Victim)
+                .Select(p => (p.Hero, Pair: FeudingVassals.ScorePair(p.Captor, p.Victim))).ToList();
             foreach (var war in GetActiveWars())
             {
                 if (CivilWarConflictBehavior.IsScoreTransferPending(war)) continue;
                 var current = new Dictionary<string, float>();
                 foreach (var p in prisoners)
                 {
-                    bool capturedByAttacker = p.Captor.StringId == war.AttackerKingdomId && p.Victim.StringId == war.DefenderKingdomId;
-                    bool capturedByDefender = p.Captor.StringId == war.DefenderKingdomId && p.Victim.StringId == war.AttackerKingdomId;
+                    var (captor, victim) = p.Pair;
+                    bool capturedByAttacker = captor.StringId == war.AttackerKingdomId && victim.StringId == war.DefenderKingdomId;
+                    bool capturedByDefender = captor.StringId == war.DefenderKingdomId && victim.StringId == war.AttackerKingdomId;
                     if (!capturedByAttacker && !capturedByDefender) continue;
-                    float value = IsWarLeader(p.Victim, p.Hero) ? C.WarScoreRulerCaptured
-                        : IsPrimaryHeirOfWarLeader(p.Victim, p.Hero) ? C.WarScoreHeirCaptured : C.WarScoreNobleCaptured;
+                    float value = IsWarLeader(victim, p.Hero) ? C.WarScoreRulerCaptured
+                        : IsPrimaryHeirOfWarLeader(victim, p.Hero) ? C.WarScoreHeirCaptured : C.WarScoreNobleCaptured;
                     current[p.Hero.StringId] = capturedByAttacker ? value : -value;
                 }
                 float previous = war.Score, previousCustody = war.PrisonerScore;

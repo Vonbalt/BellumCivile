@@ -169,7 +169,10 @@ namespace BellumCivile.UI.Diplomacy
             string key;
             switch (selection.Id)
             {
-                case "PYaUEZzn": key = "{=BC_Diplomacy_DeclareWar}Declare War"; break;
+                case "BC_Feud_ForeignAffairs": return selection.Action.Name;
+                case "PYaUEZzn": case "BC_Feud_WarSupport": case "BC_Feud_WarWarning":
+                    key = "{=BC_Diplomacy_DeclareWar}Declare War"; break;
+                case "BC_Feud_NoSeparatePeace":
                 case "ioKwRFcj": case "RdsbyNE2": case "NaAA5kjG": case "BC_PeaceCouncil_ProposalExplanation":
                     key = "{=BC_Diplomacy_NegotiatePeace}Negotiate Peace"; break;
                 case "MTtrk28a": key = "{=BC_Diplomacy_FormAlliance}Form Alliance"; break;

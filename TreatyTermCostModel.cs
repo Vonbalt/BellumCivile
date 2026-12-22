@@ -69,7 +69,7 @@ namespace BellumCivile
             Dictionary<string, Settlement> projectedFiefs = Settlement.All
                 .Where(settlement => settlement != null
                     && (settlement.IsTown || settlement.IsCastle)
-                    && settlement.OwnerClan?.Kingdom == realm)
+                    && FeudingVassals.Realm(settlement.OwnerClan?.Kingdom) == realm)
                 .GroupBy(settlement => settlement.StringId)
                 .ToDictionary(group => group.Key, group => group.First());
 
@@ -140,8 +140,9 @@ namespace BellumCivile
 
         public static int GetPrisonerReleaseCost(Hero hero)
         {
-            return GetPrisonerReleaseCost(hero, hero?.Clan == null || hero.Clan.Kingdom?.Leader == hero
-                ? null : TreatyDraftReadScope.GetHeir(hero.Clan.Kingdom));
+            var realm = FeudingVassals.Realm(hero?.Clan?.Kingdom);
+            return GetPrisonerReleaseCost(hero, realm == null || realm.Leader == hero
+                ? null : TreatyDraftReadScope.GetHeir(realm));
         }
 
         internal static int GetPrisonerReleaseCost(Hero hero, Hero recognizedHeir)
@@ -153,7 +154,7 @@ namespace BellumCivile
             if (hero.Clan.Leader == hero)
                 cost += C.TreatyPrisonerClanLeaderSurcharge;
 
-            Kingdom kingdom = hero.Clan.Kingdom;
+            Kingdom kingdom = FeudingVassals.Realm(hero.Clan.Kingdom);
             if (kingdom?.Leader == hero)
                 cost += C.TreatyPrisonerRulerSurcharge;
             else
@@ -186,7 +187,7 @@ namespace BellumCivile
             float nearest = Settlement.All
                 .Where(settlement => settlement != null
                     && settlement != target
-                    && settlement.OwnerClan?.Kingdom == recipient
+                    && FeudingVassals.Realm(settlement.OwnerClan?.Kingdom) == recipient
                     && (settlement.IsTown || settlement.IsCastle))
                 .Select(settlement => Campaign.Current.Models.MapDistanceModel.GetDistance(
                     target,

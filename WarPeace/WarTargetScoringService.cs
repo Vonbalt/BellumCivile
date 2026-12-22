@@ -273,7 +273,7 @@ namespace BellumCivile.WarPeace
                 float additional = Campaign.Current?.GetCampaignBehavior<DefensivePactBehavior>()
                     ?.AdditionalDefensiveStrength(sourceKingdom, targetKingdom) ?? 0f;
                 pactPenalty = additional > 0f ? DefensivePactWarRisk.AdditionalTargetPenalty(sourceKingdom.CurrentTotalStrength,
-                    targetKingdom.CurrentTotalStrength, additional) : 0f;
+                    FeudingVassals.DefensiveStrength(targetKingdom), additional) : 0f;
                 if (pactPenalty > .01f)
                 {
                     result.Score -= pactPenalty;
@@ -410,7 +410,7 @@ namespace BellumCivile.WarPeace
                 }
 
                 if (!clansById.TryGetValue(title.DeFactoHolderClanId, out Clan holder)) return;
-                Kingdom controller = holder.Kingdom;
+                Kingdom controller = FeudingVassals.Realm(holder.Kingdom);
                 if (controller == null) return;
                 countedTitles.Add(title.TitleId);
                 if (!result.TryGetValue(controller, out var bucket))
@@ -439,7 +439,7 @@ namespace BellumCivile.WarPeace
         private static float CalculatePowerScore(Kingdom sourceKingdom, Kingdom targetKingdom)
         {
             float sourceStrength = Math.Max(1f, sourceKingdom?.CurrentTotalStrength ?? 1f);
-            float targetStrength = Math.Max(1f, targetKingdom?.CurrentTotalStrength ?? 1f);
+            float targetStrength = Math.Max(1f, FeudingVassals.DefensiveStrength(targetKingdom));
             return DefensivePactWarRisk.PowerScore(sourceStrength, targetStrength);
         }
 
@@ -622,7 +622,7 @@ namespace BellumCivile.WarPeace
 
         private static TargetContext BuildTargetContext(Kingdom targetKingdom)
         {
-            List<Settlement> fiefs = targetKingdom?.Settlements?.Where(IsStrategicFief).ToList() ?? new List<Settlement>();
+            List<Settlement> fiefs = FeudingVassals.Estates(targetKingdom)?.Where(IsStrategicFief).ToList() ?? new List<Settlement>();
             return new TargetContext
             {
                 Kingdom = targetKingdom,

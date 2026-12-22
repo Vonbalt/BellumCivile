@@ -692,7 +692,8 @@ namespace BellumCivile.Behaviors
         {
             Kingdom first = firstFaction as Kingdom;
             Kingdom second = secondFaction as Kingdom;
-            if (first == null || second == null || IsSynchronizingDiplomacy || !first.IsAtWarWith(second))
+            if (first == null || second == null || IsSynchronizingDiplomacy || !first.IsAtWarWith(second)
+                || FeudingVassals.IsShell(first) || FeudingVassals.IsShell(second))
                 return;
 
             // Fallback for declarations dispatched by another integration. Resolve the pair
@@ -723,7 +724,8 @@ namespace BellumCivile.Behaviors
         {
             Kingdom first = firstFaction as Kingdom;
             Kingdom second = secondFaction as Kingdom;
-            if (first == null || second == null || IsSynchronizingDiplomacy)
+            if (first == null || second == null || IsSynchronizingDiplomacy
+                || FeudingVassals.IsShell(first) || FeudingVassals.IsShell(second))
                 return;
 
             RunDiplomaticSync(() =>

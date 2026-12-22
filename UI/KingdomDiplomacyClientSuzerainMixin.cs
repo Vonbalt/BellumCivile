@@ -1,15 +1,40 @@
 using System;
+using System.Linq;
 using Bannerlord.UIExtenderEx.Attributes;
 using Bannerlord.UIExtenderEx.ViewModels;
 using BellumCivile.Behaviors;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ViewModelCollection.KingdomManagement.Diplomacy;
 using TaleWorlds.Core.ViewModelCollection.ImageIdentifiers;
+using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
 namespace BellumCivile.ViewModelMixin
 {
+    internal static class FeudLiegeBanner
+    {
+        internal static HintViewModel Hint(Kingdom house, Kingdom liege)
+        {
+            var text = Description(house, liege);
+            return text == null ? null : new HintViewModel(text);
+        }
+
+        internal static TextObject Description(Kingdom house, Kingdom liege)
+        {
+            var vassals = FeudingVassals.Current;
+            var war = vassals.War(house);
+            if (liege == null || war == null) return null;
+            var rival = vassals.Houses(liege).FirstOrDefault(h => h != house && vassals.War(h) == war);
+            var title = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>()?.GetTitle(war.TargetTitleId);
+            if (title == null || rival == null) return null;
+            return new TextObject("{=BC_Feud_VassalHint}Feuding Vassal\nLiege: {REALM}\nAt feud with: {RIVAL}\nDisputed title: {TITLE}\n\nAn attack on this house brings its liege and fellow vassals into the war.")
+                .SetTextVariable("REALM", liege.Name)
+                .SetTextVariable("RIVAL", rival.RulingClan?.Name ?? rival.Name)
+                .SetTextVariable("TITLE", FeudalTitleDisplayHelper.FormatTitleName(title, house.RulingClan));
+        }
+    }
+
     [ViewModelMixin("RefreshValues", true)]
     internal sealed class KingdomTruceClientSuzerainMixin : BaseViewModelMixin<KingdomTruceItemVM>
     {
@@ -66,10 +91,17 @@ namespace BellumCivile.ViewModelMixin
 
         public override void OnRefresh() => RefreshSuzerain();
 
+        [DataSourceProperty] public HintViewModel FeudLiegeHint { get; private set; }
+        [DataSourceProperty] public bool HasFeudLiege => FeudLiegeHint != null;
+
         private void RefreshSuzerain()
         {
             Kingdom client = ViewModel.Faction2 as Kingdom;
-            Kingdom suzerain = ClientKingdomBehavior.Instance?.GetSuzerain(client);
+            Kingdom liege = FeudingVassals.Current.Parent(client);
+            FeudLiegeHint = FeudLiegeBanner.Hint(client, liege);
+            ViewModel.OnPropertyChangedWithValue(FeudLiegeHint, nameof(FeudLiegeHint));
+            ViewModel.OnPropertyChangedWithValue(HasFeudLiege, nameof(HasFeudLiege));
+            Kingdom suzerain = liege ?? ClientKingdomBehavior.Instance?.GetSuzerain(client);
             BannerImageIdentifierVM visual = suzerain == null ? null : new BannerImageIdentifierVM(suzerain.Banner, true);
             bool agreementIconUsesNearSlot = ViewModel.HasTradeAgreement || ViewModel.HasAlliance;
             ClientSuzerainVisual = agreementIconUsesNearSlot ? null : visual;
@@ -128,10 +160,17 @@ namespace BellumCivile.ViewModelMixin
             RefreshWarScoreStat();
         }
 
+        [DataSourceProperty] public HintViewModel FeudLiegeHint { get; private set; }
+        [DataSourceProperty] public bool HasFeudLiege => FeudLiegeHint != null;
+
         private void RefreshSuzerain()
         {
             Kingdom client = ViewModel.Faction2 as Kingdom;
-            Kingdom suzerain = ClientKingdomBehavior.Instance?.GetSuzerain(client);
+            Kingdom liege = FeudingVassals.Current.Parent(client);
+            FeudLiegeHint = FeudLiegeBanner.Hint(client, liege);
+            ViewModel.OnPropertyChangedWithValue(FeudLiegeHint, nameof(FeudLiegeHint));
+            ViewModel.OnPropertyChangedWithValue(HasFeudLiege, nameof(HasFeudLiege));
+            Kingdom suzerain = liege ?? ClientKingdomBehavior.Instance?.GetSuzerain(client);
             ClientSuzerainVisual = suzerain == null ? null : new BannerImageIdentifierVM(suzerain.Banner, true);
             HasClientSuzerain = suzerain != null;
         }
@@ -164,6 +203,7 @@ namespace BellumCivile.ViewModelMixin
 
             Kingdom faction1 = ViewModel.Faction1 as Kingdom;
             Kingdom faction2 = ViewModel.Faction2 as Kingdom;
+            (faction1, faction2) = FeudingVassals.ScorePair(faction1, faction2);
             float faction1RelativeScore = Campaign.Current?
                 .GetCampaignBehavior<WarScoreBehavior>()?
                 .GetSelfRelativeWarScore(faction1, faction1, faction2) ?? 0f;

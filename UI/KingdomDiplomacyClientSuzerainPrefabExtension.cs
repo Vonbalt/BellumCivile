@@ -41,6 +41,15 @@ namespace BellumCivile.ViewModelMixin
                         AdditionalArgs='@AdditionalArgs' ImageId='@Id'
                         TextureProviderName='@TextureProviderName'
                         IsDisabled='true' />
+                    <Widget IsVisible='@HasFeudLiege' DoNotAcceptEvents='true'
+                        WidthSizePolicy='Fixed' HeightSizePolicy='Fixed'
+                        SuggestedWidth='34' SuggestedHeight='43'
+                        VerticalAlignment='Center' HorizontalAlignment='Right' MarginRight='55'>
+                      <Children>
+                        <HintWidget DataSource='{FeudLiegeHint}' WidthSizePolicy='StretchToParent' HeightSizePolicy='StretchToParent'
+                            Command.HoverBegin='ExecuteBeginHint' Command.HoverEnd='ExecuteEndHint' />
+                      </Children>
+                    </Widget>
                   </Children>
                 </Widget>");
         }
@@ -76,6 +85,15 @@ namespace BellumCivile.ViewModelMixin
                         AdditionalArgs='@AdditionalArgs' ImageId='@Id'
                         TextureProviderName='@TextureProviderName'
                         IsDisabled='true' />
+                    <Widget IsVisible='@HasFeudLiege' DoNotAcceptEvents='true'
+                        WidthSizePolicy='Fixed' HeightSizePolicy='Fixed'
+                        SuggestedWidth='34' SuggestedHeight='43'
+                        VerticalAlignment='Center' HorizontalAlignment='Right' MarginRight='55'>
+                      <Children>
+                        <HintWidget DataSource='{FeudLiegeHint}' WidthSizePolicy='StretchToParent' HeightSizePolicy='StretchToParent'
+                            Command.HoverBegin='ExecuteBeginHint' Command.HoverEnd='ExecuteEndHint' />
+                      </Children>
+                    </Widget>
                   </Children>
                 </Widget>");
         }

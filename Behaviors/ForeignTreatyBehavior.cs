@@ -2550,8 +2550,8 @@ namespace BellumCivile.Behaviors
             Kingdom expectedCaptiveRealm = ResolveKingdom(term?.ToKingdomId);
             if (hero == null
                 || !hero.IsPrisoner
-                || hero.Clan?.Kingdom != expectedCaptiveRealm
-                || RetainedTreatyPrisonerBehavior.GetCaptorKingdom(hero) != expectedCaptor)
+                || FeudingVassals.Realm(hero.Clan?.Kingdom) != expectedCaptiveRealm
+                || FeudingVassals.Realm(RetainedTreatyPrisonerBehavior.GetCaptorKingdom(hero)) != expectedCaptor)
                 return;
 
             RetainedTreatyPrisonerBehavior prisoners = Campaign.Current
@@ -2875,7 +2875,7 @@ namespace BellumCivile.Behaviors
                 if (settlement?.OwnerClan?.Kingdom == null)
                     continue;
 
-                Kingdom currentKingdom = settlement.OwnerClan.Kingdom;
+                Kingdom currentKingdom = FeudingVassals.Realm(settlement.OwnerClan.Kingdom);
                 if (!territory.Opposing(snapshot.OwnerKingdomId, currentKingdom.StringId))
                     continue;
 
@@ -2894,7 +2894,7 @@ namespace BellumCivile.Behaviors
 
                 Clan originalOwner = ResolveClan(snapshot.OwnerClanId);
                 Kingdom originalKingdom = ResolveKingdom(snapshot.OwnerKingdomId);
-                Clan recipient = originalOwner?.Kingdom == originalKingdom
+                Clan recipient = FeudingVassals.Realm(originalOwner?.Kingdom) == originalKingdom
                     ? originalOwner
                     : originalKingdom?.RulingClan;
                 if (recipient?.Leader != null && settlement.OwnerClan != recipient)
@@ -2909,7 +2909,7 @@ namespace BellumCivile.Behaviors
                 Settlement settlement = ResolveSettlement(term.SettlementId);
                 Kingdom from = ResolveKingdom(term.FromKingdomId);
                 Kingdom to = ResolveKingdom(term.ToKingdomId);
-                Kingdom current = settlement?.OwnerClan?.Kingdom;
+                Kingdom current = FeudingVassals.Realm(settlement?.OwnerClan?.Kingdom);
                 Clan receivingClan = to?.RulingClan;
                 Hero receivingRuler = receivingClan?.Leader;
                 if (settlement == null

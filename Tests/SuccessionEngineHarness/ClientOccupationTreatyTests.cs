@@ -23,6 +23,8 @@ internal static class ClientOccupationTreatyTests
     private static readonly Dictionary<Clan, Hero> Leaders = new Dictionary<Clan, Hero>();
     private static readonly HashSet<string> Hostilities = new HashSet<string>();
     private static ClientKingdomBehavior _clients;
+    private static FeudingVassals _vassals;
+    private static bool Vassals(ref FeudingVassals __result) { __result = _vassals; return false; }
     private static MBReadOnlyList<Settlement> _settlements;
     private static MBReadOnlyList<Town> _clanFiefs;
     private static Town _town;
@@ -309,6 +311,40 @@ internal static class ClientOccupationTreatyTests
                 var staleImpact = AccessTools.Method(journalType, "EvaluateDelivered").Invoke(staleJournal, null);
                 var staleImpacts = (IDictionary)AccessTools.Property(staleImpact.GetType(), "Impacts").GetValue(staleImpact);
                 check(staleSealed && staleImpacts.Count == 0, "A failed direct transfer contributes no journaled threat");
+                directHarmony.Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"),
+                    prefix: new HarmonyMethod(typeof(ClientOccupationTreatyTests), nameof(AllRealms)));
+                directHarmony.Patch(AccessTools.PropertyGetter(typeof(FeudingVassals), "Current"),
+                    prefix: new HarmonyMethod(typeof(ClientOccupationTreatyTests), nameof(Vassals)));
+                var house = Blank<Kingdom>();
+                house.StringId = "bc_feud_occupier";
+                Realms.Add(house.StringId, house);
+                var owner = Clans["stranger_clan"];
+                Allegiances[owner] = house;
+                try
+                {
+                    _vassals = new FeudingVassals(new[] { new ClaimFeudWarRecord("trial", "petition", "b", house.StringId,
+                        "bc_feud_opposition", "barony", owner.StringId, "opposition", "", "", "", "", 0) });
+                    var disputed = new WarScoreRecord("a|b", "a", "b", 0, new[] {
+                        new WarScoreFiefSnapshotRecord("fief", "b", owner.StringId, true, false) });
+                    var white = Proposal(new TreatyTermRecord(TreatyTermType.WhitePeace, 0));
+                    Owners[fief] = Clans["a_clan"];
+                    apply.Invoke(null, new object[] { disputed, white, Realms["a"], Realms["b"], null, delivered, null });
+                    check(Owners[fief] == owner, "White peace returns an occupied castle to its feuding owner, not the liege");
+                    apply.Invoke(null, new object[] { Record("a"), white, Realms["a"], Realms["b"], null, delivered, null });
+                    check(Owners[fief] == Clans["a_clan"], "An unratified conquest by a feuding house is returned at foreign peace");
+                    Owners[fief] = owner;
+                    delivered.Clear();
+                    apply.Invoke(null, new object[] { disputed, Proposal(retained), Realms["a"], Realms["b"], null, delivered, null });
+                    check(Owners[fief] == Clans["a_clan"] && delivered.Contains(retained),
+                        "A ratified cession of a feuding house's estate is delivered by its Crown");
+                }
+                finally
+                {
+                    _vassals = null;
+                    Allegiances[owner] = Realms["stranger"];
+                    Realms.Remove(house.StringId);
+                    Owners[fief] = owner;
+                }
             }
             finally { directHarmony.UnpatchAll(directHarmony.Id); }
             var ratesHarmony = new Harmony("bellum.test.defensive_pact_campaign_rates");

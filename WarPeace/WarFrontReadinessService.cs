@@ -32,10 +32,11 @@ namespace BellumCivile.WarPeace
     {
         public static WarFrontReadinessAssessment Assess(Kingdom source, Kingdom proposedTarget)
         {
+            proposedTarget = FeudingVassals.Realm(proposedTarget);
             WarFrontReadinessAssessment result = new WarFrontReadinessAssessment
             {
                 RealmStrength = Math.Max(1f, source?.CurrentTotalStrength ?? 1f),
-                ProposedTargetStrength = Math.Max(1f, proposedTarget?.CurrentTotalStrength ?? 1f)
+                ProposedTargetStrength = Math.Max(1f, FeudingVassals.DefensiveStrength(proposedTarget))
             };
 
             if (source == null || proposedTarget == null || source == proposedTarget
@@ -54,7 +55,7 @@ namespace BellumCivile.WarPeace
                 .ToList();
 
             result.ExistingForeignWarCount = existingEnemies.Count;
-            result.ExistingEnemyStrength = existingEnemies.Sum(enemy => Math.Max(1f, enemy.CurrentTotalStrength));
+            result.ExistingEnemyStrength = existingEnemies.Sum(enemy => Math.Max(1f, FeudingVassals.DefensiveStrength(enemy)));
             result.CombinedOppositionStrength = Math.Max(
                 1f,
                 result.ExistingEnemyStrength + result.ProposedTargetStrength);

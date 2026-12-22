@@ -18,6 +18,7 @@ namespace BellumCivile.Patches
         {
             if (!BellumCivileOptions.EnableWarPeaceLogicRevamp || __instance?.Actions == null
                 || !(item?.Faction1 is Kingdom source) || !(item.Faction2 is Kingdom target)
+                || FeudingVassals.IsShell(source) || FeudingVassals.IsShell(target)
                 || source == target || source.IsAllyWith(target)) return;
             var owner = Campaign.Current?.GetCampaignBehavior<VoluntaryPactProposalBehavior>();
             if (owner == null || Clan.PlayerClan == null || Clan.PlayerClan.Kingdom != source) return;

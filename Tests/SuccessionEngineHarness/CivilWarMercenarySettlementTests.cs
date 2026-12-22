@@ -184,6 +184,8 @@ internal static class CivilWarMercenarySettlementTests
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { campaign });
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Kingdom"), nameof(Realm));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), nameof(Player));
+            // The simulated campaign has no Story Mode protagonist.
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "MainHero"), nameof(Skip));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Leader"), nameof(Head));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "IsUnderMercenaryService"), nameof(Mercenary));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "IsMinorFaction"), nameof(Minor));

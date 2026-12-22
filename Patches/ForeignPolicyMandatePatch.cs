@@ -37,6 +37,12 @@ namespace BellumCivile.Patches
 
             Kingdom target = ResolveTargetKingdom(__0);
             bool warAction = __originalMethod?.Name?.Contains("War") == true;
+            if (!warAction && target != null && FeudingVassals.ExternalPair(playerKingdom, target))
+            {
+                __result = false;
+                disabledReason = FeudingVassalDiplomacyPatch.Unavailable();
+                return;
+            }
             if (warAction && clients?.BlocksWarAgainstClient(playerKingdom, target) == true)
             {
                 __result = false;
@@ -139,6 +145,7 @@ namespace BellumCivile.Patches
             if (kingdomDecision is DeclareWarDecision warDecision)
             {
                 Kingdom target = warDecision.FactionToDeclareWarOn as Kingdom;
+                if (FeudingVassals.IsShell(target) || FeudingVassals.IsShell(kingdom)) return false;
                 if (clients?.BlocksWarAgainstClient(kingdom, target) == true)
                     return false;
                 if (clients?.IsClientKingdom(kingdom) != true)
@@ -146,7 +153,8 @@ namespace BellumCivile.Patches
                 return clients.IsClientOf(kingdom, target)
                     && clients.TryCanProposeLiberation(kingdomDecision.ProposerClan, out _, out _);
             }
-            if (kingdomDecision is MakePeaceKingdomDecision && clients?.IsClientKingdom(kingdom) == true)
+            if (kingdomDecision is MakePeaceKingdomDecision peace && (clients?.IsClientKingdom(kingdom) == true
+                || peace.FactionToMakePeaceWith is Kingdom enemy && FeudingVassals.ExternalPair(kingdom, enemy)))
                 return false;
             return true;
         }
@@ -185,6 +193,11 @@ namespace BellumCivile.Patches
             ClientKingdomBehavior clients = ClientKingdomBehavior.Instance;
             Kingdom client = __instance?.Kingdom;
             Kingdom target = __instance?.FactionToDeclareWarOn as Kingdom;
+            if (FeudingVassals.IsShell(target) || FeudingVassals.IsShell(client))
+            {
+                __result = false;
+                return;
+            }
             if (clients?.BlocksWarAgainstClient(client, target) == true)
             {
                 __result = false;

@@ -262,7 +262,7 @@ namespace BellumCivile
                 .Select(settlement =>
                 {
                     snapshots.TryGetValue(settlement.StringId, out WarScoreFiefSnapshotRecord snapshot);
-                    Kingdom current = settlement.OwnerClan?.Kingdom;
+                    Kingdom current = FeudingVassals.Realm(settlement.OwnerClan?.Kingdom);
                     bool fromSide = snapshot != null && territory.Side(snapshot.OwnerKingdomId) != 0
                         && territory.Side(snapshot.OwnerKingdomId) == territory.Side(fromKingdom.StringId);
                     bool belongedToSource = fromSide || current == fromKingdom;
@@ -313,8 +313,8 @@ namespace BellumCivile
                 .Where(hero => hero != null
                     && hero != Hero.MainHero
                     && hero.IsPrisoner
-                    && hero.Clan?.Kingdom == captiveKingdom
-                    && RetainedTreatyPrisonerBehavior.GetCaptorKingdom(hero) == captorKingdom)
+                    && FeudingVassals.Realm(hero.Clan?.Kingdom) == captiveKingdom
+                    && FeudingVassals.Realm(RetainedTreatyPrisonerBehavior.GetCaptorKingdom(hero)) == captorKingdom)
                 .Select(hero => new TreatyPrisonerReleaseCandidate(
                     hero,
                     RetainedTreatyPrisonerBehavior.GetHoldingSettlement(hero),
@@ -378,7 +378,7 @@ namespace BellumCivile
 
             int fiefCount = Settlement.All.Count(settlement => settlement != null
                 && (settlement.IsTown || settlement.IsCastle)
-                && settlement.OwnerClan?.Kingdom == clientRealm);
+                && FeudingVassals.Realm(settlement.OwnerClan?.Kingdom) == clientRealm);
             int cost = TreatyTermCostModel.GetProjectedRealmStructuralCost(clientRealm, projectedTerms);
             if (war != null) cost = war.ClientageCost(suzerainRealm.StringId, clientRealm.StringId, cost);
             candidate = new TreatyClientKingdomCandidate(clientRealm, suzerainRealm, fiefCount, cost);

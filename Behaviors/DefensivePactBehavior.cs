@@ -259,7 +259,7 @@ namespace BellumCivile.Behaviors
                         || !IsPermanentRealm(member) || attacker.IsAtWarWith(member)
                         || ShouldLeave(entry, member, attacker, threats, hostages, clients, now) != false
                         || !CanDefensiveMemberDeclare(member, attacker, hostages, clients)) continue;
-                    float strength = member.CurrentTotalStrength;
+                    float strength = FeudingVassals.DefensiveStrength(member);
                     if (!float.IsNaN(strength) && !float.IsInfinity(strength) && strength > 0) total += strength;
                 }
                 return (float)Math.Min(float.MaxValue, total);

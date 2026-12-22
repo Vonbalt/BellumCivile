@@ -18,6 +18,7 @@ namespace BellumCivile.Patches
         {
             if (!BellumCivileOptions.DefensivePactsActive || __instance?.Actions == null
                 || !(item?.Faction1 is Kingdom source) || !(item.Faction2 is Kingdom target)
+                || FeudingVassals.IsShell(source) || FeudingVassals.IsShell(target)
                 || source == target || Clan.PlayerClan?.Kingdom != source) return;
             var owner = Campaign.Current?.GetCampaignBehavior<DefensivePactBehavior>();
             if (owner == null) return;

@@ -351,6 +351,10 @@ The founding picker lists one row per eligible claim or contested legal title. T
 
 A supporting player can **Leave** before or during war. Wartime withdrawal returns the house and its possessions to the parent realm and creates a ten-year **Oathbreaker** memory: -20 with the former side's leader and -10 with its other participants. Leaders use their dedicated settlement rules.
 
+[FeudingVassals](Behaviors/FeudingVassals.cs) indexes active private wars by house and liege. It is rebuilt from feud records, not saved as clientage. When a ruler targets either house, the attacking council votes on war against the liege. Both houses remain at war with each other and defend against the invader. For foreign targeting, count the liege's strength plus half of each feuding side, with their estates included and only one front per enemy realm. Civil war rebels are not feuding vassals.
+
+Only the principal foreign declaration triggers political consequences. Mirror hostile stances for combat and attribute foreign battles, raids, prisoners and occupations to the principal war. Internal encounters retain the feud ledger. Foreign peace removes the extra hostilities, not the feud. If the feud ends first, including by **Enforce Peace**, reintegrate the houses without evicting foreign occupiers. The foreign treaty settles those holdings. A disputed barony ceded abroad ends the private claim war without awarding it to either house.
+
 ### Settlement and Enforcement
 
 Civil wars and feuds share scoring/readiness infrastructure with foreign wars but retain their own terminal handlers. White peace ends the dispute without judgment. Install Ruler, Abdication, and independence must reach the appropriate political resolution before generic cleanup.
