@@ -50,10 +50,10 @@ namespace BellumCivile.UI.Parley
             EnthusiasmText = new TextObject("{=BC_Parley_Enthusiasm}Enthusiasm: {VALUE}")
                 .SetTextVariable("VALUE", EnthusiasmValue + "%")
                 .ToString();
-            int ordinaryCommitment = evaluation?.Stance == TreatyCouncilVoteStance.Abstain
-                ? 0 : Math.Max(0, evaluation?.InfluenceCommitment ?? 0);
-            int overrideCommitment = isRuler ? Math.Max(0, rulerOverrideCommitment) : 0;
-            int committedInfluence = ordinaryCommitment + overrideCommitment;
+            int committedInfluence = isRuler
+                ? Math.Max(0, rulerOverrideCommitment)
+                : evaluation?.Stance == TreatyCouncilVoteStance.Abstain
+                    ? 0 : Math.Max(0, evaluation?.InfluenceCommitment ?? 0);
             InfluenceText = committedInfluence.ToString();
             IsInfluenceVisible = committedInfluence > 0;
 
@@ -69,8 +69,6 @@ namespace BellumCivile.UI.Parley
                 isRuler,
                 realmAccepts,
                 committedInfluence,
-                ordinaryCommitment,
-                overrideCommitment,
                 explanation));
         }
 
@@ -157,8 +155,6 @@ namespace BellumCivile.UI.Parley
             bool isRuler,
             bool realmAccepts,
             int committedInfluence,
-            int ordinaryCommitment,
-            int overrideCommitment,
             string explanation)
         {
             List<TooltipProperty> properties = new List<TooltipProperty>();
@@ -170,12 +166,6 @@ namespace BellumCivile.UI.Parley
             if (isRuler)
                 properties.Add(new TooltipProperty(new TextObject("{=BC_Parley_RulerDecision}Ruler Decision").ToString(), BuildRulerDecisionText(realmAccepts), 0));
             properties.Add(new TooltipProperty(new TextObject("{=BC_Parley_CommittedInfluence}Committed Influence").ToString(), committedInfluence.ToString(), 0));
-            if (isRuler)
-            {
-                properties.Add(new TooltipProperty(new TextObject("{=BC_Parley_OrdinaryVoteCommitment}Council vote commitment").ToString(),
-                    ordinaryCommitment.ToString() + " (" + BuildVoteText(evaluation?.Stance ?? TreatyCouncilVoteStance.Abstain) + ")", 0));
-                properties.Add(new TooltipProperty(new TextObject("{=BC_Parley_AdditionalOverrideCommitment}Additional override commitment").ToString(), overrideCommitment.ToString(), 0));
-            }
             properties.Add(new TooltipProperty(string.Empty, string.Empty, 0, false, TooltipProperty.TooltipPropertyFlags.DefaultSeperator));
             if (!string.IsNullOrWhiteSpace(explanation))
                 properties.Add(new TooltipProperty(explanation, string.Empty, 0));

@@ -667,7 +667,7 @@ Automatic mutual white peace requires absolute score **<=10**, both strength-wei
 - Rulers edit **Fiefs, Prisoners, Politics, and Wealth** demands/offerings and choose Accept or Reject.
 - Vassals vote Yay, Nay, or Abstain, with 25/75/150 influence commitments; they cannot edit terms.
 - Mercenaries do not participate in sovereign votes; AI resolves those proposals.
-- Overrides cost influence and have relation consequences. Rejection reactions follow clans' actual position on the treaty, not an automatic reward for refusal.
+- Only vassals contribute to the tally. Rulers pay nothing to follow the result; overruling it costs the influence gap plus 25 (25 to approve a tie). NPCs must preserve their influence reserve and only veto a majority for peace at a treaty assessment of -20 or lower. Overrides have relation consequences. Rejection reactions follow clans' actual position on the treaty, not an automatic reward for refusal.
 - There is no minimum-participation quorum. With no votes, an NPC ruler uses their own assessment and a player ruler decides explicitly. No opposition means no override payment, not exemption from legal/budget checks.
 - Internal wars expose restricted white-peace/concession outcomes, not general foreign territorial bargaining.
 

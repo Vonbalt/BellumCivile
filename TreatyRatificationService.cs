@@ -124,8 +124,8 @@ namespace BellumCivile
             int nayInfluence = 0;
             int totalVotingCapacity = 0;
             List<Clan> eligibleClans = GetEligibleClans(kingdom).ToList();
-            bool soleRulerDecision = eligibleClans.Count == 1
-                && eligibleClans[0] == kingdom?.RulingClan;
+            Clan ruler = kingdom?.RulingClan;
+            bool soleRulerDecision = eligibleClans.Count == 1 && eligibleClans[0] == ruler;
             int warScoreBudget = Math.Max(0, proposal?.WarScoreBudget ?? 0);
             int usedWarScore = proposal?.UsedWarScore ?? 0;
             bool overBudget = proposal?.IsOverBudget == true;
@@ -234,49 +234,38 @@ namespace BellumCivile
                         winnerSide ? "We dictate the peace" : "We are beaten");
                 }
 
-                int influenceCommitment = 0;
+                float influence = position?.Influence ?? clan.Influence;
+                if (clan == ruler)
+                {
+                    // The sovereign assesses the terms but only pays to overturn the vassals' vote.
+                    TreatyCouncilVoteStance preference;
+                    if (soleRulerDecision)
+                        preference = utility >= 10f ? TreatyCouncilVoteStance.Yay
+                            : utility <= -10f ? TreatyCouncilVoteStance.Nay : TreatyCouncilVoteStance.Abstain;
+                    else
+                        preference = clan == Clan.PlayerClan
+                            ? TreatyCouncilVoteStance.Abstain
+                            : PoliticalInfluenceVoteHelper.GetPreferredStance(utility);
+                    members.Add(new TreatyCouncilMemberEvaluation(clan, enthusiasm, influence, utility, preference, 0, reasons));
+                    continue;
+                }
+
+                totalVotingCapacity += PoliticalInfluenceVoteHelper.GetAffordableCommitment(
+                    C.TreatyCouncilStrongCommitment, clan, influence);
+                int influenceCommitment;
+                TreatyCouncilVoteStance stance;
                 TreatyCouncilAbstentionReason abstentionReason = TreatyCouncilAbstentionReason.None;
-                if (clan == Clan.PlayerClan && kingdom != null && kingdom.RulingClan != Clan.PlayerClan)
+                if (clan == Clan.PlayerClan)
                 {
                     influenceCommitment = proposal?.PlayerInfluenceCommitment ?? 0;
-                    ApplyPlayerVote(reasons, ref utility, proposal?.PlayerVoteStance ?? TreatyCouncilVoteStance.Abstain, influenceCommitment);
+                    stance = proposal?.PlayerVoteStance ?? TreatyCouncilVoteStance.Abstain;
+                    ApplyPlayerVote(reasons, ref utility, stance, influenceCommitment);
                     if (proposal?.PlayerVoteSubmitted != true)
                         abstentionReason = TreatyCouncilAbstentionReason.PlayerUndecided;
                     else if (proposal.PlayerVoteStance == TreatyCouncilVoteStance.Abstain)
                         abstentionReason = TreatyCouncilAbstentionReason.PlayerAbstained;
                 }
-
-                TreatyCouncilVoteStance stance = utility >= 10f
-                    ? TreatyCouncilVoteStance.Yay
-                    : utility <= -10f
-                        ? TreatyCouncilVoteStance.Nay
-                        : TreatyCouncilVoteStance.Abstain;
-                if (clan == Clan.PlayerClan && kingdom != null && kingdom.RulingClan != Clan.PlayerClan)
-                    stance = proposal?.PlayerVoteStance ?? TreatyCouncilVoteStance.Abstain;
-                float influence = position?.Influence ?? clan.Influence;
-                bool playerRuler = clan == Clan.PlayerClan && kingdom?.RulingClan == Clan.PlayerClan;
-                if (!playerRuler && !soleRulerDecision)
-                    totalVotingCapacity += PoliticalInfluenceVoteHelper.GetAffordableCommitment(
-                        C.TreatyCouncilStrongCommitment,
-                        clan,
-                        influence);
-                if (soleRulerDecision)
-                {
-                    // A sovereign with no vassal council decides from the treaty assessment itself.
-                    // Influence commitments and a participation quorum have no meaning in a one-clan realm.
-                    stance = utility >= 10f
-                        ? TreatyCouncilVoteStance.Yay
-                        : utility <= -10f
-                            ? TreatyCouncilVoteStance.Nay
-                            : TreatyCouncilVoteStance.Abstain;
-                    influenceCommitment = 0;
-                }
-                else if (playerRuler)
-                {
-                    stance = TreatyCouncilVoteStance.Abstain;
-                    influenceCommitment = 0;
-                }
-                else if (clan != Clan.PlayerClan || kingdom == null)
+                else
                 {
                     NpcInfluenceBudgetAssessment budget = NpcInfluenceBudgetService.Assess(
                         clan, 0f, NpcInfluenceExpenseKind.CouncilCommitment, influence);
@@ -286,10 +275,7 @@ namespace BellumCivile
                         out stance);
                     if (stance == TreatyCouncilVoteStance.Abstain)
                     {
-                        // Use the same tiers with sufficient funds to distinguish neutrality from affordability.
-                        PoliticalInfluenceVoteHelper.GetCommitment(utility, C.TreatyCouncilStrongCommitment,
-                            out TreatyCouncilVoteStance fundedStance);
-                        abstentionReason = fundedStance == TreatyCouncilVoteStance.Abstain
+                        abstentionReason = PoliticalInfluenceVoteHelper.GetPreferredStance(utility) == TreatyCouncilVoteStance.Abstain
                             ? TreatyCouncilAbstentionReason.NeutralAssessment
                             : budget.CurrentInfluence < C.TreatyCouncilMinimumVoteStep
                                 ? TreatyCouncilAbstentionReason.InsufficientInfluence
@@ -314,7 +300,7 @@ namespace BellumCivile
             TreatyCouncilMemberEvaluation soleRuler = soleRulerDecision ? members.FirstOrDefault() : null;
             bool soleRulerAccepts = soleRuler?.Utility >= 10f;
             float? soleRulerSupport = soleRulerDecision ? (float?)soleRuler?.Utility : null;
-            TreatyCouncilMemberEvaluation rulerAssessment = members.FirstOrDefault(member => member?.Clan == kingdom?.RulingClan);
+            TreatyCouncilMemberEvaluation rulerAssessment = members.FirstOrDefault(member => member?.Clan == ruler);
 
             return new TreatyCouncilEvaluation(
                 yayInfluence,

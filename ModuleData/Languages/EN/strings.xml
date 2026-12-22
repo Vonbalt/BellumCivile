@@ -7859,13 +7859,11 @@
     <string id="BC_Parley_BudgetBlocksDecision" text="The draft exceeds the available war score and cannot be ratified." />
     <string id="BC_Parley_CompulsoryDecision" text="Peace is compulsory; {REALM} must accept these terms." />
     <string id="BC_Parley_NoRulerDecision" text="No ruler is available to approve this treaty." />
-    <string id="BC_Parley_RulerWouldOverrideAccept" text="{RULER} would approve the treaty with {COST} additional influence to overrule the council." />
-    <string id="BC_Parley_RulerWouldOverrideReject" text="{RULER} would reject the treaty with {COST} additional influence to overrule the council." />
+    <string id="BC_Parley_RulerWouldOverrideAccept" text="{RULER} would spend {COST} influence to overrule the council and approve the treaty." />
+    <string id="BC_Parley_RulerWouldOverrideReject" text="{RULER} would spend {COST} influence to overrule the council and reject the treaty." />
     <string id="BC_Parley_RulerWouldAccept" text="{RULER} would approve the treaty." />
     <string id="BC_Parley_RulerWouldReject" text="{RULER} would reject the treaty." />
     <string id="BC_Parley_RulerLacksInfluenceToApprove" text="I lack the influence to secure this peace against my vassals." />
-    <string id="BC_Parley_OrdinaryVoteCommitment" text="Council vote commitment" />
-    <string id="BC_Parley_AdditionalOverrideCommitment" text="Additional override commitment" />
     <string id="BC_Parley_OutcomeUnavailable" text="Predicted outcome unavailable" />
     <string id="BC_Parley_VassalInvalidBudgetHint" text="This draft exceeds the available war score. Submit a valid vote to close the failed parley without spending influence; the treaty will not take effect." />
     <string id="BC_Parley_OutcomeBudgetCancelledBody" text="The proposed treaty between {FIRST_REALM} and {SECOND_REALM} exceeds the available war score and could not be ratified. The parley has closed without spending influence or applying any treaty terms. The war continues." />

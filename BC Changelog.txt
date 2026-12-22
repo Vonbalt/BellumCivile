@@ -980,3 +980,4 @@ Rebalanced council controversy, giving competence, assignment outcomes and major
 Added diplomatic dialogue allowing independent player rulers to voluntarily submit as client states.
 Expanded Bellum’s public API to allow other mods to access active claim feuds and deliver royal judgments through their own court interactions.
 Feuding houses now remain under their liege's protection against foreign invasions while continuing their private wars.
+Revised peace negotiations so rulers only spend influence when overruling their vassals, with clearer explanations of their decisions.

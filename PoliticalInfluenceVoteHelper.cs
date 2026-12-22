@@ -35,19 +35,24 @@ namespace BellumCivile
 
     internal static class PoliticalInfluenceVoteHelper
     {
-        public static int GetCommitment(float utility, float availableInfluence, out TreatyCouncilVoteStance stance)
+        public static TreatyCouncilVoteStance GetPreferredStance(float utility)
+        {
+            GetDesiredCommitment(utility, out TreatyCouncilVoteStance stance);
+            return stance;
+        }
+
+        private static int GetDesiredCommitment(float utility, out TreatyCouncilVoteStance stance)
         {
             float position = Math.Max(0f, Math.Min(100f, 50f - utility));
-            int desired;
             if (position <= 19f)
             {
                 stance = TreatyCouncilVoteStance.Yay;
-                desired = C.TreatyCouncilStrongCommitment;
+                return C.TreatyCouncilStrongCommitment;
             }
             else if (position <= 39f)
             {
                 stance = TreatyCouncilVoteStance.Yay;
-                desired = C.TreatyCouncilMildCommitment;
+                return C.TreatyCouncilMildCommitment;
             }
             else if (position <= 59f)
             {
@@ -57,14 +62,20 @@ namespace BellumCivile
             else if (position <= 79f)
             {
                 stance = TreatyCouncilVoteStance.Nay;
-                desired = C.TreatyCouncilMildCommitment;
+                return C.TreatyCouncilMildCommitment;
             }
             else
             {
                 stance = TreatyCouncilVoteStance.Nay;
-                desired = C.TreatyCouncilStrongCommitment;
+                return C.TreatyCouncilStrongCommitment;
             }
+        }
 
+        public static int GetCommitment(float utility, float availableInfluence, out TreatyCouncilVoteStance stance)
+        {
+            int desired = GetDesiredCommitment(utility, out stance);
+            if (desired == 0)
+                return 0;
             int commitment = GetAffordableCommitment(desired, availableInfluence);
             if (commitment <= 0)
                 stance = TreatyCouncilVoteStance.Abstain;

@@ -33,6 +33,7 @@ internal static class PeaceParleyVotingTests
     private static readonly Dictionary<Clan, float> Balances = new Dictionary<Clan, float>();
     private static TreatyProposalRecord _proposal;
     private static bool _winnerAccepts, _loserAccepts, _storyBlocked, _realmsAvailable;
+    private static float? _winnerRulerWill;
     private static int _closed, _applied, _consequences, _playerCharges, _evaluations;
     private static string _outcomeTitle, _outcomeBody;
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
@@ -63,21 +64,26 @@ internal static class PeaceParleyVotingTests
     private static bool Days(ref double __result) { __result = 100; return false; }
     private static bool Draft(TreatyProposalRecord proposal)
     { proposal.ReplaceTerms(new[] { new TreatyTermRecord(TreatyTermType.WhitePeace, 0) }); return false; }
-    private static bool Council(Kingdom kingdom, ref TreatyCouncilEvaluation __result)
+    private static bool Eligible(Kingdom kingdom, ref IEnumerable<Clan> __result)
     {
         _evaluations++;
-        bool accepts = kingdom == _winner ? _winnerAccepts : _loserAccepts;
-        var stance = accepts ? TreatyCouncilVoteStance.Yay : TreatyCouncilVoteStance.Nay;
         var clans = kingdom == _winner ? new[] { _winnerRuler, _winnerNoble } : new[] { _loserRuler, _loserNoble };
-        var members = clans.Select(clan => new TreatyCouncilMemberEvaluation(clan, 45, Balances[clan],
-            accepts ? 50 : -50, stance, 150, null)).ToList();
-        if (kingdom == _playerRealm)
-            members.Add(new TreatyCouncilMemberEvaluation(_player, 45, Balances[_player], 0,
-                _proposal.PlayerVoteStance, _proposal.PlayerInfluenceCommitment, null));
-        int yay = members.Where(m => m.Stance == TreatyCouncilVoteStance.Yay).Sum(m => m.InfluenceCommitment);
-        int nay = members.Where(m => m.Stance == TreatyCouncilVoteStance.Nay).Sum(m => m.InfluenceCommitment);
-        __result = new TreatyCouncilEvaluation(yay, nay, 0, Math.Max(0, nay - yay + 25),
-            Math.Max(0, yay - nay + 25), members);
+        __result = kingdom == _playerRealm ? clans.Concat(new[] { _player }) : clans;
+        return false;
+    }
+    private static bool Snapshot(ref TreatyCouncilSnapshot __result)
+    {
+        float Will(Clan clan)
+        {
+            if (clan == _winnerRuler && _winnerRulerWill.HasValue)
+                return _winnerRulerWill.Value;
+            bool accepts = clan == _winnerRuler || clan == _winnerNoble ? _winnerAccepts : _loserAccepts;
+            return accepts ? 0f : 99f;
+        }
+        var rows = Balances.Select(pair => new TreatyCouncilClanSnapshot(pair.Key.StringId, Will(pair.Key),
+            100f, pair.Value, 0, 0)).ToArray();
+        __result = (TreatyCouncilSnapshot)AccessTools.Constructor(typeof(TreatyCouncilSnapshot),
+            new[] { typeof(IEnumerable<TreatyCouncilClanSnapshot>) }).Invoke(new object[] { rows });
         return false;
     }
     private static bool Apply(WarScoreRecord war, TreatyProposalRecord proposal, ref bool __result)
@@ -125,12 +131,13 @@ internal static class PeaceParleyVotingTests
             _outcomeTitle = _outcomeBody = null;
             _storyBlocked = false; _realmsAvailable = true;
             _winnerAccepts = _loserAccepts = false;
+            _winnerRulerWill = null;
             Balances.Clear();
             foreach (var clan in new[] { _player, _winnerRuler, _loserRuler, _winnerNoble, _loserNoble })
                 Balances[clan] = 1000;
             // The existing 100-influence initiation charge has already been paid when voting begins.
             Balances[_player] = 900;
-            var war = new WarScoreRecord("voting_one|voting_two", "voting_one", "voting_two", 100, null);
+            var war = new WarScoreRecord("voting_one|voting_two", "voting_one", "voting_two", 0, null);
             war.BeginParley(false, 100);
             wars.Clear(); wars.Add(war);
             _proposal = new TreatyProposalRecord(war.WarKey, _winner.StringId, _loser.StringId,
@@ -161,7 +168,8 @@ internal static class PeaceParleyVotingTests
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "IsTreatyRealmAvailable"), nameof(Available));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "IsAiOnlyWar"), nameof(No));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "DraftAiTerms"), nameof(Draft));
-            Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "EvaluateCouncil"), nameof(Council));
+            Patch(AccessTools.Method(typeof(TreatyRatificationService), "GetEligibleClans"), nameof(Eligible));
+            Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "GetOrCreateCouncilSnapshot"), nameof(Snapshot));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ApplyTreatyCore"), nameof(Apply));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ApplyFinalCouncilConsequences"), nameof(Consequences));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ShowTreatyRejectedMessage"), nameof(HideNotification));
@@ -171,6 +179,47 @@ internal static class PeaceParleyVotingTests
             Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "Now"), nameof(Now));
             Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "ToDays"), nameof(Days));
             Patch(AccessTools.Method(typeof(PeaceParleyVM), "ShowTreatyOutcomeInquiry"), nameof(Outcome));
+
+            foreach (bool majorityAccepts in new[] { false, true })
+            foreach (int available in new[] { 0, 150, 174, 175 })
+            {
+                var war = Setup();
+                _winnerAccepts = majorityAccepts;
+                _loserAccepts = true;
+                _winnerRulerWill = majorityAccepts ? 70f : 0f;
+                Balances[_winnerRuler] = available;
+                treaties.TrySetPlayerVote(_proposal.ProposalId, TreatyCouncilVoteStance.Abstain, 0, out _);
+                var council = treaties.EvaluateCouncil(war, _proposal, _winner, true);
+                var ruler = council.Members.Single(m => m.Clan == _winnerRuler);
+                bool accepts = treaties.WouldCouncilAccept(_winner, council, false, false, out bool usesOverride);
+                bool canOverride = available >= 175;
+                string label = $"majorityAccepts={majorityAccepts}; available={available}";
+                check(ruler.InfluenceCommitment == 0
+                    && ruler.Stance == (majorityAccepts ? TreatyCouncilVoteStance.Nay : TreatyCouncilVoteStance.Yay)
+                    && council.Participation == 150 && council.VotingCapacity == 300 && council.IsRatified == majorityAccepts,
+                    "Sovereign retains a preference but has no ordinary vote or voting capacity: " + label);
+                check(usesOverride == canOverride && accepts == (majorityAccepts != canOverride)
+                    && Balances[_winnerRuler] == available, "Preview honors the vassal margin without charging: " + label);
+                View().ExecuteSignTreaty();
+                check(_proposal.State == (accepts ? TreatyProposalState.Applied : TreatyProposalState.Rejected)
+                    && Balances[_winnerRuler] == available - (canOverride ? 175 : 0)
+                    && Balances[_winnerNoble] == 850 && Balances[_loserRuler] == 1000 && Balances[_loserNoble] == 850,
+                    "Only an actual override costs the sovereign; both vassals pay for their votes: " + label);
+            }
+
+            // At day 100 these enthusiasm levels give treaty assessments of -19.5 and -20.
+            foreach (float enthusiasm in new[] { 59f, 60f })
+            {
+                Setup();
+                _winnerAccepts = _loserAccepts = true;
+                _winnerRulerWill = enthusiasm;
+                treaties.TrySetPlayerVote(_proposal.ProposalId, TreatyCouncilVoteStance.Abstain, 0, out _);
+                View().ExecuteSignTreaty();
+                bool veto = enthusiasm == 60f;
+                check(_proposal.State == (veto ? TreatyProposalState.Rejected : TreatyProposalState.Applied)
+                    && Balances[_winnerRuler] == (veto ? 825 : 1000),
+                    "A funded sovereign yields for free until opposition reaches the veto threshold: " + enthusiasm);
+            }
 
             foreach (bool playerWins in new[] { false, true })
             foreach (bool winnerAccepts in new[] { false, true })

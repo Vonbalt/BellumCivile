@@ -53,14 +53,14 @@ internal static class PeaceParleyPresentationTests
             .GetType("TaleWorlds.Core.ViewModelCollection.Information.BasicTooltipViewModel", true);
         void Patch(MethodBase method, string name) => harmony.Patch(method,
             prefix: new HarmonyMethod(typeof(PeaceParleyPresentationTests), name));
-        TreatyCouncilEvaluation Council(int yay, int nay, TreatyCouncilVoteStance stance, int commitment = 75,
+        TreatyCouncilEvaluation Council(int yay, int nay, TreatyCouncilVoteStance stance,
             float utility = 40, bool sole = false, bool blocked = false)
         {
             object tally = Activator.CreateInstance(tallyType, yay, nay, 0);
             return new TreatyCouncilEvaluation(yay, nay, 0,
                 (int)AccessTools.Property(tallyType, "RatificationOverrideCost").GetValue(tally),
                 (int)AccessTools.Property(tallyType, "RejectionOverrideCost").GetValue(tally),
-                new[] { new TreatyCouncilMemberEvaluation(_ruler, 44, _influence, utility, stance, commitment, null) },
+                new[] { new TreatyCouncilMemberEvaluation(_ruler, 44, _influence, utility, stance, 0, null) },
                 isSoleRulerDecision: sole, soleRulerAccepts: utility >= 10, isBudgetBlocked: blocked);
         }
         TreatyCouncilSummaryVM Summary(TreatyCouncilEvaluation council, bool forced = false)
@@ -89,27 +89,26 @@ internal static class PeaceParleyPresentationTests
             Patch(AccessTools.PropertyGetter(typeof(Hero), "CharacterObject"), nameof(NoCharacter));
             Patch(AccessTools.Method(budget, "Assess"), nameof(Budget));
 
-            _influence = 675;
+            _influence = 600;
             var opposed = Council(75, 350, TreatyCouncilVoteStance.Yay);
             var approval = Summary(opposed);
             check(approval.YayInfluence == 75 && approval.TotalInfluence == 425
                 && approval.BalanceText == "18% YAY / 82% NAY", "Bar keeps exact vote weights and rounds only its visible percentages");
             check(approval.CouncilText == "The council of Vlandia opposes this treaty, with 350 influence committed NAY against 75 committed YAY."
-                && approval.DecisionText == "King Derthert would approve the treaty with 300 additional influence to overrule the council.",
+                && approval.DecisionText == "King Derthert would spend 300 influence to overrule the council and approve the treaty.",
                 "Short tooltip matches the agreed wording and real override calculation");
             check(!approval.SummaryText.Contains("%") && !approval.SummaryText.Contains("remaining")
                 && approval.RulerOverrideCommitment == 300, "Realm tooltip omits percentages and remaining balances");
 
             var rulerRow = new TreatyCouncilMemberVM(opposed.Members[0], true, true,
                 approval.RulerOverrideCommitment, approval.RulerReason);
-            check(rulerRow.InfluenceText == "375" && rulerRow.IsInfluenceVisible && rulerRow.VoteText == "ACCEPT",
-                "Ruler row shows its exact ordinary vote plus override as a plain amount beneath the decision");
+            check(rulerRow.InfluenceText == "300" && rulerRow.IsInfluenceVisible && rulerRow.VoteText == "ACCEPT",
+                "Ruler row shows only the override price beneath the decision");
             var rows = TooltipRows(rulerRow, "_reasonTooltip");
-            check(rows.Contains("Council vote commitment:75 (YAY)")
-                && rows.Contains("Additional override commitment:300")
-                && rows.Contains("Committed Influence:375"), "Ruler portrait separates the ordinary vote, override and total");
+            check(rows.Contains("Committed Influence:300") && !rows.Any(row => row.Contains("commitment:")),
+                "Ruler portrait shows the override once, without a vassal commitment");
 
-            _influence = 674.99f;
+            _influence = 599.99f;
             var cannotApprove = Summary(opposed);
             check(cannotApprove.DecisionText == "King Derthert would reject the treaty."
                 && cannotApprove.RulerOverrideCommitment == 0 && cannotApprove.RulerReason.Contains("lack the influence"),
@@ -120,26 +119,36 @@ internal static class PeaceParleyPresentationTests
             check(cannotReject.DecisionText == "King Derthert would approve the treaty."
                 && cannotReject.RulerOverrideCommitment == 0 && cannotReject.RulerReason.Contains("lack the influence"),
                 "Protected reserve explains why an opposing ruler yields despite sufficient raw influence");
-            check(new TreatyCouncilMemberVM(supported.Members[0], true, true).InfluenceText == "75",
-                "Ordinary ruler commitment remains visible when no override occurs");
-            _influence = 675;
+            foreach (var member in new[] { supported.Members[0], opposed.Members[0] })
+            {
+                var yielded = new TreatyCouncilMemberVM(member, true, member.Stance == TreatyCouncilVoteStance.Nay);
+                check(!yielded.IsInfluenceVisible && yielded.InfluenceText == "0"
+                    && TooltipRows(yielded, "_reasonTooltip").Contains("Committed Influence:0"),
+                    "Rulers who yield show no cost in either direction: " + member.Stance);
+            }
+            var mild = Council(350, 75, TreatyCouncilVoteStance.Nay, utility: -15);
+            check(Summary(mild).RulerReason == "I will not defy my vassals over these terms.",
+                "Mild opposition is voluntary even when the ruler cannot afford a veto");
+            _influence = 600;
+            check(Summary(mild).RulerReason == "I will not defy my vassals over these terms."
+                && Summary(mild).RulerOverrideCommitment == 0, "A funded ruler can still yield voluntarily for free");
             var rejection = Summary(supported);
             check(rejection.RulerOverrideCommitment == 300
-                && rejection.DecisionText.Contains("reject the treaty with 300 additional influence"),
+                && rejection.DecisionText.Contains("spend 300 influence to overrule the council and reject the treaty"),
                 "Funded rejection uses the actual rejection override cost");
 
-            var tie = Summary(Council(25, 25, TreatyCouncilVoteStance.Yay, 25));
+            var tie = Summary(Council(25, 25, TreatyCouncilVoteStance.Yay));
             check(tie.CouncilText.Contains("is divided") && tie.BalanceText == "50% YAY / 50% NAY"
                 && tie.RulerOverrideCommitment == 25, "Tied votes need the existing twenty-five influence margin");
             foreach (float utility in new[] { 30f, -30f })
             {
-                var empty = Summary(Council(0, 0, TreatyCouncilVoteStance.Abstain, 0, utility));
+                var empty = Summary(Council(0, 0, TreatyCouncilVoteStance.Abstain, utility));
                 check(empty.TotalInfluence == 0 && empty.BalanceText == "Uncommitted"
                     && empty.CouncilText.Contains("committed no influence") && !empty.SummaryText.Contains("overrule")
                     && empty.RulerOverrideCommitment == 0 && string.IsNullOrEmpty(empty.RulerReason),
                     "Empty council directly follows its ruler without an invented override: " + utility);
             }
-            var sole = Summary(Council(0, 0, TreatyCouncilVoteStance.Yay, 0, sole: true));
+            var sole = Summary(Council(0, 0, TreatyCouncilVoteStance.Yay, sole: true));
             check(sole.BalanceText == "Ruler decision" && sole.CouncilText.Contains("no vassal council")
                 && !sole.SummaryText.Contains("overrule") && sole.RulerOverrideCommitment == 0,
                 "Single-house realm has a neutral bar and a sovereign decision");
@@ -166,7 +175,7 @@ internal static class PeaceParleyPresentationTests
             check(Summary(opposed).DecisionText.Contains("No ruler is available"), "Missing ruler names cannot crash the summary");
             _leader = Blank<Hero>();
             _player = _ruler;
-            var player = Summary(Council(0, 0, TreatyCouncilVoteStance.Abstain, 0));
+            var player = Summary(Council(0, 0, TreatyCouncilVoteStance.Abstain));
             check(player.DecisionText.Contains("would approve") && player.RulerOverrideCommitment == 0,
                 "Player ruler directly approves an unopposed draft without a fictitious cost");
 
@@ -196,9 +205,8 @@ internal static class PeaceParleyPresentationTests
             check(rulerOverrideOnly.IsInfluenceVisible && rulerOverrideOnly.InfluenceText == "1275"
                 && rulerOverrideOnly.VoteText == "REJECT", "Ruler overrides remain visible above the ordinary voting tiers");
             var overrideRows = TooltipRows(rulerOverrideOnly, "_reasonTooltip");
-            check(overrideRows.Contains("Council vote commitment:0 (ABSTAIN)")
-                && overrideRows.Contains("Additional override commitment:1275")
-                && overrideRows.Contains("Committed Influence:1275"), "An override-only ruler retains the full influence breakdown");
+            check(overrideRows.Contains("Committed Influence:1275"),
+                "A large override is not capped at a vassal's maximum vote");
             var missing = new TreatyCouncilMemberVM(null);
             check(!missing.IsInfluenceVisible && missing.EnthusiasmValue == 0 && missing.VoteText == "ABSTAIN",
                 "Unavailable noble evaluation has no fabricated influence commitment");

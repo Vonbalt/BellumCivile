@@ -77,8 +77,8 @@ namespace BellumCivile.UI.Parley
                 return new TextObject("{=BC_Parley_NoRulerDecision}No ruler is available to approve this treaty.").ToString();
             string template = usesOverride
                 ? accepts
-                    ? "{=BC_Parley_RulerWouldOverrideAccept}{RULER} would approve the treaty with {COST} additional influence to overrule the council."
-                    : "{=BC_Parley_RulerWouldOverrideReject}{RULER} would reject the treaty with {COST} additional influence to overrule the council."
+                    ? "{=BC_Parley_RulerWouldOverrideAccept}{RULER} would spend {COST} influence to overrule the council and approve the treaty."
+                    : "{=BC_Parley_RulerWouldOverrideReject}{RULER} would spend {COST} influence to overrule the council and reject the treaty."
                 : accepts
                     ? "{=BC_Parley_RulerWouldAccept}{RULER} would approve the treaty."
                     : "{=BC_Parley_RulerWouldReject}{RULER} would reject the treaty.";
@@ -104,20 +104,16 @@ namespace BellumCivile.UI.Parley
                     ? "{=BC_Parley_RulerOverridesForPeace}I will spend my influence to secure this peace despite my vassals."
                     : "{=BC_Parley_RulerOverridesAgainstPeace}I will spend my influence to reject these terms despite my vassals.").ToString();
 
-            // Match the affordability policy used by the decision, including protected reserves.
+            // A willing NPC who did not override the vote could not afford to do so.
+            if (ruler == Clan.PlayerClan)
+                return string.Empty;
             if (council.IsRatified && accepts && position.Stance == TreatyCouncilVoteStance.Nay)
             {
-                bool canOppose = NpcInfluenceBudgetService.CanAfford(ruler,
-                    Math.Max(0, council.RejectionOverrideCost) + Math.Max(0, position.InfluenceCommitment),
-                    NpcInfluenceExpenseKind.CouncilCommitment);
-                return new TextObject(!canOppose && ruler != Clan.PlayerClan
+                return new TextObject(position.WouldVetoTreaty
                     ? "{=BC_Parley_RulerLacksInfluenceToOppose}I lack the influence to oppose my vassals."
                     : "{=BC_Parley_RulerYieldsToCouncil}I will not defy my vassals over these terms.").ToString();
             }
-            if (!council.IsRatified && !accepts && position.Stance == TreatyCouncilVoteStance.Yay
-                && !NpcInfluenceBudgetService.CanAfford(ruler,
-                    Math.Max(0, council.OverrideCost) + Math.Max(0, position.InfluenceCommitment),
-                    NpcInfluenceExpenseKind.CouncilCommitment))
+            if (!council.IsRatified && !accepts && position.Stance == TreatyCouncilVoteStance.Yay)
                 return new TextObject("{=BC_Parley_RulerLacksInfluenceToApprove}I lack the influence to secure this peace against my vassals.").ToString();
             return string.Empty;
         }

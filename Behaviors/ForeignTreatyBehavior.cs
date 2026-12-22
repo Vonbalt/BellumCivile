@@ -1876,10 +1876,9 @@ namespace BellumCivile.Behaviors
             bool rulerSupports = ruler == Clan.PlayerClan
                 ? playerRulerAuthorizesOverride
                 : rulerVote?.Stance == TreatyCouncilVoteStance.Yay;
-            int reservedCommitment = rulerVote?.InfluenceCommitment ?? 0;
             return rulerSupports && NpcInfluenceBudgetService.CanAfford(
                 ruler,
-                council.OverrideCost + reservedCommitment,
+                council.OverrideCost,
                 NpcInfluenceExpenseKind.CouncilCommitment);
         }
 
@@ -1891,17 +1890,9 @@ namespace BellumCivile.Behaviors
 
             TreatyCouncilMemberEvaluation rulerVote = council.Members
                 .FirstOrDefault(member => member?.Clan == ruler);
-            if (rulerVote == null
-                || rulerVote.Stance != TreatyCouncilVoteStance.Nay
-                || rulerVote.Utility > C.TreatyRulerStrongRejectionUtility)
-            {
-                return false;
-            }
-
-            int reservedCommitment = Math.Max(0, rulerVote.InfluenceCommitment);
-            return NpcInfluenceBudgetService.CanAfford(
+            return rulerVote?.WouldVetoTreaty == true && NpcInfluenceBudgetService.CanAfford(
                 ruler,
-                council.RejectionOverrideCost + reservedCommitment,
+                council.RejectionOverrideCost,
                 NpcInfluenceExpenseKind.CouncilCommitment);
         }
 
