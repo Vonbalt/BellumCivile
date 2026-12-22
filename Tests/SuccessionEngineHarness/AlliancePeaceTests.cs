@@ -133,6 +133,7 @@ internal static class AlliancePeaceTests
             Patch(AccessTools.Method(typeof(WarPeaceRevampBehavior), "IsRevampEnabled"), nameof(Enabled));
             Patch(AccessTools.Method(typeof(WarPeaceRevampBehavior), "GetPlayerPoliticalKingdom"), nameof(Realm));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ResolveKingdom"), nameof(Resolve));
+            Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "IsTreatyRealmAvailable"), nameof(Yes));
             Patch(AccessTools.Method(typeof(WarScoreBehavior), "ResolveKingdom"), nameof(Resolve));
             Patch(AccessTools.Method(typeof(WarScoreBehavior), "IsMutualWhitePeaceEligible"), nameof(No));
             Patch(AccessTools.Method(typeof(WarScoreBehavior), "IsStorylineProtectedForeignWar"), nameof(No));
@@ -162,6 +163,11 @@ internal static class AlliancePeaceTests
                 check((bool)AccessTools.Method(guard, "TryGetPeaceBlock").Invoke(null, reasonArgs)
                     && reasonArgs[2].ToString().Contains("caller") && reasonArgs[2].ToString().Contains("separate peace"),
                     "Restriction explains the native call-to-arms obligation");
+
+                var existing = Pending();
+                check(CheatCommands.ForcePeace(new List<string> { "first", "|", "second" }).Contains("separate peace")
+                    && existing.State == TreatyProposalState.ParleyPending && wars.Single().ParleyPending && _effects == 0,
+                    "Console white peace respects alliance obligations before cancelling a pending proposal");
 
                 foreach (bool forced in new[] { false, true })
                 foreach (bool aiOnly in new[] { false, true })

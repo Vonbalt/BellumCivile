@@ -61,6 +61,7 @@
 * civilwars.defensive_pact_status [Target Kingdom]
 * civilwars.defensive_pact_attack [Target Kingdom] | [Member Kingdom]
  * civilwars.war_score [Kingdom Name] | [Target Kingdom Name]
+ * civilwars.force_peace [Kingdom Name] | [Target Kingdom Name]
  * civilwars.foreign_treaties
  * civilwars.client_realms
  * civilwars.client_info [Client Kingdom Name]
@@ -1320,6 +1321,24 @@ namespace BellumCivile
 
             WarScoreBehavior behavior = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>();
             return behavior?.BuildDebugReport(first, second) ?? "Error: WarScoreBehavior not found.";
+        }
+
+        [CommandLineFunctionality.CommandLineArgumentFunction("force_peace", "civilwars")]
+        public static string ForcePeace(List<string> args)
+        {
+            int separator = args?.FindIndex(arg => arg == "|") ?? -1;
+            if (separator <= 0 || separator >= args.Count - 1 || separator != args.LastIndexOf("|"))
+                return "Usage: civilwars.force_peace [Kingdom Name or ID] | [Target Kingdom Name or ID]";
+
+            var treaties = Campaign.Current?.GetCampaignBehavior<ForeignTreatyBehavior>();
+            if (treaties == null || !WarPeaceRevampBehavior.IsRevampEnabled())
+                return "Error: Start a campaign with Bellum's War & Peace Revamp enabled.";
+            if (!TryResolveKingdom(string.Join(" ", args.Take(separator)), out Kingdom first, out string error))
+                return error;
+            if (!TryResolveKingdom(string.Join(" ", args.Skip(separator + 1)), out Kingdom second, out error))
+                return error;
+
+            return treaties.ForceWhitePeace(first, second);
         }
 
         [CommandLineFunctionality.CommandLineArgumentFunction("foreign_treaties", "civilwars")]

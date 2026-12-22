@@ -619,6 +619,10 @@ namespace BellumCivile.Behaviors
             proposal.SetState(TreatyProposalState.Cancelled, reason, Campaign.Current == null ? -1f : (float)CampaignTime.Now.ToDays);
             war?.EndParley();
             _councilSnapshots.Remove(proposal.ProposalId);
+            if (_pendingPlayerParleyOpenProposalId == proposal.ProposalId)
+                _pendingPlayerParleyOpenProposalId = null;
+            if (_forcedPlayerParleyInquiryProposalId == proposal.ProposalId)
+                _forcedPlayerParleyInquiryProposalId = null;
             BellumCivileLogger.Log(
                 $"Pending treaty proposal cancelled after campaign state changed; proposal={proposal.ProposalId}; war={proposal.WarKey}; reason={reason}.");
         }
@@ -639,10 +643,6 @@ namespace BellumCivile.Behaviors
 
             report = "the active campaign quest prevents peace in this war";
             CancelInvalidProposal(war, proposal, report);
-            if (proposal != null && _pendingPlayerParleyOpenProposalId == proposal.ProposalId)
-                _pendingPlayerParleyOpenProposalId = null;
-            if (proposal != null && _forcedPlayerParleyInquiryProposalId == proposal.ProposalId)
-                _forcedPlayerParleyInquiryProposalId = null;
             return true;
         }
 
@@ -655,10 +655,6 @@ namespace BellumCivile.Behaviors
 
             report = AlliancePeaceRestriction.CancellationReason;
             CancelInvalidProposal(war, proposal, report);
-            if (proposal != null && _pendingPlayerParleyOpenProposalId == proposal.ProposalId)
-                _pendingPlayerParleyOpenProposalId = null;
-            if (proposal != null && _forcedPlayerParleyInquiryProposalId == proposal.ProposalId)
-                _forcedPlayerParleyInquiryProposalId = null;
             return true;
         }
 
@@ -674,6 +670,68 @@ namespace BellumCivile.Behaviors
         private static bool IsTreatyRealmAvailable(Kingdom kingdom)
         {
             return kingdom != null && !kingdom.IsEliminated && kingdom.RulingClan?.Leader != null;
+        }
+
+        internal string ForceWhitePeace(Kingdom first, Kingdom second)
+        {
+            if (first == second || !IsTreatyRealmAvailable(first) || !IsTreatyRealmAvailable(second))
+                return "Error: Choose two different active kingdoms.";
+            if (!first.IsAtWarWith(second))
+                return $"Error: {first.Name} and {second.Name} are not at war.";
+            if (StorylineWarProtectionHelper.TryGetPeaceBlock(first, second, out var reason)
+                || AlliancePeaceRestriction.TryGetPeaceBlock(first, second, out reason))
+                return $"Error: {reason}";
+
+            // Auxiliary stances end through the principal treaty's normal peace event.
+            var (left, right) = FeudingVassals.ScorePair(first, second);
+            var clients = ClientKingdomBehavior.Instance;
+            if (clients?.IsAuxiliaryClientWar(left, right) == true)
+            {
+                left = clients.GetSuzerain(left) ?? left;
+                right = clients.GetSuzerain(right) ?? right;
+            }
+
+            var war = Campaign.Current.GetCampaignBehavior<WarScoreBehavior>()?.GetActiveWar(left, right);
+            if (war == null)
+                return "Error: No active Bellum war was found for these kingdoms.";
+            if (war.ConflictType != WarScoreConflictType.ForeignWar || !WarScoreBehavior.IsForeignWarPair(left, right))
+                return "Error: Only foreign wars can be settled here. Use civilwars.end for civil wars.";
+            if (!IsTreatyRealmAvailable(left) || !IsTreatyRealmAvailable(right) || !left.IsAtWarWith(right)
+                || clients?.IsAuxiliaryClientWar(left, right) == true)
+                return "Error: The principal war is not available for settlement.";
+            if ((left != first || right != second)
+                && (StorylineWarProtectionHelper.TryGetPeaceBlock(left, right, out reason)
+                    || AlliancePeaceRestriction.TryGetPeaceBlock(left, right, out reason)))
+                return $"Error: {reason}";
+            if (war.ResolutionPending || CivilWarConflictBehavior.IsScoreTransferPending(war)
+                || _proposals.Any(p => p?.WarKey == war.WarKey && p.State == TreatyProposalState.Accepted))
+                return "Error: A settlement is already in progress.";
+            if (PeaceParleyInterface.Instance.IsShown)
+                return "Error: Close the peace parley screen before forcing peace.";
+
+            string leadingId = war.Score >= 0f ? war.AttackerKingdomId : war.DefenderKingdomId;
+            Kingdom winner = left.StringId == leadingId ? left : right;
+            Kingdom loser = winner == left ? right : left;
+            var peace = new TreatyProposalRecord(war.WarKey, winner.StringId, loser.StringId, winner.StringId,
+                (float)CampaignTime.Now.ToDays, (int)Math.Floor(Math.Abs(war.Score)), isForced: true);
+            peace.AddTerm(new TreatyTermRecord(TreatyTermType.WhitePeace, 0));
+
+            // A forced white draft skips the vote, not the treaty protections or occupation cleanup.
+            if (!ApplyTreaty(war, peace, winner, loser))
+                return "Error: White peace could not be concluded. Check the Bellum log.";
+
+            _preparedOffers.Remove(war);
+            foreach (var pending in _proposals.Where(p => p?.WarKey == war.WarKey && p.State == TreatyProposalState.ParleyPending).ToList())
+            {
+                Campaign.Current.GetCampaignBehavior<HostagePactBehavior>()?.RecoverTreatyDelivery(pending.ProposalId);
+                CancelInvalidProposal(war, pending, "superseded by civilwars.force_peace");
+            }
+
+            _proposals.Add(peace);
+            BellumCivileLogger.Log($"White peace forced by console; war={war.WarKey}; requested={first.StringId}|{second.StringId}.");
+            if (war.IsActive || first.IsAtWarWith(second))
+                return $"Warning: {left.Name} and {right.Name} made peace, but the requested war has not fully closed.";
+            return $"White peace concluded between {left.Name} and {right.Name}.";
         }
 
         public bool TryQueuePlayerParley(WarScoreRecord war, bool forced, bool preferWhitePeace, string reason, out string report)
@@ -2124,7 +2182,6 @@ namespace BellumCivile.Behaviors
             proposal.SetState(TreatyProposalState.Accepted, whitePeace ? "mutual exhaustion" : "terms ratified");
             Campaign.Current?.GetCampaignBehavior<CivilWarResolutionBehavior>()?.RecognizeRatifiedRestitutionHoldings(rallyDelivered);
             _councilSnapshots.Remove(proposal.ProposalId);
-            war.EndParley();
             Campaign.Current?.GetCampaignBehavior<RetainedTreatyPrisonerBehavior>()?.RetainForeignPrisoners(winner, loser);
             BellumPeaceResolutionContext.RunBellumPeaceResolution(() =>
             {
@@ -2133,6 +2190,14 @@ namespace BellumCivile.Behaviors
                 else
                     MakePeaceAction.Apply(winner, loser);
             });
+            // A native or third-party prefix can veto MakePeaceAction without throwing.
+            if (whitePeace && winner.IsAtWarWith(loser))
+            {
+                // A console draft isn't registered and may be replacing a still-valid pending vote.
+                CancelInvalidProposal(_proposals.Contains(proposal) ? war : null, proposal, "white peace action did not end hostilities");
+                return false;
+            }
+            war.EndParley();
             ShowTreatyAcceptedMessage(proposal, winner, loser, whitePeace, prisonerReleases);
             ApplyStructuralPoliticalTerms(proposal, rallyDelivered, threatJournal);
             if (threatJournal != null)

@@ -31,6 +31,10 @@ internal static class PeaceParleyVotingTests
 
     private static Campaign _campaign;
     private static Kingdom _winner, _loser, _playerRealm;
+    private static Kingdom _client;
+    private static ClientKingdomBehavior _clients;
+    private static bool _atWar, _nativeVeto;
+    private static Kingdom _peaceFirst, _peaceSecond;
     private static Clan _player, _winnerRuler, _loserRuler, _winnerNoble, _loserNoble;
     private static readonly Dictionary<Clan, float> Balances = new Dictionary<Clan, float>();
     private static TreatyProposalRecord _proposal;
@@ -50,7 +54,27 @@ internal static class PeaceParleyVotingTests
     private static bool Resolve(string kingdomId, ref Kingdom __result)
     { __result = kingdomId == "voting_one" ? _winner : kingdomId == "voting_two" ? _loser : null; return false; }
     private static bool All(ref MBReadOnlyList<Kingdom> __result)
-    { __result = new MBReadOnlyList<Kingdom>(new List<Kingdom> { _winner, _loser }); return false; }
+    {
+        var kingdoms = new List<Kingdom> { _winner, _loser };
+        if (_client != null) kingdoms.Add(_client);
+        __result = new MBReadOnlyList<Kingdom>(kingdoms);
+        return false;
+    }
+    private static bool Clients(ref ClientKingdomBehavior __result) { __result = _clients; return false; }
+    private static bool AtWar(ref bool __result) { __result = _atWar; return false; }
+    private static bool MakePeace(IFaction __0, IFaction __1)
+    {
+        if (!BellumPeaceResolutionContext.IsBellumPeaceResolution)
+            throw new InvalidOperationException("Unprotected peace action");
+        _peaceFirst = (Kingdom)__0;
+        _peaceSecond = (Kingdom)__1;
+        if (!_nativeVeto)
+        {
+            _atWar = false;
+            _campaign.GetCampaignBehavior<WarScoreBehavior>().GetActiveWar(_peaceFirst, _peaceSecond).MarkEnded(100);
+        }
+        return false;
+    }
     private static bool Name(Kingdom __instance, ref TextObject __result)
     { __result = new TextObject(__instance.StringId); return false; }
     private static bool Balance(Clan __instance, ref float __result)
@@ -414,7 +438,64 @@ internal static class PeaceParleyVotingTests
                 string body = (string)AccessTools.Property(inquiry.GetType(), "Description").GetValue(inquiry);
                 check(body.Contains(reason.Item2) && !body.Contains("ceased to exist"), "Cancellation reports its real reason safely: " + reason.Item1);
             }
+
+            // Run the console route through real treaty settlement, standing in only for the engine's peace event.
+            harmony.Unpatch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ApplyTreatyCore"), HarmonyPatchType.Prefix, harmony.Id);
+            Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ShowTreatyAcceptedMessage"), nameof(HideNotification));
+            Patch(AccessTools.Method(typeof(Kingdom), "IsAtWarWith"), nameof(AtWar));
+            Patch(AccessTools.Method(typeof(MakePeaceAction), "Apply"), nameof(MakePeace));
+            Patch(AccessTools.PropertyGetter(typeof(ClientKingdomBehavior), "Instance"), nameof(Clients));
+            string Force(params string[] args) => CheatCommands.ForcePeace(args.ToList());
+            string Direct() => Force("voting_two", "|", "voting_one");
+            _atWar = true;
+            var active = Setup();
+            check(Force("voting_one").StartsWith("Usage:") && Force("voting_one", "|", "voting_one").StartsWith("Error:")
+                && Force("voting", "|", "voting_two").Contains("ambiguous"), "Force peace requires two distinct unambiguous realms");
+            _storyBlocked = true;
+            check(Direct().StartsWith("Error:") && active.ParleyPending && _proposal.State == TreatyProposalState.ParleyPending,
+                "A protected quest war retains its pending vote");
+            _storyBlocked = false;
+            foreach (var kind in new[] { WarScoreConflictType.CivilWar, WarScoreConflictType.ClaimFeud })
+            {
+                wars[0] = new WarScoreRecord(active.WarKey, "voting_one", "voting_two", 0, null, kind);
+                check(Direct().StartsWith("Error:") && wars[0].IsActive && _peaceFirst == null,
+                    "Force peace does not settle internal conflict: " + kind);
+            }
+            active = Setup();
+            _proposal.SetPlayerVote(TreatyCouncilVoteStance.Nay, 150);
+            var other = new TreatyProposalRecord("other|war", "other", "war", "other", 100, 0, false);
+            proposals.Add(other);
+            check(Direct().StartsWith("White peace") && !active.IsActive && !active.ParleyPending
+                && _peaceFirst == _winner && _peaceSecond == _loser && !BellumPeaceResolutionContext.IsBellumPeaceResolution,
+                "A reversed console pair reaches Bellum settlement despite no mutual exhaustion");
+            check(_proposal.State == TreatyProposalState.Cancelled && other.State == TreatyProposalState.ParleyPending
+                && proposals.Last().State == TreatyProposalState.Applied && proposals.Last().IsExplicitWhitePeace
+                && _evaluations == 0 && _consequences == 0 && _playerCharges == 0 && Balances[_player] == 900,
+                "Only this war's pending vote is cancelled and no influence is spent");
+            check(Direct().StartsWith("Error:") && proposals.Count == 3, "Repeat command cannot create another treaty");
+            _atWar = true;
+            _nativeVeto = true;
+            active = Setup();
+            check(Direct().StartsWith("Error:") && active.IsActive && active.ParleyPending
+                && proposals.Single().State == TreatyProposalState.ParleyPending,
+                "A vetoed peace action leaves the pending vote intact without recording a treaty");
+            _nativeVeto = false;
+            _client = Blank<Kingdom>(); _client.StringId = "voting_client";
+            _clients = new ClientKingdomBehavior();
+            ((List<ClientKingdomRecord>)AccessTools.Field(typeof(ClientKingdomBehavior), "_clients").GetValue(_clients))
+                .Add(new ClientKingdomRecord("voting_client", "voting_one", 0, true, 0));
+            active = Start();
+            active.SetOccupationScore(-50);
+            check(Force("voting_client", "|", "voting_two").StartsWith("White peace") && !active.IsActive
+                && _peaceFirst == _loser && _peaceSecond == _winner && proposals.Single().WarKey == active.WarKey,
+                "A client request settles the principal conflict and respects the defender's lead");
         }
-        finally { harmony.UnpatchAll(harmony.Id); Balances.Clear(); _campaign = null; }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id); Balances.Clear(); _campaign = null;
+            _client = _peaceFirst = _peaceSecond = null;
+            _clients = null;
+            _nativeVeto = false;
+        }
     }
 }
