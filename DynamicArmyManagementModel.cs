@@ -1,5 +1,6 @@
 using BellumCivile.Behaviors;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Localization;
@@ -12,18 +13,59 @@ using O = BellumCivile.BellumCivileOptions;
 
 namespace BellumCivile
 {
-    /// <summary>
-    /// Why did I do this file?
-    /// To override the vanilla army management calculations, injecting ideological influence penalties. It makes it extremely expensive for a hated king to summon rebellious lords to his army, directly weaponizing political mood.
-    /// </summary>
+    /// <summary>Applies Bellum's political and logistical rules on top of the active army model.</summary>
     public class DynamicArmyManagementModel : DefaultArmyManagementCalculationModel
     {
         private FactionManagerBehavior _factionManager;
         private static readonly Dictionary<string, int> ArmyCreationCrashLogDays = new Dictionary<string, int>();
 
+        // CampaignGameStarter.AddModel<T> supplies the previous model. Keep native virtual calls
+        // on this instance so vanilla totals and cohesion boosts include our party costs once.
+        private ArmyManagementCalculationModel Previous =>
+            BaseModel == null || BaseModel.GetType() == typeof(DefaultArmyManagementCalculationModel)
+                ? null : BaseModel;
+
+        public override float AIMobilePartySizeRatioToCallToArmy => Previous?.AIMobilePartySizeRatioToCallToArmy ?? base.AIMobilePartySizeRatioToCallToArmy;
+        public override float PlayerMobilePartySizeRatioToCallToArmy => Previous?.PlayerMobilePartySizeRatioToCallToArmy ?? base.PlayerMobilePartySizeRatioToCallToArmy;
+        public override float MinimumNeededFoodInDaysToCallToArmy => Previous?.MinimumNeededFoodInDaysToCallToArmy ?? base.MinimumNeededFoodInDaysToCallToArmy;
+        public override float MaximumDistanceToCallToArmy => Previous?.MaximumDistanceToCallToArmy ?? base.MaximumDistanceToCallToArmy;
+        public override int InfluenceValuePerGold => Previous?.InfluenceValuePerGold ?? base.InfluenceValuePerGold;
+        public override int AverageCallToArmyCost => Previous?.AverageCallToArmyCost ?? base.AverageCallToArmyCost;
+        public override int CohesionThresholdForDispersion => Previous?.CohesionThresholdForDispersion ?? base.CohesionThresholdForDispersion;
+        public override float MaximumWaitTime => Previous?.MaximumWaitTime ?? base.MaximumWaitTime;
+        public override bool CanPlayerCreateArmy(out TextObject disabledReason) =>
+            Previous?.CanPlayerCreateArmy(out disabledReason) ?? base.CanPlayerCreateArmy(out disabledReason);
+        public override float DailyBeingAtArmyInfluenceAward(MobileParty party) =>
+            Previous?.DailyBeingAtArmyInfluenceAward(party) ?? base.DailyBeingAtArmyInfluenceAward(party);
+        private bool? _customTotal;
+        private bool? _customBoost;
+
+        // A mod may change only the per-party calculation. The two inherited native aggregators
+        // call it on "this", so dispatch those on Bellum unless the other mod supplies its own.
+        private bool CustomAggregate(ref bool? custom, string method, Type amount)
+        {
+            if (!custom.HasValue)
+                custom = Previous != null && Previous.GetType().GetMethod(method, new[] { typeof(Army), amount })
+                    ?.DeclaringType != typeof(DefaultArmyManagementCalculationModel);
+            return custom.Value;
+        }
+
+        public override int CalculateTotalInfluenceCost(Army army, float percentage) =>
+            CustomAggregate(ref _customTotal, nameof(CalculateTotalInfluenceCost), typeof(float))
+                ? Previous.CalculateTotalInfluenceCost(army, percentage)
+                : base.CalculateTotalInfluenceCost(army, percentage);
+        public override float GetPartySizeScore(MobileParty party) => Previous?.GetPartySizeScore(party) ?? base.GetPartySizeScore(party);
+        public override int GetPartyRelation(Hero hero) => Previous?.GetPartyRelation(hero) ?? base.GetPartyRelation(hero);
+        public override int CalculateNewCohesion(Army army, PartyBase newParty, int calculatedCohesion, int sign) =>
+            Previous?.CalculateNewCohesion(army, newParty, calculatedCohesion, sign) ?? base.CalculateNewCohesion(army, newParty, calculatedCohesion, sign);
+        public override int GetCohesionBoostInfluenceCost(Army army, int percentageToBoost = 100) =>
+            CustomAggregate(ref _customBoost, nameof(GetCohesionBoostInfluenceCost), typeof(int))
+                ? Previous.GetCohesionBoostInfluenceCost(army, percentageToBoost)
+                : base.GetCohesionBoostInfluenceCost(army, percentageToBoost);
+
         public override bool CheckPartyEligibility(MobileParty party, out TextObject explanation)
         {
-            if (!base.CheckPartyEligibility(party, out explanation))
+            if (!(Previous?.CheckPartyEligibility(party, out explanation) ?? base.CheckPartyEligibility(party, out explanation)))
                 return false;
 
             if (ArmySummonsEligibilityHelper.ShouldRefuseArmyMenuCall(
@@ -42,20 +84,27 @@ namespace BellumCivile
         public override bool CanLordCreateArmy(MobileParty leaderParty, out MBList<MobileParty> possibleArmyMembers)
         {
             bool canCreateArmy;
+            bool checking = LordshipEligibility.CheckingClanCommand;
             try
             {
-                canCreateArmy = base.CanLordCreateArmy(leaderParty, out possibleArmyMembers);
+                LordshipEligibility.CheckingClanCommand = true;
+                canCreateArmy = Previous?.CanLordCreateArmy(leaderParty, out possibleArmyMembers)
+                    ?? base.CanLordCreateArmy(leaderParty, out possibleArmyMembers);
             }
-            catch (NullReferenceException ex)
+            catch (NullReferenceException ex) when (Previous == null)
             {
                 possibleArmyMembers = new MBList<MobileParty>();
                 LogSuppressedArmyCreationCrash(leaderParty, ex);
                 return false;
             }
+            finally
+            {
+                LordshipEligibility.CheckingClanCommand = checking;
+            }
 
             Clan callerClan = leaderParty?.LeaderHero?.Clan;
 
-            if (callerClan == null || possibleArmyMembers == null || possibleArmyMembers.Count == 0)
+            if (!canCreateArmy || callerClan == null || possibleArmyMembers == null || possibleArmyMembers.Count == 0)
                 return canCreateArmy;
 
             MBList<MobileParty> filteredParties = new MBList<MobileParty>();
@@ -85,9 +134,10 @@ namespace BellumCivile
 
         public override int CalculatePartyInfluenceCost(MobileParty armyLeaderParty, MobileParty party)
         {
-            int baseCost = base.CalculatePartyInfluenceCost(armyLeaderParty, party);
+            int baseCost = Previous?.CalculatePartyInfluenceCost(armyLeaderParty, party)
+                ?? base.CalculatePartyInfluenceCost(armyLeaderParty, party);
 
-            if (party.LeaderHero?.Clan == null || armyLeaderParty.LeaderHero?.Clan == null)
+            if (party?.LeaderHero?.Clan == null || armyLeaderParty?.LeaderHero?.Clan == null)
                 return baseCost;
 
             Clan callerClan = armyLeaderParty.LeaderHero.Clan;
@@ -152,7 +202,8 @@ namespace BellumCivile
 
         public override ExplainedNumber CalculateDailyCohesionChange(Army army, bool includeDescriptions = false)
         {
-            ExplainedNumber result = base.CalculateDailyCohesionChange(army, includeDescriptions);
+            ExplainedNumber result = Previous?.CalculateDailyCohesionChange(army, includeDescriptions)
+                ?? base.CalculateDailyCohesionChange(army, includeDescriptions);
             if (result.ResultNumber >= 0f)
                 return result;
             float shortage = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>()?

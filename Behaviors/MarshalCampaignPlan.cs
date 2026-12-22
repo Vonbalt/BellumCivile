@@ -168,18 +168,30 @@ namespace BellumCivile.Behaviors
                 return plan;
             }
 
+            plan.Targets = TerritorialTargets(realm, enemy, war, plan.Goal, motive, subject, out plan.PlunderSite)
+                .Select(s => s.StringId).Distinct().ToList();
+            if (plan.Targets.Count == 0) return battle;
+            plan.Required = RequiredCount(plan.Goal, plan.Targets.Count);
+            return plan;
+        }
+
+        // Shared with campaign AI integrations. No quest creation, random rolls or fallback objectives.
+        internal static IEnumerable<Settlement> TerritorialTargets(Kingdom realm, Kingdom enemy, WarScoreRecord war,
+            MarshalGoal goal, WarTargetMotiveType? motive, string subject, out Settlement plunderSite)
+        {
+            plunderSite = null;
             // Include occupied objectives when the player takes office partway through the war.
-            var original = plan.Goal == MarshalGoal.Defend ? realm : enemy;
+            var original = goal == MarshalGoal.Defend ? realm : enemy;
             var pool = war.FiefSnapshots.Where(s => s != null && s.OriginalOwnerKingdomId == original.StringId)
                 .Select(s => Settlement.Find(s.SettlementId)).Where(s => s?.IsFortification == true &&
                     (s.MapFaction == realm || s.MapFaction == enemy)).Distinct().ToList();
             IEnumerable<Settlement> candidates = pool;
-            switch (plan.Goal)
+            switch (goal)
             {
                 case MarshalGoal.Reclaim:
-                    var titles = FeudalTitleBehavior.Instance;
+                    var titles = Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>();
                     var title = string.IsNullOrEmpty(subject) ? null : titles?.GetTitle(subject);
-                    if (title?.IsActive != true) return battle;
+                    if (title?.IsActive != true) return Array.Empty<Settlement>();
                     var ids = new HashSet<string>(titles.GetDescendantBaronyTitles(title).Select(t => t.CapitalSettlementId));
                     if (title.TitleType == FeudalTitleType.Barony) ids.Add(title.CapitalSettlementId);
                     candidates = pool.Where(s => ids.Contains(s.StringId));
@@ -189,8 +201,8 @@ namespace BellumCivile.Behaviors
                     break;
                 case MarshalGoal.Raid:
                     var prize = pool.FirstOrDefault(s => s.StringId == subject && s.MapFaction == enemy);
-                    if (prize == null) return battle;
-                    plan.PlunderSite = prize;
+                    if (prize == null) return Array.Empty<Settlement>();
+                    plunderSite = prize;
                     candidates = prize.BoundVillages.Select(v => v.Settlement);
                     break;
                 case MarshalGoal.Take:
@@ -200,7 +212,7 @@ namespace BellumCivile.Behaviors
                     {
                         bool sea = motive == WarTargetMotiveType.LocalMaritimeFrontier || motive == WarTargetMotiveType.RealmMaritimeReach;
                         var bases = realm.Settlements.Where(s => s.IsFortification && (!sea || s.HasPort)).ToList();
-                        if (bases.Count == 0) return battle;
+                        if (bases.Count == 0) return Array.Empty<Settlement>();
                         candidates = pool.Where(s => s.MapFaction == enemy && (!sea || s.HasPort))
                             .Select(s => new { Fief = s, Distance = bases.Min(b =>
                                 Campaign.Current.Models.MapDistanceModel.GetDistance(b, s, sea, sea, MobileParty.NavigationType.All)) })
@@ -210,10 +222,7 @@ namespace BellumCivile.Behaviors
                     }
                     break;
             }
-            plan.Targets = candidates.Select(s => s.StringId).Distinct().ToList();
-            if (plan.Targets.Count == 0) return battle;
-            plan.Required = RequiredCount(plan.Goal, plan.Targets.Count);
-            return plan;
+            return candidates;
         }
     }
 }

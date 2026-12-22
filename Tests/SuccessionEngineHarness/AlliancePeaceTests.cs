@@ -167,7 +167,7 @@ internal static class AlliancePeaceTests
                 foreach (bool aiOnly in new[] { false, true })
                 {
                     var war = War(forced);
-                    check(!(bool)Call(treaties, "TryQueueParley", war, forced, true, "test", aiOnly, aiOnly, _first, null)
+                    check(!(bool)Call(treaties, "TryQueueParley", war, forced, true, "test", aiOnly, aiOnly, _first, null, false, null, 0)
                         && proposals.Count == 0 && !war.ParleyPending && _effects == 0,
                         "Admission blocks before drafting, notifications or costs: forced=" + forced + "; AI=" + aiOnly);
                 }

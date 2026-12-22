@@ -24,6 +24,13 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, InitializeVotes);
             CampaignEvents.KingdomDecisionAdded.AddNonSerializedListener(this, TrackVote);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, DispatchCouncilAppointments);
+            CampaignEvents.OnSettlementOwnerChangedEvent.AddNonSerializedListener(this, (s, o, n, p, c, d) => _aimTargets.Clear());
+            CampaignEvents.OnClanChangedKingdomEvent.AddNonSerializedListener(this, (c, oldRealm, newRealm, d, notify) => _aimTargets.Clear());
+            CampaignEvents.MakePeace.AddNonSerializedListener(this, (a, b, detail) =>
+            {
+                _plannerWars.Clear();
+                _aimTargets.Clear();
+            });
         }
         public override void SyncData(IDataStore store) { SyncLegitimacy(store); SyncPartitions(store); SyncVotes(store); }
     }

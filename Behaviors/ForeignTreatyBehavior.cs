@@ -31,6 +31,10 @@ namespace BellumCivile.Behaviors
         private List<PendingTreatyRebelResolutionRecord> _pendingRebelResolutions = new List<PendingTreatyRebelResolutionRecord>();
         private readonly TreatyRatificationService _ratification = new TreatyRatificationService();
         private readonly Dictionary<string, TreatyCouncilSnapshot> _councilSnapshots = new Dictionary<string, TreatyCouncilSnapshot>();
+        // Native motions and their courier/vote notifications can arrive in separate callbacks.
+        // Only the notification starts the response clock and creates a saved proposal.
+        private readonly Dictionary<WarScoreRecord, TreatyProposalRecord> _preparedOffers =
+            new Dictionary<WarScoreRecord, TreatyProposalRecord>();
         private string _forcedPlayerParleyInquiryProposalId;
         private string _pendingPlayerParleyOpenProposalId;
 
@@ -244,7 +248,7 @@ namespace BellumCivile.Behaviors
                 }
 
                 rejectedCouncil = council;
-                SpendRulerOverride(playerSide, rejectionOverrideCost);
+                SpendRulerOverride(playerSide.RulingClan, rejectionOverrideCost);
             }
             RejectParley(war, proposal, "player ruler refused the treaty", playerKingdom);
             ApplyFinalCouncilConsequences(proposal, playerSide?.RulingClan, rejectedCouncil, false, true);
@@ -325,11 +329,6 @@ namespace BellumCivile.Behaviors
 
             Clan winnerRuler = winner?.RulingClan;
             Clan loserRuler = loser?.RulingClan;
-            SpendCouncilCommitments(proposal, winnerCouncil, loserCouncil);
-            if (winnerUsesOverride)
-                SpendRulerOverride(winner, GetRulerOverrideCost(winnerCouncil, winnerAccepts));
-            if (loserUsesOverride)
-                SpendRulerOverride(loser, GetRulerOverrideCost(loserCouncil, loserAccepts));
             if (!winnerAccepts || !loserAccepts)
             {
                 RejectParley(
@@ -339,18 +338,16 @@ namespace BellumCivile.Behaviors
                     winnerAccepts ? null : winner,
                     loserAccepts ? null : loser);
                 report = "the councils rejected the treaty and the war continues";
-                ApplyFinalCouncilConsequences(proposal, winnerRuler, winnerCouncil, winnerAccepts, winnerUsesOverride,
-                    loserRuler, loserCouncil, loserAccepts, loserUsesOverride);
-                return true;
             }
-
-            if (!ApplyTreaty(war, proposal, winner, loser, playerReviewedWhitePeace))
+            else if (!ApplyTreaty(war, proposal, winner, loser, playerReviewedWhitePeace))
             {
                 report = proposal.ResolutionNote;
                 return proposal.State == TreatyProposalState.Cancelled;
             }
+            else report = "treaty signed";
 
-            report = "treaty signed";
+            SettleCouncilCosts(proposal, winnerRuler, winnerCouncil, winnerAccepts, winnerUsesOverride,
+                loserRuler, loserCouncil, loserAccepts, loserUsesOverride);
             ApplyFinalCouncilConsequences(proposal, winnerRuler, winnerCouncil, winnerAccepts, winnerUsesOverride,
                 loserRuler, loserCouncil, loserAccepts, loserUsesOverride);
             return true;
@@ -803,7 +800,17 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
-        private bool TryQueueParley(WarScoreRecord war, bool forced, bool preferWhitePeace, string reason, bool requireAiOnly, bool automaticRequest, Kingdom drafter, out string report)
+        internal bool CanFilePeaceMotion(WarScoreRecord war, Kingdom drafter, Clan sponsor, int filingCost)
+        {
+            if (war == null || war.ResolutionPending || war.TerminalResolutionQueued
+                || !war.CanReconsiderPeace((float)CampaignTime.Now.ToDays)) return false;
+            return TryQueueParley(war, false, Math.Abs(war.Score) <= C.WarScoreWhitePeaceMaximumScore,
+                "native peace proposal", false, true, drafter, out _, true, sponsor, filingCost);
+        }
+
+        private bool TryQueueParley(WarScoreRecord war, bool forced, bool preferWhitePeace, string reason,
+            bool requireAiOnly, bool automaticRequest, Kingdom drafter, out string report,
+            bool previewOnly = false, Clan sponsor = null, int filingCost = 0)
         {
             report = "foreign parley could not be queued";
             if (!WarPeaceRevampBehavior.IsRevampEnabled() || war == null || !war.IsActive || war.ConflictType != WarScoreConflictType.ForeignWar)
@@ -846,22 +853,41 @@ namespace BellumCivile.Behaviors
             if (existing != null)
             {
                 report = "parley already pending";
-                return true;
+                return !previewOnly;
             }
 
             Kingdom winner = war.Score >= 0f ? attacker : defender;
             Kingdom loser = winner == attacker ? defender : attacker;
             if (drafter != winner && drafter != loser)
                 drafter = winner;
+            float today = (float)CampaignTime.Now.ToDays;
+            int budget = (int)Math.Floor(Math.Abs(war.Score));
+            if (_preparedOffers.Count > 0)
+            {
+                foreach (var stale in _preparedOffers.Where(p => !p.Key.IsActive
+                    || today - p.Value.CreatedDay >= C.TreatyPlayerParleyResponseDays).Select(p => p.Key).ToList())
+                    _preparedOffers.Remove(stale);
+            }
+            bool prepared = _preparedOffers.TryGetValue(war, out var offer) && automaticRequest && !forced
+                && offer.DrafterKingdomId == drafter.StringId && offer.WinnerKingdomId == winner.StringId
+                && offer.WarScoreBudget == budget;
+            // An opponent's courier is reissued in the player's kingdom without a new sponsor.
+            // Other clans cannot file duplicate motions while the original is in transit.
+            if (previewOnly && prepared) return sponsor == null;
+            _preparedOffers.Remove(war);
             TreatyProposalRecord proposal = new TreatyProposalRecord(
                 war.WarKey,
                 winner.StringId,
                 loser.StringId,
                 drafter.StringId,
-                (float)CampaignTime.Now.ToDays,
-                (int)Math.Floor(Math.Abs(war.Score)),
+                today,
+                budget,
                 forced);
-            if (preferWhitePeace)
+            if (!prepared && filingCost > 0)
+                CaptureCouncilSnapshot(war, proposal, sponsor, filingCost);
+            if (prepared)
+                proposal.ReplaceTerms(offer.Terms);
+            else if (preferWhitePeace)
                 proposal.AddTerm(new TreatyTermRecord(TreatyTermType.WhitePeace, 0));
             else
                 DraftAiTerms(war, proposal, winner, loser, drafter);
@@ -875,10 +901,16 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
-            if (automaticRequest && !CanSubmitAutomaticDraft(war, proposal, winner, loser))
+            if (!prepared && automaticRequest && !CanSubmitAutomaticDraft(war, proposal, winner, loser))
             {
                 report = "no mutually acceptable automatic treaty is available yet";
                 return false;
+            }
+            if (previewOnly)
+            {
+                _preparedOffers[war] = proposal;
+                report = "peace proposal ready for notification";
+                return true;
             }
             if (!war.BeginParley(forced, (float)CampaignTime.Now.ToDays))
             {
@@ -896,6 +928,50 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
+        private enum PeaceProspect { Blocked, Close, PlayerDecides, Ready }
+        private const float ClosePeaceChance = 0.10f;
+
+        private PeaceProspect CouncilProspect(Kingdom realm, TreatyCouncilEvaluation council, bool accepts)
+        {
+            Clan ruler = realm?.RulingClan;
+            if (ruler == null || council == null || council.IsBudgetBlocked) return PeaceProspect.Blocked;
+            Clan player = Clan.PlayerClan;
+            if (accepts || ruler == player) return PeaceProspect.Ready;
+            if (council.IsSoleRulerDecision) return PeaceProspect.Blocked;
+
+            // The player starts undecided. Re-tally only the votes, including the cost of a
+            // possible veto or override. Never write a hypothetical vote onto the proposal.
+            var voter = player == null ? null : council.Members.FirstOrDefault(m => m?.Clan == player);
+            if (voter != null)
+            {
+                int pledge = PoliticalInfluenceVoteHelper.GetAffordableCommitment(C.TreatyCouncilStrongCommitment, voter.Influence);
+                if (pledge > 0)
+                {
+                    var tally = new PoliticalInfluenceVoteTally(council.YayInfluence + pledge, council.NayInfluence, council.Quorum);
+                    var withPlayer = new TreatyCouncilEvaluation(tally.YayInfluence, tally.NayInfluence, tally.Quorum,
+                        tally.RatificationOverrideCost, tally.RejectionOverrideCost, council.Members);
+                    if (WouldCouncilAccept(realm, withPlayer, false, false, out _)) return PeaceProspect.PlayerDecides;
+                }
+            }
+
+            // A tied or narrowly losing ballot is contestable. A sovereign veto or an
+            // empty council is not a narrow defeat, even if the raw margin is small.
+            return council.Participation > 0 && !council.IsRatified && council.OverrideCost > 0
+                && council.OverrideCost <= C.TreatyCouncilMildCommitment
+                ? PeaceProspect.Close : PeaceProspect.Blocked;
+        }
+
+        private PeaceProspect DraftProspect(Kingdom winner, TreatyCouncilEvaluation first, bool firstAccepts,
+            Kingdom loser, TreatyCouncilEvaluation second, bool secondAccepts)
+        {
+            var a = CouncilProspect(winner, first, firstAccepts);
+            if (a == PeaceProspect.Blocked) return a;
+            var b = CouncilProspect(loser, second, secondAccepts);
+            // Only one court may need persuading.
+            if (a == PeaceProspect.Ready) return b;
+            return b == PeaceProspect.Ready ? a : PeaceProspect.Blocked;
+        }
+
         private bool CanSubmitAutomaticDraft(WarScoreRecord war, TreatyProposalRecord proposal, Kingdom winner, Kingdom loser)
         {
             if (proposal.IsForced) return true;
@@ -903,12 +979,14 @@ namespace BellumCivile.Behaviors
             {
                 var winnerCouncil = EvaluateCouncil(war, proposal, winner, winnerSide: true);
                 var loserCouncil = EvaluateCouncil(war, proposal, loser, winnerSide: false);
-                // A human ruler's answer is unknown until presented with the offer.
-                bool Accepts(Kingdom realm, TreatyCouncilEvaluation council) =>
-                    realm?.RulingClan != null && realm.RulingClan == Clan.PlayerClan
-                        ? council != null && !council.IsBudgetBlocked
-                        : WouldCouncilAccept(realm, council, false, false, out _);
-                if (Accepts(winner, winnerCouncil) && Accepts(loser, loserCouncil)) return true;
+                var prospect = DraftProspect(winner, winnerCouncil, WouldCouncilAccept(winner, winnerCouncil, false, false, out _),
+                    loser, loserCouncil, WouldCouncilAccept(loser, loserCouncil, false, false, out _));
+                if (prospect >= PeaceProspect.PlayerDecides) return true;
+                if (prospect == PeaceProspect.Close && MBRandom.RandomFloat < ClosePeaceChance)
+                {
+                    BellumCivileLogger.Log($"Automatic treaty proceeding on a close vote; war={war.WarKey}; drafter={proposal.DrafterKingdomId}.");
+                    return true;
+                }
                 float day = (float)CampaignTime.Now.ToDays;
                 war.RecordPeaceDeferral(day);
                 string Obstacles(TreatyCouncilEvaluation council) => string.Join(",", (council?.Members ?? Array.Empty<TreatyCouncilMemberEvaluation>())
@@ -1148,11 +1226,6 @@ namespace BellumCivile.Behaviors
                 out bool loserUsesOverride);
             Clan winnerRuler = winner?.RulingClan;
             Clan loserRuler = loser?.RulingClan;
-            SpendCouncilCommitments(proposal, winnerCouncil, loserCouncil);
-            if (winnerUsesOverride)
-                SpendRulerOverride(winner, GetRulerOverrideCost(winnerCouncil, winnerAccepts));
-            if (loserUsesOverride)
-                SpendRulerOverride(loser, GetRulerOverrideCost(loserCouncil, loserAccepts));
             if (!winnerAccepts || !loserAccepts)
             {
                 RejectParley(
@@ -1161,14 +1234,13 @@ namespace BellumCivile.Behaviors
                     "council refused the terms",
                     winnerAccepts ? null : winner,
                     loserAccepts ? null : loser);
-                ApplyFinalCouncilConsequences(proposal, winnerRuler, winnerCouncil, winnerAccepts, winnerUsesOverride,
-                    loserRuler, loserCouncil, loserAccepts, loserUsesOverride);
-                return;
             }
+            else if (!ApplyTreaty(war, proposal, winner, loser)) return;
 
-            if (ApplyTreaty(war, proposal, winner, loser))
-                ApplyFinalCouncilConsequences(proposal, winnerRuler, winnerCouncil, winnerAccepts, winnerUsesOverride,
-                    loserRuler, loserCouncil, loserAccepts, loserUsesOverride);
+            SettleCouncilCosts(proposal, winnerRuler, winnerCouncil, winnerAccepts, winnerUsesOverride,
+                loserRuler, loserCouncil, loserAccepts, loserUsesOverride);
+            ApplyFinalCouncilConsequences(proposal, winnerRuler, winnerCouncil, winnerAccepts, winnerUsesOverride,
+                loserRuler, loserCouncil, loserAccepts, loserUsesOverride);
         }
 
         private void RejectParley(
@@ -1230,6 +1302,7 @@ namespace BellumCivile.Behaviors
             int step = TreatyAiDraftService.GetCouncilAdjustmentStep(budget);
             List<int> spendTargets = BuildAiSpendTargets(preferredSpend, budget, step);
             TreatyAiDraftResult bestDraft = null;
+            PeaceProspect bestProspect = PeaceProspect.Blocked;
             float bestScore = float.MinValue;
             TreatyCouncilEvaluation bestWinnerCouncil = null;
             TreatyCouncilEvaluation bestLoserCouncil = null;
@@ -1326,8 +1399,13 @@ namespace BellumCivile.Behaviors
                         proposal.IsForced);
                     float objectivePreference = courtPreference?.Score(normalized) ?? 0;
                     councilScore += objectivePreference;
-                    if (councilScore > bestScore || (councilScore == bestScore && bestIsObjectiveAlternative && !candidate.IsObjectiveAlternative))
+                    // Rank before rolling: searching more drafts must not multiply the chance of a long shot.
+                    var prospect = proposal.IsForced ? PeaceProspect.Ready
+                        : DraftProspect(winner, winnerCouncil, winnerAccepts, loser, loserCouncil, loserAccepts);
+                    if (prospect > bestProspect || (prospect == bestProspect &&
+                        (councilScore > bestScore || (councilScore == bestScore && bestIsObjectiveAlternative && !candidate.IsObjectiveAlternative))))
                     {
+                        bestProspect = prospect;
                         bestScore = councilScore;
                         bestDraft = normalizedCandidate;
                         bestWinnerCouncil = winnerCouncil;
@@ -1721,8 +1799,21 @@ namespace BellumCivile.Behaviors
             loserAccepts = WouldCouncilAccept(loser, loserCouncil, proposal.IsForced, playerRulerAuthorizesOverride: false, out loserUsesOverride);
         }
 
+        // Charge the original voters only after a verdict. Settlement can invalidate a draft
+        // (e.g. a failed hostage handover) or change which clans rule the two realms.
+        private static void SettleCouncilCosts(TreatyProposalRecord proposal,
+            Clan firstRuler, TreatyCouncilEvaluation first, bool firstAccepts, bool firstOverrides,
+            Clan secondRuler, TreatyCouncilEvaluation second, bool secondAccepts, bool secondOverrides)
+        {
+            if (proposal.State != TreatyProposalState.Applied && proposal.State != TreatyProposalState.Rejected) return;
+            SpendCouncilCommitments(proposal, first, second);
+            if (firstOverrides) SpendRulerOverride(firstRuler, GetRulerOverrideCost(first, firstAccepts));
+            if (secondOverrides) SpendRulerOverride(secondRuler, GetRulerOverrideCost(second, secondAccepts));
+        }
+
         private static void SpendCouncilCommitments(TreatyProposalRecord proposal, params TreatyCouncilEvaluation[] councils)
         {
+            float rate = proposal.State == TreatyProposalState.Rejected ? 0.5f : 1f;
             HashSet<string> spentClans = new HashSet<string>();
             foreach (TreatyCouncilMemberEvaluation member in (councils ?? new TreatyCouncilEvaluation[0])
                 .Where(council => council != null)
@@ -1740,12 +1831,12 @@ namespace BellumCivile.Behaviors
 
                 float amount = NpcInfluenceBudgetService.SpendUpToReserve(
                     clan,
-                    member.InfluenceCommitment,
+                    member.InfluenceCommitment * rate,
                     NpcInfluenceExpenseKind.CouncilCommitment,
                     "treaty_council_commitment",
-                    C.TreatyCouncilMinimumVoteStep,
-                    C.TreatyCouncilMildCommitment,
-                    C.TreatyCouncilStrongCommitment);
+                    C.TreatyCouncilMinimumVoteStep * rate,
+                    C.TreatyCouncilMildCommitment * rate,
+                    C.TreatyCouncilStrongCommitment * rate);
 
                 if (amount > 0f && clan == Clan.PlayerClan && proposal != null)
                     proposal.MarkPlayerInfluenceSpent();
@@ -1879,7 +1970,7 @@ namespace BellumCivile.Behaviors
             return rulerSupports && NpcInfluenceBudgetService.CanAfford(
                 ruler,
                 council.OverrideCost,
-                NpcInfluenceExpenseKind.CouncilCommitment);
+                NpcInfluenceExpenseKind.CouncilCommitment, rulerVote?.Influence);
         }
 
         private static bool ShouldRulerRejectRatifiedTreaty(Kingdom kingdom, TreatyCouncilEvaluation council)
@@ -1893,7 +1984,7 @@ namespace BellumCivile.Behaviors
             return rulerVote?.WouldVetoTreaty == true && NpcInfluenceBudgetService.CanAfford(
                 ruler,
                 council.RejectionOverrideCost,
-                NpcInfluenceExpenseKind.CouncilCommitment);
+                NpcInfluenceExpenseKind.CouncilCommitment, rulerVote.Influence);
         }
 
         private static int GetRulerOverrideCost(TreatyCouncilEvaluation council, bool accepts)
@@ -1903,9 +1994,8 @@ namespace BellumCivile.Behaviors
             return accepts ? council.OverrideCost : council.RejectionOverrideCost;
         }
 
-        private static void SpendRulerOverride(Kingdom kingdom, int cost)
+        private static void SpendRulerOverride(Clan ruler, int cost)
         {
-            Clan ruler = kingdom?.RulingClan;
             if (ruler != null && cost > 0)
             {
                 NpcInfluenceBudgetService.TrySpend(
@@ -1952,6 +2042,8 @@ namespace BellumCivile.Behaviors
 
         private bool ApplyTreatyCore(WarScoreRecord war, TreatyProposalRecord proposal, Kingdom winner, Kingdom loser)
         {
+            if (!HasSettlementBudget(proposal, out _))
+                return false;
             var marshal = Campaign.Current?.GetCampaignBehavior<MarshalCampaignBehavior>();
             var rallyDelivered = new HashSet<TreatyTermRecord>();
             try
@@ -1969,8 +2061,6 @@ namespace BellumCivile.Behaviors
         private bool SettleTreaty(WarScoreRecord war, TreatyProposalRecord proposal, Kingdom winner, Kingdom loser,
             HashSet<TreatyTermRecord> rallyDelivered)
         {
-            if (!HasSettlementBudget(proposal, out _))
-                return false;
             if (TryCancelAllianceRestrictedProposal(war, proposal, out _))
                 return false;
 
@@ -3081,12 +3171,18 @@ namespace BellumCivile.Behaviors
             if (_councilSnapshots.TryGetValue(proposal.ProposalId, out TreatyCouncilSnapshot existing))
                 return existing;
 
+            return CaptureCouncilSnapshot(war, proposal, null, 0);
+        }
+
+        private TreatyCouncilSnapshot CaptureCouncilSnapshot(WarScoreRecord war, TreatyProposalRecord proposal,
+            Clan sponsor, int filingCost)
+        {
             Kingdom attacker = war == null ? null : ResolveKingdom(war.AttackerKingdomId);
             Kingdom defender = war == null ? null : ResolveKingdom(war.DefenderKingdomId);
             WarPeaceRevampBehavior warWill = Campaign.Current?.GetCampaignBehavior<WarPeaceRevampBehavior>();
             TreatyCouncilSnapshot snapshot = TreatyCouncilSnapshot.Capture(
                 attacker, defender, clan => warWill?.GetWarWill(clan) ?? 50f,
-                war?.IsOrdinaryForeignWar == true && !proposal.IsForced);
+                war?.IsOrdinaryForeignWar == true && !proposal.IsForced, sponsor, filingCost);
             _councilSnapshots[proposal.ProposalId] = snapshot;
             return snapshot;
         }

@@ -44,14 +44,14 @@ function MethodBody($signature) {
 }
 $sign = MethodBody 'bool TrySignPlayerParley('
 Check ($sign.IndexOf('HasSettlementBudget(proposal, out report)') -ge 0 -and
-    $sign.IndexOf('HasSettlementBudget(proposal, out report)') -lt $sign.IndexOf('SpendCouncil')) 'Player signing checks budget before council influence is spent.'
+    $sign.IndexOf('HasSettlementBudget(proposal, out report)') -lt $sign.IndexOf('SettleCouncilCosts(')) 'Player signing checks budget before council influence is spent.'
 Check ($sign.Contains('bool submittedOverBudget = proposal.IsOverBudget;') -and
     $sign -match 'if \(!HasSettlementBudget\(proposal, out report\) \|\| \(submittedOverBudget && !playerIsRuler\)\)\s*\{\s*if \(playerIsRuler\) return false;\s*CancelInvalidProposal\(war, proposal, report\);\s*return true;') 'Budget failure preserves a ruler draft but closes a vassal parley without political refusal, even if prices change during submission.'
 Check (([regex]::Matches($sign, 'rebuildNpcDraft: false')).Count -eq 2 -and
     $sign.Contains('report = CapitulationDraftRevisedReason;')) 'Signing preserves normal drafts and requires review of revised capitulation terms.'
 $automatic = MethodBody 'void ResolvePendingParley('
 Check ($automatic.IndexOf('HasSettlementBudget(proposal, out string budgetReport)') -ge 0 -and
-    $automatic.IndexOf('HasSettlementBudget(proposal, out string budgetReport)') -lt $automatic.IndexOf('SpendCouncil')) 'Automatic settlement checks budget before council spending.'
+    $automatic.IndexOf('HasSettlementBudget(proposal, out string budgetReport)') -lt $automatic.IndexOf('SettleCouncilCosts(')) 'Automatic settlement checks budget before council spending.'
 Check ($automatic -match 'if \(!HasSettlementBudget\(proposal, out string budgetReport\)\)\s*\{\s*CancelInvalidProposal\(war, proposal, budgetReport\);\s*return;') 'Invalid automatic budget cancels without treating it as political refusal.'
 foreach ($method in @('bool ApplyTreaty(', 'bool ApplyTreatyCore(')) {
     $body = MethodBody $method

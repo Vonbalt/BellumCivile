@@ -9,6 +9,8 @@ using BellumCivile.UI.Parley;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.Election;
+using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
@@ -34,6 +36,9 @@ internal static class PeaceParleyVotingTests
     private static TreatyProposalRecord _proposal;
     private static bool _winnerAccepts, _loserAccepts, _storyBlocked, _realmsAvailable;
     private static float? _winnerRulerWill;
+    private static bool _eligibleWhite, _cancelAtSettlement;
+    private static float _roll;
+    private static int _rolls;
     private static int _closed, _applied, _consequences, _playerCharges, _evaluations;
     private static string _outcomeTitle, _outcomeBody;
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
@@ -57,6 +62,10 @@ internal static class PeaceParleyVotingTests
         return false;
     }
     private static bool No(ref bool __result) { __result = false; return false; }
+    private static bool Yes(ref bool __result) { __result = true; return false; }
+    private static bool FilingCost(ref int __result) { __result = 100; return false; }
+    private static bool White(ref bool __result) { __result = _eligibleWhite; return false; }
+    private static bool Roll(ref float __result) { _rolls++; __result = _roll; return false; }
     private static bool Zero(ref float __result) { __result = 0; return false; }
     private static bool Story(ref bool __result) { __result = _storyBlocked; return false; }
     private static bool Available(ref bool __result) { __result = _realmsAvailable; return false; }
@@ -71,7 +80,7 @@ internal static class PeaceParleyVotingTests
         __result = kingdom == _playerRealm ? clans.Concat(new[] { _player }) : clans;
         return false;
     }
-    private static bool Snapshot(ref TreatyCouncilSnapshot __result)
+    private static bool Snapshot(Clan sponsor, int filingCost, ref TreatyCouncilSnapshot __result)
     {
         float Will(Clan clan)
         {
@@ -81,13 +90,20 @@ internal static class PeaceParleyVotingTests
             return accepts ? 0f : 99f;
         }
         var rows = Balances.Select(pair => new TreatyCouncilClanSnapshot(pair.Key.StringId, Will(pair.Key),
-            100f, pair.Value, 0, 0)).ToArray();
+            100f, pair.Value - (pair.Key == sponsor ? filingCost : 0), 0, 0)).ToArray();
         __result = (TreatyCouncilSnapshot)AccessTools.Constructor(typeof(TreatyCouncilSnapshot),
             new[] { typeof(IEnumerable<TreatyCouncilClanSnapshot>) }).Invoke(new object[] { rows });
         return false;
     }
     private static bool Apply(WarScoreRecord war, TreatyProposalRecord proposal, ref bool __result)
     {
+        if (_cancelAtSettlement)
+        {
+            proposal.SetState(TreatyProposalState.Cancelled, "late cancellation", 100);
+            war.EndParley();
+            __result = false;
+            return false;
+        }
         _applied++;
         proposal.SetState(TreatyProposalState.Applied, "test settlement", 100);
         war.EndParley();
@@ -132,6 +148,8 @@ internal static class PeaceParleyVotingTests
             _storyBlocked = false; _realmsAvailable = true;
             _winnerAccepts = _loserAccepts = false;
             _winnerRulerWill = null;
+            _eligibleWhite = _cancelAtSettlement = false;
+            _roll = 1f; _rolls = 0;
             Balances.Clear();
             foreach (var clan in new[] { _player, _winnerRuler, _loserRuler, _winnerNoble, _loserNoble })
                 Balances[clan] = 1000;
@@ -169,16 +187,118 @@ internal static class PeaceParleyVotingTests
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "IsAiOnlyWar"), nameof(No));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "DraftAiTerms"), nameof(Draft));
             Patch(AccessTools.Method(typeof(TreatyRatificationService), "GetEligibleClans"), nameof(Eligible));
-            Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "GetOrCreateCouncilSnapshot"), nameof(Snapshot));
+            Patch(AccessTools.Method(typeof(TreatyCouncilSnapshot), "Capture"), nameof(Snapshot));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ApplyTreatyCore"), nameof(Apply));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ApplyFinalCouncilConsequences"), nameof(Consequences));
             Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ShowTreatyRejectedMessage"), nameof(HideNotification));
             Patch(AccessTools.Method(assembly.GetType("BellumCivile.NpcInfluenceBudgetService", true), "GetProtectedReserve"), nameof(Zero));
             Patch(AccessTools.Method(assembly.GetType("BellumCivile.StorylineWarProtectionHelper", true), "IsPeaceBlocked"), nameof(Story));
-            Patch(AccessTools.Method(typeof(WarScoreBehavior), "IsMutualWhitePeaceEligible"), nameof(No));
+            Patch(AccessTools.Method(typeof(WarScoreBehavior), "IsMutualWhitePeaceEligible"), nameof(White));
             Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "Now"), nameof(Now));
             Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "ToDays"), nameof(Days));
             Patch(AccessTools.Method(typeof(PeaceParleyVM), "ShowTreatyOutcomeInquiry"), nameof(Outcome));
+
+            Patch(AccessTools.Method(typeof(WarPeaceRevampBehavior), "IsRevampEnabled"), nameof(Yes));
+            Patch(AccessTools.PropertyGetter(typeof(MBRandom), "RandomFloat"), nameof(Roll));
+            Patch(AccessTools.Method(typeof(MakePeaceKingdomDecision), "GetProposalInfluenceCost"), nameof(FilingCost));
+            var file = AccessTools.Method(assembly.GetType("BellumCivile.Patches.NpcKingdomDecisionProposalBudgetPatch", true), "Prefix");
+            WarScoreRecord Start()
+            {
+                var war = Setup();
+                war.EndParley(); proposals.Clear();
+                _eligibleWhite = true;
+                _loserAccepts = true;
+                return war;
+            }
+            bool File(bool foreign = false, bool mirror = false)
+            {
+                var decision = Blank<MakePeaceKingdomDecision>();
+                AccessTools.Field(typeof(KingdomDecision), "_kingdom").SetValue(decision, foreign ? _loser : _winner);
+                AccessTools.Field(typeof(KingdomDecision), "<ProposerClan>k__BackingField")
+                    .SetValue(decision, foreign ? _loserNoble : _winnerNoble);
+                AccessTools.Field(typeof(MakePeaceKingdomDecision), "FactionToMakePeaceWith").SetValue(decision, foreign ? _winner : _loser);
+                AccessTools.Field(typeof(MakePeaceKingdomDecision), "_isProposedByOpponent").SetValue(decision, mirror);
+                return (bool)file.Invoke(null, new object[] { decision, mirror });
+            }
+            bool Queue(WarScoreRecord war) => treaties.TryQueueAiParley(war, false, true, "test", _winner, out _);
+            var blocked = Start();
+            _winnerAccepts = true; _loserAccepts = false;
+            check(!File() && !blocked.ParleyPending && proposals.Count == 0 && Balances[_winnerNoble] == 1000
+                && _rolls == 0, "Hostile opponent blocks the native motion before its filing charge");
+            _loserAccepts = true;
+            check(!File() && !Queue(blocked) && _evaluations == 2, "Deferred motions cannot retry through another route");
+            check(treaties.TryQueuePlayerParley(blocked, false, true, "manual", out _),
+                "Deliberate player initiative remains available during automatic deferral");
+
+            var fee = Start();
+            _winnerRulerWill = 50;
+            Balances[_winnerNoble] = 200;
+            Balances[_player] = 150;
+            check(File() && Balances[_winnerNoble] == 100 && Queue(fee) && _rolls == 0,
+                "The filing fee reduces the sponsor's forecast opposition from 150 to 75, letting the player's 150 carry the vote");
+
+            var opposed = Start();
+            _winnerAccepts = true;
+            Balances[_winnerRuler] = 0;
+            check(Queue(opposed) && treaties.TrySetPlayerVote(proposals.Single().ProposalId, TreatyCouncilVoteStance.Nay, 150, out _)
+                && treaties.TrySignPlayerParley(proposals.Single().ProposalId, out _)
+                && proposals.Single().State == TreatyProposalState.Rejected && Balances[_player] == 825,
+                "The player can still stop a forecast peace with a full-strength vote and pay half on refusal");
+
+            var decisive = Start();
+            _winnerRulerWill = 0f;
+            Balances[_winnerRuler] = 25;
+            Balances[_player] = 150;
+            check(Queue(decisive) && !proposals.Single().PlayerVoteSubmitted && _rolls == 0,
+                "A 150 vote can tie the council and let the ruler afford the deciding override without committing the player");
+            var insufficient = Start();
+            _winnerRulerWill = 0f;
+            Balances[_winnerRuler] = 25;
+            Balances[_player] = 149;
+            check(!Queue(insufficient) && _rolls == 0, "An unaffordable 150 pledge cannot rescue a hopeless draft");
+            foreach (int balance in new[] { 324, 325 })
+            {
+                var veto = Start();
+                _winnerAccepts = true; _winnerRulerWill = 99;
+                Balances[_winnerRuler] = balance;
+                check(Queue(veto) == (balance < 325) && _rolls == 0,
+                    "Only an affordable sovereign veto against the player's strongest pledge blocks the draft: " + balance);
+            }
+
+            foreach (float roll in new[] { 0.099f, 0.10f })
+            {
+                var close = Start();
+                Balances[_player] = 0;
+                Balances[_winnerNoble] = 25;
+                _roll = roll;
+                bool allowed = File(foreign: true);
+                check(allowed == (roll < .1f) && _rolls == 1 && !close.ParleyPending
+                    && Balances[_loserNoble] == (allowed ? 900 : 1000),
+                    "One close court gets one ten-percent chance before a foreign courier is paid for: " + roll);
+                if (!allowed) continue;
+                _roll = 1f;
+                check(File(mirror: true) && treaties.TryQueueAiParley(close, false, true, "courier", _loser, out _)
+                    && proposals.Count == 1 && _rolls == 1 && _evaluations == 2 && Balances[_loserNoble] == 900,
+                    "The mirrored courier reuses the approved draft and does not charge or roll again");
+                AccessTools.Method(typeof(ForeignTreatyBehavior), "ResolvePendingParley")
+                    .Invoke(treaties, new object[] { close, proposals.Single(), true });
+                check(proposals.Single().State == TreatyProposalState.Rejected && Balances[_winnerNoble] == 12.5f
+                    && Balances[_loserNoble] == 825 && _playerCharges == 0,
+                    "Unattended refusal spends half on both sides, preserving the full filing charge");
+            }
+            var bothClose = Start();
+            _loserAccepts = false;
+            Balances[_player] = 0;
+            Balances[_winnerNoble] = Balances[_loserNoble] = 25;
+            _roll = 0;
+            check(!Queue(bothClose) && _rolls == 0, "Two hostile courts never receive a speculative roll");
+            Setup();
+            _winnerAccepts = _loserAccepts = _cancelAtSettlement = true;
+            treaties.TrySetPlayerVote(_proposal.ProposalId, TreatyCouncilVoteStance.Yay, 150, out _);
+            treaties.TrySignPlayerParley(_proposal.ProposalId, out _);
+            check(_proposal.State == TreatyProposalState.Cancelled && _playerCharges == 0
+                && Balances[_winnerNoble] == 1000 && Balances[_loserNoble] == 1000,
+                "Cancellation at the final handover leaves both councils uncharged");
 
             foreach (bool majorityAccepts in new[] { false, true })
             foreach (int available in new[] { 0, 150, 174, 175 })
@@ -203,8 +323,9 @@ internal static class PeaceParleyVotingTests
                 View().ExecuteSignTreaty();
                 check(_proposal.State == (accepts ? TreatyProposalState.Applied : TreatyProposalState.Rejected)
                     && Balances[_winnerRuler] == available - (canOverride ? 175 : 0)
-                    && Balances[_winnerNoble] == 850 && Balances[_loserRuler] == 1000 && Balances[_loserNoble] == 850,
-                    "Only an actual override costs the sovereign; both vassals pay for their votes: " + label);
+                    && Balances[_winnerNoble] == (accepts ? 850 : 925) && Balances[_loserRuler] == 1000
+                    && Balances[_loserNoble] == (accepts ? 850 : 925),
+                    "Actual overrides cost the full amount; both councils pay half on rejection: " + label);
             }
 
             // At day 100 these enthusiasm levels give treaty assessments of -19.5 and -20.
@@ -238,13 +359,14 @@ internal static class PeaceParleyVotingTests
                     + "; loserAccepts=" + loserAccepts + "; vote=" + stance + "; amount=" + amount;
                 check(_proposal.State == (accept ? TreatyProposalState.Applied : TreatyProposalState.Rejected)
                     && _closed == 1 && !war.ParleyPending && _evaluations == 2, "Manual white peace reaches both councils and closes normally: " + label);
-                check(Balances[_player] == 900 - amount && _playerCharges == (amount == 0 ? 0 : 1)
+                float expectedBalance = 900 - amount * (accept ? 1f : 0.5f);
+                check(Balances[_player] == expectedBalance && _playerCharges == (amount == 0 ? 0 : 1)
                     && _proposal.PlayerInfluenceSpent == (amount > 0), "Actual commitment spending is exact, including rejection and free abstention: " + label);
                 check(_applied == (accept ? 1 : 0) && _consequences == 1
                     && _outcomeTitle == (accept ? "Peace Treaty Ratified" : "Peace Treaty Rejected")
                     && !_outcomeBody.Contains("ceased to exist"), "Correct outcome replaces the false invalidation message: " + label);
                 check(!treaties.TrySignPlayerParley(_proposal.ProposalId, out _)
-                    && Balances[_player] == 900 - amount && _consequences == 1,
+                    && Balances[_player] == expectedBalance && _consequences == 1,
                     "Repeated finalization cannot charge or apply consequences twice: " + label);
             }
 

@@ -17,10 +17,16 @@ namespace BellumCivile.Patches
         private static bool Prefix(KingdomDecision kingdomDecision, ref bool ignoreInfluenceCost)
         {
             Clan proposer = kingdomDecision?.ProposerClan;
-            if (ignoreInfluenceCost || proposer == null || proposer == Clan.PlayerClan)
+            if (proposer == null || proposer == Clan.PlayerClan)
                 return true;
 
-            int cost = kingdomDecision.GetInfluenceCost(proposer);
+            int cost = ignoreInfluenceCost ? 0 : kingdomDecision.GetInfluenceCost(proposer);
+            // Native peace decisions are charged before their notification event. Forecast
+            // here, including the free mirror decision created for an opponent's courier.
+            if (kingdomDecision is MakePeaceKingdomDecision peace
+                && (cost <= 0 || NpcInfluenceBudgetService.CanAfford(proposer, cost, NpcInfluenceExpenseKind.Discretionary))
+                && !PeaceParleyDecisionRedirector.CanFile(peace, cost))
+                return false;
             if (cost <= 0)
                 return true;
 

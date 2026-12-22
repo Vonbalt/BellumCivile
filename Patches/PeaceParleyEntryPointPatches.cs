@@ -56,6 +56,11 @@ namespace BellumCivile.Patches
 
             bool preferWhitePeace = Math.Abs(war.Score) <= BellumCivileConstants.WarScoreWhitePeaceMaximumScore;
             ForeignTreatyBehavior treaties = Campaign.Current?.GetCampaignBehavior<ForeignTreatyBehavior>();
+            if (treaties != null && !PeaceParleyDecisionRedirector.AdmitOffer(treaties, war, opponent, preferWhitePeace))
+            {
+                ____opponentFaction = null;
+                return false;
+            }
             if (treaties?.TryQueueDeferredPlayerParleyOpen(
                     war,
                     forced: false,
@@ -198,6 +203,12 @@ namespace BellumCivile.Patches
             ForeignTreatyBehavior treaties = Campaign.Current?.GetCampaignBehavior<ForeignTreatyBehavior>();
             string report = "treaty behavior unavailable";
             Kingdom drafter = IsOpponentProposal(peaceDecision) ? opponent : playerKingdom;
+            if (!PeaceParleyDecisionRedirector.AdmitOffer(treaties, war, drafter, preferWhitePeace, peaceDecision))
+            {
+                peaceDecision.Kingdom?.RemoveDecision(peaceDecision);
+                __instance.ExecuteRemove();
+                return false;
+            }
             if (treaties == null || !treaties.TryOpenPlayerParley(war, forced: false, preferWhitePeace, "vanilla peace vote notification", drafter, null, out report))
             {
                 BellumCivileLogger.Log($"Could not redirect vanilla peace vote notification; war={war.WarKey}; report={report}.");
@@ -267,6 +278,11 @@ namespace BellumCivile.Patches
             bool preferWhitePeace = Math.Abs(war.Score) <= BellumCivileConstants.WarScoreWhitePeaceMaximumScore;
             ForeignTreatyBehavior treaties = Campaign.Current?.GetCampaignBehavior<ForeignTreatyBehavior>();
             Kingdom drafter = KingdomPeaceVoteNotificationParleyPatch.IsOpponentProposal(peaceDecision) ? opponent : playerKingdom;
+            if (!PeaceParleyDecisionRedirector.AdmitOffer(treaties, war, drafter, preferWhitePeace, peaceDecision))
+            {
+                peaceDecision.Kingdom?.RemoveDecision(peaceDecision);
+                return;
+            }
             if (treaties?.TryQueuePlayerParley(war, forced: false, preferWhitePeace, "vanilla peace vote notification created", drafter, out string report) == true)
             {
                 // Bellum now owns resolution of this offer. Retire the parallel vanilla decision
@@ -359,6 +375,32 @@ namespace BellumCivile.Patches
 
     internal static class PeaceParleyDecisionRedirector
     {
+        internal static bool CanFile(MakePeaceKingdomDecision decision, int cost)
+        {
+            if (!WarPeaceRevampBehavior.IsRevampEnabled()) return true;
+            Kingdom realm = decision.Kingdom;
+            Kingdom opponent = decision.FactionToMakePeaceWith as Kingdom;
+            if (realm == null || opponent == null || !WarPeaceRevampBehavior.IsPlayerPoliticalParticipant(realm, opponent))
+                return true;
+            var war = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>()?.GetActiveWar(realm, opponent);
+            if (war?.ConflictType != WarScoreConflictType.ForeignWar) return true;
+            var treaties = Campaign.Current.GetCampaignBehavior<ForeignTreatyBehavior>();
+            bool incoming = KingdomPeaceVoteNotificationParleyPatch.IsOpponentProposal(decision);
+            return treaties == null || treaties.CanFilePeaceMotion(war, incoming ? opponent : realm,
+                incoming ? null : decision.ProposerClan, cost);
+        }
+
+        // Also covers old saves with a native decision but no prepared Bellum draft.
+        internal static bool AdmitOffer(ForeignTreatyBehavior treaties, WarScoreRecord war, Kingdom drafter,
+            bool preferWhitePeace, MakePeaceKingdomDecision decision = null)
+        {
+            if (treaties == null || treaties.GetPendingProposalForPlayer(war) != null
+                || (decision != null && decision.ProposerClan == Clan.PlayerClan
+                    && !KingdomPeaceVoteNotificationParleyPatch.IsOpponentProposal(decision)))
+                return true;
+            return treaties.TryQueueAiParley(war, false, preferWhitePeace, "NPC peace offer", drafter, out _);
+        }
+
         internal static bool RetireDuringRetryWindow(MakePeaceKingdomDecision decision, WarScoreRecord war)
         {
             if (decision.ProposerClan == Clan.PlayerClan || war.ParleyPending
@@ -413,6 +455,12 @@ namespace BellumCivile.Patches
                 ? opponent
                 : playerKingdom;
             ForeignTreatyBehavior treaties = Campaign.Current?.GetCampaignBehavior<ForeignTreatyBehavior>();
+            if (!AdmitOffer(treaties, war, drafter, preferWhitePeace, peaceDecision))
+            {
+                peaceDecision.Kingdom?.RemoveDecision(peaceDecision);
+                report = "automatic peace proposal deferred";
+                return true;
+            }
             bool queued = deferOpen
                 ? treaties?.TryQueueDeferredPlayerParleyOpen(
                     war,

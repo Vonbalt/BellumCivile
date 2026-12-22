@@ -724,6 +724,8 @@ internal static class Program
             }
             else if (args.Contains("--parley-voting"))
             {
+                PeaceFeasibilityTests.Run(Check);
+                PeaceReconsiderationTests.Run(Check);
                 PeaceParleyVotingTests.Run(Check);
                 WhitePeaceFallbackTests.Run(Check);
                 TreatyRelationOutcomeTests.Run(Check);

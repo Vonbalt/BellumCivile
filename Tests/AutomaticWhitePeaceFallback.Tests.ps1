@@ -53,8 +53,8 @@ foreach ($entry in @(@('Player signing', $sign), @('Automatic resolution', $reso
     $name = $entry[0]; $body = $entry[1]
     $checkAt = $body.IndexOf($guardName)
     Check ($checkAt -gt $body.LastIndexOf('TryPreparePendingProposalDraft(')) "$name checks the final normalized/repaired draft, including successful empty repairs."
-    Check ($checkAt -ge 0 -and $checkAt -lt $body.IndexOf('SpendCouncilCommitments(') -and
-        $checkAt -lt $body.IndexOf('SpendRulerOverride(')) "$name cancels before influence spending."
+    Check ($checkAt -ge 0 -and $checkAt -lt $body.IndexOf('SettleCouncilCosts(') -and
+        $body.IndexOf('ApplyTreaty(') -lt $body.IndexOf('SettleCouncilCosts(')) "$name cancels before influence spending."
     Check ($body.Contains('ApplyTreaty(') -and $body.Contains('RejectParley(')) "$name retains normal council approval and rejection."
 }
 Check ($apply.IndexOf($guardName) -gt $apply.IndexOf('TryCancelStorylineProtectedProposal(') -and

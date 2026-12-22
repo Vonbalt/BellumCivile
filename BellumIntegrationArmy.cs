@@ -15,17 +15,29 @@ namespace BellumCivile
 
         /// <summary>Bellum's political permission only. Check native readiness, range and cost separately.</summary>
         public static bool CanSummonArmyParty(MobileParty leaderParty, MobileParty candidateParty)
+            => GetArmySummonsRefusalReason(leaderParty, candidateParty) == null;
+
+        /// <summary>Stable political refusal code, or null if Bellum permits this call.</summary>
+        public static string GetArmySummonsRefusalReason(MobileParty leaderParty, MobileParty candidateParty)
         {
             BellumIntegrationBehavior.RequireCampaignThread();
             if (leaderParty == null || candidateParty == null || leaderParty == candidateParty)
-                return false;
+                return "InvalidParties";
 
             Hero caller = leaderParty.LeaderHero;
             Hero called = candidateParty.LeaderHero;
-            return caller != called && IsArmyRealmClan(caller?.Clan) && IsArmyRealmClan(called?.Clan)
-                && caller.Clan.Kingdom == called.Clan.Kingdom
-                && !ArmySummonsEligibilityHelper.ShouldRefuseArmyMenuCall(
-                    caller, called, out _, existingCouncilOnly: true);
+            if (caller == called || !IsArmyRealmClan(caller?.Clan) || !IsArmyRealmClan(called?.Clan))
+                return "InvalidParties";
+            if (caller.Clan.Kingdom != called.Clan.Kingdom)
+                return "DifferentRealms";
+            switch (ArmySummonsEligibilityHelper.ArmyMenuRefusal(caller, called, out _, existingCouncilOnly: true))
+            {
+                case ArmySummonsRefusalKind.None: return null;
+                case ArmySummonsRefusalKind.NotLegalVassal: return "NotLegalVassal";
+                case ArmySummonsRefusalKind.SouredRelations: return "SouredRelations";
+                case ArmySummonsRefusalKind.RebelliousFaction: return "RebelliousFaction";
+                default: return "Refused";
+            }
         }
 
         /// <summary>Ruling clan or serving Marshal. Individual parties may still refuse.</summary>

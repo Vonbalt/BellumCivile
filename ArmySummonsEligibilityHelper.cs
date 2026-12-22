@@ -27,7 +27,8 @@ namespace BellumCivile
             out ArmySummonsRefusalKind refusalKind,
             out TextObject reason,
             FactionManagerBehavior factionManager = null,
-            bool existingCouncilOnly = false)
+            bool existingCouncilOnly = false,
+            bool describe = true)
         {
             refusalKind = ArmySummonsRefusalKind.None;
             reason = null;
@@ -49,7 +50,7 @@ namespace BellumCivile
                 if (titleBehavior != null && !titleBehavior.IsClanWithinDeFactoAuthority(calledClan, callerClan))
                 {
                     refusalKind = ArmySummonsRefusalKind.NotLegalVassal;
-                    reason = new TextObject("{=BC_Army_NotLegalVassal}You can only legally summon your vassals to arms.");
+                    if (describe) reason = new TextObject("{=BC_Army_NotLegalVassal}You can only legally summon your vassals to arms.");
                     return true;
                 }
             }
@@ -65,7 +66,7 @@ namespace BellumCivile
                 && calledClan.Leader.GetRelation(callerClan.Leader) <= O.ArmyRefusalMoodThreshold)
             {
                 refusalKind = ArmySummonsRefusalKind.SouredRelations;
-                reason = new TextObject("{=BC_Army_RefuseSouredRelations}Your vassal refuses any call to arms over your soured relations.");
+                if (describe) reason = new TextObject("{=BC_Army_RefuseSouredRelations}Your vassal refuses any call to arms over your soured relations.");
                 return true;
             }
 
@@ -79,6 +80,7 @@ namespace BellumCivile
                 return false;
 
             refusalKind = ArmySummonsRefusalKind.RebelliousFaction;
+            if (!describe) return true;
             reason = new TextObject("{=BC_Army_RefuseRebelliousFaction}The {FACTION_NAME} are openly rebellious and refuse all calls to arms.");
             reason.SetTextVariable("FACTION_NAME", calledIdeology.GetDisplayName());
             return true;
@@ -118,6 +120,11 @@ namespace BellumCivile
             out TextObject reason,
             FactionManagerBehavior factionManager = null,
             bool existingCouncilOnly = false)
+            => ArmyMenuRefusal(caller, called, out reason, factionManager, existingCouncilOnly, true)
+                != ArmySummonsRefusalKind.None;
+
+        internal static ArmySummonsRefusalKind ArmyMenuRefusal(Hero caller, Hero called, out TextObject reason,
+            FactionManagerBehavior factionManager = null, bool existingCouncilOnly = false, bool describe = false)
         {
             bool refused = ShouldRefuseCallToArms(
                 caller?.Clan,
@@ -125,18 +132,18 @@ namespace BellumCivile
                 out ArmySummonsRefusalKind refusalKind,
                 out reason,
                 factionManager,
-                existingCouncilOnly);
+                existingCouncilOnly, describe);
             if (!refused)
-                return false;
+                return ArmySummonsRefusalKind.None;
 
             if (caller == Hero.MainHero
                 && CanAnswerAsPersonalFriend(caller, called, refusalKind))
             {
                 reason = null;
-                return false;
+                return ArmySummonsRefusalKind.None;
             }
 
-            return true;
+            return refusalKind;
         }
 
         internal static bool IsTemporaryWarCommandScope(

@@ -459,10 +459,13 @@ internal static class ArmyApiTests
                 && BellumIntegration.CanSummonArmyParty(ruler, target), "Ruling clan has ordinary realm command");
             check(!BellumIntegration.CanSummonArmyParty(null, target) && !BellumIntegration.CanSummonArmyParty(peer, peer)
                 && BellumIntegration.CanSummonArmyParty(peer, Party("kinsman", clan)), "Invalid pairs rejected; own house allowed");
-            check(!BellumIntegration.CanSummonArmyParty(peer, target), "NPC friendship cannot bypass hierarchy");
+            check(!BellumIntegration.CanSummonArmyParty(peer, target)
+                && BellumIntegration.GetArmySummonsRefusalReason(peer, target) == "NotLegalVassal",
+                "NPC friendship cannot bypass hierarchy");
             _main = Leaders[peer];
             check(!Direct(realm), "Ordinary vassal cannot issue marching orders");
-            check(BellumIntegration.CanSummonArmyParty(peer, target), "Player friendship allows a personal summons");
+            check(BellumIntegration.CanSummonArmyParty(peer, target)
+                && BellumIntegration.GetArmySummonsRefusalReason(peer, target) == null, "Player friendship allows a personal summons");
             _relation = 0;
             check(!BellumIntegration.CanSummonArmyParty(peer, target), "Ordinary peer cannot summon an unrelated house");
             office.Appoint(clan.StringId, 1);
@@ -478,7 +481,13 @@ internal static class ArmyApiTests
             check(!BellumIntegration.CanSummonArmyParty(ruler, peer) && !BellumIntegration.IsRealmMarshal(clan)
                 && records.Count == 1, "Foreign party rejected without creating a council");
             _relation = -100;
-            check(!BellumIntegration.CanSummonArmyParty(ruler, target), "Hostility can prevent a royal summons");
+            check(!BellumIntegration.CanSummonArmyParty(ruler, target)
+                && BellumIntegration.GetArmySummonsRefusalReason(ruler, target) == "SouredRelations",
+                "Hostility can prevent a royal summons");
+            _relation = 0;
+            var claimant = Party("claimant"); var holder = Party("holder");
+            CampaignPlannerTests.Run(check, manager.Items, realm, ruler, target, Leaders[claimant].Clan, Leaders[holder].Clan);
+            _relation = -100;
             realm.StringId = "bc_feud_test";
             check(BellumIntegration.IsTemporaryWarRealm(realm) && BellumIntegration.CanSummonArmyParty(target, ruler),
                 "Active feud sides waive ordinary hierarchy and hostility restrictions");

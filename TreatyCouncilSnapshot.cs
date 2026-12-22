@@ -21,7 +21,7 @@ namespace BellumCivile
         }
 
         public static TreatyCouncilSnapshot Capture(Kingdom attacker, Kingdom defender, Func<Clan, float> warWillProvider,
-            bool ordinaryWar)
+            bool ordinaryWar, Clan sponsor = null, int filingCost = 0)
         {
             List<TreatyCouncilClanSnapshot> clans = new List<TreatyCouncilClanSnapshot>();
             bool preferences = ordinaryWar && Behaviors.PoliticalContextBehavior.HasTraits && attacker != null && defender != null
@@ -41,7 +41,7 @@ namespace BellumCivile
                     clan.StringId,
                     warWillProvider?.Invoke(clan) ?? 50f,
                     clan.CurrentTotalStrength,
-                    clan.Influence, raids, devotion));
+                    clan.Influence - (clan == sponsor ? filingCost : 0), raids, devotion));
             }
             return new TreatyCouncilSnapshot(clans);
         }

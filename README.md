@@ -74,7 +74,7 @@ Shared records and services mostly live at the project root. Campaign owners are
 
 ### Models and Decisions
 
-`BellumFeudalClanFinanceModel` supplies title/service accounting and visible council salaries. `BellumClanPoliticsModel` adds council influence. Council settlement models wrap patrol, militia, construction, and food calculations. `DynamicArmyManagementModel` applies military authority and army modifiers. `DynamicSuccessionModel`, `BellumMarriageModel`, and `BellumAgeModel` connect succession, matching, and adulthood to native systems.
+`BellumFeudalClanFinanceModel` supplies title/service accounting and visible council salaries. `BellumClanPoliticsModel` adds council influence. Council settlement models wrap patrol, militia, construction, and food calculations. `DynamicArmyManagementModel` wraps the preceding army model supplied by Bannerlord's generic `AddModel<T>`. It respects earlier refusals, filters the approved roster, and applies Bellum's cost and logistics modifiers. `DynamicSuccessionModel`, `BellumMarriageModel`, and `BellumAgeModel` connect succession, matching, and adulthood to native systems.
 
 Fief, policy, expulsion, and council deliberation behaviors prepare their respective votes; `DelayedVoteReliability` handles stale decisions and pending records. Bellum-created decisions must enter through `IdeologyBehavior.AddDecisionAsModAction` where required, so native-decision interception does not block Bellum's own proposals.
 
@@ -665,7 +665,7 @@ Automatic mutual white peace requires absolute score **<=10**, both strength-wei
 `ForeignTreatyBehavior` owns opening, AI drafting, council assessment, ratification, execution, and cleanup. The Parley shows council votes and enthusiasm, the strongest vote-aligned reason or reason for abstaining, and a combined ratification tooltip over the two support bars and handshake. The skull indicators separately forecast current and post-treaty threat. Ordinary separate peace honors native alliance Call to War restrictions at proposal and resolution, not only on the Diplomacy button.
 
 - Rulers edit **Fiefs, Prisoners, Politics, and Wealth** demands/offerings and choose Accept or Reject.
-- Vassals vote Yay, Nay, or Abstain, with 25/75/150 influence commitments; they cannot edit terms.
+- Vassals vote Yay, Nay, or Abstain; they cannot edit terms. The full 25/75/150 pledge determines voting strength. Both councils pay full pledges on settlement and half (12.5/37.5/75) on rejection. Abstentions and invalidated votes are free. Filing fees and deliberate ruler overrides are separate, undiscounted costs.
 - Mercenaries do not participate in sovereign votes; AI resolves those proposals.
 - Only vassals contribute to the tally. Rulers pay nothing to follow the result; overruling it costs the influence gap plus 25 (25 to approve a tie). NPCs must preserve their influence reserve and only veto a majority for peace at a treaty assessment of -20 or lower. Overrides have relation consequences. Rejection reactions follow clans' actual position on the treaty, not an automatic reward for refusal.
 - There is no minimum-participation quorum. With no votes, an NPC ruler uses their own assessment and a player ruler decides explicitly. No opposition means no override payment, not exemption from legal/budget checks.
@@ -673,7 +673,9 @@ Automatic mutual white peace requires absolute score **<=10**, both strength-wei
 
 At forced capitulation, a defeated player ruler can review and sign the victorious ruler's terms but cannot edit or reset them. Disabled controls explain this restriction. The same authority check guards backend draft replacement, including saved pending parleys. Ordinary negotiations remain editable, and a victorious player ruler may still grant lenient terms or white peace. If a forced NPC draft becomes over budget while the defeated player is reviewing it, signing requests a within-budget revision by the victor and leaves the new terms open for review before a second signature; an unrecoverable draft closes without spending influence or applying terms.
 
-Rejected voluntary foreign treaties have a **seven-day minimum automatic retry window**, with early reconsideration for significant military changes. Expiry does not force a proposal. Explicit player negotiation and forced settlement remain separate. Repeated penalty application is guarded.
+NPC foreign peace proposals forecast both courts before filing, including when the player is a vassal. The native motion accounts for its sponsor's filing fee and hands the selected draft to the notification without a second roll. Prefer terms both sides accept, then terms the player's largest affordable pledge could carry after ruler overrides. A player ruler decides for themselves. If only one participating council falls short by at most 75 influence (including the 25 needed to break a tie), the final draft has a 10% chance to proceed. A sovereign veto, an unopposed ruler's refusal or two opposed courts cannot use that exception.
+
+Deferred or rejected voluntary foreign treaties have a **seven-day automatic retry window**, with early reconsideration for significant military changes. Expiry does not force a proposal. Explicit player negotiation and forced settlement remain separate. Repeated penalty application is guarded.
 
 ### Budgets and Demands
 
@@ -1066,6 +1068,7 @@ Additive API extensions keep version 1; probe for the particular method/event wh
 | --- | --- |
 | `HasActiveRoyalOrders(Army army)` | Whether an order from the ruler or Marshal is active, including assembly and resupply. Royal orders currently defer to BannerlordMilitaryAIOverhaul when loaded. |
 | `CanSummonArmyParty(MobileParty leaderParty, MobileParty candidateParty)` | Bellum's political permission for two distinct parties with different leaders in the same active realm. Uses the actual caller, including the player-only personal friendship exception. |
+| `GetArmySummonsRefusalReason(leaderParty, candidateParty)` | Same check. Returns null if allowed, otherwise a stable code: `InvalidParties`, `DifferentRealms`, `NotLegalVassal`, `SouredRelations`, `RebelliousFaction`, or `Refused` for an unknown refusal. |
 | `HasRealmArmyCommand(Clan clan)` | Ruling house or a Marshal able to serve. Does not override individual refusals. |
 | `IsRealmMarshal(Clan clan)` | Holds the office, even during captivity. |
 | `IsTemporaryWarRealm(Kingdom realm)` | Active rebel or private-war side exempt from ordinary summons restrictions. |
@@ -1087,7 +1090,38 @@ summoning. For example: `if (!BellumIntegration.CanSummonArmyParty(leader, candi
 Do not require realm command: ordinary peers can call their own parties and eligible vassals.
 Check native availability, distance, food and affordability separately. Use the active army model
 for influence costs. These queries do not initialize a missing council, issue orders or spend influence.
-Run the harness with `--army-api`.
+Run the harness with `--army-api`. Load another army model **before** Bellum for automatic wrapping.
+A later replacement must delegate to Bellum itself. An AI that bypasses the native army model must still
+consult the summons API. Do not use mood as a substitute for permission.
+
+**Campaign AI reads.** All calls below are public static members of `BellumIntegration`. Arguments are
+`Kingdom` for realm/enemy/side and `Clan` for clan. Settlement lists are read-only snapshots of game
+objects. Read on the campaign thread once per relevant conflict/side or clan, not once per party.
+
+| Call | Result |
+| --- | --- |
+| `GetWarAimType(realm, enemy)` | `string` from the perspective of the first realm; null if no active Bellum war. See codes below. |
+| `GetWarAimTargets(realm, enemy)` | `IReadOnlyList<Settlement>` of strategic objectives. May include already occupied holdings to defend. Empty for nonterritorial aims, missing records or no valid targets. |
+| `GetWarScore(realm, enemy)` | `float?`. Positive favors the first realm; zero is tied, null means no active record. |
+| `IsPeacePending(realm, enemy)` | `bool`. Parley, pending white peace offer, queued terminal settlement or resolution in progress. Not a prediction of acceptance. |
+| `GetRaidedVillages(realm, enemy)` | `IReadOnlyList<Settlement>` already credited to the first side in this war, even if the villages recovered. |
+| `GetParentRealm(side)` | `Kingdom` of the Crown opposed by rebels or liege of either feuding house. Null for ordinary realms, including clients. |
+| `GetFeudTargets(side)` | `IReadOnlyList<Settlement>` under the disputed de facto title. Pass the temporary kingdom, not its parent. |
+| `ControlsFeudTargets(side)` | `bool?`: true if this side controls the objective, false if its opponent does, null for neither or no active private war. Higher titles count immediate de facto child titles, not the number of forts. |
+| `GetCourtMood(clan)` | `float?` from -100 to +100 for the house's court faction, including accommodation. Null for unaffiliated houses. Not personal loyalty. |
+| `GetWarWill(clan)` | `float` from 0 to 100. Raw war will, not offensive willingness. A new house reads the configured starting value without writing a record. |
+| `GetRealmHeir(realm)` | `Hero` recorded for the reigning house or null. Never starts a succession calculation. |
+| `GetClaimedSettlements(clan)` | `IReadOnlyList<Settlement>` covered by active claims, expanding higher titles through de jure baronies and removing duplicates. |
+
+Foreign aims use the recorded declaration, not a new vote or a randomly selected Marshal quest.
+`Reclaim`, `CulturalUnification`, `Conquest` and `Frontier` designate forts. `Plunder` includes the
+regional seat and its bound villages. `Defend` lists original holdings occupied or besieged by this enemy.
+`Liberation` and `RestoreClientage` identify the former client's original holdings. `Battle` and
+`PunitiveExpedition` do not designate land. Internal aims are `ClaimFeud`, `Independence` (original
+rebel holdings), `CrownTitleClaim` (disputed territory), `InstallRuler`, `Abdication` or `CivilWar`
+(unclassified). Check current ownership and diplomacy before acting: a target is not authorization to attack.
+Territorial snapshots are session-only, shared across planners and invalidated by changes of ownership,
+allegiance, peace, the declaration or the relevant title hierarchy. Siege status is checked on each read.
 
 The lordship queries are available by reflection on `BellumCivile.BellumIntegration, BellumCivile`.
 `GetPlayerNominalFiefIds()` is public, static and parameterless, returning `IReadOnlyList<string>`.

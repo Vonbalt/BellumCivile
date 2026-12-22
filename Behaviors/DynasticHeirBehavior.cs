@@ -498,6 +498,17 @@ namespace BellumCivile.Behaviors
             RecalculateHeirForKingdom(kingdom);
         }
 
+        // An external planner must not initiate succession calculations or clear the display cache.
+        internal Hero PeekReigningHeir(Kingdom realm)
+        {
+            if (realm?.RulingClan?.Leader == null || realm.IsEliminated || string.IsNullOrEmpty(realm.StringId)
+                || !_reigningDynasticHeirsByKingdom.TryGetValue(realm.StringId, out Hero heir)
+                || heir?.IsAlive != true || heir.IsDisabled || heir == realm.RulingClan.Leader
+                || heir.Clan == null || heir.Clan.IsEliminated || BellumIntegrationBehavior.IsBarred(heir))
+                return null;
+            return heir;
+        }
+
         public bool TryGetCachedReigningDynasticHeir(Kingdom kingdom, out Hero heir)
         {
             heir = null;

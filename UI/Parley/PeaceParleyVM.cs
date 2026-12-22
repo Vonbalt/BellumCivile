@@ -578,7 +578,7 @@ namespace BellumCivile.UI.Parley
                 ? new TextObject("{=BC_Parley_SignTreatyDisabledHint}You need to select an outcome and how much you want to support that outcome.")
                 : capitulatedRuler
                     ? new TextObject("{=BC_Parley_CapitulatedSignHint}Accept the terms dictated by the victorious ruler.")
-                    : new TextObject("{=BC_Parley_SignTreatyHint}Submit the drafted treaty to both councils. Committed influence will be spent even if ratification fails."));
+                    : new TextObject("{=BC_Parley_SignTreatyHint}Put the treaty to a vote. If either realm refuses, vassals spend only half the influence they pledged. Overruling the council always costs the full amount."));
             ResetTreatyHint = new HintViewModel(capitulatedRuler ? new TextObject(CapitulatedDraftHintTemplate) : IsDraftEditingDisabled
                 ? new TextObject("{=BC_Parley_RulerOnlyDrafting}Only the ruler may alter the terms of the treaty.")
                 : new TextObject("{=BC_Parley_ResetTreatyHint}Restore the treaty to the terms first presented at this parley."));

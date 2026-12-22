@@ -572,6 +572,15 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
+        internal static bool? ControlsObjective(ClaimFeudWarRecord war, Kingdom side, FeudalTitleBehavior titles)
+        {
+            if (side == null || war?.IsActive != true || war.PendingResolutionOutcome != ClaimFeudWarOutcome.None
+                || (side.StringId != war.ClaimantKingdomId && side.StringId != war.HolderKingdomId)) return null;
+            bool? claimant = GetObjectiveController(titles, titles?.GetTitle(war.TargetTitleId),
+                DecodeIds(war.ClaimantClanIds), DecodeIds(war.HolderClanIds));
+            return side.StringId == war.ClaimantKingdomId ? claimant : !claimant;
+        }
+
         private static bool? GetObjectiveController(
             FeudalTitleBehavior titleBehavior,
             FeudalTitleRecord title,

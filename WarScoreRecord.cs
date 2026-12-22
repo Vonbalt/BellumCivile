@@ -246,6 +246,14 @@ namespace BellumCivile
             RecalculateScore();
         }
 
+        // Migration belongs to load/recording, never to a planner's read.
+        internal IReadOnlyList<string> CreditedRaids(string side)
+        {
+            var raids = side == _attackerKingdomId ? _attackerRaidedVillages
+                : side == _defenderKingdomId ? _defenderRaidedVillages : null;
+            return raids ?? (IReadOnlyList<string>)System.Array.Empty<string>();
+        }
+
         internal void EnsureRaidHistory()
         {
             if (_attackerRaidedVillages != null && _defenderRaidedVillages != null) return;
