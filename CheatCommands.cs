@@ -15,7 +15,7 @@
 * civilwars.force_faction_meeting [FactionType]
 * civilwars.trigger_council_incident
 * civilwars.appoint_council [office] (defaults to Marshal)
-* civilwars.council_task [status/offer]
+* civilwars.council_task [status/offer/investigation [Sponsor Kingdom]]
 * civilwars.marshal_campaign [status/advance]
 * civilwars.marry [Hero One] | [Hero Two]
 * civilwars.force_marriage_offer [matrilineal/patrilineal/any] [player hero ID or name]
@@ -309,8 +309,17 @@ namespace BellumCivile
         public static string CouncilTask(List<string> args)
         {
             string mode = args?.FirstOrDefault()?.ToLowerInvariant() ?? "status";
+            if (mode == "investigation")
+            {
+                var plots = Campaign.Current?.GetCampaignBehavior<ProxyWarBehavior>();
+                if (plots == null) return "No active campaign with subterfuge.";
+                Kingdom sponsor = null;
+                if (args.Count > 1 && !TryResolveKingdom(string.Join(" ", args.Skip(1)), out sponsor, out string error))
+                    return error;
+                return plots.DebugInvestigation(sponsor);
+            }
             if (args?.Count > 1 || (mode != "status" && mode != "offer"))
-                return "Usage: civilwars.council_task [status/offer]";
+                return "Usage: civilwars.council_task [status/offer/investigation [Sponsor Kingdom]]";
             return Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>()?.DebugTask(mode == "offer")
                 ?? "No active campaign with a Privy Council.";
         }

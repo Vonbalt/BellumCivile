@@ -118,6 +118,50 @@ internal static class CouncilCaptivityTests
     private static bool Weight(ref float __result) { __result = 2; return false; }
     private static bool Competence(ref float __result) { __result = _competence; return false; }
     private static bool Name(ref TextObject __result) { __result = new TextObject("{=!}Test councillor"); return false; }
+    private static int _sponsorGold, _plotCosts, _exposures;
+    private static bool PlotRuler(Kingdom __instance, ref Clan __result)
+    { __result = __instance == _enemy ? _challenger : _crown; return false; }
+    private static bool PlotLeader(Kingdom __instance, ref Hero __result) { __result = __instance.RulingClan.Leader; return false; }
+    private static bool Gold(ref int __result) { __result = _sponsorGold; return false; }
+    private static bool Charge(int __2) { _plotCosts += __2; return false; }
+    private static bool Expose() { _exposures++; return false; }
+
+    private static void CheckTaskRewards(Action<bool, string> check)
+    {
+        var stories = new HashSet<string>();
+        foreach (string id in new[] {
+            "seneschal_audit_vassals", "seneschal_subsidize_infrastructure", "seneschal_stockpile_provisions", "seneschal_restore_order",
+            "chancellor_appease_nobles", "chancellor_improve_foreign_relations", "chancellor_fabricate_grievances",
+            DefensivePactThreatRules.ChancellorAssignmentId, "spymaster_uncover_dissent", "spymaster_sow_rumors",
+            "spymaster_counter_espionage", Chaplaincy.Spread, Chaplaincy.Devotion, Chaplaincy.Concord })
+        {
+            var duty = PrivyCouncilAssignmentRegistry.GetAssignment(id);
+            var seat = new PrivyCouncilOfficeRecord(_realm.StringId, duty.Office, 0);
+            seat.SetAssignment(id, 0);
+            seat.BeginWork("holder", 0, 50, .6f);
+            var task = new CouncilBrief { Duty = id, Office = duty.Office, Realm = _realm, Ruler = Heads[_crown], Serial = seat.Serial };
+            string text = task.Reward(seat).ToString();
+            string office = PrivyCouncilBehavior.GetOfficeName(task.Office, _realm).ToString();
+            check(stories.Add(text.Split('\n')[0]) && text.Contains(office) && text.Contains("Test councillor")
+                && text.Contains(duty.Name.ToString()) && text.Contains("50% to 65%") && text.Contains("-5")
+                && !text.Contains("{") && seat.Effort == 0 && task.Outcome(true).ToString().Contains(office),
+                "Individual service, office and actual reward without granting credit: " + id);
+            if (id != "spymaster_counter_espionage") continue;
+            seat.BeginWork("holder", 0, 95, .99f);
+            task.Serial = seat.Serial;
+            check(task.Reward(seat).ToString().Contains("95% to 100%"), "The reward respects the cap on full success");
+            task.PlotId = "plot";
+            string investigation = task.Reward(seat).ToString();
+            check(investigation.Contains("plot will be exposed") && investigation.Contains(duty.Name.ToString())
+                && !investigation.Contains("95%") && task.Outcome(true).ToString().Contains("plot"),
+                "A real investigation only offers conditional commission credit");
+            seat.ResolveWork(seat.DueDay);
+            check(!task.Reward(seat).ToString().Contains(duty.Name.ToString()) && !task.CreditsAssignment(seat),
+                "No credit promised for a commission already resolved");
+            seat.BeginWork("holder", 20, 50, .4f);
+            check(!task.CreditsAssignment(seat), "An investigation cannot earn credit on a later commission");
+        }
+    }
     private static bool Dismiss(ref int __result) { _dismissals++; __result = 25; return false; }
     private static bool Notice() { _notices++; return false; }
     private static bool Log(string message)
@@ -438,6 +482,7 @@ internal static class CouncilCaptivityTests
             AccessTools.PropertySetter(political, "Started").Invoke(null, new object[] { true });
             Chaplaincy.Sync(api);
             b.ReconcileSixthSeat();
+            CheckTaskRewards(check);
             check(sixth.AssignmentId == "chaplain_none" && string.IsNullOrEmpty(sixth.HolderClanId),
                 "An old Second Advisor does not inherit a religious office");
             var nominees = b.GetAppointmentCandidatesForVote(_realm, Chaplaincy.Seat);
@@ -644,6 +689,55 @@ internal static class CouncilCaptivityTests
             check(b.TryResignPlayerOffice(_realm, PrivyCouncilOffice.Marshal, out _) && _resignations == 2
                 && fronts.Count == 0 && riders.Count == 0 && _influence == 50,
                 "Resigning the Marshal's office withdraws pending campaigns and refunds undelivered orders");
+
+            var plots = new ProxyWarBehavior();
+            manager.AddBehavior(plots);
+            string Investigate(params string[] args) =>
+                CheatCommands.CouncilTask(new[] { "investigation" }.Concat(args).ToList());
+            check(Investigate().Contains("Spymaster"), "An investigation cannot be forced without the office");
+            var spy = Seat(PrivyCouncilOffice.Spymaster);
+            spy.BeginWork(Heads[_holder].StringId, _day, 50, .9f);
+            h.Unpatch(AccessTools.PropertyGetter(typeof(Kingdom), "RulingClan"), HarmonyPatchType.Prefix, h.Id);
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "RulingClan"), nameof(PlotRuler));
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Leader"), nameof(PlotLeader));
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Name"), nameof(Name));
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "IsMinorFaction"), nameof(No));
+            Patch(AccessTools.Method(typeof(Kingdom), "IsAllyWith"), nameof(No));
+            Patch(AccessTools.PropertyGetter(typeof(Town), "IsTown"), nameof(Yes));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "Gold"), nameof(Gold));
+            Patch(AccessTools.Method(typeof(GiveGoldAction), "ApplyBetweenCharacters"), nameof(Charge));
+            Patch(AccessTools.Method(typeof(TaleWorlds.Core.MBRandom), "RandomInt", new[] { typeof(int) }), nameof(Relation));
+            Patch(AccessTools.Method(typeof(ProxyWarBehavior), "ApplyDiscoveryFallout"), nameof(Expose));
+            _sponsorGold = _plotCosts = _exposures = 0;
+            check(Investigate("enemy").Contains("eligible sponsor"), "A test plot still respects the sponsor's reserve");
+            _sponsorGold = 300000;
+            check(Investigate(_realm.StringId).Contains("eligible sponsor"), "The player realm cannot sponsor its own investigation");
+            offer.SetValue(b, errand.Brief);
+            check(Investigate().Contains("No plot started") && _plotCosts == 0 && offer.GetValue(b) == errand.Brief,
+                "No charges or overwritten invitation while another case is pending");
+            offer.SetValue(b, null);
+            AccessTools.Field(type, "_lastTaskDay").SetValue(b, _day);
+            var result = Investigate("enemy");
+            var brief = (CouncilBrief)offer.GetValue(b);
+            check(brief?.Investigation == true && brief.Office == PrivyCouncilOffice.Spymaster && brief.Site != null
+                && brief.Due == _day + 10 && brief.PlotId == ProxyWarBehavior.NpcMissionId("enemy", CampaignTime.Days(brief.Due))
+                && _plotCosts == 80000, "Command queues a paid ten-day plot despite a recent errand: " + result);
+            check(Investigate().Contains("eligible sponsor") && _plotCosts == 80000 && offer.GetValue(b) == brief,
+                "An active foreign mission cannot be replaced by another test plot");
+            var caseFile = Blank<CouncilErrandQuest>();
+            caseFile.Brief = brief;
+            offer.SetValue(b, null);
+            AccessTools.Field(type, "_councilQuest").SetValue(b, caseFile);
+            AccessTools.Method(type, "Arrest").Invoke(b, new object[] { brief, brief.Suspect, true });
+            var resolve = AccessTools.Method(typeof(ProxyWarBehavior), "ResolveNpcMissions");
+            resolve.Invoke(plots, null);
+            check(_exposures == 0 && spy.Effort == 0, "An arrest awaits the actual plot deadline");
+            _day = brief.Due;
+            resolve.Invoke(plots, null);
+            resolve.Invoke(plots, null);
+            check(_exposures == 1 && spy.Effort == 1 && spy.Controversy == 15 && _plotCosts == 80000
+                && AccessTools.Field(type, "_councilQuest").GetValue(b) == null,
+                "Correct arrest resolves the foreign plot and credits Counter-Espionage once");
         }
         finally
         {

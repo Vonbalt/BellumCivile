@@ -1,4 +1,5 @@
 using System;
+using BellumCivile.Behaviors;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Localization;
@@ -147,6 +148,85 @@ namespace BellumCivile
                     .SetTextVariable("PLACE", Places()).SetTextVariable("ORDERS", orders) : orders;
         }
 
+        internal const int TaskControversy = 5;
+        internal bool CreditsAssignment(PrivyCouncilOfficeRecord seat) => !Investigation
+            || (Duty == "spymaster_counter_espionage" && seat.Preparing && seat.Serial == Serial);
+
+        private TextObject Service()
+        {
+            switch (Duty)
+            {
+                case "seneschal_audit_vassals":
+                    return new TextObject("{=BC_TaskBooksService}As {OFFICE}, you answer to {RULER} for every coin owed to the Crown. A careful reckoning here may tell you which other accounts bear a closer look.");
+                case "seneschal_subsidize_infrastructure":
+                    return new TextObject("{=BC_TaskWorksService}{RULER} has left the royal works in your hands as {OFFICE}. Once the timber arrives, the builders will have little excuse for further delay.");
+                case "seneschal_stockpile_provisions":
+                    return new TextObject("{=BC_TaskGrainService}{RULER} has charged you, as {OFFICE}, with keeping the garrisons supplied. A few carts of grain sent where they are most needed may see a whole garrison through a siege.");
+                case "seneschal_restore_order":
+                    return new TextObject("{=BC_TaskPeaceService}{RULER} has sent you as {OFFICE} to hear the people's grievances. A fair hearing now may spare the Crown the trouble of sending soldiers later.");
+                case "chancellor_appease_nobles":
+                    return new TextObject("{=BC_TaskAppealService}As {OFFICE}, you speak for {RULER} in this quarrel. If you can bring one discontented lord back to court, others may be willing to follow.");
+                case "chancellor_improve_foreign_relations":
+                    return new TextObject("{=BC_TaskEmbassyService}{RULER} has entrusted you, as {OFFICE}, with winning the goodwill of a neighbouring court. Settling a dispute over tolls would give both sides good reason to meet again.");
+                case "chancellor_fabricate_grievances":
+                    return new TextObject("{=BC_TaskCharterService}As {OFFICE}, you must see that the claims of {RULER} stand up to scrutiny. A single charter that rings true is worth a chest full of doubtful ones.");
+                case DefensivePactThreatRules.ChancellorAssignmentId:
+                    return new TextObject("{=BC_TaskWordService}As {OFFICE}, you carry the word of {RULER} abroad. If you can put the rumours of invasion to rest, neighbouring rulers may think twice before taking up arms against us.");
+                case "spymaster_uncover_dissent":
+                    return new TextObject("{=BC_TaskWhispersService}{RULER} relies on you as {OFFICE} to learn what passes behind closed doors. Find out who pays these riders and you may uncover the names of the conspirators.");
+                case "spymaster_sow_rumors":
+                    return new TextObject("{=BC_TaskRumoursService}As {OFFICE}, you have been asked by {RULER} to spread a tale abroad. A whisper that passes for idle gossip can reach places no royal envoy ever will.");
+                case "spymaster_counter_espionage":
+                    return new TextObject("{=BC_TaskSealsService}{RULER} has charged you, as {OFFICE}, with keeping foreign agents out of the realm. By inspecting the watch yourself, you can learn just how far a false seal will take a spy.");
+                case Chaplaincy.Spread:
+                    return new TextObject("{=BC_TaskPreachService}As {OFFICE}, you have been asked by {RULER} to carry the faith to new congregations. A welcome from the elders will do more for your preachers than an armed escort.");
+                case Chaplaincy.Devotion:
+                    return new TextObject("{=BC_TaskVowsService}{RULER} looks to you as {OFFICE} to remind the nobility of their vows. When one house honours its word, others will find it harder to forget their own.");
+                case Chaplaincy.Concord:
+                    return new TextObject("{=BC_TaskTruceService}As {OFFICE}, you have the trust of {RULER} in matters of faith. A quarrel settled fairly here may show other congregations how to live in peace.");
+                default: return TextObject.GetEmpty();
+            }
+        }
+
+        private TextObject AtCourt(TextObject text) => text.SetTextVariable("RULER", Ruler.Name)
+            .SetTextVariable("OFFICE", PrivyCouncilBehavior.GetOfficeName(Office, Realm));
+
+        internal TextObject Reward(PrivyCouncilOfficeRecord seat)
+        {
+            var duty = PrivyCouncilAssignmentRegistry.GetAssignment(Duty)?.Name;
+            if (Investigation)
+            {
+                var reward = AtCourt(new TextObject("{=BC_CouncilSpyReward}As {OFFICE}, you have the warrant of {RULER} to arrest a foreign agent. Seize the right suspect and the plot will be exposed.\nControversy: -{CHANGE}."))
+                    .SetTextVariable("CHANGE", TaskControversy);
+                // The plot has its own deadline and may outlast this commission.
+                if (seat == null || duty == null || !CreditsAssignment(seat)) return reward;
+                return new TextObject("{=BC_CouncilSpyCredit}{REWARD}\nIf {DUTY} is still in preparation when the plot comes to light, your work will also count towards that assignment.")
+                    .SetTextVariable("REWARD", reward).SetTextVariable("DUTY", duty);
+            }
+
+            var service = AtCourt(Service());
+            if (seat == null || duty == null) return service;
+            int before = (int)Math.Round(seat.FullChance * 100);
+            int after = (int)Math.Round(seat.FullChanceWithEffort(1) * 100);
+            return new TextObject(before == after
+                ? "{=BC_CouncilTaskCertain}{SERVICE}\n{DUTY}: Complete this task to secure full success. Controversy: -{CHANGE}."
+                : "{=BC_CouncilTaskReward}{SERVICE}\n{DUTY}: Complete this task to raise the chance of full success from {BEFORE}% to {AFTER}% and rule out a setback. Controversy: -{CHANGE}.")
+                .SetTextVariable("SERVICE", service).SetTextVariable("DUTY", duty)
+                .SetTextVariable("BEFORE", before).SetTextVariable("AFTER", after)
+                .SetTextVariable("CHANGE", TaskControversy);
+        }
+
+        internal TextObject Outcome(bool success)
+        {
+            if (Investigation)
+                return AtCourt(new TextObject(success
+                    ? "{=BC_CouncilSpyDone}The evidence you gathered has laid the plot bare. {RULER} commends your vigilance as {OFFICE}."
+                    : "{=BC_CouncilSpyLost}The warrant has expired. You have failed to bring the foreign agent to justice."));
+            return AtCourt(new TextObject(success
+                ? "{=BC_CouncilTaskDone}Your report has reached court. {RULER} is pleased with your service as {OFFICE}. Your efforts now stand a better chance of success."
+                : "{=BC_CouncilTaskLost}The Crown has received word that you could not fulfil your charge."));
+        }
+
         private TextObject PlotClue()
         {
             switch (PlotType)
@@ -187,6 +267,8 @@ namespace BellumCivile
         protected override void OnStartQuest()
         {
             AddLog(Brief.Letter(), true);
+            var council = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
+            AddLog(Brief.Reward(council?.GetOfficeRecord(Brief.Realm, Brief.Office)), true);
             for (int bit = 1; bit <= 4; bit <<= 1)
                 if ((Brief.Pending & bit) != 0) AddTrackedObject(Brief.Stop(bit));
             if (Brief.Contact != null) AddTrackedObject(Brief.Contact);
@@ -211,8 +293,7 @@ namespace BellumCivile
 
         internal void Report(bool success)
         {
-            AddLog(new TextObject(success ? "{=BC_CouncilTaskDone}Your report has reached court. The Crown is pleased with your service."
-                : "{=BC_CouncilTaskLost}The Crown has received word that you could not fulfil your charge."), true);
+            AddLog(Brief.Outcome(success), true);
             if (success) CompleteQuestWithSuccess();
             else CompleteQuestWithFail();
         }

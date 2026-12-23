@@ -74,7 +74,8 @@ namespace BellumCivile
         }
 
         // A single saved draw drives the whole undertaking, including any petition or intervention.
-        internal float FullChance => Clamp((_skill + 15f * _effort) / 100f, 0f, 1f);
+        internal float FullChance => FullChanceWithEffort(_effort);
+        internal float FullChanceWithEffort(int effort) => Clamp((_skill + 15f * effort) / 100f, 0f, 1f);
         internal float FailureChance => _effort > 0 ? 0f : (1f - FullChance) * (1f - FullChance);
         internal void ResolveWork(float day)
         {

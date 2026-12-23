@@ -9046,7 +9046,27 @@
     <string id="BC_CouncilRecovered" text="Recovery" />
     <string id="BC_CouncilRestoreOrder" text="Restore Order" />
     <string id="BC_CouncilRestoreOrderHint" text="Hear grievances where unrest is greatest. Towns and castles below 40 loyalty usually regain 0.5 loyalty a day." />
-    <string id="BC_CouncilTaskDone" text="Your report has reached court. The Crown is pleased with your service." />
+    <string id="BC_CouncilSpyReward" text="As {OFFICE}, you have the warrant of {RULER} to arrest a foreign agent. Seize the right suspect and the plot will be exposed.{newline}Controversy: -{CHANGE}." />
+    <string id="BC_CouncilSpyCredit" text="{REWARD}{newline}If {DUTY} is still in preparation when the plot comes to light, your work will also count towards that assignment." />
+    <string id="BC_CouncilTaskReward" text="{SERVICE}{newline}{DUTY}: Complete this task to raise the chance of full success from {BEFORE}% to {AFTER}% and rule out a setback. Controversy: -{CHANGE}." />
+    <string id="BC_CouncilTaskCertain" text="{SERVICE}{newline}{DUTY}: Complete this task to secure full success. Controversy: -{CHANGE}." />
+    <string id="BC_CouncilTaskDone" text="Your report has reached court. {RULER} is pleased with your service as {OFFICE}. Your efforts now stand a better chance of success." />
+    <string id="BC_CouncilSpyDone" text="The evidence you gathered has laid the plot bare. {RULER} commends your vigilance as {OFFICE}." />
+    <string id="BC_CouncilSpyLost" text="The warrant has expired. You have failed to bring the foreign agent to justice." />
+    <string id="BC_TaskBooksService" text="As {OFFICE}, you answer to {RULER} for every coin owed to the Crown. A careful reckoning here may tell you which other accounts bear a closer look." />
+    <string id="BC_TaskWorksService" text="{RULER} has left the royal works in your hands as {OFFICE}. Once the timber arrives, the builders will have little excuse for further delay." />
+    <string id="BC_TaskGrainService" text="{RULER} has charged you, as {OFFICE}, with keeping the garrisons supplied. A few carts of grain sent where they are most needed may see a whole garrison through a siege." />
+    <string id="BC_TaskPeaceService" text="{RULER} has sent you as {OFFICE} to hear the people's grievances. A fair hearing now may spare the Crown the trouble of sending soldiers later." />
+    <string id="BC_TaskAppealService" text="As {OFFICE}, you speak for {RULER} in this quarrel. If you can bring one discontented lord back to court, others may be willing to follow." />
+    <string id="BC_TaskEmbassyService" text="{RULER} has entrusted you, as {OFFICE}, with winning the goodwill of a neighbouring court. Settling a dispute over tolls would give both sides good reason to meet again." />
+    <string id="BC_TaskCharterService" text="As {OFFICE}, you must see that the claims of {RULER} stand up to scrutiny. A single charter that rings true is worth a chest full of doubtful ones." />
+    <string id="BC_TaskWordService" text="As {OFFICE}, you carry the word of {RULER} abroad. If you can put the rumours of invasion to rest, neighbouring rulers may think twice before taking up arms against us." />
+    <string id="BC_TaskWhispersService" text="{RULER} relies on you as {OFFICE} to learn what passes behind closed doors. Find out who pays these riders and you may uncover the names of the conspirators." />
+    <string id="BC_TaskRumoursService" text="As {OFFICE}, you have been asked by {RULER} to spread a tale abroad. A whisper that passes for idle gossip can reach places no royal envoy ever will." />
+    <string id="BC_TaskSealsService" text="{RULER} has charged you, as {OFFICE}, with keeping foreign agents out of the realm. By inspecting the watch yourself, you can learn just how far a false seal will take a spy." />
+    <string id="BC_TaskPreachService" text="As {OFFICE}, you have been asked by {RULER} to carry the faith to new congregations. A welcome from the elders will do more for your preachers than an armed escort." />
+    <string id="BC_TaskVowsService" text="{RULER} looks to you as {OFFICE} to remind the nobility of their vows. When one house honours its word, others will find it harder to forget their own." />
+    <string id="BC_TaskTruceService" text="As {OFFICE}, you have the trust of {RULER} in matters of faith. A quarrel settled fairly here may show other congregations how to live in peace." />
     <string id="BC_CouncilTaskLetter" text="A messenger brings a letter under the seal of {RULER}.{newline}{newline}&quot;My {NAME},{newline}{newline}{ORDERS}{newline}{newline}I shall expect word by {DATE}. Should your duties keep you elsewhere, say so now and I will send another.&quot;" />
     <string id="BC_CouncilTaskLost" text="The Crown has received word that you could not fulfil your charge." />
     <string id="BC_CouncilWeek" text="Last week's change" />

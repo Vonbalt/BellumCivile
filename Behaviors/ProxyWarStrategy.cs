@@ -301,23 +301,60 @@ namespace BellumCivile.Behaviors
                     weights.Add(weight);
                 }
                 if (actions.Count == 0) continue;
-                int selected = PickWeightedAction(actions, weights);
-                string id = sponsor.StringId;
-                GiveGoldAction.ApplyBetweenCharacters(ruler, null, GetCostForAction(selected), true);
-                _npcTargets[id] = plan.Target.StringId;
-                _npcVictims[id] = plan.Victim.StringId;
-                _npcPayers[id] = ruler.StringId;
-                _npcActions[id] = selected;
-                _npcReturns[id] = CampaignTime.Now + CampaignTime.Days(MissionDays);
-                _aiCooldowns[id] = CampaignTime.Now + CampaignTime.Days(GetCooldownForAction(selected));
-                Trace(sponsor, plan.Target, plan.Victim, selected, "dispatched");
-                if (plan.Victim == Clan.PlayerClan?.Kingdom)
-                    Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>()?.OfferInvestigation(
-                        plan.Victim, NpcMissionId(id, _npcReturns[id]), selected, (float)_npcReturns[id].ToDays);
+                DispatchNpcMission(sponsor, plan.Target, plan.Victim, PickWeightedAction(actions, weights));
                 return;
             }
             if (BellumCivileOptions.ShowDebugMessagesInGame)
                 BellumCivileLogger.Log($"Subterfuge declined; sponsor={sponsor.StringId}; roll={roll:F2}; budget={budget}; no suitable mission");
+        }
+
+        internal string DebugInvestigation(Kingdom requested)
+        {
+            if (!BellumCivileOptions.EnableNpcSubterfugeMissions)
+                return "Enable NPC subterfuge missions first.";
+            var realm = Clan.PlayerClan?.Kingdom;
+            var council = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
+            if (realm == null || council?.GetOfficeHolder(realm, PrivyCouncilOffice.Spymaster)?.Leader != Hero.MainHero)
+                return "Serve as your realm's Spymaster first.";
+            if (!IsActionValid(ACTION_INCITE_REVOLT, realm, null))
+                return "Your realm needs a town to investigate.";
+
+            int cost = GetCostForAction(ACTION_INCITE_REVOLT);
+            bool Eligible(Kingdom candidate) => candidate != realm && !string.IsNullOrEmpty(candidate?.StringId)
+                && IsValidAiSubterfugeKingdom(candidate) && candidate.Leader?.Gold >= cost + AI_MIN_RESERVE_GOLD
+                && !_npcReturns.ContainsKey(candidate.StringId)
+                && TryTarget(candidate, realm, out var revolt, out var victim) && revolt == null && victim == realm;
+            var sponsor = requested ?? Kingdom.All.FirstOrDefault(Eligible);
+            if (sponsor == null || (requested != null && !Eligible(requested)))
+                return $"No eligible sponsor. Choose a foreign non-allied ruler with no mission underway and at least {cost + AI_MIN_RESERVE_GOLD} denars.";
+            if (!DispatchNpcMission(sponsor, realm, realm, ACTION_INCITE_REVOLT, requireInvestigation: true))
+                return "No plot started. Finish any pending council task and make sure you can reach a friendly town not under siege.";
+            return $"{sponsor.Name} paid {cost} denars to incite revolt. A Stranger in Our Midst is queued for the campaign map. The plot resolves in {MissionDays} days.";
+        }
+
+        private bool DispatchNpcMission(Kingdom sponsor, Kingdom target, Kingdom victim, int action, bool requireInvestigation = false)
+        {
+            string id = sponsor.StringId;
+            var ruler = sponsor.Leader;
+            var now = CampaignTime.Now;
+            var due = now + CampaignTime.Days(MissionDays);
+            // An ordinary plot proceeds without an invitation. A test plot must have a playable case before anyone pays.
+            bool offered = victim == Clan.PlayerClan?.Kingdom
+                && Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>()?.TryOfferInvestigation(
+                    victim, NpcMissionId(id, due), action, (float)due.ToDays, requireInvestigation) == true;
+            if (requireInvestigation && !offered) return false;
+
+            GiveGoldAction.ApplyBetweenCharacters(ruler, null, GetCostForAction(action), true);
+            _npcTargets[id] = target.StringId;
+            _npcVictims[id] = victim.StringId;
+            _npcPayers[id] = ruler.StringId;
+            _npcActions[id] = action;
+            _npcReturns[id] = due;
+            var cooldown = now + CampaignTime.Days(GetCooldownForAction(action));
+            if (!_aiCooldowns.TryGetValue(id, out var existing) || existing < cooldown)
+                _aiCooldowns[id] = cooldown;
+            Trace(sponsor, target, victim, action, "dispatched");
+            return true;
         }
 
         private static int MissionWeight(int action, Kingdom target, Kingdom victim)

@@ -19,9 +19,9 @@ namespace BellumCivile.Behaviors
         private float _lastTaskDay;
         private CouncilBrief TaskInHand => _councilQuest?.IsOngoing == true ? _councilQuest.Brief : null;
 
-        private bool MayOffer(Kingdom realm, float day) =>
+        private bool MayOffer(Kingdom realm, float day, bool skipInterval = false) =>
             _councilOffer == null && TaskInHand == null && !_offeringTask
-            && (_lastTaskDay <= 0 || day >= _lastTaskDay + 14)
+            && (skipInterval || _lastTaskDay <= 0 || day >= _lastTaskDay + 14)
             && Hero.MainHero?.Clan == Clan.PlayerClan && Clan.PlayerClan?.Kingdom == realm
             && realm?.RulingClan?.Leader != null && realm.RulingClan != Clan.PlayerClan
             && !Hero.MainHero.IsPrisoner && MobileParty.MainParty != null;
@@ -135,26 +135,31 @@ namespace BellumCivile.Behaviors
             Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.GetFactionsInKingdom(realm)
                 .Any(f => f != null && !f.IsIdeology && !f.IsCivilWarActive()) == true;
 
-        internal void OfferInvestigation(Kingdom victim, string mission, int action, float due)
+        internal bool TryOfferInvestigation(Kingdom victim, string mission, int action, float due, bool force)
         {
             float day = (float)CampaignTime.Now.ToDays;
-            if (!MayOffer(victim, day) || !HoldsExistingOffice(Clan.PlayerClan, PrivyCouncilOffice.Spymaster)) return;
+            if (!MayOffer(victim, day, force) || !HoldsExistingOffice(Clan.PlayerClan, PrivyCouncilOffice.Spymaster)) return false;
             var seat = GetOfficeRecord(victim, PrivyCouncilOffice.Spymaster);
-            if (seat == null) return;
-            float skill = GetEffectiveCoreOfficeCompetence(victim, seat.Office);
-            float chance = PrivyCouncilOfficeRecord.TaskChance(skill);
-            if (seat.AssignmentId == "spymaster_counter_espionage" && seat.Setback == 0) chance += .2f;
-            if (MBRandom.RandomFloat >= chance) return;
+            if (seat == null) return false;
+            if (!force)
+            {
+                float skill = GetEffectiveCoreOfficeCompetence(victim, seat.Office);
+                float chance = PrivyCouncilOfficeRecord.TaskChance(skill);
+                if (seat.AssignmentId == "spymaster_counter_espionage" && seat.Setback == 0) chance += .2f;
+                if (MBRandom.RandomFloat >= chance) return false;
+            }
             var site = victim.Fiefs.Where(t => t.IsTown && !t.Settlement.IsUnderSiege)
                 .Select(t => t.Settlement).OrderBy(s => s.GatePosition.DistanceSquared(MobileParty.MainParty.Position)).FirstOrDefault();
-            if (site == null || site.GatePosition.Distance(MobileParty.MainParty.Position) > (due - day) * 24 * 2) return;
+            if (site == null || site.GatePosition.Distance(MobileParty.MainParty.Position) > (due - day) * 24 * 2) return false;
             var task = NewBrief(victim, seat, due);
             task.Site = site;
             task.PlotId = mission;
             task.PlotType = action;
+            if (force && !ValidTask(task)) return false;
             task.Clue = MBRandom.RandomInt(3);
             task.Suspect = MBRandom.RandomInt(3);
             _councilOffer = task;
+            return true;
         }
 
         private bool ValidTask(CouncilBrief task)
@@ -256,9 +261,9 @@ namespace BellumCivile.Behaviors
             var q = _councilQuest;
             _councilQuest = null;
             var seat = GetOfficeRecord(task.Realm, task.Office);
-            if (!task.Investigation || (task.Duty == "spymaster_counter_espionage" && seat.Preparing && seat.Serial == task.Serial))
+            if (task.CreditsAssignment(seat))
                 seat.ReportTask(success);
-            seat.ChangeControversy(success ? -5f : 5f, success ? "task successful" : "task failed",
+            seat.ChangeControversy(success ? -CouncilBrief.TaskControversy : CouncilBrief.TaskControversy, success ? "task successful" : "task failed",
                 (float)CampaignTime.Now.ToDays);
             q.Report(success);
         }
