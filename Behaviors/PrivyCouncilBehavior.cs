@@ -105,10 +105,15 @@ namespace BellumCivile.Behaviors
             CampaignEvents.AfterMissionStarted.AddNonSerializedListener(this, PlaceTravellers);
             CampaignEvents.OnSettlementLeftEvent.AddNonSerializedListener(this, ClearTravellers);
             CampaignEvents.OnMissionEndedEvent.AddNonSerializedListener(this, EndStreetVisit);
+            CampaignEvents.ConversationEnded.AddNonSerializedListener(this, CloseCouncilAudience);
+            CampaignEvents.MapEventEnded.AddNonSerializedListener(this, OnHighwayBattle);
+            CampaignEvents.OnHideoutBattleCompletedEvent.AddNonSerializedListener(this, OnHighwayHideout);
+            CampaignEvents.PlayerUpgradedTroopsEvent.AddNonSerializedListener(this, OnMusterTraining);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, OnTick);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.WeeklyTickEvent.AddNonSerializedListener(this, OnWeeklyTick);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ReviewAssignmentsHourly);
+            CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, CheckHighwayWatch);
             CampaignEvents.RulingClanChanged.AddNonSerializedListener(this, OnRulingClanChanged);
             CampaignEvents.SettlementEntered.AddNonSerializedListener(this, OnSettlementEntered);
             CampaignEvents.HeroPrisonerTaken.AddNonSerializedListener(this, OnCouncillorCaptured);
@@ -596,8 +601,13 @@ namespace BellumCivile.Behaviors
             if (kingdom == null || assignment == null || !PrivyCouncilOfficeRecord.UsesCommissions(assignment.Office)) return description;
             if (assignment.Id.EndsWith("_none", StringComparison.Ordinal)) return IdleDescription(kingdom);
             int days = PrivyCouncilOfficeRecord.DaysToPrepare(GetEffectiveCoreOfficeCompetence(kingdom, assignment.Office));
-            return new TextObject("{=BC_CommissionPreview}{TEXT}\nAllow {DAYS} days for preparation and 30 days to carry out the work.")
+            var preview = new TextObject("{=BC_CommissionPreview}{TEXT}\nAllow {DAYS} days for preparation and 30 days to carry out the work.")
                 .SetTextVariable("TEXT", description).SetTextVariable("DAYS", days);
+            if (kingdom == Clan.PlayerClan?.Kingdom && GetOfficeHolder(kingdom, assignment.Office) == Clan.PlayerClan
+                && CampaignDuties(kingdom, assignment.Office))
+                return new TextObject("{=BC_TaskCampaignDuties}{TEXT}\nWhile the realm is on campaign, the Crown will entrust you with no new errands for this work.")
+                    .SetTextVariable("TEXT", preview);
+            return preview;
         }
 
         private static TextObject IdleDescription(Kingdom kingdom) =>

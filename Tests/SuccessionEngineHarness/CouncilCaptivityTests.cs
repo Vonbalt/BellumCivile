@@ -16,7 +16,7 @@ using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
-internal static class CouncilCaptivityTests
+internal static partial class CouncilCaptivityTests
 {
     private sealed class Manager : ICampaignBehaviorManager
     {
@@ -131,7 +131,10 @@ internal static class CouncilCaptivityTests
     private static void CheckTaskRewards(Action<bool, string> check)
     {
         var stories = new HashSet<string>();
+        var endings = new HashSet<string>();
+        var losses = new HashSet<string>();
         foreach (string id in new[] {
+            CouncilBrief.Highway, CouncilBrief.Muster, CouncilBrief.Logistics,
             "seneschal_audit_vassals", "seneschal_subsidize_infrastructure", "seneschal_stockpile_provisions", "seneschal_restore_order",
             "chancellor_appease_nobles", "chancellor_improve_foreign_relations", "chancellor_fabricate_grievances",
             DefensivePactThreatRules.ChancellorAssignmentId, "spymaster_uncover_dissent", "spymaster_sow_rumors",
@@ -144,6 +147,8 @@ internal static class CouncilCaptivityTests
             var task = new CouncilBrief { Duty = id, Office = duty.Office, Realm = _realm, Ruler = Heads[_crown],
                 Officer = Heads[_holder], Serial = seat.Serial };
             string text = task.Reward(seat).ToString();
+            check(endings.Add(task.Outcome(true).ToString()) && losses.Add(task.Outcome(false).ToString()),
+                "Distinct success and failure for " + id);
             string office = PrivyCouncilBehavior.GetOfficeName(task.Office, _realm).ToString();
             check(stories.Add(text.Split('\n')[0]) && text.Contains(office) && text.Contains("Test councillor")
                 && text.Contains(duty.Name.ToString()) && text.Contains("50% to 65%") && text.Contains("-5")
@@ -625,6 +630,13 @@ internal static class CouncilCaptivityTests
             var mid = AddSite("mid", 12);
             var last = AddSite("last", 28);
             var first = AddSite("first", 1);
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "Name"), nameof(Name));
+            Patch(AccessTools.Method(typeof(CouncilErrandQuest), "Record"), nameof(RecordInvestigation));
+            CheckPersonalQuests(check, b, first, mid, Seat, Invalidate, Patch);
+            AccessTools.Field(type, "_officeRecords").SetValue(b, new List<PrivyCouncilOfficeRecord> { relief });
+            Invalidate();
+            _current = _seat;
+            TaskRelations.Clear();
             check(b.TrySetOfficeAssignment(_realm, relief.Office, "seneschal_stockpile_provisions", _crown, true, out _)
                 && relief.TaskChecked, "The personal roll occurs on assignment, before a daily tick");
             var route = (CouncilBrief)offer.GetValue(b);
@@ -739,7 +751,6 @@ internal static class CouncilCaptivityTests
             Patch(AccessTools.Method(typeof(ProxyWarBehavior), "ApplyDiscoveryFallout"), nameof(Expose));
             Patch(AccessTools.Method(typeof(ProxyWarBehavior), "CalculateDiscoveryChance",
                 new[] { typeof(Hero), typeof(Hero), typeof(int) }), nameof(Zero));
-            Patch(AccessTools.Method(typeof(CouncilErrandQuest), "Record"), nameof(RecordInvestigation));
             InvestigationLog.Clear();
             _sponsorGold = _plotCosts = _exposures = 0;
             check(Investigate("enemy").Contains("eligible sponsor"), "A test plot still respects the sponsor's reserve");
@@ -1026,7 +1037,7 @@ internal static class CouncilCaptivityTests
 
         _patrol = (MobileParty)FormatterServices.GetUninitializedObject(typeof(MobileParty));
         var party = (PartyBase)FormatterServices.GetUninitializedObject(typeof(PartyBase));
-        patch(AccessTools.PropertyGetter(typeof(PartyBase), "MobileParty"), nameof(Patrol));
+        AccessTools.Field(typeof(PartyBase), "<MobileParty>k__BackingField").SetValue(party, _patrol);
         patch(AccessTools.PropertyGetter(typeof(MobileParty), "IsPatrolParty"), nameof(Yes));
         patch(AccessTools.PropertyGetter(typeof(MobileParty), "HomeSettlement"), nameof(NoPatrolHome));
         patch(AccessTools.PropertyGetter(typeof(MobileParty), "MapFaction"), nameof(PatrolFaction));

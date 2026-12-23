@@ -8,7 +8,7 @@ using TaleWorlds.SaveSystem;
 namespace BellumCivile
 {
     // The offer is saved separately: declining an invitation must never start a native quest.
-    public sealed class CouncilBrief
+    public sealed partial class CouncilBrief
     {
         [SaveableField(1)] internal Kingdom Realm;
         [SaveableField(2)] internal Hero Ruler;
@@ -33,6 +33,31 @@ namespace BellumCivile
         [SaveableField(21)] internal int Completed;
         [SaveableField(22)] internal int Excused;
         [SaveableField(23)] internal int Load;
+        [SaveableField(24)] internal int Missteps;
+        [SaveableField(25)] internal float FirstReview;
+        [SaveableField(26)] internal float SecondReview;
+        [SaveableField(27)] internal int Progress;
+        [SaveableField(28)] internal int PatrolHours;
+        [SaveableField(29)] internal FactionObject Conspiracy;
+
+        internal const string Highway = "marshal_organize_patrols";
+        internal const string Muster = "marshal_train_militia";
+        internal const string Logistics = "marshal_oversee_logistics";
+        internal const int Bands = 2, Trainees = 8, PackAnimals = 3, PatrolRange = 40, WatchHours = 24;
+        internal bool HasProof => Completed != 0 && Missteps == 0;
+        internal float ReviewDay(Settlement site) => site == Second ? SecondReview : FirstReview;
+        internal void Defer(Settlement site, float day)
+        {
+            if (site == Second) SecondReview = day + 1;
+            else FirstReview = day + 1;
+        }
+
+        internal TextObject ReviewNotice(Settlement site) => new TextObject("{=BC_TaskReviewDate}Return to {PLACE} on {DATE} after {HOUR}:00 to settle the matter.")
+            .SetTextVariable("PLACE", site.Name)
+            .SetTextVariable("DATE", CampaignTime.Days(ReviewDay(site)).ToString())
+            .SetTextVariable("HOUR", CampaignTime.Days(ReviewDay(site)).GetHourOfDay);
+        internal bool Finished => Pending == 0 && Contact == null
+            && (Duty != Highway || Progress >= Bands) && (Duty != Muster || Progress >= Trainees);
         internal bool Investigation => !string.IsNullOrEmpty(PlotId);
         internal bool Delivery => Duty == "seneschal_stockpile_provisions" || Duty == "seneschal_subsidize_infrastructure";
         internal bool Grain => Duty == "seneschal_stockpile_provisions";
@@ -70,6 +95,9 @@ namespace BellumCivile
             {
                 switch (Investigation ? null : Duty)
                 {
+                    case Highway: return new TextObject("{=BC_TaskHighway}The King's Highway");
+                    case Muster: return new TextObject("{=BC_TaskMuster}The Muster");
+                    case Logistics: return new TextObject("{=BC_TaskBaggage}An Army Marches on Its Stomach");
                     case "seneschal_audit_vassals": return new TextObject("{=BC_TaskBooks}The Missing Tribute");
                     case "seneschal_subsidize_infrastructure": return new TextObject("{=BC_TaskWorks}The Crown's Works");
                     case "seneschal_stockpile_provisions": return new TextObject("{=BC_TaskGrain}Empty Granaries");
@@ -94,47 +122,58 @@ namespace BellumCivile
             TextObject orders;
             switch (Investigation ? null : Duty)
             {
+                case Highway:
+                    orders = new TextObject("{=BC_TaskHighwayOrder}A carter came to my hall on foot yesterday. He had lost his team, his load and even his boots on the road to {PLACE}. Hear what the watch knows, then break up two bands of robbers nearby or put their hideout to the torch.");
+                    break;
+                case Muster:
+                    orders = new TextObject("{=BC_TaskMusterOrder}The captains at {PLACE} send me fine long lists of names. I would sooner know how many of those men can hold a gate. Inspect the levies and train eight of your own green soldiers to set them an example.");
+                    break;
+                case Logistics:
+                    orders = new TextObject("{=BC_TaskBaggageOrder}There is flour enough in my stores, yet my men went hungry on the last march. Find out what became of the baggage train at {PLACE}. Take three pack animals to each depot to make good the losses.");
+                    break;
                 case "seneschal_audit_vassals":
-                    orders = new TextObject("{=BC_TaskBooksOrder}Our treasury is short of silver, yet every reeve swears he paid in full. Examine the accounts at {PLACE} and find where the money went.");
+                    orders = new TextObject("{=BC_TaskBooksOrder}The reeves at {PLACE} swear they sent every penny of my tribute. My treasurer swears just as stoutly that they did not. Have the chests opened and the books brought out. I would know which man to believe.");
                     break;
                 case "seneschal_subsidize_infrastructure":
-                    orders = new TextObject("{=BC_TaskWorksOrder}The masons draw their wages while the walls stand unfinished. See that the works at {PLACE} receive {COUNT} loads of hardwood apiece.");
+                    orders = new TextObject("{=BC_TaskWorksOrder}The masons blame the carpenters, the carpenters blame the masons, and I pay both to stand idle. Take {COUNT} loads of hardwood to each of the works at {PLACE} and see for yourself what holds them up.");
                     break;
                 case "seneschal_stockpile_provisions":
-                    orders = new TextObject("{=BC_TaskGrainOrder}Word has reached me that the granaries at {PLACE} are all but bare. See that each garrison receives {COUNT} sacks of grain before the men go hungry.");
+                    orders = new TextObject("{=BC_TaskGrainOrder}The bakers at {PLACE} have begun cutting the loaves smaller, hoping the men will not notice. They will. Take {COUNT} sacks of grain to each garrison and see them put under the keeper's seal.");
                     break;
                 case "seneschal_restore_order":
-                    orders = new TextObject("{=BC_TaskPeaceOrder}Petitions from {PLACE} lie unanswered on my table. Hold court there in my stead and hear what the people have to say before they take up arms.");
+                    orders = new TextObject("{=BC_TaskPeaceOrder}I have a bundle of complaints from {PLACE}, all against the very men I pay to keep the peace. Hold court in my stead. Let the people speak before you hear the officers.");
                     break;
                 case "chancellor_appease_nobles":
-                    orders = new TextObject("{=BC_TaskAppealOrder}I would sooner welcome {LORD} to my table than hear of another meeting with my enemies. Speak on my behalf and see what it will take to mend this quarrel.");
+                    orders = new TextObject("{=BC_TaskAppealOrder}{LORD} has scarcely spoken a civil word to me of late. I am told three petitions went unanswered. I have seen none of them. Make inquiries at {PLACE}, then speak to {LORD} in my name.");
                     break;
                 case "chancellor_improve_foreign_relations":
-                    orders = new TextObject("{=BC_TaskEmbassyOrder}Merchants on both sides of the border are paying dearly for our quarrels. Seek an audience with {LORD} and find a way to open the roads to honest trade.");
+                    orders = new TextObject("{=BC_TaskEmbassyOrder}Merchants who cross our bridge complain of paying twice for the privilege. Hear their account at {PLACE}, then seek out {LORD}. I would hate to lose a neighbour's friendship over a handful of coppers.");
                     break;
                 case "chancellor_fabricate_grievances":
-                    orders = new TextObject("{=BC_TaskCharterOrder}My scribes disagree over the extent of our rights. Examine the charters kept at {PLACE}. I will not stake my name on a doubtful seal.");
+                    orders = new TextObject("{=BC_TaskCharterOrder}Our neighbours have begun collecting rents on land my forebears called their own. Search the records at {PLACE}. Bring me a claim I can defend before witnesses, even if it falls short of all we hoped for.");
                     break;
                 case DefensivePactThreatRules.ChancellorAssignmentId:
-                    orders = new TextObject("{=BC_TaskWordOrder}Our neighbours see a threat in every banner we muster. Give {LORD} my word that we have no designs on their lands.");
+                    orders = new TextObject("{=BC_TaskWordOrder}Word has reached {LORD} that I have three armies at the ford. I should be glad to know where I found the men! Speak to the watch at {PLACE}, then give {LORD} my word that I have no designs on those lands.");
                     break;
                 case "spymaster_uncover_dissent":
-                    orders = new TextObject("{=BC_TaskWhispersOrder}Riders have been changing horses by night at {PLACE}. Speak with our informants there. Find out whose business takes these men abroad at such an hour.");
+                    orders = new TextObject("{=BC_TaskWhispersOrder}Some of my lords have taken to sending letters by night. Their riders change horses at {PLACE} and pay in fresh silver. Find out whose purse it comes from. I want the name of their master, not a stable full of prisoners.");
                     break;
                 case "spymaster_sow_rumors":
-                    orders = new TextObject("{=BC_TaskRumoursOrder}A whisper in the right ear may do us more good than a hundred spears. Visit our friends at {PLACE} and give them a tale worth carrying across the border.");
+                    orders = new TextObject("{=BC_TaskRumoursOrder}I should like our neighbours to hear that their paymaster keeps a second purse. Whether he does or not, it will give his captains something to talk about. See our friends at {PLACE}. Keep my name out of it.");
                     break;
                 case "spymaster_counter_espionage":
-                    orders = new TextObject("{=BC_TaskSealOrder}I am told a man need only show a scrap of wax to pass himself off as my courier. Inspect the watch at {PLACE} and see who can gain entry in my name.");
+                    orders = new TextObject("{=BC_TaskSealOrder}Yesterday a man rode through my gates with a letter I never wrote. Inspect the watch at {PLACE}. I would know whether a scrap of wax is all a stranger needs to learn my secrets.");
                     break;
                 case Chaplaincy.Spread:
-                    orders = new TextObject("{=BC_TaskPreachOrder}Those who carry our faith to {PLACE} have asked for my protection. Go and secure them a welcome. I would have the people hear them willingly.");
+                    orders = new TextObject("{=BC_TaskPreachOrder}Our preachers have asked for soldiers to clear a place for them at {PLACE}. I would rather send you. Speak to the elders and find a way for the people to hear them willingly.");
                     break;
                 case Chaplaincy.Devotion:
-                    orders = new TextObject("{=BC_TaskVowsOrder}Many a noble swore a solemn vow before battle. Now the fighting is over, few remember what they promised. Visit {PLACE} and see those vows honoured.");
+                    orders = new TextObject(Contact == null
+                        ? "{=BC_TaskVowsOrder}Many a noble swore a solemn vow before battle. Now the fighting is over, few remember what they promised. Visit {PLACE} and see those vows honoured."
+                        : "{=BC_TaskVowOrder}On the eve of battle, {LORD} promised bread to the families of those who fell. Their children still go hungry. Hear the widows at {PLACE}, then remind {LORD} of that vow.");
                     break;
                 case Chaplaincy.Concord:
-                    orders = new TextObject("{=BC_TaskTruceOrder}I have subjects of many faiths, and all are entitled to my protection. Hear the grievances brought before you at {PLACE} and make peace between the worshippers.");
+                    orders = new TextObject("{=BC_TaskTruceOrder}The elders at {PLACE} have written to me, each asking that I silence the other. They have lived side by side for generations. Hear both sides and find a peace they can live with.");
                     break;
                 default:
                     orders = new TextObject("{=BC_TaskSpyOrder}An informant in {PLACE} tells me that {PLOT}. The man we seek {SIGN}. Three travellers have drawn the watch's suspicion. Seek them out in the streets, question them and arrest the man who fits that account. My seal is your warrant.")
@@ -143,9 +182,7 @@ namespace BellumCivile
             }
             orders.SetTextVariable("PLACE", Places()).SetTextVariable("LORD", Contact?.Name ?? TextObject.GetEmpty())
                 .SetTextVariable("COUNT", Quantity);
-            return Contact != null && Pending != 0
-                ? new TextObject("{=BC_TaskBriefing}First, hear the witnesses at {PLACE}. I would have you know the truth of the matter before you speak in my name.\n{ORDERS}")
-                    .SetTextVariable("PLACE", Places()).SetTextVariable("ORDERS", orders) : orders;
+            return orders;
         }
 
         internal const int TaskControversy = 5;
@@ -157,6 +194,12 @@ namespace BellumCivile
         {
             switch (Duty)
             {
+                case Highway:
+                    return new TextObject("{=BC_TaskHighwayService}{RULER} has put the roads in your care as {OFFICE}. Once the carriers dare to travel again, your patrols will know where they are needed most.");
+                case Muster:
+                    return new TextObject("{=BC_TaskMusterService}As {OFFICE}, you answer to {RULER} for the levies. A few steady hands in the front rank can keep a whole line from breaking.");
+                case Logistics:
+                    return new TextObject("{=BC_TaskBaggageService}As {OFFICE}, you have promised {RULER} that the baggage will keep pace with the army on its next march.");
                 case "seneschal_audit_vassals":
                     return new TextObject("{=BC_TaskBooksService}As {OFFICE}, you answer to {RULER} for every coin owed to the Crown. A careful reckoning here may tell you which other accounts bear a closer look.");
                 case "seneschal_subsidize_infrastructure":
@@ -233,9 +276,9 @@ namespace BellumCivile
                     ? "{=BC_CouncilSpyDone}The evidence you gathered has laid the plot bare. {RULER} commends your vigilance as {OFFICE}."
                     : Verdict == 0 ? "{=BC_CouncilSpyLost}The warrant has expired. You have failed to bring the foreign agent to justice."
                     : "{=BC_CouncilSpyFailed}Word of the affair has reached {RULER}. You must answer for the failure of your investigation."));
-            return AtCourt(new TextObject(success
-                ? "{=BC_CouncilTaskDone}Your report has reached court. {RULER} is pleased with your service as {OFFICE}. Your efforts now stand a better chance of success."
-                : "{=BC_CouncilTaskLost}The Crown has received word that you could not fulfil your charge."));
+            var ending = Ending(success);
+            return success ? AtCourt(new TextObject("{=BC_CouncilTaskCommended}{ENDING} {RULER} commends your service as {OFFICE}.")
+                .SetTextVariable("ENDING", ending)) : ending;
         }
 
         private TextObject PlotClue()
@@ -278,6 +321,7 @@ namespace BellumCivile
         protected override void OnStartQuest()
         {
             AddLog(Brief.Letter(), true);
+            if (!Brief.Investigation) AddLog(Brief.Objective(), true);
             var council = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
             AddLog(Brief.Reward(council?.GetOfficeRecord(Brief.Realm, Brief.Office)), true);
             for (int bit = 1; bit <= 4; bit <<= 1)
@@ -287,17 +331,14 @@ namespace BellumCivile
 
         internal void ReportStop(Settlement place, bool excused)
         {
-            if (IsTracked(place)) RemoveTrackedObject(place);
-            var entry = new TextObject(excused
-                ? "{=BC_TaskWaived}The Crown no longer requires your presence at {PLACE}."
-                : "{=BC_TaskVisited}Your business at {PLACE} is concluded.").SetTextVariable("PLACE", place.Name);
-            if (Brief.Pending != 0)
-                entry = new TextObject("{=BC_TaskOutstanding}{REPORT} Still to visit: {PLACES}.")
-                    .SetTextVariable("REPORT", entry).SetTextVariable("PLACES", Brief.Places());
-            else if (Brief.Contact != null)
-                entry = new TextObject("{=BC_TaskSeekLord}{REPORT} Seek an audience with {LORD}.")
-                    .SetTextVariable("REPORT", entry).SetTextVariable("LORD", Brief.Contact.Name);
-            Record(entry);
+            if ((excused || Brief.Duty != CouncilBrief.Highway) && IsTracked(place)) RemoveTrackedObject(place);
+            var entry = excused
+                ? new TextObject("{=BC_TaskWaived}The Crown no longer requires your presence at {PLACE}.")
+                : Brief.Finding(place == Brief.Second);
+            entry.SetTextVariable("PLACE", place.Name);
+            Record(Brief.Finished || excused && Brief.Pending == 0 && Brief.Completed == 0 && Brief.Contact == null
+                ? entry : new TextObject("{=BC_TaskNextStep}{REPORT}\n{NEXT}")
+                    .SetTextVariable("REPORT", entry).SetTextVariable("NEXT", Brief.Objective()));
         }
 
         internal void Record(TextObject text) => AddLog(text, true);

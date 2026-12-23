@@ -9112,9 +9112,200 @@
     <string id="BC_CouncilSpyReward" text="As {OFFICE}, you bear the seal of {RULER}. Bring the foreign agent to justice and the plot will be exposed.{newline}Controversy: -{CHANGE}." />
     <string id="BC_CouncilSpyCredit" text="{REWARD}{newline}If {DUTY} is still in preparation when the plot comes to light, your work will also count towards that assignment." />
     <string id="BC_CouncilTaskReward" text="{SERVICE}{newline}{DUTY}: Complete this task to raise the chance of full success from {BEFORE}% to {AFTER}% and rule out a setback. Controversy: -{CHANGE}." />
+    <string id="BC_TaskLastChance" text="{CASE}{newline}There is no time for a second hearing before your report is due." />
+    <string id="BC_TaskRecalled" text="The hearing at {PLACE} resumes. All present are ready to carry out your decision." />
+    <string id="BC_CouncilTaskCommended" text="{ENDING} {RULER} commends your service as {OFFICE}." />
+    <string id="BC_DutyAppealFinding" text="The page leads you to a chest at {PLACE}. Beneath a bundle of old accounts lie all three petitions, their seals intact." />
+    <string id="BC_DutyAppealLost" text="The petitions remain unanswered, and the quarrel still divides the two houses." />
+    <string id="BC_DutyAppealVisit" text="Question the steward's household" />
+    <string id="BC_DutyAppealWon" text="The quarrel has cooled. The next petition will be heard in person." />
+    <string id="BC_DutyAudience" text="Seek an audience with {LORD} and plead your case." />
+    <string id="BC_DutyBaggageFinding" text="The quartermaster at {PLACE} strikes the missing beasts from the roll and loads your replacements in front of you." />
+    <string id="BC_DutyBaggageLost" text="The flour is still in the stores. The quartermasters could not muster enough beasts to carry it." />
+    <string id="BC_DutyBaggageVisit" text="Inspect the baggage train" />
+    <string id="BC_DutyBaggageWon" text="The baggage train has made its first journey with flour to spare." />
+    <string id="BC_DutyBooksFinding" text="The pay rolls at {PLACE} show the same wages charged twice. The clerk strikes out the second entry and returns the difference." />
+    <string id="BC_DutyBooksLost" text="The treasurer has closed the books with part of the tribute still unaccounted for." />
+    <string id="BC_DutyBooksSecond" text="A handful of filings falls from the scales at {PLACE}. The reeve makes up the short weight from his own purse." />
+    <string id="BC_DutyBooksVisit" text="Examine the accounts" />
+    <string id="BC_DutyBooksWon" text="The treasurer has received the missing silver and a reckoning of every penny." />
+    <string id="BC_DutyCharterFinding" text="The archivist at {PLACE} attests to the older grant. Its claim is modest, but no witness disputes the seal." />
+    <string id="BC_DutyCharterLost" text="Without evidence that will stand up in court, the scribes dare not press the claim." />
+    <string id="BC_DutyCharterSecond" text="The miller at {PLACE} shows you a line of old mooring posts in a meadow. The old bank lay well beyond the present channel." />
+    <string id="BC_DutyCharterVisit" text="Examine the old grants" />
+    <string id="BC_DutyCharterWon" text="The scribes have drawn up a petition the Crown can defend in open court." />
+    <string id="BC_DutyConspiracy" text="The silver came from the coffers of {HOUSE}. The Crown now knows who pays the riders of the {FACTION}." />
+    <string id="BC_DutyEmbassyFinding" text="The notches match. A guard at {PLACE} admits taking a second toll and names the others who shared it." />
+    <string id="BC_DutyEmbassyLost" text="The merchants have chosen the longer road. The two courts are no nearer a settlement." />
+    <string id="BC_DutyEmbassyVisit" text="Hear the merchants at the bridge" />
+    <string id="BC_DutyEmbassyWon" text="The wool merchants have agreed to try the crossing again." />
+    <string id="BC_DutyGrainCargo" text="Deliver {COUNT} sacks of grain to each remaining garrison: {PLACES}." />
+    <string id="BC_DutyGrainFinding" text="The keeper at {PLACE} counts the sacks and hands you a receipt. The bakers may cut full loaves again." />
+    <string id="BC_DutyGrainLost" text="Word of short rations reached court before the last delivery did." />
+    <string id="BC_DutyGrainVisit" text="Deliver grain to the garrison" />
+    <string id="BC_DutyGrainWon" text="The garrisons have enough grain to keep the ovens lit." />
+    <string id="BC_DutyHearsay" text="You leave {PLACE} with little more than hearsay. You must rely on your powers of persuasion." />
+    <string id="BC_DutyMusterFinding" text="At {PLACE} the levies take their places beside the regulars. For once the captain has counted men, not names." />
+    <string id="BC_DutyMusterLost" text="The captains have sent in their lists again. The Crown still has no proof that the men can stand together." />
+    <string id="BC_DutyMusterVisit" text="Inspect the militia" />
+    <string id="BC_DutyMusterWon" text="The levies have seen how a line is kept. Your newly trained soldiers can show the next watch in turn." />
+    <string id="BC_DutyNoBeasts" text="Bring three pack animals to replace those missing from the baggage train." />
+    <string id="BC_DutyOldVow" text="The steward at {PLACE} has put aside bread for the families of the fallen." />
+    <string id="BC_DutyPackCargo" text="Inspect the baggage train and bring {COUNT} pack animals to each depot: {PLACES}." />
+    <string id="BC_DutyPatrol" text="Defeat bandit parties near {PLACE} ({DONE}/{GOAL}) or clear a nearby hideout. Stay within {RANGE} map units. If the roads are clear, keep watch outside for a day." />
+    <string id="BC_DutyPeaceFinding" text="The captain at {PLACE} produces the toll money. A line of carters forms outside the hall to claim what they paid." />
+    <string id="BC_DutyPeaceLost" text="The petitioners have taken their grievances straight to the Crown." />
+    <string id="BC_DutyPeaceSecond" text="The villagers at {PLACE} lead their flocks back through the open gate." />
+    <string id="BC_DutyPeaceVisit" text="Hear the people's petitions" />
+    <string id="BC_DutyPeaceWon" text="The petitioners have gone home and the watch has returned to its rounds." />
+    <string id="BC_DutyPreachFinding" text="The last stall closes at {PLACE}. Several traders stay behind to hear the preacher, and one even offers him a bed." />
+    <string id="BC_DutyPreachLost" text="The elders have refused to give the preachers another hearing." />
+    <string id="BC_DutyPreachSecond" text="The elder at {PLACE} gives the sermon in the local tongue. For the first time the congregation stays to ask questions." />
+    <string id="BC_DutyPreachVisit" text="Seek a hearing for the preachers" />
+    <string id="BC_DutyPreachWon" text="The elders have invited the preachers to return without an escort." />
+    <string id="BC_DutyRoadFinding" text="The wardens at {PLACE} point out the bends where the robbers wait for laden carts." />
+    <string id="BC_DutyRoadLost" text="The carriers will no longer risk the road without an escort." />
+    <string id="BC_DutyRoadVisit" text="Hear the road wardens" />
+    <string id="BC_DutyRoadWon" text="The first laden wagons have come through under the eyes of your patrols." />
+    <string id="BC_DutyRumoursFinding" text="By sundown half the inn at {PLACE} knows what the paymaster supposedly keeps in his second purse. Nobody mentions you." />
+    <string id="BC_DutyRumoursLost" text="The tale died in the taverns before it reached the captains." />
+    <string id="BC_DutyRumoursSecond" text="Two travellers leave {PLACE} by different roads. Each has a tale to tell and neither knows of the other." />
+    <string id="BC_DutyRumoursVisit" text="Arrange a meeting with your agents" />
+    <string id="BC_DutyRumoursWon" text="A letter from abroad says the captains have demanded a reckoning from their paymaster." />
+    <string id="BC_DutySealsFinding" text="The clerk at {PLACE} denies writing the warrant. The courier is taken before he can lay eyes on the rolls." />
+    <string id="BC_DutySealsLost" text="A stranger carrying a false seal has passed the gates again." />
+    <string id="BC_DutySealsSecond" text="At {PLACE} each watch now receives the word directly from its captain. The old password has already caught out a stranger." />
+    <string id="BC_DutySealsVisit" text="Test the watch at the gates" />
+    <string id="BC_DutySealsWon" text="The watch now checks the hand as closely as the seal. A second false warrant has been turned away." />
+    <string id="BC_DutyTrainAndVisit" text="{VISIT} {DRILL}" />
+    <string id="BC_DutyTraining" text="Promote tier 1 or 2 troops in your party to a higher tier ({DONE}/{GOAL})." />
+    <string id="BC_DutyTruceFinding" text="At {PLACE} both congregations draw water in turn under the eye of the old keeper." />
+    <string id="BC_DutyTruceLost" text="Each congregation has sent a fresh complaint to the Crown." />
+    <string id="BC_DutyTruceSecond" text="The procession passes the mourners at {PLACE} in silence. Once the last singer has gone by, the family opens the shutters." />
+    <string id="BC_DutyTruceVisit" text="Bring the elders together" />
+    <string id="BC_DutyTruceWon" text="The elders have exchanged pledges to keep the peace." />
+    <string id="BC_DutyVisit" text="{ACTION} at {PLACES}." />
+    <string id="BC_DutyVowsFinding" text="At {PLACE} you copy the names of the bereaved from the roll and hear the vow repeated by two witnesses." />
+    <string id="BC_DutyVowsLost" text="The vow is still unfulfilled. The families of the fallen must look elsewhere for bread." />
+    <string id="BC_DutyVowsSecond" text="The crossing at {PLACE} is safe for pilgrims once more." />
+    <string id="BC_DutyVowsVisit" text="Hear the families of the fallen" />
+    <string id="BC_DutyVowsWon" text="The first loaves have reached the households of the fallen." />
+    <string id="BC_DutyWhispersFinding" text="A rider leaving {PLACE} takes your men to a counting house. Inside, a clerk is paying for fresh horses out of a private purse." />
+    <string id="BC_DutyWhispersLost" text="The riders have changed their route. Your informants have lost the trail." />
+    <string id="BC_DutyWhispersSecond" text="Your watchers at {PLACE} recognise the servant who replenishes the purse. He leads them to his employer." />
+    <string id="BC_DutyWhispersVisit" text="Meet your informant in secret" />
+    <string id="BC_DutyWhispersWon" text="Your informants have traced the silver to the men behind the plot." />
+    <string id="BC_DutyWitnesses" text="{VISIT} Then speak with {LORD}." />
+    <string id="BC_DutyWordFinding" text="At {PLACE} the watch roll names the same riders each morning. One patrol crossed the ridge three times." />
+    <string id="BC_DutyWordLost" text="Across the ford the levies are still gathering." />
+    <string id="BC_DutyWordVisit" text="Question the watch about the ford" />
+    <string id="BC_DutyWordWon" text="The order to muster has been withdrawn. Only a few lookouts remain above the ford." />
+    <string id="BC_DutyWorksCargo" text="Bring {COUNT} loads of hardwood to each building site and settle the builders' quarrels: {PLACES}." />
+    <string id="BC_DutyWorksFinding" text="The carpenters at {PLACE} have raised the first scaffold. The masons are back at work." />
+    <string id="BC_DutyWorksLost" text="The unfinished works have cost the Crown another round of wages." />
+    <string id="BC_DutyWorksSecond" text="The master builder at {PLACE} has set your timber aside for the roof. The sawyers have begun cutting the beams." />
+    <string id="BC_DutyWorksVisit" text="Meet the master builder" />
+    <string id="BC_DutyWorksWon" text="For the first time in weeks, the builders have sent the Crown a report of work done instead of another request for timber." />
+    <string id="BC_TaskAudienceClosed" text="There is nothing more to settle." />
+    <string id="BC_TaskAudienceStale" text="Forgive me. I no longer speak for the Crown in this matter." />
+    <string id="BC_TaskBaggage" text="An Army Marches on Its Stomach" />
+    <string id="BC_TaskBaggageCheck" text="The roll lists three beasts that died on the last march. The quartermaster has drawn fodder for them ever since. Have him repay it and hand over these replacements?" />
+    <string id="BC_TaskBaggageOrder" text="There is flour enough in my stores, yet my men went hungry on the last march. Find out what became of the baggage train at {PLACE}. Take three pack animals to each depot to make good the losses." />
+    <string id="BC_TaskBaggageReturn" text="The drovers have been lending the Crown's beasts to local merchants. The captain agrees to keep the keys himself. Hand over the following replacements?" />
+    <string id="BC_TaskBaggageService" text="As {OFFICE}, you have promised {RULER} that the baggage will keep pace with the army on its next march." />
+    <string id="BC_TaskBeams" text="The roof still lies open. The master builder wants your {COUNT} loads of hardwood sawn into rafters. The sawyer says he can cut twice as many if you will take them half as thick." />
+    <string id="BC_TaskBeamsDelay" text="The builder will not risk a roof that may fall in at the first snow. He has sent for a carpenter to judge the span." />
+    <string id="BC_TaskBeamsSound" text="Unload the timber. Cut the beams to the builder's measure." />
+    <string id="BC_TaskBeamsThin" text="Unload it for the sawyer. We can finish two roofs this way." />
+    <string id="BC_TaskBrace" text="Shore up the trench, then unload the timber for the scaffold." />
+    <string id="BC_TaskCallWitnesses" text="Hear the soldiers and copy their roll of the fallen." />
+    <string id="BC_TaskCampaignDuties" text="{TEXT}{newline}While the realm is on campaign, the Crown will entrust you with no new errands for this work." />
+    <string id="BC_TaskConcede" text="I have nothing more to say on the matter." />
+    <string id="BC_TaskCourierDelay" text="The captain knows the seal but not the bearer. A rider must fetch the clerk who issued the warrant." />
+    <string id="BC_TaskCourtAgree" text="Very well. I shall give your sovereign the benefit of the doubt. See that my petitions get a proper hearing this time." />
+    <string id="BC_TaskCourtDoubt" text="Perhaps. But when I next send a petition, who is to say it will fare any better?" />
+    <string id="BC_TaskCourtHonor" text="I give you my word. I would not stake my honour on a lie, even at my sovereign's bidding." />
+    <string id="BC_TaskCourtMercy" text="Must one servant's neglect breed lasting enmity between two houses?" />
+    <string id="BC_TaskCourtObject" text="How convenient. Am I to believe a servant would dare disregard the seal of my house?" />
+    <string id="BC_TaskCourtPlea" text="My sovereign heard nothing of your petitions. I cannot tell you whose fault that was." />
+    <string id="BC_TaskCourtProof" text="Your letters never reached the Crown. I found all three among the steward's papers, the seals unbroken." />
+    <string id="BC_TaskCourtPrudence" text="What would the Crown gain by giving offence to a house whose support it may soon need?" />
+    <string id="BC_TaskCourtRefuse" text="Fine words will not restore the respect owed to my house. I shall judge the Crown by its deeds." />
+    <string id="BC_TaskFeastDelay" text="There is no bread left for the widows. The steward must send for another baking." />
+    <string id="BC_TaskFloodDelay" text="Your line runs through the middle of an old granary. The miller offers to walk the former bank at first light." />
+    <string id="BC_TaskForeignAgree" text="Then we shall try it. Tell your keeper to expect my wool merchants before the week is out." />
+    <string id="BC_TaskForeignDoubt" text="You ask me to trust the very men who took their silver. What else can you offer?" />
+    <string id="BC_TaskForeignHonor" text="Give them a tally bearing your mark. Our keeper shall add his own when they pay. I will answer for him." />
+    <string id="BC_TaskForeignMercy" text="The small traders cannot afford the mountain road. Let them have their crossing back." />
+    <string id="BC_TaskForeignObject" text="And what am I to tell the traders who have sworn never to take that road again?" />
+    <string id="BC_TaskForeignPlea" text="I cannot prove who took the second toll. But I can see to it that no traveller has to pay twice again." />
+    <string id="BC_TaskForeignProof" text="Your merchants were telling the truth. One of the guards has confessed and given me the names of the others." />
+    <string id="BC_TaskForeignPrudence" text="Send one caravan under both our seals. A single fair crossing will bring the others back." />
+    <string id="BC_TaskForeignRefuse" text="My merchants will take the long road. At least they know what it costs." />
+    <string id="BC_TaskGrantDelay" text="The clerk spots the false seal and refuses to make a copy. The archivist must bring the older grant back from the vault." />
+    <string id="BC_TaskGuardDelay" text="Half the kitchens know the word by now. The captain must recall every sentry before the next watch." />
+    <string id="BC_TaskHarvestDelay" text="Only the oldest men turn out at noon. The headmen ask for time to muster the rest in shifts." />
+    <string id="BC_TaskHighway" text="The King's Highway" />
+    <string id="BC_TaskHighwayOrder" text="A carter came to my hall on foot yesterday. He had lost his team, his load and even his boots on the road to {PLACE}. Hear what the watch knows, then break up two bands of robbers nearby or put their hideout to the torch." />
+    <string id="BC_TaskHighwayService" text="{RULER} has put the roads in your care as {OFFICE}. Once the carriers dare to travel again, your patrols will know where they are needed most." />
+    <string id="BC_TaskLettersDelay" text="The two accounts sound rehearsed even to you. Give the traders time to find separate caravans." />
+    <string id="BC_TaskMarketDelay" text="The traders pack up and take the crowd with them. The elders will try to bring them back after the next market." />
+    <string id="BC_TaskMenuAction" text="{BC_COUNCIL_ACTION}" />
+    <string id="BC_TaskMournerDelay" text="The procession stops at the corner. The mourners offer to meet the singers before they pass again." />
+    <string id="BC_TaskMuster" text="The Muster" />
+    <string id="BC_TaskMusterBack" text="Keep the archers on the wall. Let the recruits practise alone." />
+    <string id="BC_TaskMusterFull" text="Call the whole levy at noon. I want a true count." />
+    <string id="BC_TaskMusterHarvest" text="The village headmen have sent the same men twice, once with spears and once with bows. If all the hands on the rolls come to drill together, no one will be left to bring in the harvest." />
+    <string id="BC_TaskMusterLate" text="Without the archers, not a man can tell the call to arms from the changing of the watch. The captain must summon them back." />
+    <string id="BC_TaskMusterOrder" text="The captains at {PLACE} send me fine long lists of names. I would sooner know how many of those men can hold a gate. Inspect the levies and train eight of your own green soldiers to set them an example." />
+    <string id="BC_TaskMusterPairs" text="Pair each archer with a recruit and sound the call again." />
+    <string id="BC_TaskMusterRelief" text="Drill half the households at dawn and the rest at dusk." />
+    <string id="BC_TaskMusterService" text="As {OFFICE}, you answer to {RULER} for the levies. A few steady hands in the front rank can keep a whole line from breaking." />
+    <string id="BC_TaskMusterYard" text="At the first call half the line breaks ranks to man the gate. The captain asks you to excuse his best archers from the drill. They are the only men who know the signals." />
+    <string id="BC_TaskNextStep" text="{REPORT}{newline}{NEXT}" />
+    <string id="BC_TaskPackHand" text="Hand over the animals" />
+    <string id="BC_TaskPackLine" text="{COUNT} x {BEAST}" />
+    <string id="BC_TaskPilgrimDelay" text="No pilgrim dares cross the bridge. The heir sends for the carpenters at last." />
+    <string id="BC_TaskPoles" text="Give the carpenters the timber to replace the poles at once." />
+    <string id="BC_TaskPolesDelay" text="The scaffold sinks another inch. The masons refuse to climb it until the trench is filled." />
+    <string id="BC_TaskQuietRoad" text="You have kept watch for a day. No robbers remain in the district and the carriers have taken to the road again." />
+    <string id="BC_TaskReviewDate" text="Return to {PLACE} on {DATE} after {HOUR}:00 to settle the matter." />
+    <string id="BC_TaskRide" text="I shall ride out myself." />
+    <string id="BC_TaskRollDelay" text="The captain has already drawn his pay. He demands a hearing and will bring his own rolls." />
+    <string id="BC_TaskRumourDelay" text="His listeners want to know which envoy. Your merchant slips away and sends for a servant from the paymaster's household." />
+    <string id="BC_TaskScaffold" text="The scaffold is leaning. The masons blame rotten poles, but a boy shows you the fresh trench dug beneath one of the feet. Both guilds lay claim to your {COUNT} loads of hardwood." />
+    <string id="BC_TaskSermonDelay" text="The crowd knows the tune but not the words. The elder offers to prepare a translation." />
+    <string id="BC_TaskSetback" text="{WHY}{newline}{RETURN}" />
+    <string id="BC_TaskSilverDelay" text="The hiding place is abandoned. Your men ask for another night to follow the collector." />
+    <string id="BC_TaskSpringDelay" text="The smaller congregation bars the path. The old keeper will bring the elders back to hear the customary hours." />
+    <string id="BC_TaskStewardVow" text="Take the steward's account and seek an audience." />
+    <string id="BC_TaskTrailDelay" text="The riders have no names to give you. Your informant needs another night to find out where the next courier will change horses." />
+    <string id="BC_TaskTruceAgree" text="Very well. I shall call off the muster. May it be a long time before we speak of that ford again." />
+    <string id="BC_TaskTruceDoubt" text="That might quiet the shepherds. My captains will want better assurances." />
+    <string id="BC_TaskTruceHonor" text="Let our captains meet at the ford and swear before witnesses to keep to their own banks." />
+    <string id="BC_TaskTruceMercy" text="One startled shepherd could set the country ablaze. Let the flocks return before fear gets the better of us." />
+    <string id="BC_TaskTruceObject" text="And if I send my levies home tonight, what keeps your men on their bank tomorrow?" />
+    <string id="BC_TaskTrucePlea" text="I have no count of the men. But I bring my sovereign's word that none has orders to cross." />
+    <string id="BC_TaskTruceProof" text="One patrol, seen three times. Here is the watch roll. You will find the same names on each page." />
+    <string id="BC_TaskTrucePrudence" text="Post a lookout on the ridge. You can see every road to the ford from there, without feeding an army." />
+    <string id="BC_TaskTruceRefuse" text="My levies will stay where they are. Your sovereign may make of that what you will." />
+    <string id="BC_TaskVowAgree" text="Then we shall break the bread together. Send for the families. None shall leave empty-handed." />
+    <string id="BC_TaskVowDoubt" text="There is truth in that. Still, my steward has already laid the tables." />
+    <string id="BC_TaskVowGreeting" text="I have come to speak of a promise you made on the eve of battle." />
+    <string id="BC_TaskVowHonor" text="You gave your word before those men. Let them see you keep it." />
+    <string id="BC_TaskVowMercy" text="A child who has lost a father should not go hungry while the neighbours feast." />
+    <string id="BC_TaskVowObject" text="And would you have me turn away the men who fought beside me?" />
+    <string id="BC_TaskVowOrder" text="On the eve of battle, {LORD} promised bread to the families of those who fell. Their children still go hungry. Hear the widows at {PLACE}, then remind {LORD} of that vow." />
+    <string id="BC_TaskVowPlea" text="I cannot name every family, but the bread was promised to those who lost someone in the fighting." />
+    <string id="BC_TaskVowProof" text="I have the names of the households you promised to feed. There is no place for them at your feast." />
+    <string id="BC_TaskVowPrudence" text="Let each veteran carry a loaf to a fallen comrade's door. He will know his own family would be cared for." />
+    <string id="BC_TaskVowRefuse" text="I shall answer for my vow in my own time. The feast will go ahead as planned." />
+    <string id="BC_TaskVowReply" text="I remember. My steward has ordered a feast for the survivors. Surely that will satisfy the Crown?" />
+    <string id="BC_TaskVowWitness" text="&quot;The bread was for us,&quot; a widow tells you. The steward says the promise was made to the men who came home. Two soldiers wait outside with a list of names." />
+    <string id="BC_TaskWardens" text="The warden traces a finger along the road. &quot;Here, where the carts slow for the bend. We found the carter's boots in the ditch. If you can break two bands or drive them from their den, the rest will scatter.&quot;" />
+    <string id="BC_TaskWeighDelay" text="Every coin is present, yet a porter lifts the chest with one hand. The mint must send its weights." />
     <string id="BC_CouncilTaskCertain" text="{SERVICE}{newline}{DUTY}: Complete this task to secure full success. Controversy: -{CHANGE}." />
     <string id="BC_CouncilTaskRelation" text="{ENTRY}{newline}Relations with {RULER}: {RELATION}" />
-    <string id="BC_CouncilTaskDone" text="Your report has reached court. {RULER} is pleased with your service as {OFFICE}. Your efforts now stand a better chance of success." />
     <string id="BC_CouncilSpyDone" text="The evidence you gathered has laid the plot bare. {RULER} commends your vigilance as {OFFICE}." />
     <string id="BC_CouncilSpyLost" text="The warrant has expired. You have failed to bring the foreign agent to justice." />
     <string id="BC_CouncilSpyFailed" text="Word of the affair has reached {RULER}. You must answer for the failure of your investigation." />
@@ -9133,7 +9324,6 @@
     <string id="BC_TaskVowsService" text="{RULER} looks to you as {OFFICE} to remind the nobility of their vows. When one house honours its word, others will find it harder to forget their own." />
     <string id="BC_TaskTruceService" text="As {OFFICE}, you have the trust of {RULER} in matters of faith. A quarrel settled fairly here may show other congregations how to live in peace." />
     <string id="BC_CouncilTaskLetter" text="A messenger brings a letter under the seal of {RULER}.{newline}{newline}&quot;My {NAME},{newline}{newline}{ORDERS}{newline}{newline}I shall expect word by {DATE}. Should your duties keep you elsewhere, say so now and I will send another.&quot;" />
-    <string id="BC_CouncilTaskLost" text="The Crown has received word that you could not fulfil your charge." />
     <string id="BC_CouncilWeek" text="Last week's change" />
     <string id="BC_CouncilWorkBad" text="Duty neglected" />
     <string id="BC_CouncilWorkGood" text="Duty fulfilled" />
@@ -9189,60 +9379,54 @@
     <string id="BC_TaskAccept" text="It shall be done." />
     <string id="BC_TaskAnswer" text="Give your answer" />
     <string id="BC_TaskAppeal" text="A Fragile Reconciliation" />
-    <string id="BC_TaskAppealOrder" text="I would sooner welcome {LORD} to my table than hear of another meeting with my enemies. Speak on my behalf and see what it will take to mend this quarrel." />
-    <string id="BC_TaskAppealTerms" text="Let us bring the witnesses together. Better an hour spent hearing them than a season nursing a grievance." />
+    <string id="BC_TaskAppealOrder" text="{LORD} has scarcely spoken a civil word to me of late. I am told three petitions went unanswered. I have seen none of them. Make inquiries at {PLACE}, then speak to {LORD} in my name." />
     <string id="BC_TaskArrest" text="Arrest the couriers in the square." />
     <string id="BC_TaskAuditCase" text="The clerk lays out two receipts bearing the same seal. One says the missing tribute went to the garrison. The other makes no mention of it." />
     <string id="BC_TaskBook" text="Accept the receipt bearing the garrison's mark." />
     <string id="BC_TaskBooks" text="The Missing Tribute" />
-    <string id="BC_TaskBooksOrder" text="Our treasury is short of silver, yet every reeve swears he paid in full. Examine the accounts at {PLACE} and find where the money went." />
+    <string id="BC_TaskBooksOrder" text="The reeves at {PLACE} swear they sent every penny of my tribute. My treasurer swears just as stoutly that they did not. Have the chests opened and the books brought out. I would know which man to believe." />
     <string id="BC_TaskCharter" text="A Question of Birthright" />
     <string id="BC_TaskCharterCase" text="The archivist unrolls two charters. The more generous grant bears the seal of a man who died a year before the ink was laid." />
-    <string id="BC_TaskCharterOrder" text="My scribes disagree over the extent of our rights. Examine the charters kept at {PLACE}. I will not stake my name on a doubtful seal." />
+    <string id="BC_TaskCharterOrder" text="Our neighbours have begun collecting rents on land my forebears called their own. Search the records at {PLACE}. Bring me a claim I can defend before witnesses, even if it falls short of all we hoped for." />
     <string id="BC_TaskCourtCase" text="The watch has taken a second toll from every cart this week. The captain swears it paid for repairs to the walls. The masons say they have yet to see a coin." />
-    <string id="BC_TaskCourtGreeting" text="I come on the Crown's behalf. I understand your petitions have gone unanswered." />
-    <string id="BC_TaskCourtReply" text="Three petitions, each bearing my seal. If the Crown has an answer for me at last, I would hear it." />
+    <string id="BC_TaskCourtGreeting" text="I have come on the Crown's behalf, about your petitions." />
+    <string id="BC_TaskCourtReply" text="Three times I wrote, and three times I was answered with silence. What am I to make of such an insult?" />
     <string id="BC_TaskDissentCase" text="Your informant knows the stable where the couriers change horses. Not one of them knows the name of the lord who pays them." />
     <string id="BC_TaskEmbassy" text="An Embassy of Goodwill" />
-    <string id="BC_TaskEmbassyOrder" text="Merchants on both sides of the border are paying dearly for our quarrels. Seek an audience with {LORD} and find a way to open the roads to honest trade." />
-    <string id="BC_TaskForeignGreeting" text="I come with an offer of friendship. Our merchants could do good business together if we settled this quarrel over tolls." />
-    <string id="BC_TaskForeignReply" text="Friendship, you say? My merchants pay at the bridge, then your guards put out their hands again on the far bank." />
+    <string id="BC_TaskEmbassyOrder" text="Merchants who cross our bridge complain of paying twice for the privilege. Hear their account at {PLACE}, then seek out {LORD}. I would hate to lose a neighbour's friendship over a handful of coppers." />
+    <string id="BC_TaskForeignGreeting" text="I would speak of the quarrel between your merchants and our toll keeper." />
+    <string id="BC_TaskForeignReply" text="My merchants pay at the bridge. On the far bank your guards put out their hands again. Is this how you welcome friends?" />
     <string id="BC_TaskGrain" text="Empty Granaries" />
-    <string id="BC_TaskGrainOrder" text="Word has reached me that the granaries at {PLACE} are all but bare. See that each garrison receives {COUNT} sacks of grain before the men go hungry." />
+    <string id="BC_TaskGrainOrder" text="The bakers at {PLACE} have begun cutting the loaves smaller, hoping the men will not notice. They will. Take {COUNT} sacks of grain to each garrison and see them put under the keeper's seal." />
     <string id="BC_TaskGrant" text="Send the larger grant to court." />
     <string id="BC_TaskHandOver" text="Unload the goods" />
     <string id="BC_TaskHerald" text="Let him say he heard it from a royal envoy." />
-    <string id="BC_TaskLost" text="Another hearing, another delay. I have heard promises enough." />
     <string id="BC_TaskNotYet" text="Not yet" />
     <string id="BC_TaskPeace" text="A Restless Populace" />
-    <string id="BC_TaskPeaceOrder" text="Petitions from {PLACE} lie unanswered on my table. Hold court there in my stead and hear what the people have to say before they take up arms." />
-    <string id="BC_TaskPledge" text="I give you my word. I shall answer for this before the council myself. [10 influence]" />
-    <string id="BC_TaskPledgeCost" text="You need 10 influence to pledge your word before the council." />
-    <string id="BC_TaskRefund" text="Summon the captain with his accounts." />
+    <string id="BC_TaskPeaceOrder" text="I have a bundle of complaints from {PLACE}, all against the very men I pay to keep the peace. Hold court in my stead. Let the people speak before you hear the officers." />
+    <string id="BC_TaskRefund" text="Have the captain repay the carters. [3 loyalty]" />
     <string id="BC_TaskRefuse" text="You must send another." />
     <string id="BC_TaskReleased" text="Word has come from court. The matter is no longer in your hands, and the Crown releases you from your charge." />
     <string id="BC_TaskRolls" text="Fetch the garrison's pay rolls." />
     <string id="BC_TaskRumorCase" text="A merchant in your pay wonders why anyone would believe he knows what passes behind the doors of a rival court." />
     <string id="BC_TaskRumours" text="A Poisoned Reputation" />
-    <string id="BC_TaskRumoursOrder" text="A whisper in the right ear may do us more good than a hundred spears. Visit our friends at {PLACE} and give them a tale worth carrying across the border." />
+    <string id="BC_TaskRumoursOrder" text="I should like our neighbours to hear that their paymaster keeps a second purse. Whether he does or not, it will give his captains something to talk about. See our friends at {PLACE}. Keep my name out of it." />
     <string id="BC_TaskSeal" text="Take the older, lesser grant." />
-    <string id="BC_TaskSeize" text="Let the captain settle the matter with the masons." />
+    <string id="BC_TaskSeize" text="Put the captain under guard and seize the tolls. [1 loyalty, 2 security]" />
     <string id="BC_TaskSpy" text="A Stranger in Our Midst" />
     <string id="BC_TaskSpyOrder" text="An informant in {PLACE} tells me that {PLOT}. The man we seek {SIGN}. Three travellers have drawn the watch's suspicion. Seek them out in the streets, question them and arrest the man who fits that account. My seal is your warrant." />
     <string id="BC_TaskTrail" text="Follow the next rider to his master." />
-    <string id="BC_TaskTruceGreeting" text="I bring my sovereign's word that the men at the ford have no orders to cross it." />
-    <string id="BC_TaskTruceReply" text="My shepherds tell me they have seen your banners three mornings running. What is to keep your lords on their own bank come the fourth?" />
-    <string id="BC_TaskTrust" text="Very well. I shall remember who gave me that assurance." />
+    <string id="BC_TaskTruceGreeting" text="I understand there has been some alarm over our banners at the ford." />
+    <string id="BC_TaskTruceReply" text="My shepherds saw them three mornings running. How many men have you brought to my border?" />
     <string id="BC_TaskVisit" text="Attend to the Crown's business" />
     <string id="BC_TaskWait" text="Let me give the matter some thought." />
     <string id="BC_TaskWhisper" text="Have him credit a talkative servant over a cup of wine." />
     <string id="BC_TaskWhispers" text="Whispers of Treason" />
-    <string id="BC_TaskWhispersOrder" text="Riders have been changing horses by night at {PLACE}. Speak with our informants there. Find out whose business takes these men abroad at such an hour." />
-    <string id="BC_TaskWon" text="A fair offer. Tell your sovereign I am willing to put this quarrel behind us." />
+    <string id="BC_TaskWhispersOrder" text="Some of my lords have taken to sending letters by night. Their riders change horses at {PLACE} and pay in fresh silver. Find out whose purse it comes from. I want the name of their master, not a stable full of prisoners." />
     <string id="BC_TaskWord" text="Assurances of Peace" />
-    <string id="BC_TaskWordOrder" text="Our neighbours see a threat in every banner we muster. Give {LORD} my word that we have no designs on their lands." />
+    <string id="BC_TaskWordOrder" text="Word has reached {LORD} that I have three armies at the ford. I should be glad to know where I found the men! Speak to the watch at {PLACE}, then give {LORD} my word that I have no designs on those lands." />
     <string id="BC_TaskWorks" text="The Crown's Works" />
-    <string id="BC_TaskWorksOrder" text="The masons draw their wages while the walls stand unfinished. See that the works at {PLACE} receive {COUNT} loads of hardwood apiece." />
+    <string id="BC_TaskWorksOrder" text="The masons blame the carpenters, the carpenters blame the masons, and I pay both to stand idle. Take {COUNT} loads of hardwood to each of the works at {PLACE} and see for yourself what holds them up." />
     <string id="BC_WorkAudit" text="The collectors have offended the nobility without securing more revenue." />
     <string id="BC_WorkAwaiting" text="Awaiting orders from the Crown." />
     <string id="BC_WorkCompleted" text="Completed" />
@@ -9270,7 +9454,7 @@
     <string id="BC_TaskAuditChest" text="The reeve shows you a chest of clipped silver. He insists the weight was true when it left the mint." />
     <string id="BC_TaskBorderCase" text="Shepherds saw the same banner pass the ford on three successive mornings. Already people speak of three armies." />
     <string id="BC_TaskBorderPatrol" text="Ask the watch when each patrol returned." />
-    <string id="BC_TaskBorderWarning" text="Send a warning that three armies are abroad." />
+    <string id="BC_TaskBorderWarning" text="Rely on the shepherds. They know the ford well." />
     <string id="BC_TaskBoundary" text="An old grant marks the river as the boundary. The miller says the flood moved its course within his father's lifetime." />
     <string id="BC_TaskBridgeCase" text="A merchant says he paid twice at the bridge. The toll keeper produces a single entry. The merchant still has his tally sticks." />
     <string id="BC_TaskBridgeLedger" text="Take the entry in the ledger as proof." />
@@ -9278,45 +9462,42 @@
     <string id="BC_TaskBridgeStone" text="Accept the stone in fulfilment of the vow." />
     <string id="BC_TaskBridgeTally" text="Match the notches against the keeper's tallies." />
     <string id="BC_TaskBridgeVow" text="A noble pledged to rebuild the pilgrims' bridge. His heir offers a fine stone bearing the family arms, but the crossing is still unsafe." />
-    <string id="BC_TaskBriefing" text="First, hear the witnesses at {PLACE}. I would have you know the truth of the matter before you speak in my name.{newline}{ORDERS}" />
     <string id="BC_TaskConcordCase" text="Two congregations claim the same spring. The old keeper recalls that each drew water there at a different hour." />
     <string id="BC_TaskConcordHours" text="Restore the hours witnessed by the keeper." />
     <string id="BC_TaskConcordVote" text="Give the spring to the more numerous congregation." />
     <string id="BC_TaskCount" text="Count the coins and seal the chest." />
-    <string id="BC_TaskGuardPunish" text="Dismiss the boy and leave the orders unchanged." />
+    <string id="BC_TaskGuardPunish" text="Question the boy before changing the word." />
     <string id="BC_TaskGuardWord" text="Give the new word to the watch in person." />
     <string id="BC_TaskInterpret" text="Ask the elder to interpret for his neighbours." />
     <string id="BC_TaskLanguage" text="The crowd has fallen silent. An elder confides that few understand the tongue of the visiting preacher." />
     <string id="BC_TaskNewRiver" text="Use the present bank as proof of the old boundary." />
     <string id="BC_TaskOldRiver" text="Trace the old riverbed with the miller." />
-    <string id="BC_TaskOutstanding" text="{REPORT} Still to visit: {PLACES}." />
     <string id="BC_TaskPassword" text="The guards have changed the watchword as ordered. A kitchen boy recites it to you before the new watch has even arrived." />
     <string id="BC_TaskPasture" text="A bailiff has fenced off the common pasture. The villagers bring an old grant allowing their flocks to graze there until winter." />
-    <string id="BC_TaskPastureGrant" text="Uphold the grant until winter." />
-    <string id="BC_TaskPastureRent" text="Lease the land back to the villagers." />
+    <string id="BC_TaskPastureGrant" text="Uphold the grant until winter. [3 loyalty]" />
+    <string id="BC_TaskPastureRent" text="Open the gate and post a guard. [1 loyalty, 2 security]" />
     <string id="BC_TaskPaymaster" text="Your men found a purse beneath a loose stone. Someone collects it each week, but nobody knows who leaves it there." />
-    <string id="BC_TaskPetitionAccuse" text="Send word that the steward has betrayed his oath." />
+    <string id="BC_TaskPetitionAccuse" text="Take the steward's sworn denial to court." />
     <string id="BC_TaskPetitionCase" text="The steward claims no petition ever reached court. A page recalls carrying three to the steward's own chambers." />
     <string id="BC_TaskPetitionPage" text="Have the page show you where he left them." />
     <string id="BC_TaskPreach" text="A Place to Preach" />
     <string id="BC_TaskPreachCase" text="The elders offer the market square to your preachers, provided the grain stalls can stay open. It is the last market before the harvest." />
     <string id="BC_TaskPreachMarket" text="Have them speak when the stalls close." />
-    <string id="BC_TaskPreachOrder" text="Those who carry our faith to {PLACE} have asked for my protection. Go and secure them a welcome. I would have the people hear them willingly." />
+    <string id="BC_TaskPreachOrder" text="Our preachers have asked for soldiers to clear a place for them at {PLACE}. I would rather send you. Speak to the elders and find a way for the people to hear them willingly." />
     <string id="BC_TaskPreachStalls" text="Clear the square for the day under royal warrant." />
     <string id="BC_TaskProcession" text="A procession will pass a house of mourning. The family asks for silence at the door, and the worshippers insist on their customary route." />
-    <string id="BC_TaskRepeat" text="Have the preacher repeat the sermon more slowly." />
-    <string id="BC_TaskSealAllow" text="Honour the seal and let him read the rolls." />
+    <string id="BC_TaskRepeat" text="Ask the preacher to teach a familiar hymn." />
+    <string id="BC_TaskSealAllow" text="Send him to the captain under escort." />
     <string id="BC_TaskSealCase" text="A courier presents a sound seal, yet the hand on the letter is not that of the royal clerk. He asks to see the muster rolls." />
-    <string id="BC_TaskSealOrder" text="I am told a man need only show a scrap of wax to pass himself off as my courier. Inspect the watch at {PLACE} and see who can gain entry in my name." />
+    <string id="BC_TaskSealOrder" text="Yesterday a man rode through my gates with a letter I never wrote. Inspect the watch at {PLACE}. I would know whether a scrap of wax is all a stranger needs to learn my secrets." />
     <string id="BC_TaskSealWait" text="Keep him waiting while a rider checks his warrant." />
     <string id="BC_TaskSeals" text="Under the Royal Seal" />
-    <string id="BC_TaskSeekLord" text="{REPORT} Seek an audience with {LORD}." />
     <string id="BC_TaskSeparate" text="Send one by a different road, with no letter." />
     <string id="BC_TaskSilence" text="Keep the route, but have the singers fall silent there." />
     <string id="BC_TaskTakePurse" text="Confiscate the purse and seal the hiding place." />
     <string id="BC_TaskTogether" text="Have them swear to the same account together." />
     <string id="BC_TaskTruce" text="Peace Among the Faithful" />
-    <string id="BC_TaskTruceOrder" text="I have subjects of many faiths, and all are entitled to my protection. Hear the grievances brought before you at {PLACE} and make peace between the worshippers." />
+    <string id="BC_TaskTruceOrder" text="The elders at {PLACE} have written to me, each asking that I silence the other. They have lived side by side for generations. Hear both sides and find a peace they can live with." />
     <string id="BC_TaskTurnBack" text="Forbid the procession to enter the street." />
     <string id="BC_TaskTwoLetters" text="Two traders offer to carry your story. Both have been given letters in the same hand and will lodge at the same inn." />
     <string id="BC_TaskVisited" text="Your business at {PLACE} is concluded." />

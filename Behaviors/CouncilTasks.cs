@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Encounters;
@@ -34,13 +35,14 @@ namespace BellumCivile.Behaviors
         {
             var realm = Clan.PlayerClan?.Kingdom;
             var seat = realm == null ? null : GetOfficeRecords(realm).FirstOrDefault(r => r.HolderClanId == Clan.PlayerClan.StringId);
-            if (seat == null || seat.Office == PrivyCouncilOffice.Marshal || !PrivyCouncilOfficeRecord.UsesCommissions(seat.Office))
-                return "Serve as Chancellor, Seneschal, Spymaster or Chaplain first.";
+            if (seat == null || !PrivyCouncilOfficeRecord.UsesCommissions(seat.Office))
+                return "Serve as Marshal, Chancellor, Seneschal, Spymaster or Chaplain first.";
             float day = (float)CampaignTime.Now.ToDays;
             string status = $"{seat.Office}: {seat.AssignmentId}, {seat.Stage}, {seat.Remaining(day):0.0} days left.";
             if ((_councilOffer ?? TaskInHand) is CouncilBrief task)
-                return status + $" {task.Title}: {task.Instructions()}";
+                return status + $" {task.Title}: {(task.Investigation ? task.Instructions() : task.Objective())}";
             if (!offer) return status;
+            if (CampaignDuties(realm, seat.Office)) return status + " Personal commissions await peace.";
             if (!seat.Preparing || seat.Effort != 0 || seat.Remaining(day) < 1f)
                 return status + " A fresh undertaking in preparation is required.";
             if (!MayOffer(realm, day)) return status + " No opportunity available yet (14-day interval or unable to serve).";
@@ -53,20 +55,40 @@ namespace BellumCivile.Behaviors
         {
             if (seat.TaskChecked || !seat.Preparing) return;
             seat.MarkTaskChecked();
-            if (seat.Office == PrivyCouncilOffice.Marshal) return;
             try { ConsiderTask(realm, seat, day); }
             catch (Exception ex) { BellumCivileLogger.Log($"Council invitation failed for {seat.AssignmentId}: {ex}"); }
         }
 
+        // War suspends invitations, not the work of the council or a promise already made.
+        internal static bool CampaignDuties(Kingdom realm, PrivyCouncilOffice office)
+        {
+            if (realm == null) return false;
+            if (office == PrivyCouncilOffice.Marshal &&
+                Campaign.Current?.GetCampaignBehavior<MarshalCampaignBehavior>()?.HasActiveOrders(realm) == true) return true;
+            return realm.FactionsAtWarWith?.OfType<Kingdom>().Any(enemy => !enemy.IsEliminated
+                && !BellumKingdomVisibilityHelper.IsTemporaryFeudKingdom(enemy)
+                && (!BellumKingdomVisibilityHelper.IsCivilWarShell(enemy)
+                    || Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.GetFactionByRebelKingdom(enemy)?.ParentKingdom == realm)) == true;
+        }
+
+        private bool CanInvite(CouncilBrief task) => ValidTask(task)
+            && (task.Investigation || !CampaignDuties(task.Realm, task.Office));
+
         private void ConsiderTask(Kingdom realm, PrivyCouncilOfficeRecord seat, float day, bool force = false)
         {
-            if (!MayOffer(realm, day) || (!force && MBRandom.RandomFloat >= PrivyCouncilOfficeRecord.TaskChance(seat.Skill))) return;
+            if (!MayOffer(realm, day) || CampaignDuties(realm, seat.Office)
+                || (!force && MBRandom.RandomFloat >= PrivyCouncilOfficeRecord.TaskChance(seat.Skill))) return;
             var task = NewBrief(realm, seat, seat.DueDay);
             switch (seat.AssignmentId)
             {
+                case Chaplaincy.Devotion:
                 case "chancellor_appease_nobles":
+                    bool vow = task.Duty == Chaplaincy.Devotion;
+                    string faith = vow ? PoliticalContextBehavior.Faith(task.Ruler) : null;
                     task.Contact = GetEligibleCouncilClans(realm, false)
-                        .Where(c => c != Clan.PlayerClan && c != realm.RulingClan && c.Leader.GetRelation(task.Ruler) < 25)
+                        .Where(c => c != Clan.PlayerClan && c.Leader != null && !c.Leader.IsChild
+                            && (vow ? !string.IsNullOrEmpty(faith) && PoliticalContextBehavior.Faith(c.Leader) == faith
+                                : c.Leader.GetRelation(task.Ruler) < 25))
                         .Select(c => c.Leader).OrderBy(h => h.GetRelation(task.Ruler)).FirstOrDefault();
                     break;
                 case "chancellor_improve_foreign_relations":
@@ -84,20 +106,26 @@ namespace BellumCivile.Behaviors
                 case "seneschal_restore_order":
                 case "chancellor_fabricate_grievances":
                 case Chaplaincy.Spread:
-                case Chaplaincy.Devotion:
                 case Chaplaincy.Concord:
+                case CouncilBrief.Highway:
+                case CouncilBrief.Muster:
+                case CouncilBrief.Logistics:
                 case "spymaster_counter_espionage":
-                case "spymaster_uncover_dissent":
                 case "spymaster_sow_rumors":
                     if (task.Delivery) task.Load = task.Grain ? 30 : 20;
+                    break;
+                case "spymaster_uncover_dissent":
+                    task.Conspiracy = Plotters(realm)?.OrderByDescending(f => f.Discontent).FirstOrDefault();
+                    if (task.Conspiracy == null) return;
                     break;
                 default:
                     return;
             }
-            bool audience = task.Office == PrivyCouncilOffice.Chancellor && task.Duty != "chancellor_fabricate_grievances";
+            bool audience = task.Duty == Chaplaincy.Devotion
+                || task.Office == PrivyCouncilOffice.Chancellor && task.Duty != "chancellor_fabricate_grievances";
             if (audience && task.Contact == null) return;
             PlanStops(task, day);
-            if (ValidTask(task)) _councilOffer = task;
+            if (task.Site != null && ValidTask(task)) _councilOffer = task;
         }
 
         private static bool NeedsVisit(CouncilBrief task, Settlement site)
@@ -114,7 +142,14 @@ namespace BellumCivile.Behaviors
             var origin = MobileParty.MainParty.Position;
             float budget = Math.Max(0, task.Due - day - 1) * 24 * (task.Contact == null ? 2 : 1);
             var sites = task.Realm.Fiefs.Select(t => t?.Settlement).Where(s => NeedsVisit(task, s)).Distinct().ToList();
-            int max = task.Contact != null ? 1 : task.Grain ? 3 : 2;
+            int max = task.Contact != null || task.Duty == CouncilBrief.Highway ? 1 : task.Grain ? 3 : 2;
+            if (task.Duty == CouncilBrief.Highway)
+            {
+                task.Site = sites.Where(s => s.GatePosition.DistanceSquared(origin) <= budget * budget)
+                    .OrderBy(s => s.GatePosition.DistanceSquared(origin))
+                    .FirstOrDefault(s => ThreatenedRoad(s, CouncilBrief.Bands));
+                return;
+            }
             for (int i = 0; i < max && sites.Count != 0; i++)
             {
                 var next = sites.Where(s => s.GatePosition.DistanceSquared(origin) <= budget * budget)
@@ -131,9 +166,10 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private static bool HasPlotters(Kingdom realm) =>
+        private static IEnumerable<FactionObject> Plotters(Kingdom realm) =>
             Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.GetFactionsInKingdom(realm)
-                .Any(f => f != null && !f.IsIdeology && !f.IsCivilWarActive()) == true;
+                .Where(f => f?.Leader != null && !f.IsIdeology && !f.IsCivilWarActive()
+                    && f.Leader != Clan.PlayerClan && f.Members?.Contains(Clan.PlayerClan) != true);
 
         internal bool TryOfferInvestigation(Kingdom victim, string mission, int action, float due, bool force)
         {
@@ -162,6 +198,9 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
+        private bool InService(CouncilBrief task) => task != null && task == TaskInHand
+            && task.Due > CampaignTime.Now.ToDays && ValidTask(task);
+
         private bool ValidTask(CouncilBrief task)
         {
             if (task == null || task.Realm == null || task.Realm.IsEliminated || task.Ruler == null || task.Officer == null
@@ -180,7 +219,9 @@ namespace BellumCivile.Behaviors
                     && (task.Foreign == null ? task.Contact.Clan.Kingdom == task.Realm :
                         task.Foreign.Leader == task.Contact && !task.Foreign.IsEliminated && !task.Realm.IsAtWarWith(task.Foreign));
             if (task.Pending == 0 && task.Completed == 0) return false;
-            return task.Duty != "spymaster_uncover_dissent" || HasPlotters(task.Realm);
+            if (task.Duty == CouncilBrief.Highway && !NeedsVisit(task, task.Site)) return false;
+            return task.Duty != "spymaster_uncover_dissent"
+                || Plotters(task.Realm)?.Any(f => task.Conspiracy == null || f == task.Conspiracy) == true;
         }
 
         private static void ReviewStops(CouncilBrief task, CouncilErrandQuest quest)
@@ -201,7 +242,8 @@ namespace BellumCivile.Behaviors
                 || Campaign.Current.CurrentMenuContext != null || Campaign.Current.ConversationManager?.IsConversationFlowActive == true) return;
             var task = _councilOffer;
             ReviewStops(task, null);
-            if (!ValidTask(task) || task.Due <= CampaignTime.Now.ToDays) { _councilOffer = null; return; }
+            if (!CanInvite(task) || task.Due <= CampaignTime.Now.ToDays || !task.Investigation && task.Pending == 0)
+            { _councilOffer = null; return; }
             _offeringTask = true;
             void Answer(bool accept)
             {
@@ -209,7 +251,7 @@ namespace BellumCivile.Behaviors
                 if (_councilOffer != task) return;
                 _councilOffer = null;
                 _lastTaskDay = (float)CampaignTime.Now.ToDays;
-                if (!accept || !ValidTask(task) || task.Due <= CampaignTime.Now.ToDays) return;
+                if (!accept || !CanInvite(task) || task.Due <= CampaignTime.Now.ToDays) return;
                 _councilQuest = new CouncilErrandQuest(task);
                 _councilQuest.StartQuest();
             }
@@ -220,13 +262,13 @@ namespace BellumCivile.Behaviors
 
         private void ReviewCouncilTask(float day)
         {
-            if (_councilOffer != null && (_councilOffer.Due <= day || !ValidTask(_councilOffer))) _councilOffer = null;
+            if (_councilOffer != null && (_councilOffer.Due <= day || !CanInvite(_councilOffer))) _councilOffer = null;
             var task = TaskInHand;
             if (task == null) return;
             ReviewStops(task, _councilQuest);
             if (!ValidTask(task) || (task.Investigation && day > task.Due + 1))
                 CancelTask();
-            else if (!task.Investigation && task.Contact == null && task.Pending == 0)
+            else if (!task.Investigation && task.Finished)
                 FinishTask(task, true);
             else if (!task.Investigation && day >= task.Due)
                 FinishTask(task, false);
@@ -249,15 +291,15 @@ namespace BellumCivile.Behaviors
             apply?.Invoke();
             task.Completed |= bit;
             ReviewStops(task, _councilQuest);
-            if (task.Pending == 0 && task.Contact == null) FinishTask(task, true);
-            else _councilQuest.ReportStop(place, false);
+            _councilQuest.ReportStop(place, false);
+            if (task.Finished) FinishTask(task, true);
         }
 
         private void FinishTask(CouncilBrief task, bool success)
         {
             if (task == null || task != TaskInHand) return;
             if (!ValidTask(task)) { CancelTask(); return; }
-            if (success && !task.Investigation && task.Pending != 0) return;
+            if (success && !task.Investigation && (task.Pending != 0 || task.Contact == null && !task.Finished)) return;
             var q = _councilQuest;
             _councilQuest = null;
             var seat = GetOfficeRecord(task.Realm, task.Office);
