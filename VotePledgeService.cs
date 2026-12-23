@@ -172,6 +172,11 @@ namespace BellumCivile
                     pledged = outcomes.OfType<PrivyCouncilAppointmentDecision.PrivyCouncilAppointmentOutcome>()
                         .FirstOrDefault(outcome => outcome.CandidateClan?.StringId == candidate);
             }
+            else if (decision is PrisonerExchangeDecision exchange && CourtAgendaBehavior.Current?.TryReadExchangeVote(exchange, voter, out bool exchangeApprove) == true)
+            {
+                key = ClientMotionKey(realm, exchange.MotionId, voter);
+                pledged = outcomes.OfType<PrisonerExchangeDecision.Outcome>().FirstOrDefault(o => o.Approve == exchangeApprove);
+            }
             else if (decision is CourtClientMotionDecision motion && CourtAgendaBehavior.Current?.TryReadClientMotionVote(motion, voter, out bool approve) == true)
             {
                 key = ClientMotionKey(realm, motion.MotionId, voter);

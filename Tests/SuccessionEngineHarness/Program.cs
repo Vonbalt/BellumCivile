@@ -97,6 +97,11 @@ internal static class Program
                 LandlessCivilWarTests.Run(Check);
                 Console.WriteLine($"{_checks} landless civil war checks passed.");
             }
+            else if (args.Contains("--prisoner-exchange"))
+            {
+                PrisonerExchangeTests.Run(Check);
+                Console.WriteLine($"{_checks} prisoner exchange checks passed.");
+            }
             else if (args.Contains("--client-crown-motions"))
             {
                 ClientCrownMotionTests.Run(Check);

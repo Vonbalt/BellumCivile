@@ -28,7 +28,7 @@ namespace BellumCivile
         public override string StringID => "bc_client_motion_vote_bribe";
         public override TextObject Name => new TextObject(_approve
                 ? "{=BC_ClientLobbyBarterFor}Vote for: {MOTION}" : "{=BC_ClientLobbyBarterAgainst}Vote against: {MOTION}")
-            .SetTextVariable("MOTION", CourtClientMotionRules.Label(_agenda.ObjectiveData.Kind == CourtClientMotionRules.Integrate, _agenda.ClientMotion.Client));
+            .SetTextVariable("MOTION", CourtAgendaBehavior.ExecutiveObjectiveText(_agenda));
         public override ImageIdentifier GetVisualIdentifier() => null;
         public override void CheckBarterLink(Barterable other) { }
         public override int GetUnitValueForFaction(IFaction faction) => faction == _voter ? -_price : faction == Clan.PlayerClan ? _price : 0;

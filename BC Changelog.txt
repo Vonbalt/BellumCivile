@@ -984,3 +984,4 @@ Revised peace negotiations so rulers only spend influence when overruling their 
 Improved AI peace proposals to avoid futile negotiations and halved influence costs for rejected peace treaties.
 Fixed a crash during character creation affecting Linux players using Proton.
 Revised marriage and betrothal dialogues for better writting and tightened player initiated marriage and betrothal negotiations, making reluctant houses less willing to accept unfavorable matches through financial compensation alone.
+Added a Liberty faction motion to negotiate mutual prisoner exchanges with foreign realms during war or peace, and optimized prisoner tracking.

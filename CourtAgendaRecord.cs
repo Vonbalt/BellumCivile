@@ -65,6 +65,7 @@ namespace BellumCivile
         [SaveableField(50)] public int PaymentExpenseCode;
         [SaveableField(51)] internal string IntegrationId = System.Guid.NewGuid().ToString("N");
         [SaveableField(52)] internal CourtClientMotionRecord ClientMotion;
+        [SaveableField(53)] internal CourtExchangeRecord Exchange;
 
         internal void CapturePolicyStance()
         {
@@ -87,7 +88,9 @@ namespace BellumCivile
         public int SettleCancellation(string reason)
         {
             if (PaymentSettled || ResultApplied) return 0;
-            int refund = IsFiled && PolicyRefundRules.IsTechnical(reason) ? System.Math.Max(0, PaidInfluence) : 0;
+            bool exchangeLapsed = Exchange != null && (reason == "exchange_no_pairs" || reason == "exchange_ballot_cancelled"
+                || reason == "exchange_too_late" || reason == "exchange_lapsed" || reason == "exchange_ballot_missing");
+            int refund = IsFiled && (exchangeLapsed || PolicyRefundRules.IsTechnical(reason)) ? System.Math.Max(0, PaidInfluence) : 0;
             State = CourtAgendaState.Cancelled;
             CrisisInterventionPending = false;
             PaymentSettled = true;

@@ -492,6 +492,42 @@ internal static class VotePledgeTests
             check(Reserved() == 20 && CanPromise(expeditionKey), "Cancelling a client-motion ballot releases only its own reservation");
             AccessTools.Method(courtType, "ClearDepartedClientMotionVoter").Invoke(loadedCourt, new object[] { _voter, _realm });
             check(Reserved() == 0, "Leaving the voting realm clears remaining client-motion promises");
+
+            // Simulate valid realms and custody; use the real vote, persistence and reservation paths.
+            var exchangeType = Mod.GetType("BellumCivile.PrisonerExchange", true);
+            Patch(AccessTools.Method(courtType, "ExchangeValid"), nameof(Pending));
+            Patch(AccessTools.Method(typeof(PrisonerExchangeDecision), "DetermineSupport"), nameof(Support));
+            var exchange = new CourtExchangeRecord();
+            Set(exchange, "Target", client);
+            Set(exchange, "Lobbying", new Dictionary<string, int> { [_voter.StringId] = 1 });
+            var exchangeAgenda = new CourtAgendaRecord { Realm = _realm, Sponsor = _ruler, State = CourtAgendaState.Voting,
+                ObjectiveData = new CourtObjectiveRecord { Kind = (string)AccessTools.Field(exchangeType, "Kind").GetRawConstantValue() } };
+            Set(exchangeAgenda, "Exchange", exchange);
+            Set(exchangeAgenda, "IntegrationId", "exchange");
+            ((List<CourtAgendaRecord>)AccessTools.Field(courtType, "_agendas").GetValue(loadedCourt)).Add(exchangeAgenda);
+            var exchangeBallot = Blank<PrisonerExchangeDecision>(); Decision(exchangeBallot);
+            Set(exchangeBallot, "<ProposerClan>k__BackingField", _ruler);
+            Set(exchangeBallot, "MotionId", "exchange"); Set(exchangeBallot, "Target", client);
+            var exchangeYes = (DecisionOutcome)Activator.CreateInstance(typeof(PrisonerExchangeDecision.Outcome),
+                BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { true }, null);
+            var exchangeNo = (DecisionOutcome)Activator.CreateInstance(typeof(PrisonerExchangeDecision.Outcome),
+                BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { false }, null);
+            _preferred = exchangeNo;
+            var exchangeStore = new Store();
+            loadedCourt.SyncData(exchangeStore);
+            manager.RemoveBehavior<CourtAgendaBehavior>();
+            var restoredCourt = new CourtAgendaBehavior();
+            manager.AddBehavior(restoredCourt);
+            exchangeStore.IsLoading = true;
+            restoredCourt.SyncData(exchangeStore);
+            check(Reserved() == 20 && Vote(exchangeBallot, exchangeYes, exchangeNo, out _) == exchangeYes,
+                "Exchange promises reserve influence and override preference after behavior reload");
+            var recordExchange = AccessTools.Method(courtType, "RecordExchangeVote");
+            check((bool)recordExchange.Invoke(restoredCourt, new object[] { exchangeBallot, true }) && Reserved() == 0
+                && !exchangeAgenda.ResultApplied && (bool)AccessTools.Field(exchange.GetType(), "Approved").GetValue(exchange),
+                "Approval releases vote reservations and waits for a foreign reply");
+            check(!(bool)recordExchange.Invoke(restoredCourt, new object[] { exchangeBallot, true }),
+                "A repeated domestic vote cannot send a second offer");
         }
         finally
         {

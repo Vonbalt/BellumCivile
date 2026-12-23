@@ -49,6 +49,8 @@ namespace BellumCivile
         private IReadOnlyList<CourtObjectiveCandidate> _titleGrantCandidates;
         internal IReadOnlyList<CourtObjectiveCandidate> TitleGrantCandidates => _titleGrantCandidates ?? (_titleGrantCandidates = CourtTitleGrantObjectiveSource.Discover(this));
         private IReadOnlyDictionary<Kingdom, float> _tradeCandidates;
+        private Dictionary<string, PrisonerExchange> _exchanges;
+        internal Dictionary<string, PrisonerExchange> Exchanges => _exchanges ?? (_exchanges = PrisonerExchange.Discover(Realm));
         internal IReadOnlyDictionary<Kingdom, float> TradeCandidates => _tradeCandidates ?? (_tradeCandidates = CourtTradeObjectiveSource.Discover(this));
         private IReadOnlyList<CourtProtectionCandidate> _protectionCandidates;
         internal IReadOnlyList<CourtProtectionCandidate> ProtectionCandidates => _protectionCandidates ?? (_protectionCandidates = CourtProtectionObjectiveSource.Discover(this));

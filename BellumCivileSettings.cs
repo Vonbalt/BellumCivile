@@ -222,7 +222,7 @@ namespace BellumCivile
         [SettingPropertyGroup(CampaignPacing, GroupOrder = CampaignPacingGroupOrder)]
         public int CivilWarGraceDays { get; set; } = C.CivilWarGraceDays;
 
-        [SettingPropertyInteger("{=BC_MCM_DeliberationDays}Political Deliberation Days", 0, 30, Order = 40, RequireRestart = false, HintText = "{=BC_MCM_DeliberationDays_Hint}Days to sway lords before votes on policies, fiefs, expulsions and punitive expeditions. Default: 5.")]
+        [SettingPropertyInteger("{=BC_MCM_DeliberationDays}Political Deliberation Days", 0, 30, Order = 40, RequireRestart = false, HintText = "{=BC_MCM_DeliberationDays_Hint}Days to sway votes on policies, fiefs, expulsions, prisoner exchanges and punitive expeditions. Default: 5.")]
         [SettingPropertyGroup(CourtPolitics, GroupOrder = CourtPoliticsGroupOrder)]
         public int PoliticalDeliberationDays { get; set; } = C.PolicyDeliberationDays;
 

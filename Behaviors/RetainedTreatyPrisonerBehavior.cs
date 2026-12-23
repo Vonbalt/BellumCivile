@@ -15,6 +15,7 @@ namespace BellumCivile.Behaviors
     public sealed class RetainedTreatyPrisonerBehavior : CampaignBehaviorBase
     {
         private List<string> _retainedHeroIds = new List<string>();
+        private Dictionary<string, Hero> _captives;
         private int _yearlyNewlyRetained;
         private int _yearlyPeaceReleasesBlocked;
         private int _yearlyTreatyReleased;
@@ -26,12 +27,14 @@ namespace BellumCivile.Behaviors
         public override void RegisterEvents()
         {
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
+            CampaignEvents.HeroPrisonerTaken.AddNonSerializedListener(this, OnPrisonerTaken);
             CampaignEvents.HeroPrisonerReleased.AddNonSerializedListener(this, OnHeroPrisonerReleased);
         }
 
         public override void SyncData(IDataStore dataStore)
         {
             dataStore.SyncData("BellumCivile_RetainedTreatyPrisoners", ref _retainedHeroIds);
+            if (dataStore.IsLoading) _captives = null;
             dataStore.SyncData("BellumCivile_RetainedPrisonersYearlyNew", ref _yearlyNewlyRetained);
             dataStore.SyncData("BellumCivile_RetainedPrisonersYearlyPeaceBlocked", ref _yearlyPeaceReleasesBlocked);
             dataStore.SyncData("BellumCivile_RetainedPrisonersYearlyTreatyReleased", ref _yearlyTreatyReleased);
@@ -76,11 +79,12 @@ namespace BellumCivile.Behaviors
                 return;
 
             EnsureInitialized();
-            foreach (Hero hero in Hero.AllAliveHeroes)
+            var retained = new HashSet<string>(_retainedHeroIds);
+            foreach (Hero hero in RefreshCaptives())
             {
                 if (!IsEligibleForeignPrisoner(hero, first, second))
                     continue;
-                if (!_retainedHeroIds.Contains(hero.StringId))
+                if (retained.Add(hero.StringId))
                 {
                     _retainedHeroIds.Add(hero.StringId);
                     _yearlyNewlyRetained++;
@@ -103,6 +107,27 @@ namespace BellumCivile.Behaviors
 
             EnsureInitialized();
             Kingdom captorKingdom = FeudingVassals.Realm(GetCaptorKingdom(hero));
+            ThankReleasingRuler(hero, captorKingdom);
+            _retainedHeroIds.Remove(hero.StringId);
+            _yearlyTreatyReleased++;
+            EndCaptivityAction.ApplyByReleasedByChoice(hero);
+            BellumCivileLogger.Log($"Treaty prisoner released by negotiated term; hero={hero.StringId}.");
+            return true;
+        }
+
+        internal bool ReleaseByExchange(Hero hero, HashSet<Clan> thanked)
+        {
+            if (hero?.IsPrisoner != true || HostageCustodyGuard.IsProtected(hero)) return false;
+            Kingdom captorKingdom = FeudingVassals.Realm(GetCaptorKingdom(hero));
+            // The ordinary release listener removes retained IDs. An exchange is not a treaty term.
+            EndCaptivityAction.ApplyByReleasedByChoice(hero);
+            if (hero.IsPrisoner) return false;
+            if (hero.Clan != null && thanked.Add(hero.Clan)) ThankReleasingRuler(hero, captorKingdom);
+            return true;
+        }
+
+        private static void ThankReleasingRuler(Hero hero, Kingdom captorKingdom)
+        {
             Hero gratefulLeader = hero.Clan?.Leader;
             Hero releasingRuler = captorKingdom?.RulingClan?.Leader;
             if (gratefulLeader != null
@@ -120,11 +145,6 @@ namespace BellumCivile.Behaviors
                     hero.Name?.ToString());
             }
 
-            _retainedHeroIds.Remove(hero.StringId);
-            _yearlyTreatyReleased++;
-            EndCaptivityAction.ApplyByReleasedByChoice(hero);
-            BellumCivileLogger.Log($"Treaty prisoner released by negotiated term; hero={hero.StringId}.");
-            return true;
         }
 
         public bool TryHandleRetainedEscape(Hero hero)
@@ -186,7 +206,7 @@ namespace BellumCivile.Behaviors
             EnsureInitialized();
             foreach (string heroId in _retainedHeroIds.ToList())
             {
-                Hero hero = ResolveHero(heroId);
+                Hero hero = Captive(heroId);
                 if (hero == null || !hero.IsAlive || !hero.IsPrisoner || hero.PartyBelongedToAsPrisoner == null)
                 {
                     _retainedHeroIds.Remove(heroId);
@@ -207,6 +227,7 @@ namespace BellumCivile.Behaviors
 
         private void OnHeroPrisonerReleased(Hero prisoner, PartyBase party, IFaction capturerFaction, EndCaptivityDetail detail, bool showNotification)
         {
+            if (prisoner?.StringId != null) _captives?.Remove(prisoner.StringId);
             if (prisoner == null || _retainedHeroIds?.Remove(prisoner.StringId) != true)
                 return;
 
@@ -264,10 +285,30 @@ namespace BellumCivile.Behaviors
                 TraitEffectHelper.ApplyTraitEffect(leader, DefaultPersonalityTraitEffects.ValorPrisonerEscapeEffect, ref chance);
         }
 
-        private static Hero ResolveHero(string heroId)
+        // Reuse the war-score reconciliation pass. Between passes, events keep the
+        // index current; a loaded campaign only needs one lazy rebuild.
+        internal IEnumerable<Hero> RefreshCaptives()
         {
-            return Hero.AllAliveHeroes.FirstOrDefault(hero => hero?.StringId == heroId);
+            if (_captives == null) _captives = new Dictionary<string, Hero>();
+            else _captives.Clear();
+            foreach (var hero in Hero.AllAliveHeroes)
+                if (hero?.StringId != null && hero.IsPrisoner) _captives[hero.StringId] = hero;
+            return _captives.Values;
         }
+
+        private void OnPrisonerTaken(PartyBase captor, Hero hero)
+        {
+            if (_captives != null && hero?.StringId != null) _captives[hero.StringId] = hero;
+        }
+
+        internal Hero Captive(string id)
+        {
+            if (id == null) return null;
+            if (_captives == null) RefreshCaptives();
+            return _captives.TryGetValue(id, out var hero) ? hero : null;
+        }
+
+        internal IEnumerable<Hero> RetainedCaptives => _retainedHeroIds.Select(Captive).Where(h => h != null);
 
         private void EnsureInitialized()
         {

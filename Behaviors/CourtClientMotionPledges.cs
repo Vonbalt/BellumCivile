@@ -19,10 +19,11 @@ namespace BellumCivile.Behaviors
 
         private static bool IsClientMotionOpenForLobby(CourtAgendaRecord agenda, Clan voter, Kingdom realm)
         {
-            if (agenda?.Realm != realm || !IsClientMotion(agenda) || agenda.Sponsor == voter || agenda.State != CourtAgendaState.Deliberating
-                || agenda.ResultApplied || agenda.ClientMotion?.Approved != false) return false;
+            if (agenda?.Realm != realm || agenda.Sponsor == voter || agenda.State != CourtAgendaState.Deliberating
+                || agenda.ResultApplied || !AwaitingLobbyVote(agenda)) return false;
             double day = CampaignTime.Now.ToDays;
-            return day < agenda.VoteDate.ToDays && day < agenda.ObjectiveData.DeadlineDay && SameClientMotion(realm, agenda.ClientMotion);
+            return day < agenda.VoteDate.ToDays && day < agenda.ObjectiveData.DeadlineDay
+                && (IsExchange(agenda) ? ExchangeValid(agenda) && !ExchangeSuspended(agenda) : SameClientMotion(realm, agenda.ClientMotion));
         }
 
         private IEnumerable<CourtAgendaRecord> ClientMotionsForLobby(Hero speaker)
@@ -41,8 +42,14 @@ namespace BellumCivile.Behaviors
                 && IsClientMotionOpenForLobby(agenda, speaker.Clan, realm) && _agendas.Contains(agenda);
         }
 
+        private static bool AwaitingLobbyVote(CourtAgendaRecord a) => IsExchange(a)
+            ? a.Exchange?.Approved == false : IsClientMotion(a) && a.ClientMotion?.Approved == false;
+
+        private static Dictionary<string, int> LobbyPledges(CourtAgendaRecord a) =>
+            IsExchange(a) ? a.Exchange?.Lobbying : a?.ClientMotion?.Lobbying;
+
         private static int ClientMotionPledge(CourtAgendaRecord agenda, Clan voter)
-            => voter != null && agenda?.ClientMotion?.Lobbying?.TryGetValue(voter.StringId, out int value) == true ? value : 0;
+            => voter != null && LobbyPledges(agenda)?.TryGetValue(voter.StringId, out int value) == true ? value : 0;
 
         private static bool IsClientMotionPromise(int pledge) => pledge == 1 || pledge == -1;
 
@@ -57,16 +64,26 @@ namespace BellumCivile.Behaviors
             return IsClientMotionPromise(pledge);
         }
 
+        internal bool TryReadExchangeVote(PrisonerExchangeDecision decision, Clan voter, out bool approve)
+        {
+            approve = false;
+            if (decision.OutcomeRecorded || !ExchangeBallotLive(decision)) return false;
+            int pledge = ClientMotionPledge(FindExchange(decision), voter);
+            approve = pledge == 1;
+            return IsClientMotionPromise(pledge);
+        }
+
         internal IEnumerable<string> ClientMotionPledgeKeys(Clan voter)
-            => _agendas.Where(a => IsClientMotion(a) && a.Realm == voter.Kingdom && a.IsFiled && !a.ResultApplied
-                && a.ClientMotion?.Approved == false && IsClientMotionPromise(ClientMotionPledge(a, voter)))
+            => _agendas.Where(a => a.Realm == voter.Kingdom && a.IsFiled && !a.ResultApplied
+                && AwaitingLobbyVote(a) && IsClientMotionPromise(ClientMotionPledge(a, voter)))
                 .Select(a => VotePledgeService.ClientMotionKey(a.Realm, a.IntegrationId, voter));
 
         private static void ClearClientMotionPledges(CourtAgendaRecord agenda)
         {
-            if (agenda?.ClientMotion?.Lobbying?.Count > 0)
+            var pledges = LobbyPledges(agenda);
+            if (pledges?.Count > 0)
             {
-                agenda.ClientMotion.Lobbying.Clear();
+                pledges.Clear();
                 VotePledgeService.Invalidate();
             }
         }
@@ -75,13 +92,14 @@ namespace BellumCivile.Behaviors
         {
             if (voter == null || realm == null) return;
             bool removed = false;
-            foreach (var agenda in _agendas.Where(a => a.Realm == realm && IsClientMotion(a) && a.IsFiled))
-                removed |= agenda.ClientMotion?.Lobbying?.Remove(voter.StringId) == true;
+            foreach (var agenda in _agendas.Where(a => a.Realm == realm && a.IsFiled))
+                removed |= LobbyPledges(agenda)?.Remove(voter.StringId) == true;
             if (removed) VotePledgeService.Invalidate();
         }
 
         private static CourtClientMotionOpinion ClientMotionOpinionFor(CourtAgendaRecord agenda, Clan voter)
         {
+            if (IsExchange(agenda)) return PrisonerExchangeDecision.Opinion(PrisonerExchange.Read(agenda.Realm, agenda.Exchange.Target), voter);
             bool integration = IsIntegratingClient(agenda);
             Kingdom client = agenda.ClientMotion.Client;
             return CourtClientMotionDecision.AddVoterOpinion(ClientMotionSharedOpinion(agenda.Realm, client, integration), voter, client, integration);
@@ -101,7 +119,8 @@ namespace BellumCivile.Behaviors
         {
             hint = new TextObject("{=BC_ClientLobbyClosed}That motion is no longer open to negotiation.");
             if (Hero.MainHero == null || !CanLobbyClientMotion(agenda, speaker)
-                || !ClientMotionConditions(agenda.Realm, agenda.ClientMotion, IsIntegratingClient(agenda))) return false;
+                || (IsExchange(agenda) ? PrisonerExchange.Read(agenda.Realm, agenda.Exchange.Target) == null
+                    : !ClientMotionConditions(agenda.Realm, agenda.ClientMotion, IsIntegratingClient(agenda)))) return false;
             int pledge = ClientMotionPledge(agenda, speaker.Clan);
             if (IsClientMotionPromise(pledge))
             { hint = new TextObject("{=BC_ClientLobbyAlreadyPledged}This house has already given its word on this motion."); return false; }
@@ -127,7 +146,13 @@ namespace BellumCivile.Behaviors
         {
             if (!CanSeekClientMotionPledge(agenda, speaker, approve, barter, out _)) return false;
             var voter = speaker.Clan;
-            var lobby = agenda.ClientMotion.Lobbying ?? (agenda.ClientMotion.Lobbying = new Dictionary<string, int>(StringComparer.Ordinal));
+            var lobby = LobbyPledges(agenda);
+            if (lobby == null)
+            {
+                lobby = new Dictionary<string, int>(StringComparer.Ordinal);
+                if (IsExchange(agenda)) agenda.Exchange.Lobbying = lobby;
+                else agenda.ClientMotion.Lobbying = lobby;
+            }
             if (failed)
             { lobby[voter.StringId] = ClientMotionPersuasionFailed; return true; }
             return VotePledgeService.TryCommit(voter, agenda.Realm, VotePledgeService.ClientMotionKey(agenda.Realm, agenda.IntegrationId, voter), () =>
@@ -140,6 +165,13 @@ namespace BellumCivile.Behaviors
         private void OnClientMotionBallotCancelled(KingdomDecision decision, bool involved)
         {
             if (decision is CourtClientMotionDecision motion) ClearClientMotionPledges(FindClientMotion(motion));
+            if (decision is PrisonerExchangeDecision exchange && !exchange.OutcomeRecorded)
+            {
+                var agenda = FindExchange(exchange);
+                if (agenda?.State != CourtAgendaState.Voting || agenda.Exchange?.Approved != false) return;
+                if (ExchangeValid(agenda) && ExchangeSuspended(agenda)) agenda.State = CourtAgendaState.Deliberating;
+                else Cancel(agenda, "exchange_ballot_cancelled");
+            }
         }
     }
 }

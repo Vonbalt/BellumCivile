@@ -40,7 +40,15 @@ namespace BellumCivile.Behaviors
             new[] {
                 "{=BC_ClientLobbySpareHonor}Let them bear the blame if they break the peace. There is no honor in doing it for them.",
                 "{=BC_ClientLobbySpareMercy}Think of the families who will bury the men we send. The client has yet to raise a sword against us.",
-                "{=BC_ClientLobbySparePrudence}Save our strength for a war that wins us more than the obedience we already have." }
+                "{=BC_ClientLobbySparePrudence}Save our strength for a war that wins us more than the obedience we already have." },
+            new[] {
+                "{=BC_ExchangeForHonor}Those who took up arms at our call deserve more than to be left to buy their own freedom.",
+                "{=BC_ExchangeForMercy}Think of the families on both sides waiting for word. We could send their kin home today.",
+                "{=BC_ExchangeForPrudence}Every captain we bring home can muster a fresh company. What use is a captive to us beside that?" },
+            new[] {
+                "{=BC_ExchangeAgainstHonor}Our lords won those captives at the risk of their lives. By what right do we give away their ransoms?",
+                "{=BC_ExchangeAgainstMercy}Many a widow looks to her lord for bread. A good ransom could keep those families through winter.",
+                "{=BC_ExchangeAgainstPrudence}We may trade one for one and still come off worse. Think what their best captains could do once free." }
         };
         private static readonly PersuasionArgumentStrength[] ClientLobbyArgumentStrengths =
         {
@@ -61,6 +69,9 @@ namespace BellumCivile.Behaviors
             starter.AddPlayerLine(prefix + "_expedition", "hero_main_options", answer,
                 "{=BC_ClientLobbyAskExpedition}What do you make of the Crown's proposal to take up arms against {BC_CLIENT_LOBBY_CLIENT}?",
                 () => ShowSingleClientMotion(false), SelectSingleClientMotion, 100);
+            starter.AddPlayerLine(prefix + "_exchange", "hero_main_options", answer,
+                "{=BC_ExchangeAsk}What say you to the proposed exchange of prisoners with {BC_CLIENT_LOBBY_CLIENT}?",
+                () => ShowSingleClientMotion(false, true), SelectSingleClientMotion, 100);
             starter.AddPlayerLine(prefix + "_multiple", "hero_main_options", pick + "_prompt",
                 "{=BC_ClientLobbyAskBusiness}I would speak with you about the business before the Crown.",
                 () => ClientMotionsForLobby(Hero.OneToOneConversationHero).Skip(1).Any(), null, 100);
@@ -135,11 +146,11 @@ namespace BellumCivile.Behaviors
                 "{=BC_PolicyDelib_PersuasionContinue}You have not convinced me yet. What else can you say?", null, null);
         }
 
-        private bool ShowSingleClientMotion(bool integration)
+        private bool ShowSingleClientMotion(bool integration, bool exchange = false)
         {
             var motions = ClientMotionsForLobby(Hero.OneToOneConversationHero).Take(2).ToArray();
-            if (motions.Length != 1 || IsIntegratingClient(motions[0]) != integration) return false;
-            MBTextManager.SetTextVariable("BC_CLIENT_LOBBY_CLIENT", motions[0].ClientMotion.Client.Name);
+            if (motions.Length != 1 || IsExchange(motions[0]) != exchange || IsIntegratingClient(motions[0]) != integration) return false;
+            MBTextManager.SetTextVariable("BC_CLIENT_LOBBY_CLIENT", exchange ? motions[0].Exchange.Target.Name : motions[0].ClientMotion.Client.Name);
             return true;
         }
 
@@ -154,7 +165,7 @@ namespace BellumCivile.Behaviors
         private static bool ShowClientMotionOption()
         {
             if (!(ConversationSentence.CurrentProcessedRepeatObject is CourtAgendaRecord agenda)) return false;
-            MBTextManager.SetTextVariable("BC_CLIENT_LOBBY_MOTION", CourtClientMotionRules.Label(IsIntegratingClient(agenda), agenda.ClientMotion.Client));
+            MBTextManager.SetTextVariable("BC_CLIENT_LOBBY_MOTION", ExecutiveObjectiveText(agenda));
             MBTextManager.SetTextVariable("BC_CLIENT_LOBBY_DATE", new TextObject(agenda.VoteDate.ToString()));
             return true;
         }
@@ -179,8 +190,30 @@ namespace BellumCivile.Behaviors
                 ? "{=BC_ClientLobbyLeanFor}I am inclined to speak for it."
                 : stance < 0 ? "{=BC_ClientLobbyLeanAgainst}I am inclined to speak against it."
                 : "{=BC_ClientLobbyUndecided}I have yet to make up my mind. Both courses have their merits."));
-            MBTextManager.SetTextVariable("BC_CLIENT_LOBBY_REASON", new TextObject(ClientLobbyMotive(opinion.Reason, IsIntegratingClient(_clientLobbyAgenda), stance > 0)));
+            MBTextManager.SetTextVariable("BC_CLIENT_LOBBY_REASON", new TextObject(IsExchange(_clientLobbyAgenda)
+                ? ExchangeMotive(opinion.Reason, stance > 0) : ClientLobbyMotive(opinion.Reason, IsIntegratingClient(_clientLobbyAgenda), stance > 0)));
             return true;
+        }
+
+        private static string ExchangeMotive(ClientMotionMotive reason, bool approve)
+        {
+            switch (reason)
+            {
+                case ClientMotionMotive.ExchangeFamily: return "{=BC_ExchangeKin}My own kin are among those who would come home.";
+                case ClientMotionMotive.ExchangeFriend: return "{=BC_ExchangeFriend}There is a dear friend of mine on that list. I would see us reunited.";
+                case ClientMotionMotive.ExchangeCaptor: return "{=BC_ExchangeCaptor}It is easy to be generous when it is my house that must forgo the ransom.";
+                case ClientMotionMotive.ExchangePeace: return "{=BC_ExchangePeace}We have made our peace. It is time those taken in the fighting came home.";
+                case ClientMotionMotive.ExchangeMercy: return approve
+                    ? "{=BC_ExchangeMercy}I would spare our captives another night in chains, theirs as well as ours."
+                    : "{=BC_ExchangeCruel}Let them sit in irons a while longer. They may learn something from it.";
+                case ClientMotionMotive.ExchangeFront: return approve
+                    ? "{=BC_ExchangeLosing}The war goes against us. We need every captain we can get back."
+                    : "{=BC_ExchangeWinning}We have the upper hand. Why give them back their captains now?";
+                case ClientMotionMotive.CourtFaction: return approve
+                    ? "{=BC_ExchangeFreedom}A house should not have to sell its last acre to ransom a son who fought for us all."
+                    : "{=BC_ExchangeGlory}Our victories were dearly bought. I would not give up the spoils so readily.";
+                default: return string.Empty;
+            }
         }
 
         private static string ClientLobbyMotive(ClientMotionMotive reason, bool integration, bool approve)
@@ -246,7 +279,8 @@ namespace BellumCivile.Behaviors
         }
 
         private TextObject ClientLobbyArgumentText(int slot) =>
-            new TextObject(ClientLobbyArgumentTexts[(IsIntegratingClient(_clientLobbyAgenda) ? 0 : 2) + (_clientLobbyApprove ? 0 : 1)][slot]);
+            new TextObject(ClientLobbyArgumentTexts[(IsExchange(_clientLobbyAgenda) ? 4 : IsIntegratingClient(_clientLobbyAgenda) ? 0 : 2)
+                + (_clientLobbyApprove ? 0 : 1)][slot]);
 
         private PersuasionOptionArgs ClientLobbyArgument(int slot)
         {

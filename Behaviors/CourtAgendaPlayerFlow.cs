@@ -84,6 +84,7 @@ namespace BellumCivile.Behaviors
             // Pending decisions live in saved agenda records, not in the popup callback.
             _activePlayerInquiry = null;
             if (ProcessClientIntegrationInquiry()) return;
+            if (ProcessExchangeInquiry()) return;
             if (ProcessProtectionInquiry()) return;
             if (ProcessTitlePetitionInquiry()) return;
             if (ProcessTitleGrantOfferInquiry()) return;

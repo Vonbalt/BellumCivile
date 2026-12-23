@@ -143,7 +143,7 @@ An authorized higher-title court grant to the player opens **A Royal Honor**, of
 | --- | --- |
 | Laws and council | Eligible blocs propose policies or appointments; Nobility seeks longer elective terms and Liberty shorter ones |
 | Campaigns and claims | Glory pursues war, subjugation, and rallying; Nobility pursues claimant campaigns and title grants |
-| Foreign relations | Nobility pursues dynastic marriage/alliance objectives; Liberty pursues peace and trade; Tradition may seek peace |
+| Foreign relations | Nobility pursues dynastic marriage/alliance objectives; Liberty pursues peace, trade and prisoner exchanges; Tradition may seek peace |
 | Crown government | Land/title grants, treason/revocation business, faction accommodation, and council replacement |
 | Crown foreign affairs | Seeking protection, preparing client liberation, granting a barony to a client, integrating a long-standing client, and punitive expeditions against a defiant client |
 | Crises and activities | Political challenges, council vacancies, feud peace enforcement, and mood-driven session activities |
@@ -714,6 +714,10 @@ Already distributed occupations are not sent through a second allocation vote. U
 When a civil war reunifies a realm, [CivilWarRestitution](Behaviors/CivilWarRestitution.cs) captures still-unratified foreign occupations before the rebel war tracker is closed. Holdings already ceded by a signed treaty are excluded. If the occupier returns the holdings, use the recorded recipient where eligible, otherwise the reunited Crown. If the two permanent realms are already at war, carry the occupations into that war; otherwise, an eligible refusal starts a new war without temporarily returning the fiefs. Its opening ledger credits the carried occupations. An alliance or protected clientage can preclude refusal. NPC rulers honor a hostage pact and otherwise weigh relative strength, enthusiasm, and personality. A player ruler can knowingly break the pact if otherwise eligible to refuse; the demand warns about the hostages before the choice. A vetoed declaration must leave the demand pending and the pact intact.
 
 Unexchanged foreign nobles can remain captive after peace under retained-prisoner handling. Dungeon/mobile escape chances default to 1%/3%. The household broker can arrange relative/companion ransom, and clan tooltips explain available routes. Treaty summaries group land, payments, politics, and prisoners; native peace announcements remain.
+
+**Liberty prisoner exchanges** require three matched pairs at selection. Priority rises at five and eight. `PrisonerExchange` reads foreign war custody or, at peace, retained prisoners. The event-maintained hero index shares war score's reconciliation scan. Never substitute a global hero search per captive. Match rulers and heirs only with their counterparts, then ordinary nobles by time in captivity. Exclude the player and protected hostages.
+
+`CourtPrisonerExchanges` saves the target, pledges and domestic approval, not the roster. Recheck custody at filing, voting and delivery; one pair suffices after selection. Peace talks suspend the motion. A lapsed exchange refunds the filing cost; losing the vote costs 10 mood, foreign refusal is neutral and delivery grants 10 mood. The foreign ruler can refuse at -60 relations unless recovering their own family. Acceptance/refusal gives the rulers +5/-5 relations. Defer terminal war score checks until both sets of releases finish. Engine checks: `--prisoner-exchange`.
 
 ### Hostage-Backed Pacts
 

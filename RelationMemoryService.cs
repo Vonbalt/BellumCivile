@@ -130,6 +130,8 @@ namespace BellumCivile
         public const string OverruledMyCouncilVote = "overruled_my_council_vote";
         public const string OverruledMyFaction = "overruled_my_faction";
         public const string ReleasedMyKinsman = "released_my_kinsman";
+        public const string AcceptedPrisonerExchange = "accepted_prisoner_exchange";
+        public const string RefusedPrisonerExchange = "refused_prisoner_exchange";
         public const string LiberatedMyRealm = "liberated_my_realm";
         public const string BrokeTreatyOrAlliance = "broke_treaty_or_alliance";
         public const string MercenaryService = "mercenary_service";
@@ -396,6 +398,12 @@ namespace BellumCivile
                     break;
                 case ReleasedMyKinsman:
                     text = new TextObject("{=BC_RelationMemory_ReleasedMyKinsman}Released my kinsman");
+                    break;
+                case AcceptedPrisonerExchange:
+                    text = new TextObject("{=BC_ExchangeMemoryAccepted}Agreed to exchange prisoners");
+                    break;
+                case RefusedPrisonerExchange:
+                    text = new TextObject("{=BC_ExchangeMemoryRefused}Refused to exchange prisoners");
                     break;
                 case LiberatedMyRealm:
                     text = new TextObject("{=BC_RelationMemory_LiberatedMyRealm}Liberated my realm");

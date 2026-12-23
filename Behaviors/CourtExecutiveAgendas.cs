@@ -17,7 +17,7 @@ namespace BellumCivile.Behaviors
         private static Settlement ExecutiveSettlement(CourtAgendaRecord agenda) => Settlement.All.FirstOrDefault(s => s.StringId == agenda.ObjectiveData?.TargetId);
         private static TextObject AgendaOwnerName(CourtAgendaRecord agenda) => agenda.Faction?.GetDisplayName() ?? new TextObject("{=BC_CrownName}Crown");
 
-        private static TextObject ExecutiveObjectiveText(CourtAgendaRecord agenda)
+        internal static TextObject ExecutiveObjectiveText(CourtAgendaRecord agenda)
         {
             if (IsClientMotion(agenda)) return CourtClientMotionRules.Label(IsIntegratingClient(agenda), agenda.ClientMotion?.Client);
             if (IsClientGrant(agenda)) return ClientGrantLabel(agenda.ClientGrant?.Fief, agenda.ClientGrant?.Client);
@@ -32,6 +32,7 @@ namespace BellumCivile.Behaviors
             if (IsLiberation(agenda)) return LiberationLabel(agenda.Liberation?.Suzerain);
             if (IsMandate(agenda)) return MandateLabel(agenda.Mandate?.NewLaw);
             if (IsProtection(agenda)) return ProtectionLabel(agenda.Protection?.Protector, agenda.Protection?.Threat);
+            if (IsExchange(agenda)) return PrisonerExchange.Label(agenda.Exchange?.Target);
             if (IsPeaceObjective(agenda)) return PeaceLabel(agenda.Peace?.Target ?? CourtPeaceObjectiveSource.Target(agenda.ObjectiveData.TargetId));
             if (IsAppeasement(agenda)) return AppeasementLabel(agenda.Appeasement?.Target);
             if (IsActivity(agenda)) return ActivityObjectiveText(agenda);
@@ -174,6 +175,7 @@ namespace BellumCivile.Behaviors
             if (IsMandate(agenda)) { AdvanceMandate(agenda); return; }
             if (IsProtection(agenda)) { AdvanceProtection(agenda); return; }
             if (IsPeaceObjective(agenda)) { AdvancePeaceObjective(agenda); return; }
+            if (IsExchange(agenda)) { AdvanceExchange(agenda); return; }
             if (IsAppeasement(agenda)) { AdvanceAppeasement(agenda); return; }
             if (IsActivity(agenda)) { AdvanceActivity(agenda); return; }
             if (IsCouncil(agenda)) { AdvanceCouncil(agenda); return; }
@@ -293,6 +295,13 @@ namespace BellumCivile.Behaviors
         {
             if (agenda.Realm == null) return;
             if (IsClientMotion(agenda)) { ClearClientMotionPledges(agenda); RemoveClientMotionBallot(agenda); return; }
+            if (IsExchange(agenda))
+            {
+                ClearClientMotionPledges(agenda);
+                foreach (var ballot in agenda.Realm.UnresolvedDecisions.OfType<PrisonerExchangeDecision>()
+                    .Where(d => d.MotionId == agenda.IntegrationId).ToArray()) agenda.Realm.RemoveDecision(ballot);
+                return;
+            }
             if (IsMandate(agenda)) { ClearMandateQueue(agenda); return; }
             if (IsActivity(agenda) || IsAppeasement(agenda) || IsClientGrant(agenda)) return;
             if (IsCouncil(agenda))

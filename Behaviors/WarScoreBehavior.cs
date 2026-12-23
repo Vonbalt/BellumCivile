@@ -1192,7 +1192,7 @@ namespace BellumCivile.Behaviors
 
         private bool QueueTerminalWarScoreResolution(WarScoreRecord war, string reason)
         {
-            if (war == null
+            if (war == null || war == _exchangeWar
                 || !war.IsActive
                 || war.ResolutionPending
                 || war.ParleyPending

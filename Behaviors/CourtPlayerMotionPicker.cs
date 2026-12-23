@@ -108,7 +108,7 @@ namespace BellumCivile.Behaviors
             var owner = new CourtObjectiveOwner(agenda.Faction, agenda.Sponsor);
             var result = new List<PlayerMotion>();
             foreach (string kind in new[] { "policy", CourtClientGrantRules.Kind, CourtLiberationRules.Kind, CourtClientMotionRules.Integrate, CourtClientMotionRules.Punish, CourtCouncilObjectiveSource.CouncilKind, CourtMandateRules.Kind, CourtExecutiveRules.Grant,
-                CourtExecutiveRules.Revoke, CourtExecutiveRules.Treason, CourtActivityRules.Kind, CourtAppeasementRules.Kind, CourtPeaceRules.Kind, CourtCampaignRules.Kind, CourtSubjugationRules.Kind, CourtClaimRules.Kind, CourtDynasticRules.Kind, CourtProtectionRules.Kind, CourtTradeRules.Kind, CourtRallyRules.Kind, CourtTitleGrantRules.Grant, CourtTitleGrantRules.Petition })
+                CourtExecutiveRules.Revoke, CourtExecutiveRules.Treason, CourtActivityRules.Kind, CourtAppeasementRules.Kind, CourtPeaceRules.Kind, PrisonerExchange.Kind, CourtCampaignRules.Kind, CourtSubjugationRules.Kind, CourtClaimRules.Kind, CourtDynasticRules.Kind, CourtProtectionRules.Kind, CourtTradeRules.Kind, CourtRallyRules.Kind, CourtTitleGrantRules.Grant, CourtTitleGrantRules.Petition })
             {
                 if (onlyKind != null && kind != onlyKind) continue;
                 if (agenda.Faction == null && CrownActionCoolingDown(agenda.Realm, kind)) continue;
@@ -134,6 +134,11 @@ namespace BellumCivile.Behaviors
                     }
                     else if (kind == CourtActivityRules.Kind) label = CourtActivityCatalog.Find(candidate.TargetId).AgendaText;
                     else if (kind == CourtPeaceRules.Kind) label = PeaceLabel(CourtPeaceObjectiveSource.Target(candidate.TargetId));
+                    else if (kind == PrisonerExchange.Kind)
+                    {
+                        label = PrisonerExchange.Label(CourtPeaceObjectiveSource.Target(candidate.TargetId));
+                        filing = PrisonerExchange.Cost(agenda.Sponsor);
+                    }
                     else if (kind == CourtTradeRules.Kind) label = TradeLabel(CourtCampaignObjectiveSource.Target(candidate.TargetId));
                     else if (kind == CourtRallyRules.Kind) label = RallyLabel(CourtCampaignObjectiveSource.Target(candidate.TargetId));
                     else if (kind == CourtLiberationRules.Kind)
@@ -197,7 +202,7 @@ namespace BellumCivile.Behaviors
             : kind == CourtCouncilObjectiveSource.CouncilKind ? "{=BC_CourtPickerOffices}Council appointments"
             : kind == CourtActivityRules.Kind ? "{=BC_CourtPickerActivities}Faction activities"
             : kind == CourtAppeasementRules.Kind ? "{=BC_CourtPickerAccommodation}Court reconciliation"
-            : kind == CourtLiberationRules.Kind || kind == CourtRallyRules.Kind || kind == CourtPeaceRules.Kind || kind == CourtCampaignRules.Kind || kind == CourtSubjugationRules.Kind || kind == CourtClaimRules.Kind || kind == CourtDynasticRules.Kind || kind == CourtProtectionRules.Kind || kind == CourtTradeRules.Kind ? "{=BC_CourtPickerForeignAffairs}Foreign affairs"
+            : kind == CourtLiberationRules.Kind || kind == CourtRallyRules.Kind || kind == CourtPeaceRules.Kind || kind == PrisonerExchange.Kind || kind == CourtCampaignRules.Kind || kind == CourtSubjugationRules.Kind || kind == CourtClaimRules.Kind || kind == CourtDynasticRules.Kind || kind == CourtProtectionRules.Kind || kind == CourtTradeRules.Kind ? "{=BC_CourtPickerForeignAffairs}Foreign affairs"
             : kind == DebateKind ? "{=BC_CourtPickerAuthority}Ruler's authority" : "{=BC_CourtPickerEstates}Estates and justice");
 
         private void ShowTermMotionPicker(CourtAgendaRecord agenda, bool crisis, string category = null)
@@ -274,7 +279,7 @@ namespace BellumCivile.Behaviors
             { ShowNominationMandateConfirmation(agenda, motion.Candidate.TargetId, crisis, price, category); return; }
             var identity = agenda.GetObjective();
             var state = agenda.State;
-            var session = (motion.Kind == CourtLiberationRules.Kind || motion.Kind == CourtRallyRules.Kind || motion.Kind == CourtPeaceRules.Kind || motion.Kind == CourtCampaignRules.Kind || motion.Kind == CourtSubjugationRules.Kind || motion.Kind == CourtClaimRules.Kind || motion.Kind == CourtDynasticRules.Kind || motion.Kind == CourtProtectionRules.Kind || motion.Kind == CourtTradeRules.Kind || motion.Kind == CourtTitleGrantRules.Grant || motion.Kind == CourtTitleGrantRules.Petition) && identity.HasTermSnapshot
+            var session = (motion.Kind == CourtLiberationRules.Kind || motion.Kind == CourtRallyRules.Kind || motion.Kind == CourtPeaceRules.Kind || motion.Kind == PrisonerExchange.Kind || motion.Kind == CourtCampaignRules.Kind || motion.Kind == CourtSubjugationRules.Kind || motion.Kind == CourtClaimRules.Kind || motion.Kind == CourtDynasticRules.Kind || motion.Kind == CourtProtectionRules.Kind || motion.Kind == CourtTradeRules.Kind || motion.Kind == CourtTitleGrantRules.Grant || motion.Kind == CourtTitleGrantRules.Petition) && identity.HasTermSnapshot
                 ? CampaignTime.Days((float)CourtAgendaRules.EarlyObjectiveSession(identity.SelectedDay, CourtAgendaRules.NominationDays(agenda.TermDays),
                     CampaignTime.Now.ToDays, agenda.SessionDate.ToDays)) : agenda.SessionDate;
             var body = new TextObject("{=BC_CourtPickerConfirm}{MOTION}\n\nSelection costs {COST} influence. Filing costs {FILING} influence at the appointed session on {DATE}.\n\n{DETAIL}")
@@ -302,6 +307,8 @@ namespace BellumCivile.Behaviors
                     ? "{=BC_CourtClientageDetail}Until {UNTIL}, participating houses and an NPC ruler favoring this faction receive +15 support for a lawful declaration and for a treaty granting this realm's clientage. An aligned ruler also receives +40 consideration for that demand and +80 preference for a validated treaty containing it. War, submission and council approval are not automatic; normal costs, truces and your choices remain unchanged. Actual clientage within the term brings +10 mood; failure brings -10. Enemy aggression or peace without submission does not end the objective. Structural impossibility cancels it without penalty."
                     : motion.Kind == CourtCampaignRules.Kind
                     ? "{=BC_CourtCampaignDetail}Until {UNTIL}, participating houses will weigh a lawful declaration against this realm more favorably (+15 war support). No declaration is filed automatically; War Will, influence costs, front restrictions and your own vote remain unchanged. A council-authorized offensive within the term brings +10 faction mood; failure brings -10. If the target attacks first, or unrelated events make the undertaking impossible, it ends without penalty. No filing payment or ballot is required to begin the initiative."
+                    : motion.Kind == PrisonerExchange.Kind
+                    ? "{=BC_ExchangeDetail}Each realm must have at least three prisoners to offer. The council will vote on exchanging those still held, one for one. Rulers and heirs may only be exchanged for their equals. A successful exchange brings +10 faction mood. Defeat in council costs 10 mood, but a foreign refusal carries no blame."
                     : motion.Kind == CourtPeaceRules.Kind
                     ? "{=BC_CourtPeaceDetail}Until {UNTIL}, participating houses will weigh peace with this realm more favorably (+15 acceptance), alongside their other interests. No parley opens automatically and your vote remains yours. Peace concluded within the term brings +10 faction mood; failure brings -10. Unrelated invalidation ends the undertaking without penalty. No filing payment or ballot is required to begin it."
                     : motion.Kind == CourtAppeasementRules.Kind
@@ -349,6 +356,8 @@ namespace BellumCivile.Behaviors
                     agenda.Activity = prepared.Activity;
                     agenda.Appeasement = prepared.Appeasement;
                     agenda.Peace = prepared.Peace;
+                    agenda.Exchange = prepared.Exchange;
+                    if (prepared.Exchange != null) agenda.VoteDate = prepared.VoteDate;
                     agenda.Campaign = prepared.Campaign;
                     agenda.Subjugation = prepared.Subjugation;
                     agenda.Claim = prepared.Claim;

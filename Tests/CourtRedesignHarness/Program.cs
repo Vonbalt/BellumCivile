@@ -142,6 +142,9 @@ internal static class Program
             foreach (var field in typeof(CourtAgendaRecord).GetFields()) field.SetValue(loaded, field.GetValue(motion));
             Check(loaded.SettleCancellation(reason) == 0 && loaded.CancellationReason == reason, "Settled cancellation remains settled after field roundtrip");
         }
+        var exchange = new CourtAgendaRecord { Exchange = new CourtExchangeRecord(), State = CourtAgendaState.Voting, PaidInfluence = 85 };
+        Check(exchange.SettleCancellation("exchange_no_pairs") == 85 && exchange.SettleCancellation("exchange_no_pairs") == 0,
+            "An exchange with no captives left refunds the discounted filing cost once");
         foreach (var state in new[] { CourtAgendaState.Passed, CourtAgendaState.Defeated })
         {
             var motion = new CourtAgendaRecord { State = state, PaidInfluence = 100, PaymentSettled = true, ResultApplied = true };

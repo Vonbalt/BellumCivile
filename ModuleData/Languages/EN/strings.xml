@@ -592,7 +592,7 @@
     <string id="BC_MCM_MandateDays" text="Policy Mandate Days" />
     <string id="BC_MCM_MandateDays_Hint" text="Days a player faction leader has to propose an aligned policy after forcing a policy mandate. Default: 5." />
     <string id="BC_MCM_DeliberationDays" text="Political Deliberation Days" />
-    <string id="BC_MCM_DeliberationDays_Hint" text="Days to sway lords before votes on policies, fiefs, expulsions and punitive expeditions. Default: 5." />
+    <string id="BC_MCM_DeliberationDays_Hint" text="Days to sway votes on policies, fiefs, expulsions, prisoner exchanges and punitive expeditions. Default: 5." />
     <string id="BC_MCM_RebellionSuppressMin" text="Rebellion Suppression Minimum Cost" />
     <string id="BC_MCM_RebellionSuppressMin_Hint" text="Influence needed to restrain a faction at the start of rebellious mood. Default: 100." />
     <string id="BC_MCM_RebellionSuppressMax" text="Rebellion Suppression Maximum Cost" />
@@ -817,6 +817,47 @@
     <string id="BC_RelationMemory_OverruledMyCouncilVote" text="Overruled my council vote" />
     <string id="BC_RelationMemory_OverruledMyFaction" text="Overruled my faction" />
     <string id="BC_RelationMemory_ReleasedMyKinsman" text="Released my kinsman" />
+    <string id="BC_ExchangeAgainst" text="Keep the prisoners" />
+    <string id="BC_ExchangeAgainstHint" text="Leave each house to negotiate its own ransoms." />
+    <string id="BC_ExchangeAgainstHonor" text="Our lords won those captives at the risk of their lives. By what right do we give away their ransoms?" />
+    <string id="BC_ExchangeAgainstMercy" text="Many a widow looks to her lord for bread. A good ransom could keep those families through winter." />
+    <string id="BC_ExchangeAgainstPrudence" text="We may trade one for one and still come off worse. Think what their best captains could do once free." />
+    <string id="BC_ExchangeApproved" text="The council has agreed to send an envoy to arrange the exchange." />
+    <string id="BC_ExchangeAsk" text="What say you to the proposed exchange of prisoners with {BC_CLIENT_LOBBY_CLIENT}?" />
+    <string id="BC_ExchangeBallot" text="Shall we offer to return a prisoner for each of our own? The other ruler must agree. Only those still in captivity can be exchanged.&#10;&#10;{NAMES}" />
+    <string id="BC_ExchangeCaptor" text="It is easy to be generous when it is my house that must forgo the ransom." />
+    <string id="BC_ExchangeCruel" text="Let them sit in irons a while longer. They may learn something from it." />
+    <string id="BC_ExchangeDefeated" text="The council has refused to offer an exchange." />
+    <string id="BC_ExchangeDetail" text="Each realm must have at least three prisoners to offer. The council will vote on exchanging those still held, one for one. Rulers and heirs may only be exchanged for their equals. A successful exchange brings +10 faction mood. Defeat in council costs 10 mood, but a foreign refusal carries no blame." />
+    <string id="BC_ExchangeDone" text="{REALM} and {TARGET} have exchanged prisoners. Each side has welcomed home {COUNT} of its own." />
+    <string id="BC_ExchangeEnvoyPeace" text="An envoy from {RULER} brings word: &quot;Our swords are sheathed, yet our kin remain in chains. Let us send them home, one for one.&quot;&#10;&#10;{NAMES}" />
+    <string id="BC_ExchangeEnvoyWar" text="An envoy from {RULER} comes under a flag of truce. &quot;Though we remain at war, I offer to free one of your captives for each of mine you return.&quot;&#10;&#10;{NAMES}" />
+    <string id="BC_ExchangeFor" text="Offer an exchange" />
+    <string id="BC_ExchangeForHint" text="Send an envoy to seek the return of our captives." />
+    <string id="BC_ExchangeForHonor" text="Those who took up arms at our call deserve more than to be left to buy their own freedom." />
+    <string id="BC_ExchangeForMercy" text="Think of the families on both sides waiting for word. We could send their kin home today." />
+    <string id="BC_ExchangeForPrudence" text="Every captain we bring home can muster a fresh company. What use is a captive to us beside that?" />
+    <string id="BC_ExchangeFreedom" text="A house should not have to sell its last acre to ransom a son who fought for us all." />
+    <string id="BC_ExchangeFriend" text="There is a dear friend of mine on that list. I would see us reunited." />
+    <string id="BC_ExchangeGlory" text="Our victories were dearly bought. I would not give up the spoils so readily." />
+    <string id="BC_ExchangeInvalid" text="The proposed exchange can no longer take place." />
+    <string id="BC_ExchangeKin" text="My own kin are among those who would come home." />
+    <string id="BC_ExchangeLabel" text="Negotiate a prisoner exchange with {REALM}" />
+    <string id="BC_ExchangeLosing" text="The war goes against us. We need every captain we can get back." />
+    <string id="BC_ExchangeLost" text="The council of {REALM} has voted against exchanging prisoners with {TARGET}." />
+    <string id="BC_ExchangeMemoryAccepted" text="Agreed to exchange prisoners" />
+    <string id="BC_ExchangeMemoryRefused" text="Refused to exchange prisoners" />
+    <string id="BC_ExchangeMercy" text="I would spare our captives another night in chains, theirs as well as ours." />
+    <string id="BC_ExchangeNames" text="Returning to {HOME} ({COUNT}): {OURS}&#10;Returning to {OTHER} ({COUNT}): {THEIRS}" />
+    <string id="BC_ExchangeNo" text="Refuse the offer" />
+    <string id="BC_ExchangePaused" text="Awaiting the outcome of peace talks." />
+    <string id="BC_ExchangePeace" text="We have made our peace. It is time those taken in the fighting came home." />
+    <string id="BC_ExchangeProposed" text="The lords of {OWNER} in {REALM} ask the Crown to seek an exchange of prisoners with {TARGET}." />
+    <string id="BC_ExchangeRefused" text="{RULER} has turned away the envoy from {REALM} and refused the exchange of prisoners." />
+    <string id="BC_ExchangeTitle" text="An Exchange of Prisoners" />
+    <string id="BC_ExchangeWaiting" text="Awaiting the other ruler's reply." />
+    <string id="BC_ExchangeWinning" text="We have the upper hand. Why give them back their captains now?" />
+    <string id="BC_ExchangeYes" text="Agree to the exchange" />
     <string id="BC_RelationMemory_LiberatedMyRealm" text="Liberated my realm" />
     <string id="BC_RelationMemory_BrokeTreatyOrAlliance" text="Broke a treaty or alliance" />
     <string id="BC_RelationMemory_MercenaryService" text="Mercenary service" />

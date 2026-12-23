@@ -76,6 +76,7 @@ namespace BellumCivile
         public float BattleScore => _battleScore;
         public float RaidScore => _raidScore;
         public float PrisonerScore => _prisonerScore;
+        internal IEnumerable<string> CaptiveIds => _prisonerCustody?.Keys ?? Enumerable.Empty<string>();
         public float TickingScore => _tickingScore;
         public float LastTickDay => _lastTickDay;
         public WarScoreConflictType ConflictType => _conflictType;

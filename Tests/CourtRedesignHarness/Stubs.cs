@@ -7,6 +7,7 @@ namespace BellumCivile
 {
     public class MandateReformDecision { }
     public class CourtClientMotionRecord { }
+    public class CourtExchangeRecord { }
     public class WarScoreRecord { }
     public class FactionObject { public TaleWorlds.CampaignSystem.Kingdom ParentKingdom; public bool IsIdeology = true; public FactionType Type; public float Mood; }
     public static class BellumKingdomVisibilityHelper

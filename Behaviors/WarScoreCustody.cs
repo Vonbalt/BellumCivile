@@ -12,6 +12,22 @@ namespace BellumCivile.Behaviors
     public sealed partial class WarScoreBehavior
     {
         internal void RefreshHostageCustodyScore() => ReconcileReversibleScores();
+        private WarScoreRecord _exchangeWar;
+
+        // A release can momentarily push a side over the surrender threshold.
+        // Never latch capitulation until both halves of the exchange are complete.
+        internal void WithPrisonerExchange(WarScoreRecord war, Action release)
+        {
+            var previous = _exchangeWar;
+            _exchangeWar = war;
+            try { release(); }
+            finally
+            {
+                _exchangeWar = previous;
+                if (war != null && previous != war)
+                    QueueTerminalWarScoreResolution(war, "prisoner exchange completed");
+            }
+        }
         private void OnScorePrisonerReleased(Hero prisoner, PartyBase party, IFaction capturerFaction, EndCaptivityDetail detail, bool showNotification)
             => RemoveCustodyScore(prisoner);
 
@@ -33,7 +49,9 @@ namespace BellumCivile.Behaviors
         {
             if (!WarPeaceRevampBehavior.IsRevampEnabled()) return;
             // One prisoner scan per reconciliation, not one full hero scan per war.
-            var prisoners = Hero.AllAliveHeroes.Where(h => h.IsPrisoner && !HostageCustodyGuard.IsProtected(h))
+            var captives = Campaign.Current?.GetCampaignBehavior<RetainedTreatyPrisonerBehavior>()?.RefreshCaptives()
+                ?? Hero.AllAliveHeroes.Where(h => h.IsPrisoner);
+            var prisoners = captives.Where(h => !HostageCustodyGuard.IsProtected(h))
                 .Select(h => new { Hero = h, Captor = RetainedTreatyPrisonerBehavior.GetCaptorKingdom(h), Victim = h.Clan?.Kingdom })
                 .Where(p => p.Captor != null && p.Victim != null && p.Captor != p.Victim)
                 .Select(p => (p.Hero, Pair: FeudingVassals.ScorePair(p.Captor, p.Victim))).ToList();

@@ -64,6 +64,9 @@ namespace BellumCivile.Behaviors
             if (IsTrade(agenda) && agenda.Trade?.Target != null)
                 return Notice("{=BC_CourtNewsTrade}The lords of {OWNER} in {REALM} urge the Crown to seek a trade accord with {TARGET}.")
                     .SetTextVariable("TARGET", agenda.Trade.Target.Name);
+            if (IsExchange(agenda) && agenda.Exchange?.Target != null)
+                return Notice("{=BC_ExchangeProposed}The lords of {OWNER} in {REALM} ask the Crown to seek an exchange of prisoners with {TARGET}.")
+                    .SetTextVariable("TARGET", agenda.Exchange.Target.Name);
             if (IsPeaceObjective(agenda) && agenda.Peace?.Target != null)
                 return Notice("{=BC_CourtNewsPeace}The lords of {OWNER} in {REALM} call upon the Crown to seek peace with {TARGET}.")
                     .SetTextVariable("TARGET", agenda.Peace.Target.Name);

@@ -36,6 +36,9 @@ namespace BellumCivile
             AddClassDefinition(typeof(Behaviors.FuryService), 170);
             AddClassDefinition(typeof(CouncilBrief), 171);
             AddClassDefinition(typeof(CouncilErrandQuest), 172);
+            AddClassDefinition(typeof(CourtExchangeRecord), 173);
+            AddClassDefinition(typeof(PrisonerExchangeDecision), 174);
+            AddClassDefinition(typeof(PrisonerExchangeDecision.Outcome), 175);
             AddClassDefinition(typeof(CourtClientMotionDecision), 164);
             AddClassDefinition(typeof(CourtClientMotionDecision.MotionOutcome), 165);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);

@@ -5,7 +5,8 @@ namespace BellumCivile
     internal enum ClientMotionMotive
     {
         None, Allegiance, OpenDefiance, LawfulAuthority, DoubtfulAuthority, SharedCustoms,
-        RulerTrust, Resistance, NewRivals, MilitaryThreat, OtherFronts, CourtFaction, Friendship, Enmity, Marriage
+        RulerTrust, Resistance, NewRivals, MilitaryThreat, OtherFronts, CourtFaction, Friendship, Enmity, Marriage,
+        ExchangeFamily, ExchangeFriend, ExchangeCaptor, ExchangePeace, ExchangeFront, ExchangeMercy
     }
 
     internal struct CourtClientMotionOpinion

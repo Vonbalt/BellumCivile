@@ -40,6 +40,7 @@ namespace BellumCivile.Behaviors
             selector.Register(new CourtActivityObjectiveSource());
             selector.Register(new CourtAppeasementObjectiveSource());
             selector.Register(new CourtPeaceObjectiveSource(), "foreign_affairs");
+            selector.Register(new CourtExchangeSource(), "foreign_affairs");
             selector.Register(new CourtCampaignObjectiveSource(), "foreign_affairs");
             selector.Register(new CourtSubjugationObjectiveSource(), "foreign_affairs");
             selector.Register(new CourtClaimObjectiveSource(), "foreign_affairs");
@@ -320,6 +321,11 @@ namespace BellumCivile.Behaviors
             if (agenda != null && (agenda.CrisisInterventionPending || agenda.State == CourtAgendaState.Crisis)
                 && CourtChallengeGraceBlock(agenda) is TextObject grace)
                 status = grace;
+            if (IsExchange(agenda) && agenda.IsFiled)
+            {
+                if (ExchangeSuspended(agenda)) status = new TextObject("{=BC_ExchangePaused}Awaiting the outcome of peace talks.");
+                else if (agenda.Exchange?.Approved == true) status = new TextObject("{=BC_ExchangeWaiting}Awaiting the other ruler's reply.");
+            }
             text.SetTextVariable("STATUS", status);
             if (compact && CourtAgendaPresentation.Deadline(agenda) is var deadline && deadline.HasValue)
             {
