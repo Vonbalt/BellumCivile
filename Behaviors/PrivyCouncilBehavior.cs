@@ -104,7 +104,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
             CampaignEvents.AfterMissionStarted.AddNonSerializedListener(this, PlaceTravellers);
             CampaignEvents.OnSettlementLeftEvent.AddNonSerializedListener(this, ClearTravellers);
-            CampaignEvents.BeforeGameMenuOpenedEvent.AddNonSerializedListener(this, MeetSuspect);
+            CampaignEvents.OnMissionEndedEvent.AddNonSerializedListener(this, EndStreetVisit);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, OnTick);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.WeeklyTickEvent.AddNonSerializedListener(this, OnWeeklyTick);

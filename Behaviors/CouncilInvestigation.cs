@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using HarmonyLib;
 using SandBox;
+using SandBox.Missions.MissionLogics;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.AgentOrigins;
-using TaleWorlds.CampaignSystem.GameMenus;
+using TaleWorlds.CampaignSystem.Encounters;
 using TaleWorlds.CampaignSystem.GameState;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -20,10 +22,13 @@ namespace BellumCivile.Behaviors
         private readonly IAgent[] _travellers = new IAgent[3];
         private readonly LocationCharacter[] _visitors = new LocationCharacter[3];
         private Location _street;
+        private MissionFightHandler _streetFight;
+        private const int SuspectEscaped = -2;
 
         private void ClearTravellers(MobileParty party, Settlement site)
         {
             if (party != MobileParty.MainParty || _street == null) return;
+            if (_streetFight != null) EndStreetFight(_streetFight.IsPlayerSideWon);
             foreach (var visitor in _visitors)
                 if (visitor != null && _street.ContainsCharacter(visitor)) _street.RemoveLocationCharacter(visitor);
             Array.Clear(_visitors, 0, _visitors.Length);
@@ -31,23 +36,35 @@ namespace BellumCivile.Behaviors
             _street = null;
         }
 
+        private static CharacterObject TravellerTemplate(CharacterObject local)
+        {
+            // Use local faces and equipment without renaming the shared troop or registering a new campaign troop.
+            var traveller = new CharacterObject { StringId = "bc_suspicious_traveller" };
+            AccessTools.Method(typeof(BasicCharacterObject), "FillFrom").Invoke(traveller, new object[] { local });
+            AccessTools.Method(typeof(BasicCharacterObject), "SetName").Invoke(traveller,
+                new object[] { new TextObject("{=BC_SpySuspect}Suspicious Traveller") });
+            return traveller;
+        }
+
         private void PlaceTravellers(IMission mission)
         {
             var task = TaskInHand;
-            if (task?.Investigation != true || !AtTaskSite(task) || task.Accused != 0) return;
+            if (task?.Investigation != true || !AtTaskSite(task) || _streetFight != null) return;
             var street = task.Site.LocationComplex?.GetLocationWithId("center");
-            var troop = task.Site.Culture?.BasicTroop;
-            if (street == null || troop == null || SandBoxManager.Instance?.AgentBehaviorManager == null) return;
+            var local = task.Site.Culture?.BasicTroop;
+            if (street == null || local == null || SandBoxManager.Instance?.AgentBehaviorManager == null) return;
             try
             {
+                task.Accused = 0;
                 _street = street;
+                var troop = TravellerTemplate(local);
+                var monster = TaleWorlds.Core.FaceGen.GetMonsterWithSuffix(troop.Race, "_settlement");
+                if (monster == null) return;
                 for (int i = 0; i < _visitors.Length; i++)
                 {
                     if (_visitors[i] != null && street.ContainsCharacter(_visitors[i])) continue;
                     int index = i;
-                    var monster = TaleWorlds.Core.FaceGen.GetMonsterWithSuffix(troop.Race, "_settlement");
-                    if (monster == null) return;
-                    var data = new AgentData(new SimpleAgentOrigin(troop)).Monster(monster);
+                    var data = new AgentData(new SimpleAgentOrigin(troop)).Monster(monster).NoHorses(true);
                     var character = new LocationCharacter(data, SandBoxManager.Instance.AgentBehaviorManager.AddFixedCharacterBehaviors,
                         "alley_" + (i + 1), true, default, ActionSetCode.GenerateActionSetNameWithSuffix(monster, troop.IsFemale, "_villain"),
                         false, isVisualTracked: true, afterAgentCreated: a => _travellers[index] = a);
@@ -57,7 +74,7 @@ namespace BellumCivile.Behaviors
             }
             catch (Exception ex)
             {
-                BellumCivileLogger.Log("Council investigation: using the town inquiry instead of street witnesses. " + ex.Message);
+                BellumCivileLogger.Log("Council investigation: could not place the travellers. " + ex);
             }
         }
 
@@ -90,7 +107,7 @@ namespace BellumCivile.Behaviors
         {
             starter.AddDialogLine("bc_traveller", "start", "bc_question",
                 "{=BC_SpyGreeting}What would you have of me? I have scarcely set foot in this town.",
-                () => TravellerIndex() >= 0 && AtTaskSite(TaskInHand), null, 250);
+                () => TravellerIndex() >= 0 && _streetFight == null && AtTaskSite(TaskInHand), null, 250);
             starter.AddPlayerLine("bc_traveller_question", "bc_question", "bc_account",
                 "{=BC_SpyAsk}Tell me how you came here. Who can vouch for you?", null, null);
             starter.AddDialogLine("bc_traveller_account", "bc_account", "bc_accuse", "{=BC_SpyAccount}{BC_TRAVELLER_STORY}",
@@ -110,44 +127,47 @@ namespace BellumCivile.Behaviors
                     var task = TaskInHand;
                     int index = TravellerIndex();
                     if (index < 0 || !AtTaskSite(task)) return;
-                    task.Accused = index + 1;
-                    Campaign.Current.ConversationManager.ConversationEndOneShot += EndStreetEncounter;
+                    Campaign.Current.ConversationManager.ConversationEndOneShot += () => StartStreetFight(task, index);
                 });
             starter.AddPlayerLine("bc_traveller_leave", "bc_accuse", "close_window",
                 "{=BC_SpyGo}That will do. Stay within the gates until I send for you.", null, null);
         }
 
-        private void EndStreetEncounter()
+        private void StartStreetFight(CouncilBrief task, int index)
         {
-            if (TaskInHand?.Accused > 0 && Mission.Current != null)
+            if (!AtTaskSite(task) || _streetFight != null) return;
+            var fight = Mission.Current?.GetMissionBehavior<MissionFightHandler>();
+            var suspect = _travellers[index] as Agent;
+            if (fight == null || fight.IsThereActiveFight() || Agent.Main?.IsActive() != true
+                || suspect?.IsActive() != true || suspect.Mission != Mission.Current
+                || Mission.Current.PlayerTeam == null || Mission.Current.PlayerEnemyTeam == null)
             {
-                var arena = LocationComplex.Current?.GetLocationWithId("arena");
-                if (arena != null) Campaign.Current.GameMenuManager.NextLocation = arena;
-                Mission.Current.EndMission();
+                MBInformationManager.AddQuickInformation(new TextObject("{=BC_SpyInterrupted}The arrest was interrupted. Confront the traveller again when the streets are quiet."));
+                return;
             }
+            task.Accused = index + 1;
+            _streetFight = fight;
+            fight.StartCustomFight(new List<Agent> { Agent.Main }, new List<Agent> { suspect },
+                dropWeapons: false, isItemUseDisabled: false,
+                onFightEndDelegate: won => Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>()?.EndStreetFight(won));
         }
 
-        private void MeetSuspect(MenuCallbackArgs args)
+        private void EndStreetFight(bool won)
         {
+            if (_streetFight == null) return;
+            _streetFight = null;
             var task = TaskInHand;
-            if (task?.Investigation != true || task.Accused == 0 || args.MenuContext?.GameMenu?.StringId != "town"
-                || !AtTaskSite(task)) return;
-            int index = task.Accused - 1;
-            task.Accused = 0;
-            try
-            {
-                var arena = task.Site.LocationComplex?.GetLocationWithId("arena");
-                string scene = arena?.GetSceneName(task.Site.Town.GetWallLevel());
-                if (!string.IsNullOrEmpty(scene) && task.Site.Culture?.BasicTroop != null &&
-                    GameStateManager.Current.ActiveState is MapState && Campaign.Current.GameMenuManager.NextLocation == arena)
-                {
-                    CampaignMission.OpenArenaDuelMission(scene, arena, task.Site.Culture.BasicTroop, false, false,
-                        winner => Arrest(task, index, winner == CharacterObject.PlayerCharacter), 150f);
-                    return;
-                }
-            }
-            catch (Exception ex) { BellumCivileLogger.Log("Council investigation: missing duel scene. " + ex.Message); }
-            Arrest(task, index, true);
+            if (task?.Investigation == true && task.Accused > 0) Arrest(task, task.Accused - 1, won);
+        }
+
+        private void EndStreetVisit(IMission mission)
+        {
+            if (_street == null) return;
+            // A forced mission exit may bypass the native fight's delayed completion callback.
+            if (_streetFight != null && (_streetFight.Mission == null || _streetFight.Mission == mission))
+                EndStreetFight(_streetFight.IsPlayerSideWon);
+            if (TaskInHand?.Verdict != 0) ClearTravellers(MobileParty.MainParty, Settlement.CurrentSettlement);
+            else Array.Clear(_travellers, 0, _travellers.Length);
         }
 
         private void NoteEvidence(CouncilBrief task, int index)
@@ -157,43 +177,44 @@ namespace BellumCivile.Behaviors
             _councilQuest.Record(Testimony(task.Clue, task.Suspect, index));
         }
 
-        // The watch can summon the same witnesses even when an overhaul has no suitable street or arena.
-        private void QuestionTravellers(CouncilBrief task)
-        {
-            var choices = new List<InquiryElement>();
-            for (int i = 0; i < 3; i++)
-                choices.Add(new InquiryElement(i, new TextObject("{=BC_SpyTraveller}Traveller {N}")
-                    .SetTextVariable("N", i + 1).ToString(), null));
-            Choose(task, task.Instructions(), choices, chosen =>
-            {
-                int index = (int)chosen;
-                NoteEvidence(task, index);
-                InformationManager.ShowInquiry(new InquiryData(task.Title.ToString(),
-                    Testimony(task.Clue, task.Suspect, index).ToString(), true, true,
-                    new TextObject("{=BC_SpyWarrant}Order an arrest").ToString(),
-                    new TextObject("{=BC_SpyNext}Question another").ToString(),
-                    () => { if (AtTaskSite(task)) Arrest(task, index, true); },
-                    () => { if (AtTaskSite(task)) QuestionTravellers(task); }), true);
-            });
-        }
-
         private void Arrest(CouncilBrief task, int index, bool won)
         {
             if (task != TaskInHand || task.Verdict != 0) return;
-            task.Verdict = won && task.Suspect == index ? 1 : -1;
+            task.Accused = 0;
+            task.Verdict = !won ? SuspectEscaped : task.Suspect == index ? 1 : -1;
             task.GuardReport = true;
+            _councilQuest.Record(new TextObject(won
+                ? "{=BC_SpyResisted}The traveller drew steel rather than submit to arrest. You were forced to kill him. The captain of the watch will meet you at the gates when you leave town."
+                : "{=BC_SpyFled}The traveller struck you down and fled. The captain of the watch will meet you at the gates when you leave town."));
+        }
+
+        private static TextObject WatchReport(int verdict)
+        {
+            if (verdict == SuspectEscaped)
+                return new TextObject("{=BC_SpyEscape}The captain of the watch meets you at the gate. \"We searched every inn and stable, but there's no trace of the man. By now he could be halfway across the realm.\"");
+            return new TextObject(verdict > 0
+                ? "{=BC_SpyProof}The captain of the watch draws you aside at the gate. \"We found a letter in cipher sewn into the dead man's coat. You had the right man. May I see the warrant?\""
+                : "{=BC_SpyMistake}The captain of the watch stops you at the gate. \"The man you killed was no spy. Our informant saw the one you wanted slip through the gate in the confusion. Let me see your warrant.\"");
         }
 
         private void PresentWarrant(CouncilBrief task)
         {
-            if (InformationManager.IsAnyInquiryActive() || !(Game.Current?.GameStateManager?.ActiveState is MapState)) return;
-            task.GuardReport = false;
-            var note = new TextObject(task.Verdict > 0
-                ? "{=BC_SpyProof}The captain of the watch lays a sealed purse and a letter in cipher before you. \"These were sewn into the lining of the prisoner's coat. Have you a warrant for this arrest?\""
-                : "{=BC_SpyMistake}The captain shakes his head. \"We found nothing. Half the town knows who we are looking for by now. Let me see your warrant.\"");
-            _councilQuest.Record(note);
+            if (Settlement.CurrentSettlement != null || InformationManager.IsAnyInquiryActive()
+                || !(Game.Current?.GameStateManager?.ActiveState is MapState map) || map.AtMenu || map.MapConversationActive
+                || map.NextIncident != null || PlayerEncounter.Current != null || Campaign.Current.CurrentMenuContext != null) return;
+            if (!ValidTask(task)) { CancelTask(); return; }
+            var note = WatchReport(task.Verdict);
             InformationManager.ShowInquiry(new InquiryData(task.Title.ToString(), note.ToString(), true, false,
-                new TextObject("{=BC_SpySeal}Show the royal seal").ToString(), null, null, null), true);
+                new TextObject("{=BC_SpySeal}Show the royal seal").ToString(), null,
+                () => AnswerWatch(task), null), true);
+        }
+
+        private void AnswerWatch(CouncilBrief task)
+        {
+            if (task != TaskInHand || !task.GuardReport || task.Verdict == 0 || Settlement.CurrentSettlement != null) return;
+            if (!ValidTask(task)) { CancelTask(); return; }
+            if (Campaign.Current.GetCampaignBehavior<ProxyWarBehavior>()?.ResolveInvestigatedPlot(task) != true)
+                CancelTask();
         }
     }
 }

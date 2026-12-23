@@ -982,3 +982,4 @@ Expanded Bellum’s public API to allow other mods to access military and campai
 Feuding houses now remain under their liege's protection against foreign invasions while continuing their private wars.
 Revised peace negotiations so rulers only spend influence when overruling their vassals, with clearer explanations of their decisions.
 Improved AI peace proposals to avoid futile negotiations and halved influence costs for rejected peace treaties.
+Fixed a crash during character creation affecting Linux players using Proton.

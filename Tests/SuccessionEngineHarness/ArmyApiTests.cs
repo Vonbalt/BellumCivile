@@ -324,9 +324,9 @@ internal static class ArmyApiTests
             Loot();
             check(remaining.Count == 0, "The last village completes the regional objective");
             orders.Clear();
+            // CampaignUiStartupProbe installs the support tooltip only after GameTexts is ready.
             foreach (var patchName in new[] { "RoyalArmyDutyInactivityPatch", "RoyalArmyReinforcementPatch",
-                "RoyalArmySupportPositionPatch", "RoyalArmySupportInitiativePatch", "RoyalArmySiegeReliefPatch",
-                "RoyalArmySupportTooltipPatch" })
+                "RoyalArmySupportPositionPatch", "RoyalArmySupportInitiativePatch", "RoyalArmySiegeReliefPatch" })
                 check(h.CreateClassProcessor(assembly.GetType("BellumCivile.Patches." + patchName, true)).Patch().Count == 1,
                     patchName + " installs on the native game");
             var formation = assembly.GetType("BellumCivile.Patches.RoyalArmyFormation", true);

@@ -9046,13 +9046,15 @@
     <string id="BC_CouncilRecovered" text="Recovery" />
     <string id="BC_CouncilRestoreOrder" text="Restore Order" />
     <string id="BC_CouncilRestoreOrderHint" text="Hear grievances where unrest is greatest. Towns and castles below 40 loyalty usually regain 0.5 loyalty a day." />
-    <string id="BC_CouncilSpyReward" text="As {OFFICE}, you have the warrant of {RULER} to arrest a foreign agent. Seize the right suspect and the plot will be exposed.{newline}Controversy: -{CHANGE}." />
+    <string id="BC_CouncilSpyReward" text="As {OFFICE}, you bear the seal of {RULER}. Bring the foreign agent to justice and the plot will be exposed.{newline}Controversy: -{CHANGE}." />
     <string id="BC_CouncilSpyCredit" text="{REWARD}{newline}If {DUTY} is still in preparation when the plot comes to light, your work will also count towards that assignment." />
     <string id="BC_CouncilTaskReward" text="{SERVICE}{newline}{DUTY}: Complete this task to raise the chance of full success from {BEFORE}% to {AFTER}% and rule out a setback. Controversy: -{CHANGE}." />
     <string id="BC_CouncilTaskCertain" text="{SERVICE}{newline}{DUTY}: Complete this task to secure full success. Controversy: -{CHANGE}." />
+    <string id="BC_CouncilTaskRelation" text="{ENTRY}{newline}Relations with {RULER}: {RELATION}" />
     <string id="BC_CouncilTaskDone" text="Your report has reached court. {RULER} is pleased with your service as {OFFICE}. Your efforts now stand a better chance of success." />
     <string id="BC_CouncilSpyDone" text="The evidence you gathered has laid the plot bare. {RULER} commends your vigilance as {OFFICE}." />
     <string id="BC_CouncilSpyLost" text="The warrant has expired. You have failed to bring the foreign agent to justice." />
+    <string id="BC_CouncilSpyFailed" text="Word of the affair has reached {RULER}. You must answer for the failure of your investigation." />
     <string id="BC_TaskBooksService" text="As {OFFICE}, you answer to {RULER} for every coin owed to the Crown. A careful reckoning here may tell you which other accounts bear a closer look." />
     <string id="BC_TaskWorksService" text="{RULER} has left the royal works in your hands as {OFFICE}. Once the timber arrives, the builders will have little excuse for further delay." />
     <string id="BC_TaskGrainService" text="{RULER} has charged you, as {OFFICE}, with keeping the garrisons supplied. A few carts of grain sent where they are most needed may see a whole garrison through a siege." />
@@ -9092,11 +9094,11 @@
     <string id="BC_PetitionVisitorsBody" text="Our neighbours suspect that we intend to march against them. The Chancellor would invite their envoys to court and let them see for themselves how little we prepare for war." />
     <string id="BC_PetitionWatch" text="The Night Watch" />
     <string id="BC_PetitionWatchBody" text="The townsfolk no longer trust the watch. The Seneschal would have each guild send a man to walk the rounds alongside the guards." />
-    <string id="BC_PlotCourt" text="someone is paying handsomely for scandal at court" />
+    <string id="BC_PlotCourt" text="someone is paying handsomely for scandal at my court" />
     <string id="BC_PlotDissent" text="a stranger has been sounding out discontented lords" />
-    <string id="BC_PlotNames" text="a stranger is spreading lies about our nobles" />
+    <string id="BC_PlotNames" text="a stranger is spreading lies about my vassals" />
     <string id="BC_PlotRebels" text="an envoy from abroad is bringing aid to the rebels" />
-    <string id="BC_PlotRevolt" text="an agent is stirring up the townsfolk against us" />
+    <string id="BC_PlotRevolt" text="an agent is stirring up the townsfolk against my rule" />
     <string id="BC_PlotRobbers" text="foreign silver is finding its way to the highwaymen" />
     <string id="BC_SpyA0" text="It was dark by the time I passed the mill. The innkeeper made a great fuss over a little silver missing from the rim of my coin." />
     <string id="BC_SpyA1" text="I crossed by the mill after sundown. I slept in the stable in return for tending the horses. I had no coin for a bed." />
@@ -9113,12 +9115,14 @@
     <string id="BC_SpyDefy" text="I will not go to the dungeons on the word of a stranger. Stand aside!" />
     <string id="BC_SpyGo" text="That will do. Stay within the gates until I send for you." />
     <string id="BC_SpyGreeting" text="What would you have of me? I have scarcely set foot in this town." />
-    <string id="BC_SpyMistake" text="The captain shakes his head. &quot;We found nothing. Half the town knows who we are looking for by now. Let me see your warrant.&quot;" />
-    <string id="BC_SpyNext" text="Question another" />
-    <string id="BC_SpyProof" text="The captain of the watch lays a sealed purse and a letter in cipher before you. &quot;These were sewn into the lining of the prisoner's coat. Have you a warrant for this arrest?&quot;" />
+    <string id="BC_SpyMistake" text="The captain of the watch stops you at the gate. &quot;The man you killed was no spy. Our informant saw the one you wanted slip through the gate in the confusion. Let me see your warrant.&quot;" />
+    <string id="BC_SpyEscape" text="The captain of the watch meets you at the gate. &quot;We searched every inn and stable, but there's no trace of the man. By now he could be halfway across the realm.&quot;" />
+    <string id="BC_SpyFled" text="The traveller struck you down and fled. The captain of the watch will meet you at the gates when you leave town." />
+    <string id="BC_SpyInterrupted" text="The arrest was interrupted. Confront the traveller again when the streets are quiet." />
+    <string id="BC_SpyProof" text="The captain of the watch draws you aside at the gate. &quot;We found a letter in cipher sewn into the dead man's coat. You had the right man. May I see the warrant?&quot;" />
+    <string id="BC_SpyResisted" text="The traveller drew steel rather than submit to arrest. You were forced to kill him. The captain of the watch will meet you at the gates when you leave town." />
+    <string id="BC_SpySuspect" text="Suspicious Traveller" />
     <string id="BC_SpySeal" text="Show the royal seal" />
-    <string id="BC_SpyTraveller" text="Traveller {N}" />
-    <string id="BC_SpyWarrant" text="Order an arrest" />
     <string id="BC_TaskAccept" text="It shall be done." />
     <string id="BC_TaskAnswer" text="Give your answer" />
     <string id="BC_TaskAppeal" text="A Fragile Reconciliation" />
@@ -9161,7 +9165,7 @@
     <string id="BC_TaskSeal" text="Take the older, lesser grant." />
     <string id="BC_TaskSeize" text="Let the captain settle the matter with the masons." />
     <string id="BC_TaskSpy" text="A Stranger in Our Midst" />
-    <string id="BC_TaskSpyOrder" text="A trusted friend in {PLACE} tells me that {PLOT}. The stranger we seek {SIGN}. Question the three travellers and take the guilty one into custody. My seal is your warrant." />
+    <string id="BC_TaskSpyOrder" text="An informant in {PLACE} tells me that {PLOT}. The man we seek {SIGN}. Three travellers have drawn the watch's suspicion. Seek them out in the streets, question them and arrest the man who fits that account. My seal is your warrant." />
     <string id="BC_TaskTrail" text="Follow the next rider to his master." />
     <string id="BC_TaskTruceGreeting" text="I bring my sovereign's word that the men at the ford have no orders to cross it." />
     <string id="BC_TaskTruceReply" text="My shepherds tell me they have seen your banners three mornings running. What is to keep your lords on their own bank come the fourth?" />

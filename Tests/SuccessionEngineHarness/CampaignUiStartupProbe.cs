@@ -24,7 +24,8 @@ internal static class CampaignUiStartupProbe
             && !AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "SandBox.ViewModelCollection"),
             "Missing Sandbox UI defers banner registration without forcing assembly loading or permanently disabling it");
         var harmony = new Harmony("bellum.tests.campaign-ui-startup");
-        Assembly.Load("TaleWorlds.CampaignSystem.ViewModelCollection");
+        var helper = Assembly.Load("TaleWorlds.CampaignSystem.ViewModelCollection")
+            .GetType("TaleWorlds.CampaignSystem.ViewModelCollection.CampaignUIHelper", true);
         var patchTypes = typeof(KingdomPolicyButtonPatch).Assembly.GetTypes()
             .Where(t => t.GetCustomAttributes(typeof(HarmonyPatch), true).Length > 0)
             .Where(t => !(bool)AccessTools.Method(typeof(BellumCivile.SubModule), "ShouldSkipOptionalPatch")
@@ -67,9 +68,21 @@ internal static class CampaignUiStartupProbe
             .Invoke(null, new object[] { harmony });
         check(AccessTools.Field(typeof(GameTexts), "_gameTextManager").GetValue(null) == null,
             "Optional Family Tree refresh inspection does not initialize native game texts");
+        check(!harmony.GetPatchedMethods().Any(m => m.DeclaringType == helper),
+            "No startup patch targets CampaignUIHelper before game texts exist, even on a lazy CLR");
         GameTexts.Initialize(new GameTextManager());
         var module = (BellumCivile.SubModule)FormatterServices.GetUninitializedObject(typeof(BellumCivile.SubModule));
         AccessTools.Field(typeof(BellumCivile.SubModule), "_harmony").SetValue(module, harmony);
+        var tooltip = typeof(KingdomPolicyButtonPatch).Assembly.GetType("BellumCivile.Patches.RoyalArmySupportTooltipPatch", true);
+        var applyTooltip = AccessTools.Method(typeof(BellumCivile.SubModule), "TryPatchRoyalArmySupportTooltip");
+        var start = PatchProcessor.GetOriginalInstructions(AccessTools.Method(typeof(BellumCivile.SubModule), "OnGameStart"));
+        check(!patchTypes.Contains(tooltip) && start.Any(i => applyTooltip.Equals(i.operand)),
+            "Army support tooltip registration is deferred to campaign startup");
+        applyTooltip.Invoke(module, null);
+        applyTooltip.Invoke(module, null);
+        var behaviorText = AccessTools.Method(helper, "GetMobilePartyBehaviorText");
+        check(Harmony.GetPatchInfo(behaviorText)?.Postfixes.Count(p => p.PatchMethod.DeclaringType == tooltip) == 1,
+            "Army support tooltip installs exactly once across repeated campaigns");
         var applyHistory = AccessTools.Method(typeof(BellumCivile.SubModule), "TryPatchHostageEncyclopediaHistory");
         applyHistory.Invoke(module, null);
         applyHistory.Invoke(module, null);
@@ -85,7 +98,6 @@ internal static class CampaignUiStartupProbe
             harmony.CreateClassProcessor(type).Patch();
             check(true, "Deferred patch binds: " + name);
         }
-        var helper = AccessTools.TypeByName("TaleWorlds.CampaignSystem.ViewModelCollection.CampaignUIHelper");
         RuntimeHelpers.RunClassConstructor(helper.TypeHandle);
         check(true, "Startup patches leave CampaignUIHelper usable after game-text initialization");
         var occupationDisplay = typeof(KingdomPolicyButtonPatch).Assembly.GetType("BellumCivile.Patches.HouseholdOccupationDisplayPatch", true);

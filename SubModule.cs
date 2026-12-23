@@ -28,6 +28,7 @@ namespace BellumCivile
         private bool _encyclopediaHeroRelationThresholdPatched;
         private bool _hostageEncyclopediaHistoryPatched;
         private bool _encyclopediaClanSuccessionPatched;
+        private bool _royalArmySupportTooltipPatched;
         private bool _navalDlcPatchRegistered;
         private static bool _navalDlcAssemblyResolverRegistered;
         public static bool ShouldShowStandaloneFactionsTab => !ModIntegrationHelper.IsDiplomacyLoaded;
@@ -237,6 +238,11 @@ namespace BellumCivile
             if (type == typeof(Patches.EncyclopediaClanSuccessionPatch))
                 return true;
 
+            // Mono can run CampaignUIHelper's static initializer while Harmony patches it.
+            // GameTexts is not ready until game startup, and a failed initializer cannot be retried.
+            if (type == typeof(Patches.RoyalArmySupportTooltipPatch))
+                return true;
+
             if (type == typeof(Patches.DiplomacyKingdomListFilterPatch))
                 return true;
 
@@ -396,6 +402,23 @@ namespace BellumCivile
                 TryPatchEncyclopediaHeroRelationThreshold();
                 TryPatchHostageEncyclopediaHistory();
                 TryPatchEncyclopediaClanSuccession();
+                TryPatchRoyalArmySupportTooltip();
+            }
+        }
+
+        private void TryPatchRoyalArmySupportTooltip()
+        {
+            if (_royalArmySupportTooltipPatched || _harmony == null)
+                return;
+
+            try
+            {
+                _harmony.CreateClassProcessor(typeof(Patches.RoyalArmySupportTooltipPatch)).Patch();
+                _royalArmySupportTooltipPatched = true;
+            }
+            catch (Exception ex)
+            {
+                BellumCivileLogger.Log($"Failed to apply army support tooltip patch: {ex}");
             }
         }
 

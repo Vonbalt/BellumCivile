@@ -103,56 +103,69 @@ namespace BellumCivile.Behaviors
             if (_npcReturns.Count == 0) return;
             var now = CampaignTime.Now;
             foreach (var entry in _npcReturns.Where(p => p.Value <= now).ToList())
-            {
-                string id = entry.Key;
-                var sponsor = Kingdom.All.FirstOrDefault(k => k.StringId == id);
-                string targetId = _npcTargets[id];
-                var target = Kingdom.All.FirstOrDefault(k => k.StringId == targetId);
-                int action = _npcActions[id];
-                string payerId = _npcPayers[id], victimId = _npcVictims[id];
-                _npcReturns.Remove(id);
-                _npcPayers.Remove(id);
-                _npcVictims.Remove(id);
-                _npcTargets.Remove(id);
-                _npcActions.Remove(id);
+                ResolveNpcMission(entry.Key, entry.Value);
+        }
 
-                var council = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
-                string missionId = NpcMissionId(id, entry.Value);
-                Kingdom victim = null;
-                if (!BellumCivileOptions.EnableNpcSubterfugeMissions || sponsor?.RulingClan == Clan.PlayerClan
-                    || !ValidMission(sponsor, target, action, victimId, payerId, sponsor?.RulingClan?.Leader?.StringId, out victim))
-                {
-                    council?.ResolveInvestigation(missionId, false);
-                    var payer = Hero.FindFirst(h => h.StringId == payerId)
-                        ?? Hero.DeadOrDisabledHeroes.FirstOrDefault(h => h.StringId == payerId);
-                    RefundNpc(sponsor, target, victim, action, payer);
-                    continue;
-                }
-                var ruler = sponsor.Leader;
-                var agent = council?.GetIntrigueProxy(sponsor) ?? ruler;
-                int verdict = council?.InvestigationVerdict(missionId) ?? 0;
-                var defender = GetCounterIntrigueRuler(target, action);
-                if (verdict > 0 || MBRandom.RandomFloat < InvestigationChance(CalculateDiscoveryChance(agent, defender, action), verdict))
-                {
-                    council?.OnHostilePlotResolved(victim, true, missionId);
-                    ApplyDiscoveryFallout(sponsor, victim, action, null, missionId);
-                    Trace(sponsor, target, victim, action, "exposed");
-                    continue;
-                }
-                var outcome = ApplyEspionageEffects(sponsor, target, action);
-                if (outcome.AbortMission)
-                {
-                    council?.ResolveInvestigation(missionId, false);
-                    RefundNpc(sponsor, target, victim, action, ruler);
-                    continue;
-                }
-                council?.OnHostilePlotResolved(victim, false, missionId);
-                if (action >= ACTION_FOREIGN_ADVISORS && outcome.SpecificTarget?.IsAlive == true && !outcome.SpecificTarget.IsDisabled)
-                    RelationMemoryService.ApplyChangeWithDefaultDuration(ruler, outcome.SpecificTarget, REBEL_ASSIST_RELATION_BONUS, false,
-                        RelationMemorySources.SupportedMyRebellion, RelationMemoryScope.Personal);
-                TryShowUndetectedImpactToPlayer(target, action, outcome);
-                Trace(sponsor, target, victim, action, "succeeded");
+        internal bool ResolveInvestigatedPlot(CouncilBrief task)
+        {
+            if (task?.GuardReport != true || task.Verdict == 0 || task.Realm == null) return false;
+            // The watch can bring just this mission forward. Keep its original due time as part of its identity.
+            var plot = _npcReturns.FirstOrDefault(p => _npcVictims.TryGetValue(p.Key, out var victim)
+                && victim == task.Realm.StringId && NpcMissionId(p.Key, p.Value) == task.PlotId);
+            if (plot.Key == null) return false;
+            ResolveNpcMission(plot.Key, plot.Value);
+            return true;
+        }
+
+        private void ResolveNpcMission(string id, CampaignTime due)
+        {
+            var sponsor = Kingdom.All.FirstOrDefault(k => k.StringId == id);
+            string targetId = _npcTargets[id];
+            var target = Kingdom.All.FirstOrDefault(k => k.StringId == targetId);
+            int action = _npcActions[id];
+            string payerId = _npcPayers[id], victimId = _npcVictims[id];
+            _npcReturns.Remove(id);
+            _npcPayers.Remove(id);
+            _npcVictims.Remove(id);
+            _npcTargets.Remove(id);
+            _npcActions.Remove(id);
+
+            var council = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
+            string missionId = NpcMissionId(id, due);
+            Kingdom victim = null;
+            if (!BellumCivileOptions.EnableNpcSubterfugeMissions || sponsor?.RulingClan == Clan.PlayerClan
+                || !ValidMission(sponsor, target, action, victimId, payerId, sponsor?.RulingClan?.Leader?.StringId, out victim))
+            {
+                council?.ResolveInvestigation(missionId, false);
+                var payer = Hero.FindFirst(h => h.StringId == payerId)
+                    ?? Hero.DeadOrDisabledHeroes.FirstOrDefault(h => h.StringId == payerId);
+                RefundNpc(sponsor, target, victim, action, payer);
+                return;
             }
+            var ruler = sponsor.Leader;
+            var agent = council?.GetIntrigueProxy(sponsor) ?? ruler;
+            int verdict = council?.InvestigationVerdict(missionId) ?? 0;
+            var defender = GetCounterIntrigueRuler(target, action);
+            if (verdict > 0 || MBRandom.RandomFloat < InvestigationChance(CalculateDiscoveryChance(agent, defender, action), verdict))
+            {
+                council?.OnHostilePlotResolved(victim, true, missionId);
+                ApplyDiscoveryFallout(sponsor, victim, action, null, missionId);
+                Trace(sponsor, target, victim, action, "exposed");
+                return;
+            }
+            var outcome = ApplyEspionageEffects(sponsor, target, action);
+            if (outcome.AbortMission)
+            {
+                council?.ResolveInvestigation(missionId, false);
+                RefundNpc(sponsor, target, victim, action, ruler);
+                return;
+            }
+            council?.OnHostilePlotResolved(victim, false, missionId);
+            if (action >= ACTION_FOREIGN_ADVISORS && outcome.SpecificTarget?.IsAlive == true && !outcome.SpecificTarget.IsDisabled)
+                RelationMemoryService.ApplyChangeWithDefaultDuration(ruler, outcome.SpecificTarget, REBEL_ASSIST_RELATION_BONUS, false,
+                    RelationMemorySources.SupportedMyRebellion, RelationMemoryScope.Personal);
+            TryShowUndetectedImpactToPlayer(target, action, outcome);
+            Trace(sponsor, target, victim, action, "succeeded");
         }
 
         private void RefundNpc(Kingdom sponsor, Kingdom target, Kingdom victim, int action, Hero payer)
@@ -329,7 +342,7 @@ namespace BellumCivile.Behaviors
                 return $"No eligible sponsor. Choose a foreign non-allied ruler with no mission underway and at least {cost + AI_MIN_RESERVE_GOLD} denars.";
             if (!DispatchNpcMission(sponsor, realm, realm, ACTION_INCITE_REVOLT, requireInvestigation: true))
                 return "No plot started. Finish any pending council task and make sure you can reach a friendly town not under siege.";
-            return $"{sponsor.Name} paid {cost} denars to incite revolt. A Stranger in Our Midst is queued for the campaign map. The plot resolves in {MissionDays} days.";
+            return $"{sponsor.Name} paid {cost} denars to incite revolt. A Stranger in Our Midst is queued for the campaign map. Investigate in the town streets and leave town within {MissionDays} days.";
         }
 
         private bool DispatchNpcMission(Kingdom sponsor, Kingdom target, Kingdom victim, int action, bool requireInvestigation = false)

@@ -125,6 +125,8 @@ internal static class CouncilCaptivityTests
     private static bool Gold(ref int __result) { __result = _sponsorGold; return false; }
     private static bool Charge(int __2) { _plotCosts += __2; return false; }
     private static bool Expose() { _exposures++; return false; }
+    private static readonly List<string> InvestigationLog = new List<string>();
+    private static bool RecordInvestigation(TextObject text) { InvestigationLog.Add(text.ToString()); return false; }
 
     private static void CheckTaskRewards(Action<bool, string> check)
     {
@@ -139,13 +141,18 @@ internal static class CouncilCaptivityTests
             var seat = new PrivyCouncilOfficeRecord(_realm.StringId, duty.Office, 0);
             seat.SetAssignment(id, 0);
             seat.BeginWork("holder", 0, 50, .6f);
-            var task = new CouncilBrief { Duty = id, Office = duty.Office, Realm = _realm, Ruler = Heads[_crown], Serial = seat.Serial };
+            var task = new CouncilBrief { Duty = id, Office = duty.Office, Realm = _realm, Ruler = Heads[_crown],
+                Officer = Heads[_holder], Serial = seat.Serial };
             string text = task.Reward(seat).ToString();
             string office = PrivyCouncilBehavior.GetOfficeName(task.Office, _realm).ToString();
             check(stories.Add(text.Split('\n')[0]) && text.Contains(office) && text.Contains("Test councillor")
                 && text.Contains(duty.Name.ToString()) && text.Contains("50% to 65%") && text.Contains("-5")
                 && !text.Contains("{") && seat.Effort == 0 && task.Outcome(true).ToString().Contains(office),
                 "Individual service, office and actual reward without granting credit: " + id);
+            check(text.Contains("Relations with Test councillor: +2")
+                && task.Outcome(true).ToString().Contains("Relations with Test councillor: +2")
+                && task.Outcome(false).ToString().Contains("Relations with Test councillor: -2"),
+                "Journal previews and reports the personal ruler relation: " + id);
             if (id != "spymaster_counter_espionage") continue;
             seat.BeginWork("holder", 0, 95, .99f);
             task.Serial = seat.Serial;
@@ -156,8 +163,9 @@ internal static class CouncilCaptivityTests
                 && !investigation.Contains("95%") && task.Outcome(true).ToString().Contains("plot"),
                 "A real investigation only offers conditional commission credit");
             seat.ResolveWork(seat.DueDay);
-            check(!task.Reward(seat).ToString().Contains(duty.Name.ToString()) && !task.CreditsAssignment(seat),
-                "No credit promised for a commission already resolved");
+            check(!task.Reward(seat).ToString().Contains(duty.Name.ToString()) && !task.CreditsAssignment(seat)
+                && task.Reward(seat).ToString().Contains("Relations with Test councillor: +2"),
+                "An investigation still promises personal credit after its commission resolves");
             seat.BeginWork("holder", 20, 50, .4f);
             check(!task.CreditsAssignment(seat), "An investigation cannot earn credit on a later commission");
         }
@@ -550,6 +558,9 @@ internal static class CouncilCaptivityTests
             Patch(AccessTools.PropertyGetter(typeof(QuestBase), "IsOngoing"), nameof(Yes));
             Patch(AccessTools.Method(typeof(CouncilErrandQuest), "Report"), nameof(Skip));
             Patch(AccessTools.Method(typeof(CouncilErrandQuest), "ReportStop"), nameof(Skip));
+            Patch(AccessTools.Method(typeof(RelationMemoryService), "ApplyChangeWithDefaultDuration"), nameof(CouncilRelation));
+            Patch(AccessTools.Method(typeof(QuestBase), "CompleteQuestWithCancel"), nameof(Cancelled));
+            TaskRelations.Clear();
             var relief = Seat(PrivyCouncilOffice.Seneschal);
             relief.SetAssignment("seneschal_restore_order", _day);
             relief.BeginWork(Heads[_holder].StringId, _day, 60, .95f);
@@ -562,9 +573,18 @@ internal static class CouncilCaptivityTests
             Action restore = () => _loyalty += 3;
             finish.Invoke(b, new object[] { errand.Brief, _seat, restore });
             finish.Invoke(b, new object[] { errand.Brief, _seat, restore });
-            check(_loyalty == 42 && relief.Effort == 1 && relief.Controversy == 15,
+            check(_loyalty == 42 && relief.Effort == 1 && relief.Controversy == 15 && TaskRelations.SequenceEqual(new[] { 2 }),
                 "Relief that removes the original grievance still earns credit exactly once");
             var investigator = Seat(PrivyCouncilOffice.Spymaster);
+            TaskRelations.Clear();
+            offer.SetValue(b, invitation);
+            check(!b.ResolveInvestigation(plot, true) && TaskRelations.Count == 0,
+                "An unaccepted offer has no personal quest penalty");
+            var withdrawn = Blank<CouncilErrandQuest>();
+            withdrawn.Brief = invitation;
+            AccessTools.Field(type, "_councilQuest").SetValue(b, withdrawn);
+            check(!b.ResolveInvestigation(plot, false) && TaskRelations.Count == 0,
+                "A cancelled investigation has no personal quest penalty");
             foreach (int verdict in new[] { 1, -1, 0 })
             {
                 var investigation = Blank<CouncilErrandQuest>();
@@ -579,6 +599,9 @@ internal static class CouncilCaptivityTests
                     && AccessTools.Field(type, "_councilQuest").GetValue(b) == null,
                     "Personal investigation is scored only once, including an unanswered charge: " + verdict);
             }
+            check(TaskRelations.SequenceEqual(new[] { 2, -2, -2 }),
+                "Investigation success, failure and expiry affect the ruler even without a matching assignment");
+            TaskRelations.Clear();
             AccessTools.Field(type, "_officeRecords").SetValue(b, new List<PrivyCouncilOfficeRecord> { relief });
             Invalidate();
             Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(Player));
@@ -619,7 +642,7 @@ internal static class CouncilCaptivityTests
             }
             Deliver(last);
             Deliver(last);
-            check(route.Completed == 4 && route.Pending == 3 && relief.Effort == 0 && cargo == 60,
+            check(route.Completed == 4 && route.Pending == 3 && relief.Effort == 0 && cargo == 60 && TaskRelations.Count == 0,
                 "An out-of-order delivery cannot be repeated or complete the whole undertaking");
             Stocks[mid.Town] = 75;
             AccessTools.Method(type, "ReviewCouncilTask").Invoke(b, new object[] { _day });
@@ -633,15 +656,15 @@ internal static class CouncilCaptivityTests
                 && route.StopAt(first) == 1 && route.Quantity == 30 && route.Due == relief.DueDay,
                 "Saved fields preserve delivery credit, excused stops, cargo and deadline");
             Deliver(first);
-            check(route.Pending == 0 && cargo == 30 && relief.Effort == 1, "Only the remaining garrison is required");
+            check(route.Pending == 0 && cargo == 30 && relief.Effort == 1 && TaskRelations.SequenceEqual(new[] { 2 }),
+                "Only the final delivery awards the ruler's favour");
+            TaskRelations.Clear();
 
             Votes.Clear();
             _resignations = _cancelled = 0;
             _influence = 0;
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "UnresolvedDecisions"), nameof(Decisions));
-            Patch(AccessTools.Method(typeof(RelationMemoryService), "ApplyChangeWithDefaultDuration"), nameof(Resignation));
             Patch(AccessTools.Method(typeof(ChangeClanInfluenceAction), "Apply"), nameof(Influence));
-            Patch(AccessTools.Method(typeof(QuestBase), "CompleteQuestWithCancel"), nameof(Cancelled));
             var view = Blank<PrivyCouncilVM>();
             var selected = Blank<PrivyCouncilOfficeVM>();
             AccessTools.Field(typeof(PrivyCouncilVM), "_kingdom").SetValue(view, _realm);
@@ -670,7 +693,7 @@ internal static class CouncilCaptivityTests
             int dismissals = _dismissals;
             AccessTools.Field(type, "_councilQuest").SetValue(b, errand);
             check(b.TryResignPlayerOffice(_realm, relief.Office, out _) && _resignations == 1 && _influence == 0
-                && _cancelled == 1 && _dismissals == dismissals && !relief.Timed && relief.VacancyStartedDay == _day
+                && _cancelled == 1 && TaskRelations.Count == 0 && _dismissals == dismissals && !relief.Timed && relief.VacancyStartedDay == _day
                 && b.GetOfficeHolder(_realm, relief.Office) == null, "Unrelated votes allow free resignation and cancellation of council duties");
             Votes.Clear();
             relief.Appoint(_challenger.StringId, _day);
@@ -692,6 +715,12 @@ internal static class CouncilCaptivityTests
 
             var plots = new ProxyWarBehavior();
             manager.AddBehavior(plots);
+            var recruit = new CharacterObject { StringId = "local_recruit" };
+            AccessTools.Method(typeof(TaleWorlds.Core.BasicCharacterObject), "SetName")
+                .Invoke(recruit, new object[] { new TextObject("{=!}Local Recruit") });
+            var traveller = (CharacterObject)AccessTools.Method(type, "TravellerTemplate").Invoke(null, new object[] { recruit });
+            check(traveller.Name.ToString() == "Suspicious Traveller" && recruit.Name.ToString() == "Local Recruit"
+                && traveller.StringId != recruit.StringId, "The named street suspect does not rename local troops");
             string Investigate(params string[] args) =>
                 CheatCommands.CouncilTask(new[] { "investigation" }.Concat(args).ToList());
             check(Investigate().Contains("Spymaster"), "An investigation cannot be forced without the office");
@@ -708,6 +737,10 @@ internal static class CouncilCaptivityTests
             Patch(AccessTools.Method(typeof(GiveGoldAction), "ApplyBetweenCharacters"), nameof(Charge));
             Patch(AccessTools.Method(typeof(TaleWorlds.Core.MBRandom), "RandomInt", new[] { typeof(int) }), nameof(Relation));
             Patch(AccessTools.Method(typeof(ProxyWarBehavior), "ApplyDiscoveryFallout"), nameof(Expose));
+            Patch(AccessTools.Method(typeof(ProxyWarBehavior), "CalculateDiscoveryChance",
+                new[] { typeof(Hero), typeof(Hero), typeof(int) }), nameof(Zero));
+            Patch(AccessTools.Method(typeof(CouncilErrandQuest), "Record"), nameof(RecordInvestigation));
+            InvestigationLog.Clear();
             _sponsorGold = _plotCosts = _exposures = 0;
             check(Investigate("enemy").Contains("eligible sponsor"), "A test plot still respects the sponsor's reserve");
             _sponsorGold = 300000;
@@ -728,16 +761,61 @@ internal static class CouncilCaptivityTests
             caseFile.Brief = brief;
             offer.SetValue(b, null);
             AccessTools.Field(type, "_councilQuest").SetValue(b, caseFile);
-            AccessTools.Method(type, "Arrest").Invoke(b, new object[] { brief, brief.Suspect, true });
+            var arrest = AccessTools.Method(type, "Arrest");
+            var answer = AccessTools.Method(type, "AnswerWatch");
             var resolve = AccessTools.Method(typeof(ProxyWarBehavior), "ResolveNpcMissions");
+            _current = brief.Site;
+            arrest.Invoke(b, new object[] { brief, brief.Suspect, true });
+            arrest.Invoke(b, new object[] { brief, (brief.Suspect + 1) % 3, true });
+            answer.Invoke(b, new object[] { brief });
             resolve.Invoke(plots, null);
-            check(_exposures == 0 && spy.Effort == 0, "An arrest awaits the actual plot deadline");
+            check(_exposures == 0 && spy.Effort == 0 && brief.GuardReport && brief.Verdict == 1
+                && InvestigationLog.Count == 1 && InvestigationLog[0].Contains("forced to kill"),
+                "The street fight records resistance once without resolving the case inside town");
+            _current = null;
+            var unrelated = new CouncilBrief { Realm = brief.Realm, PlotId = "other", GuardReport = true, Verdict = 1 };
+            check(!plots.ResolveInvestigatedPlot(unrelated) && _exposures == 0,
+                "The watch cannot advance an unrelated mission against the same realm");
+            answer.Invoke(b, new object[] { brief });
+            answer.Invoke(b, new object[] { brief });
+            check(_exposures == 1 && spy.Effort == 1 && spy.Controversy == 15 && !brief.GuardReport
+                && InvestigationLog.Count == 2 && InvestigationLog[1].Contains("right man")
+                && AccessTools.Field(type, "_councilQuest").GetValue(b) == null,
+                "The watch resolves the correct plot and credits Counter-Espionage on departure");
             _day = brief.Due;
             resolve.Invoke(plots, null);
-            resolve.Invoke(plots, null);
-            check(_exposures == 1 && spy.Effort == 1 && spy.Controversy == 15 && _plotCosts == 80000
-                && AccessTools.Field(type, "_councilQuest").GetValue(b) == null,
-                "Correct arrest resolves the foreign plot and credits Counter-Espionage once");
+            check(_exposures == 1 && spy.Controversy == 15 && _plotCosts == 80000 && TaskRelations.SequenceEqual(new[] { 2 }),
+                "The ordinary mission timer cannot settle or charge the case twice");
+            foreach (bool won in new[] { true, false })
+            {
+                Investigate("enemy");
+                brief = (CouncilBrief)offer.GetValue(b);
+                caseFile.Brief = brief;
+                offer.SetValue(b, null);
+                AccessTools.Field(type, "_councilQuest").SetValue(b, caseFile);
+                InvestigationLog.Clear();
+                float before = spy.Controversy;
+                _current = brief.Site;
+                arrest.Invoke(b, new object[] { brief, won ? (brief.Suspect + 1) % 3 : brief.Suspect, won });
+                if (won)
+                {
+                    _current = null;
+                    answer.Invoke(b, new object[] { brief });
+                }
+                else
+                {
+                    _day = brief.Due;
+                    resolve.Invoke(plots, null);
+                }
+                check(brief.Verdict < 0 && !brief.GuardReport && spy.Controversy == before + 5
+                    && AccessTools.Field(type, "_councilQuest").GetValue(b) == null
+                    && InvestigationLog.Count == 2 && InvestigationLog[0].Contains(won ? "forced to kill" : "struck you down")
+                    && InvestigationLog[1].Contains(won ? "no spy" : "no trace"),
+                    won ? "A wrong accusation fails even if the watch uncovers the plot independently"
+                        : "Defeat fails with an escape report even if the player waits in town until the deadline");
+            }
+            check(TaskRelations.SequenceEqual(new[] { 2, -2, -2 }),
+                "The watch awards favour once for the right suspect and penalizes a mistake or defeat once each");
         }
         finally
         {
@@ -756,10 +834,17 @@ internal static class CouncilCaptivityTests
     { __result = new MBReadOnlyList<KingdomDecision>(Votes); return false; }
     private static int _resignations, _cancelled;
     private static float _influence;
-    private static bool Resignation(Hero firstHero, Hero secondHero, int relationChange, string sourceId, RelationMemoryScope scope)
+    private static readonly List<int> TaskRelations = new List<int>();
+    private static bool CouncilRelation(Hero firstHero, Hero secondHero, int relationChange, string sourceId, RelationMemoryScope scope, string contextText)
     {
-        if (firstHero != Heads[_crown] || secondHero != Heads[_holder] || relationChange != -5
-            || sourceId != RelationMemorySources.CouncilResignation || scope != RelationMemoryScope.Personal)
+        if (firstHero != Heads[_crown] || secondHero != Heads[_holder] || scope != RelationMemoryScope.Personal)
+            throw new InvalidOperationException("Unexpected ruler or councillor in a personal relation change");
+        if (sourceId == RelationMemorySources.CouncilWork && !string.IsNullOrWhiteSpace(contextText))
+        {
+            TaskRelations.Add(relationChange);
+            return false;
+        }
+        if (relationChange != -5 || sourceId != RelationMemorySources.CouncilResignation)
             throw new InvalidOperationException("Unexpected resignation consequence");
         _resignations++;
         return false;

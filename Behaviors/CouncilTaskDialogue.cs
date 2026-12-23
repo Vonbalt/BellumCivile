@@ -27,7 +27,7 @@ namespace BellumCivile.Behaviors
                     "{=BC_TaskVisit}Attend to the Crown's business", args =>
                     {
                         var task = TaskInHand;
-                        if (!AtTaskSite(task)) return false;
+                        if (!AtTaskSite(task) || task.Investigation) return false;
                         if (task.Delivery && !HasGoods(task))
                         {
                             args.IsEnabled = false;
@@ -106,8 +106,7 @@ namespace BellumCivile.Behaviors
 
         private void Attend(CouncilBrief task)
         {
-            if (!AtTaskSite(task)) return;
-            if (task.Investigation) { QuestionTravellers(task); return; }
+            if (!AtTaskSite(task) || task.Investigation) return;
             var place = Settlement.CurrentSettlement;
             if (task.Delivery)
             {

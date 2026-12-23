@@ -265,6 +265,9 @@ namespace BellumCivile.Behaviors
                 seat.ReportTask(success);
             seat.ChangeControversy(success ? -CouncilBrief.TaskControversy : CouncilBrief.TaskControversy, success ? "task successful" : "task failed",
                 (float)CampaignTime.Now.ToDays);
+            if (task.Ruler != task.Officer)
+                RelationMemoryService.ApplyChangeWithDefaultDuration(task.Ruler, task.Officer, CouncilBrief.TaskRelation(success),
+                    false, RelationMemorySources.CouncilWork, RelationMemoryScope.Personal, task.Title.ToString());
             q.Report(success);
         }
 
@@ -300,6 +303,12 @@ namespace BellumCivile.Behaviors
             try
             {
                 if (!valid || !ValidTask(task)) { CancelTask(); return false; }
+                // If the player waited in town until the plot came due, the watch still reports in the journal.
+                if (task.GuardReport)
+                {
+                    task.GuardReport = false;
+                    _councilQuest.Record(WatchReport(task.Verdict));
+                }
                 FinishTask(task, task.Verdict == 1);
             }
             catch (Exception ex)

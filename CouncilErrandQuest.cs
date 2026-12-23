@@ -137,7 +137,7 @@ namespace BellumCivile
                     orders = new TextObject("{=BC_TaskTruceOrder}I have subjects of many faiths, and all are entitled to my protection. Hear the grievances brought before you at {PLACE} and make peace between the worshippers.");
                     break;
                 default:
-                    orders = new TextObject("{=BC_TaskSpyOrder}A trusted friend in {PLACE} tells me that {PLOT}. The stranger we seek {SIGN}. Question the three travellers and take the guilty one into custody. My seal is your warrant.")
+                    orders = new TextObject("{=BC_TaskSpyOrder}An informant in {PLACE} tells me that {PLOT}. The man we seek {SIGN}. Three travellers have drawn the watch's suspicion. Seek them out in the streets, question them and arrest the man who fits that account. My seal is your warrant.")
                         .SetTextVariable("PLOT", PlotClue()).SetTextVariable("SIGN", Sign(Clue));
                     break;
             }
@@ -149,6 +149,7 @@ namespace BellumCivile
         }
 
         internal const int TaskControversy = 5;
+        internal static int TaskRelation(bool success) => success ? 2 : -2;
         internal bool CreditsAssignment(PrivyCouncilOfficeRecord seat) => !Investigation
             || (Duty == "spymaster_counter_espionage" && seat.Preparing && seat.Serial == Serial);
 
@@ -191,12 +192,19 @@ namespace BellumCivile
         private TextObject AtCourt(TextObject text) => text.SetTextVariable("RULER", Ruler.Name)
             .SetTextVariable("OFFICE", PrivyCouncilBehavior.GetOfficeName(Office, Realm));
 
-        internal TextObject Reward(PrivyCouncilOfficeRecord seat)
+        private TextObject WithRelation(TextObject entry, bool success) => Ruler == Officer ? entry :
+            new TextObject("{=BC_CouncilTaskRelation}{ENTRY}\nRelations with {RULER}: {RELATION}")
+                .SetTextVariable("ENTRY", entry).SetTextVariable("RULER", Ruler.Name)
+                .SetTextVariable("RELATION", TaskRelation(success).ToString("+0;-0;0"));
+
+        internal TextObject Reward(PrivyCouncilOfficeRecord seat) => WithRelation(DescribeReward(seat), true);
+
+        private TextObject DescribeReward(PrivyCouncilOfficeRecord seat)
         {
             var duty = PrivyCouncilAssignmentRegistry.GetAssignment(Duty)?.Name;
             if (Investigation)
             {
-                var reward = AtCourt(new TextObject("{=BC_CouncilSpyReward}As {OFFICE}, you have the warrant of {RULER} to arrest a foreign agent. Seize the right suspect and the plot will be exposed.\nControversy: -{CHANGE}."))
+                var reward = AtCourt(new TextObject("{=BC_CouncilSpyReward}As {OFFICE}, you bear the seal of {RULER}. Bring the foreign agent to justice and the plot will be exposed.\nControversy: -{CHANGE}."))
                     .SetTextVariable("CHANGE", TaskControversy);
                 // The plot has its own deadline and may outlast this commission.
                 if (seat == null || duty == null || !CreditsAssignment(seat)) return reward;
@@ -216,12 +224,15 @@ namespace BellumCivile
                 .SetTextVariable("CHANGE", TaskControversy);
         }
 
-        internal TextObject Outcome(bool success)
+        internal TextObject Outcome(bool success) => WithRelation(DescribeOutcome(success), success);
+
+        private TextObject DescribeOutcome(bool success)
         {
             if (Investigation)
                 return AtCourt(new TextObject(success
                     ? "{=BC_CouncilSpyDone}The evidence you gathered has laid the plot bare. {RULER} commends your vigilance as {OFFICE}."
-                    : "{=BC_CouncilSpyLost}The warrant has expired. You have failed to bring the foreign agent to justice."));
+                    : Verdict == 0 ? "{=BC_CouncilSpyLost}The warrant has expired. You have failed to bring the foreign agent to justice."
+                    : "{=BC_CouncilSpyFailed}Word of the affair has reached {RULER}. You must answer for the failure of your investigation."));
             return AtCourt(new TextObject(success
                 ? "{=BC_CouncilTaskDone}Your report has reached court. {RULER} is pleased with your service as {OFFICE}. Your efforts now stand a better chance of success."
                 : "{=BC_CouncilTaskLost}The Crown has received word that you could not fulfil your charge."));
@@ -232,9 +243,9 @@ namespace BellumCivile
             switch (PlotType)
             {
                 case 0: return new TextObject("{=BC_PlotRobbers}foreign silver is finding its way to the highwaymen");
-                case 1: return new TextObject("{=BC_PlotRevolt}an agent is stirring up the townsfolk against us");
-                case 2: return new TextObject("{=BC_PlotCourt}someone is paying handsomely for scandal at court");
-                case 3: return new TextObject("{=BC_PlotNames}a stranger is spreading lies about our nobles");
+                case 1: return new TextObject("{=BC_PlotRevolt}an agent is stirring up the townsfolk against my rule");
+                case 2: return new TextObject("{=BC_PlotCourt}someone is paying handsomely for scandal at my court");
+                case 3: return new TextObject("{=BC_PlotNames}a stranger is spreading lies about my vassals");
                 case 4: return new TextObject("{=BC_PlotDissent}a stranger has been sounding out discontented lords");
                 default: return new TextObject("{=BC_PlotRebels}an envoy from abroad is bringing aid to the rebels");
             }
