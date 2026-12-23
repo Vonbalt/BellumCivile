@@ -56,14 +56,18 @@ internal static class MarriageProposalDialogueTests
         string Band(float score, int threshold) => interest.Invoke(null, new object[] { score, threshold }).ToString();
         int Quote(float score, int threshold, bool incoming) =>
             (int)dowry.Invoke(null, new object[] { 10000, score, threshold, incoming });
-        check(Band(47, 95) == "Unacceptable" && Band(47.5f, 95) == "Low" && Band(95, 95) == "Medium"
-            && Band(118.75f, 95) == "High" && Band(55f, 120) == "Unacceptable",
-            "The MCM threshold controls all four direct interest bands, including the refusal boundary");
-        check(Quote(47.5f, 95, true) == 20000 && Quote(47.5f, 95, false) == 5000
-            && Quote(71.25f, 95, true) == 15000 && Quote(71.25f, 95, false) == 7500
-            && Quote(95, 95, true) == 10000 && Quote(120, 95, false) == 10000
-            && Quote(90, 120, true) == 15000,
-            "Reluctance raises incoming costs, lowers outgoing offers, and leaves willing matches at base");
+        foreach (int threshold in new[] { 50, 95, 120, 150 })
+        {
+            float minimum = threshold * .75f;
+            float midpoint = (threshold + minimum) / 2;
+            check(Band(minimum - .01f, threshold) == "Unacceptable" && Band(minimum, threshold) == "Low"
+                && Band(threshold, threshold) == "Medium" && Band(threshold * 1.25f, threshold) == "High",
+                $"In-person negotiations start at 75% of the configured threshold ({threshold})");
+            check(Quote(minimum, threshold, true) == 20000 && Quote(minimum, threshold, false) == 5000
+                && Quote(midpoint, threshold, true) == 15000 && Quote(midpoint, threshold, false) == 7500
+                && Quote(threshold, threshold, true) == 10000 && Quote(threshold + 1, threshold, false) == 10000,
+                $"Both dowry directions scale linearly across the last quarter of the threshold ({threshold})");
+        }
     }
     private static bool Register(MethodBase __originalMethod, object[] __args, ref ConversationSentence __result)
     {

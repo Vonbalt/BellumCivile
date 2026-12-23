@@ -691,7 +691,7 @@
     <string id="BC_MCM_EnableBellumMarriage" text="Enable Strategic Marriage Logic" />
     <string id="BC_MCM_EnableBellumMarriage_Hint" text="Use Bellum's matchmaking, dowries and betrothals. Turn off for Bannerlord's rules. Existing agreements stand. Default: On." />
     <string id="BC_MCM_MarriageAcceptance" text="Strategic Marriage Acceptance Threshold" />
-    <string id="BC_MCM_MarriageAcceptance_Hint" text="Higher values make houses pickier. In person, expect worse terms below this score and refusal below half. Default: 95." />
+    <string id="BC_MCM_MarriageAcceptance_Hint" text="In person, houses offer worse terms below this score and refuse matches below 75% of it. Default: 95." />
     <string id="BC_MCM_MarriageCost" text="Marriage Cost Multiplier (%)" />
     <string id="BC_MCM_MarriageCost_Hint" text="Scales new dowries and betrothal deposits for all houses. At 50%, both cost half as much. Default: 100%." />
     <string id="BC_MCM_MarriageTruceYears" text="Marriage Truce Duration (Years)" />
@@ -834,7 +834,7 @@
     <string id="BC_Marriage_ChooseOtherPrompt" text="And whose hand from my household do you seek?" />
     <string id="BC_Marriage_OtherRelative" text="I seek the hand of {BC_OTHER_CANDIDATE.NAME}." />
     <string id="BC_Marriage_BackToPlayerChoice" text="I should offer a different member of my household." />
-    <string id="BC_Marriage_DiscussTerms" text="Very good. Let us discuss the terms." />
+    <string id="BC_Marriage_DiscussTerms" text="Let us settle the terms, then." />
     <string id="BC_Marriage_NeverMind" text="Actually, never mind." />
 
     <!-- Factions panel UI strings -->
@@ -6210,16 +6210,27 @@
     <string id="BC_Betrothal_SeparateWedding" text="A messenger from {OTHER_HOUSE} asks that you honor the pledge between {FIRST} and {SECOND}. Their duties bind them each to their own house, but their children shall belong to {HOUSE}, as agreed." />
     <string id="BC_Betrothal_SeparateOffer" text="A messenger from {OTHER_HOUSE} proposes a betrothal between {FIRST} and {SECOND}. Each would remain in their own house and their children would belong to {HOUSE}. The wedding is expected on {DATE}." />
     <string id="BC_Marriage_BarterLineage" text="{FORM}: children of {HOUSE}" />
-    <string id="BC_Marriage_SeparateTerms" text="Neither can forsake their house. Let each keep their lands and duties, and let their children belong to {HOUSE}." />
+    <string id="BC_Marriage_SeparateTerms" text="Each would remain with their own house. Their children would belong to {HOUSE}." />
+    <string id="BC_Marriage_JoinYourHouse" text="{HERO} would join your house." />
+    <string id="BC_Marriage_JoinMyHouse" text="{HERO} would join my house." />
+    <string id="BC_Marriage_SeparateLeaders" text="We would each remain at the head of our own house. Our children would belong to {HOUSE}." />
+    <string id="BC_Marriage_SeparateUs" text="We would each remain with our own house. Our children would belong to {HOUSE}." />
+    <string id="BC_Marriage_SeparatePlayer" text="You would remain with your house and {HERO} with mine. Your children would belong to {HOUSE}." />
+    <string id="BC_Marriage_SeparateSpeaker" text="I would remain with my house and {HERO} with yours. My children would belong to {HOUSE}." />
     <string id="BC_Marriage_Matrilineal" text="Matrilineal marriage" />
     <string id="BC_Marriage_Patrilineal" text="Patrilineal marriage" />
     <string id="BC_Marriage_FutureChildren" text="Future children will belong to {HOUSE}." />
     <string id="BC_Marriage_CrownRights" text="Crown inheritance rights remain. The heir may later leave to establish a ruling branch of the family." />
-    <string id="BC_Marriage_HouseholdQuestion" text="Which house shall their children belong to?" />
-    <string id="BC_Marriage_ChooseMatrilineal" text="A matrilineal marriage. The children shall belong to {BC_BRIDE_HOUSE}." />
-    <string id="BC_Marriage_ChoosePatrilineal" text="A patrilineal marriage. The children shall belong to {BC_GROOM_HOUSE}." />
-    <string id="BC_Marriage_ConfirmHousehold" text="{BC_MARRIAGE_TERMS} Let us speak of the terms." />
-    <string id="BC_Marriage_TermsWithCrown" text="{TERMS} {CROWN}" />
+    <string id="BC_Marriage_HouseholdQuestion" text="I'm listening. What do you propose?" />
+    <string id="BC_Marriage_ChooseMatrilinealTerms" text="A matrilineal marriage. {BC_BRIDE_LINEAGE}" />
+    <string id="BC_Marriage_ChoosePatrilinealTerms" text="A patrilineal marriage. {BC_GROOM_LINEAGE}" />
+    <string id="BC_Marriage_OurChildren" text="Our children would belong to {HOUSE}." />
+    <string id="BC_Marriage_MyChildren" text="My children would belong to {HOUSE}." />
+    <string id="BC_Marriage_YourChildren" text="Your children would belong to {HOUSE}." />
+    <string id="BC_Marriage_TheirChildren" text="Their children would belong to {HOUSE}." />
+    <string id="BC_Marriage_SpokenReply" text="{BC_MARRIAGE_REPLY}" />
+    <string id="BC_Marriage_MatchUnavailable" text="I'm afraid this match is no longer possible." />
+    <string id="BC_Marriage_SpokenCrownRights" text="{TERMS} {HEIR} would still stand to inherit the throne and might then leave to found a new royal house." />
     <string id="BC_Marriage_AlreadyPromised" text="One of the betrothed is already promised in another marriage offer." />
     <string id="BC_Marriage_NotReady" text="The betrothed cannot marry at present. The marriage terms must be discussed again when both are available." />
     <string id="BC_Marriage_ConfirmHeirDeparture" text="{TERMS} This is an heir of your house. Do you agree to this departure?" />
@@ -8373,12 +8384,14 @@
     <string id="BC_Marriage_PlayerOfferLine" text="{BC_PLAYER_MARRIAGE_OFFER}" />
     <string id="BC_Marriage_MyOwnHand" text="My own hand." />
     <string id="BC_Marriage_RelativeHand" text="The hand of {HERO}." />
-    <string id="BC_Marriage_RefuseRetainer" text="You ask me to wed one of my kin to a retainer? No. My house will not give its hand beneath its station." />
-    <string id="BC_Marriage_RetainerSurprise" text="You ask for the hand of one of my retainers for your own family? An unusual proposition, but I will hear your terms." />
+    <string id="BC_Marriage_RefuseRetainer" text="One of my own kin, wed to a retainer? No. I will not hear of it." />
+    <string id="BC_Marriage_RefuseRetainerSelf" text="You would have me wed one of your retainers? I will not marry beneath my station." />
+    <string id="BC_Marriage_RetainerSurprise" text="You would welcome one of my retainers into your family? An unusual proposition, but I will hear it." />
+    <string id="BC_Marriage_RetainerSurpriseSelf" text="You would wed one of my retainers? An unusual choice, I must say. Still, I am listening." />
     <string id="BC_Marriage_RetainerJoinsPlayer" text="For this match, their retainer must join your house." />
     <string id="BC_Marriage_EmptyDowryCoffers" text="I would consider the match, but my coffers will not bear a dowry at present." />
-    <string id="BC_Marriage_QuotedDowryLimit" text="{TERMS} I would offer no more than {GOLD} denars for this match." />
-    <string id="BC_Marriage_QuotedDowryPrice" text="{TERMS} I would ask for {GOLD} denars' worth in gold or goods." />
+    <string id="BC_Marriage_DowryOffer" text="I could offer a dowry of up to {GOLD} denars for such a match." />
+    <string id="BC_Marriage_DowryRequest" text="I would ask for a dowry of {GOLD} denars, in gold or goods." />
     <string id="BC_Marriage_CandidateMarried" text="{HERO} is already married." />
     <string id="BC_Marriage_CandidateMinor" text="{HERO} has not yet reached marriageable age." />
     <string id="BC_Marriage_CandidatePrisoner" text="{HERO} is being held prisoner." />
@@ -8390,38 +8403,47 @@
     <string id="BC_Betrothal_DiscussBreaking" text="I would speak with you about ending a betrothal between our houses." />
     <string id="BC_Betrothal_BreakReply" text="We gave one another our word. Which pledge are you asking me to set aside?" />
     <string id="BC_Betrothal_BreakChoice" text="The pledge between {BC_PLEDGE_FIRST} and {BC_PLEDGE_SECOND}." />
+    <string id="BC_Betrothal_PledgeChoice" text="{BC_PLEDGE_CHOICE}" />
+    <string id="BC_Betrothal_OurPledge" text="Our betrothal." />
+    <string id="BC_Betrothal_MyPledge" text="My betrothal to {HERO}." />
+    <string id="BC_Betrothal_YourPledge" text="Your betrothal to {HERO}." />
     <string id="BC_Betrothal_AnotherPledge" text="I meant another pledge." />
     <string id="BC_Betrothal_LeaveIt" text="Let us leave it as it stands." />
-    <string id="BC_Betrothal_BreakQuestion" text="My house has made plans on the strength of your word. Are you truly withdrawing it?{BC_BETROTHAL_BREAK_COST}" />
+    <string id="BC_Betrothal_BreakQuestion" text="My house has made plans on the strength of your word.{BC_BETROTHAL_BREAK_COST} Are you truly withdrawing it?" />
     <string id="BC_Betrothal_BreakForfeits" text=" Your deposit of {DEPOSIT} denars will pass to my house." />
     <string id="BC_Betrothal_BreakRepays" text=" My house will have its {DEPOSIT}-denar deposit returned, and you will owe us {PREMIUM} more." />
     <string id="BC_Betrothal_WithdrawWord" text="I am. The betrothal is at an end." />
-    <string id="BC_Betrothal_BreakAnger" text="So your promise was worth no more than that. I shall remember what your word is worth." />
+    <string id="BC_Betrothal_BreakAnger" text="So much for your solemn word. I shall not forget this insult to my house." />
     <string id="BC_Betrothal_BreakStale" text="There is no such pledge between our houses now." />
     <string id="BC_Betrothal_NoLongerPossible" text="The betrothal can no longer be agreed on those terms." />
-    <string id="BC_Betrothal_HouseholdBlocked" text="A house cannot let its head, heir or last family successor leave." />
-    <string id="BC_Betrothal_RetainersWait" text="I see little reason to pledge our word over a match between retainers. Let them come of age first, and we may speak of it then." />
+    <string id="BC_Betrothal_HouseholdBlocked" text="This betrothal would take a house's leader or heir away, or leave it without a successor." />
+    <string id="BC_Betrothal_PairRestricted" text="{HERO} and {OTHER} cannot be betrothed to one another." />
+    <string id="BC_Betrothal_RetainersWait" text="There is little in such a pledge for my house. Let us speak of it again when both are of age." />
     <string id="BC_Marriage_ListPrompt" text="Whom did you have in mind?" />
     <string id="BC_Marriage_MyRelatives" text="One of my relatives." />
     <string id="BC_Marriage_MyRetainers" text="One of my retainers." />
-    <string id="BC_Marriage_SeekSpeaker" text="I seek your hand, {BC_MARRIAGE_SPEAKER}." />
+    <string id="BC_Marriage_SeekSpeaker" text="Your own, {BC_MARRIAGE_SPEAKER}." />
     <string id="BC_Marriage_SeekRelatives" text="I seek the hand of one of your relatives." />
     <string id="BC_Marriage_SeekRetainers" text="I seek the hand of one of your retainers." />
-    <string id="BC_Marriage_DirectRefused" text="I see no advantage for my house in this union. Let us speak no more of it." />
-    <string id="BC_Marriage_DirectUnavailable" text="{BC_MARRIAGE_TERMS}" />
-    <string id="BC_Marriage_DirectBetrothal" text="Then let it be a betrothal. The wedding is expected on {DATE}. {TERMS} {PAYMENT}" />
-    <string id="BC_Marriage_DirectWedding" text="Then let us arrange the wedding. {TERMS}" />
-    <string id="BC_Marriage_DirectAlliance" text="The wedding will bind our houses in alliance." />
-    <string id="BC_Marriage_DirectNoAlliance" text="This marriage will not bind our houses in alliance." />
-    <string id="BC_Marriage_DirectHigh" text="This union would please my house. I would gladly see it agreed." />
-    <string id="BC_Marriage_DirectMedium" text="It is a sound match." />
-    <string id="BC_Marriage_DirectLow" text="I have my reservations, but I will hear your terms." />
-    <string id="BC_Marriage_DirectTerms" text="{INTEREST} {TERMS} {ALLIANCE}" />
-    <string id="BC_Betrothal_OfferTerms" text="Very good. Let us discuss the terms." />
+    <string id="BC_Marriage_DirectRefused" text="I fear there is little to be gained for my house in such a union." />
+    <string id="BC_Marriage_ProposedBetrothal" text="We could agree to a betrothal now, with the wedding expected on {DATE}. {TERMS}" />
+    <string id="BC_Marriage_DirectAlliance" text="The wedding would make our houses allies." />
+    <string id="BC_Marriage_OurAlliance" text="Our marriage would bind our houses in alliance." />
+    <string id="BC_Marriage_DirectNoAlliance" text="This marriage would carry no pledge of alliance." />
+    <string id="BC_Marriage_DirectHigh" text="I would gladly see our houses joined in marriage." />
+    <string id="BC_Marriage_DirectHighTogether" text="I must confess, the prospect of marrying you is a welcome one." />
+    <string id="BC_Marriage_DirectHighSpeaker" text="I would gladly wed {HERO}." />
+    <string id="BC_Marriage_DirectHighRetainer" text="I would gladly give this match my blessing." />
+    <string id="BC_Marriage_DirectMedium" text="I see merit in such a union." />
+    <string id="BC_Marriage_DirectLow" text="I have my reservations about this match, but we may yet come to an agreement." />
+    <string id="BC_Marriage_SpokenTerms" text="{INTEREST} {TERMS} {ALLIANCE} {PAYMENT}" />
+    <string id="BC_Betrothal_PledgeUnavailable" text="I'm afraid I can no longer give you my word on those terms." />
     <string id="BC_Betrothal_Agreed" text="Then our houses have given their word. May this pledge bring us closer." />
     <string id="BC_Betrothal_BarterCancelled" text="Then we shall leave the matter for another day." />
     <string id="BC_Betrothal_DepositTerms" text="{PAYER} will pledge {DEPOSIT} denars as security for the betrothal. {PAYEE} will receive the full dowry of {TOTAL} denars at the wedding." />
-    <string id="BC_Betrothal_PlayerDepositTerms" text="I ask {TOTAL} denars for the match, with at least {DEPOSIT} in gold or goods now and the rest due at the wedding." />
+    <string id="BC_Betrothal_PlayerDepositTerms" text="I would ask for {TOTAL} denars, with at least {DEPOSIT} in gold or goods pledged now and the rest due at the wedding." />
+    <string id="BC_Betrothal_SpeakerDepositTerms" text="I would pledge {DEPOSIT} denars as surety. Your house would receive the full dowry of {TOTAL} denars at the wedding." />
+    <string id="BC_Betrothal_CannotPledge" text="I would consider the match, but I cannot spare the {DEPOSIT} denars needed to seal such a pledge." />
     <string id="BC_Betrothal_BarterMinimum" text="Betrothal of {FIRST} and {SECOND}: {DEPOSIT} denar deposit" />
     <string id="BC_Betrothal_AdultRetainerWait" text="{OTHER} is already of age. You can discuss marriage once {HERO} comes of age." />
     <string id="BC_Betrothal_DepositForfeited" text="{PAYER} forfeited its {GOLD}-denar deposit to {PAYEE}." />
@@ -8447,7 +8469,7 @@
     <string id="BC_Betrothal_Partner" text="Betrothed to" />
     <string id="BC_Betrothal_WeddingExpected" text="Wedding expected" />
     <string id="BC_Marriage_CandidateSameSex" text="This marriage requires a bride and a groom." />
-    <string id="BC_Marriage_CandidatePairRestricted" text="{HERO} cannot marry {OTHER} under the current marriage rules." />
+    <string id="BC_Marriage_CandidatePairRestricted" text="{HERO} and {OTHER} cannot wed one another." />
     <string id="BC_ClientRelease_Open" text="I would speak of your realm's obligations to my crown." />
     <string id="BC_ClientRelease_Question" text="What would you ask of us?" />
     <string id="BC_ClientRelease_Proposal" text="I would release {BC_RELEASE_CLIENT} from its oath of obedience. Our realms would remain allies, but yours would answer to no overlord." />

@@ -42,6 +42,7 @@ namespace BellumCivile.Behaviors
             const string chooseOther = "bc_specific_marriage_choose_other", otherList = chooseOther + "_list";
             const string household = "bc_specific_marriage_household", terms = "bc_specific_marriage_confirm";
             const string done = "bc_specific_marriage_barter_result";
+            const string reply = "{=BC_Marriage_SpokenReply}{BC_MARRIAGE_REPLY}";
             void Cancel(string token) => starter.AddPlayerLine(token + "_cancel", token, "lord_pretalk",
                 "{=BC_Marriage_NeverMind}Actually, never mind.", null, ClearSelection, 90);
 
@@ -63,7 +64,7 @@ namespace BellumCivile.Behaviors
             starter.AddDialogLine(chooseOther + "_prompt", chooseOther + "_prompt", chooseOther,
                 "{=BC_Marriage_ChooseOtherPrompt}And whose hand from my household do you seek?", HasSelectedPlayerHero, null);
             starter.AddPlayerLine(chooseOther + "_self", chooseOther, household + "_prompt",
-                "{=BC_Marriage_SeekSpeaker}I seek your hand, {BC_MARRIAGE_SPEAKER}.",
+                "{=BC_Marriage_SeekSpeaker}Your own, {BC_MARRIAGE_SPEAKER}.",
                 ShowSpeakerChoice, () => _selectedOtherHero = Hero.OneToOneConversationHero, 130,
                 (out TextObject reason) => CanSelectPair(_selectedPlayerHero, Hero.OneToOneConversationHero, Hero.OneToOneConversationHero?.Clan, out reason), null);
             starter.AddDialogLine(otherList + "_prompt", otherList + "_prompt", otherList,
@@ -97,50 +98,52 @@ namespace BellumCivile.Behaviors
                 starter.AddDialogLine(list + "_next", list + "_next", list,
                     "{=BC_Marriage_ListPrompt}Whom did you have in mind?", null, null);
 
-            starter.AddDialogLine("bc_specific_marriage_rank_refusal", household + "_prompt", "lord_pretalk",
-                "{=BC_Marriage_RefuseRetainer}You ask me to wed one of my kin to a retainer? No. My house will not give its hand beneath its station.",
-                () => SelectedPairIsSelectable() && OfferingRetainerToNoble(), ClearSelection, 125);
+            starter.AddDialogLine("bc_specific_marriage_rank_refusal", household + "_prompt", "lord_pretalk", reply,
+                () => SelectedPairIsSelectable() && OfferingRetainerToNoble() && ShowReply(new TextObject(SpeakerIsSpouse
+                    ? "{=BC_Marriage_RefuseRetainerSelf}You would have me wed one of your retainers? I will not marry beneath my station."
+                    : "{=BC_Marriage_RefuseRetainer}One of my own kin, wed to a retainer? No. I will not hear of it.")), ClearSelection, 125);
             starter.AddDialogLine("bc_specific_marriage_retainers_wait", household + "_prompt", "lord_pretalk",
-                "{=BC_Betrothal_RetainersWait}I see little reason to pledge our word over a match between retainers. Let them come of age first, and we may speak of it then.",
+                "{=BC_Betrothal_RetainersWait}There is little in such a pledge for my house. Let us speak of it again when both are of age.",
                 () => SelectedPairIsSelectable() && RetainersMustWait, ClearSelection, 125);
-            starter.AddDialogLine("bc_specific_marriage_retainer_reply", household + "_prompt", household,
-                "{=BC_Marriage_RetainerSurprise}You ask for the hand of one of my retainers for your own family? An unusual proposition, but I will hear your terms.",
-                () => AskingForRetainer && HasSelectedMarriagePair(), SetHouseholdNames, 120);
+            starter.AddDialogLine("bc_specific_marriage_retainer_reply", household + "_prompt", household, reply,
+                () => AskingForRetainer && HasSelectedMarriagePair() && ShowReply(new TextObject(PlayerIsSpouse
+                    ? "{=BC_Marriage_RetainerSurpriseSelf}You would wed one of my retainers? An unusual choice, I must say. Still, I am listening."
+                    : "{=BC_Marriage_RetainerSurprise}You would welcome one of my retainers into your family? An unusual proposition, but I will hear it.")),
+                SetHouseholdChoices, 120);
             starter.AddDialogLine(household + "_prompt", household + "_prompt", household,
-                "{=BC_Marriage_HouseholdQuestion}Which house shall their children belong to?", HasSelectedMarriagePair, SetHouseholdNames, 110);
+                "{=BC_Marriage_HouseholdQuestion}I'm listening. What do you propose?", HasSelectedMarriagePair, SetHouseholdChoices, 110);
             starter.AddDialogLine(household + "_stale", household + "_prompt", "lord_pretalk",
-                "{=BC_Marriage_AgreementChanged}This marriage can no longer proceed on the agreed terms.", null, ClearSelection, 90);
+                "{=BC_Marriage_MatchUnavailable}I'm afraid this match is no longer possible.", null, ClearSelection, 90);
             foreach (bool matrilineal in new[] { false, true })
             {
                 bool choice = matrilineal;
                 starter.AddPlayerLine(household + "_" + choice, household, terms + "_prompt", choice
-                    ? "{=BC_Marriage_ChooseMatrilineal}A matrilineal marriage. The children shall belong to {BC_BRIDE_HOUSE}."
-                    : "{=BC_Marriage_ChoosePatrilineal}A patrilineal marriage. The children shall belong to {BC_GROOM_HOUSE}.",
+                    ? "{=BC_Marriage_ChooseMatrilinealTerms}A matrilineal marriage. {BC_BRIDE_LINEAGE}"
+                    : "{=BC_Marriage_ChoosePatrilinealTerms}A patrilineal marriage. {BC_GROOM_LINEAGE}",
                     null, () => SelectHousehold(choice), 120,
                     (out TextObject reason) => CanChooseHousehold(choice, out reason), null);
             }
 
             starter.AddDialogLine("bc_specific_marriage_terms_refused", terms + "_prompt", "lord_pretalk",
-                "{=BC_Marriage_DirectRefused}I see no advantage for my house in this union. Let us speak no more of it.",
+                "{=BC_Marriage_DirectRefused}I fear there is little to be gained for my house in such a union.",
                 () => _termsRefused, ClearSelection, 120);
-            starter.AddDialogLine("bc_specific_marriage_terms_unavailable", terms + "_prompt", "lord_pretalk",
-                "{=BC_Marriage_DirectUnavailable}{BC_MARRIAGE_TERMS}", ShowTermsFailure, ClearSelection, 110);
-            starter.AddDialogLine(terms + "_prompt", terms + "_prompt", terms,
-                "{=BC_Marriage_ConfirmHousehold}{BC_MARRIAGE_TERMS} Let us speak of the terms.",
-                ShowNegotiatedTerms, null, 100);
+            starter.AddDialogLine("bc_specific_marriage_terms_unavailable", terms + "_prompt", "lord_pretalk", reply,
+                () => ShowReply(_termsFailure), ClearSelection, 110);
+            starter.AddDialogLine(terms + "_prompt", terms + "_prompt", terms, reply,
+                () => ShowReply(_termsText), null, 100);
             starter.AddDialogLine(terms + "_stale", terms + "_prompt", "lord_pretalk",
-                "{=BC_Marriage_AgreementChanged}This marriage can no longer proceed on the agreed terms.", null, ClearSelection, 90);
+                "{=BC_Marriage_MatchUnavailable}I'm afraid this match is no longer possible.", null, ClearSelection, 90);
             starter.AddPlayerLine(terms + "_terms", terms, "lord_pretalk",
-                "{=BC_Marriage_DiscussTerms}Very good. Let us discuss the terms.",
+                "{=BC_Marriage_DiscussTerms}Let us settle the terms, then.",
                 () => _agreement != null, StartSpecificMarriageBarter, 120);
             starter.AddPlayerLine(terms + "_pledge", terms, done,
-                "{=BC_Betrothal_OfferTerms}Very good. Let us discuss the terms.",
+                "{=BC_Marriage_DiscussTerms}Let us settle the terms, then.",
                 () => _betrothal != null, StartBetrothalBarter, 120);
             starter.AddDialogLine(done + "_pledged", done, "lord_pretalk",
                 "{=BC_Betrothal_Agreed}Then our houses have given their word. May this pledge bring us closer.",
                 () => _pledgeOutcome == DirectBetrothalOutcome.Pledged, ClearSelection, 120);
             starter.AddDialogLine(done + "_stale", done, "lord_pretalk",
-                "{=BC_Betrothal_NoLongerPossible}The betrothal can no longer be agreed on those terms.",
+                "{=BC_Betrothal_PledgeUnavailable}I'm afraid I can no longer give you my word on those terms.",
                 () => _pledgeOutcome == DirectBetrothalOutcome.Stale, ClearSelection, 110);
             starter.AddDialogLine(done + "_cancelled", done, "lord_pretalk",
                 "{=BC_Betrothal_BarterCancelled}Then we shall leave the matter for another day.",
@@ -336,22 +339,66 @@ namespace BellumCivile.Behaviors
             {
                 bool ready = BetrothalBehavior.Instance != null
                     && BetrothalBehavior.CanSetDestination(_selectedPlayerHero, _selectedOtherHero, destination, new MarriageHouseholdPolicy());
-                reason = ready ? null : new TextObject("{=BC_Betrothal_HouseholdBlocked}A house cannot let its head, heir or last family successor leave.");
+                reason = ready ? null : new TextObject("{=BC_Betrothal_HouseholdBlocked}This betrothal would take a house's leader or heir away, or leave it without a successor.");
                 return ready;
             }
             return PlayerMarriageAgreement.CanChoose(_selectedPlayerHero, _selectedOtherHero, destination,
                 true, new MarriageHouseholdPolicy(), out reason, AskingForRetainer);
         }
 
-        private void SetHouseholdNames()
+        private bool PlayerIsSpouse => _selectedPlayerHero == Hero.MainHero;
+        private bool SpeakerIsSpouse => _selectedOtherHero == Hero.OneToOneConversationHero;
+
+        private void SetHouseholdChoices()
         {
             if (_selectedPlayerHero == null || _selectedOtherHero == null) return;
-            Hero bride = _selectedPlayerHero.IsFemale ? _selectedPlayerHero : _selectedOtherHero;
-            Hero groom = bride == _selectedPlayerHero ? _selectedOtherHero : _selectedPlayerHero;
-            MBTextManager.SetTextVariable("BC_BRIDE", bride.Name);
-            MBTextManager.SetTextVariable("BC_GROOM", groom.Name);
-            MBTextManager.SetTextVariable("BC_BRIDE_HOUSE", bride.Clan.Name);
-            MBTextManager.SetTextVariable("BC_GROOM_HOUSE", groom.Clan.Name);
+            string lineage = PlayerIsSpouse
+                ? (SpeakerIsSpouse ? "{=BC_Marriage_OurChildren}Our children would belong to {HOUSE}."
+                    : "{=BC_Marriage_MyChildren}My children would belong to {HOUSE}.")
+                : (SpeakerIsSpouse ? "{=BC_Marriage_YourChildren}Your children would belong to {HOUSE}."
+                    : "{=BC_Marriage_TheirChildren}Their children would belong to {HOUSE}.");
+            MBTextManager.SetTextVariable("BC_BRIDE_LINEAGE", new TextObject(lineage).SetTextVariable("HOUSE", Household(true).Name));
+            MBTextManager.SetTextVariable("BC_GROOM_LINEAGE", new TextObject(lineage).SetTextVariable("HOUSE", Household(false).Name));
+        }
+
+        // The speaker is the other house's leader, not necessarily the intended spouse.
+        private TextObject SpokenHousehold(PlayerMarriageAgreement agreement)
+        {
+            if (!agreement.Separate)
+                return new TextObject(agreement.Destination == agreement.PlayerHouse
+                    ? "{=BC_Marriage_JoinYourHouse}{HERO} would join your house."
+                    : "{=BC_Marriage_JoinMyHouse}{HERO} would join my house.")
+                    .SetTextVariable("HERO", agreement.Departing.Name);
+
+            TextObject terms;
+            if (PlayerIsSpouse && SpeakerIsSpouse)
+                terms = new TextObject(agreement.Player == agreement.PlayerHouse.Leader
+                    ? "{=BC_Marriage_SeparateLeaders}We would each remain at the head of our own house. Our children would belong to {HOUSE}."
+                    : "{=BC_Marriage_SeparateUs}We would each remain with our own house. Our children would belong to {HOUSE}.");
+            else if (PlayerIsSpouse)
+                terms = new TextObject("{=BC_Marriage_SeparatePlayer}You would remain with your house and {HERO} with mine. Your children would belong to {HOUSE}.")
+                    .SetTextVariable("HERO", agreement.Other.Name);
+            else if (SpeakerIsSpouse)
+                terms = new TextObject("{=BC_Marriage_SeparateSpeaker}I would remain with my house and {HERO} with yours. My children would belong to {HOUSE}.")
+                    .SetTextVariable("HERO", agreement.Player.Name);
+            else
+                terms = new TextObject("{=BC_Marriage_SeparateTerms}Each would remain with their own house. Their children would belong to {HOUSE}.");
+            return terms.SetTextVariable("HOUSE", agreement.Destination.Name);
+        }
+
+        private TextObject SpokenInterest(MarriageInterest interest, bool dynastic)
+        {
+            if (interest == MarriageInterest.Low)
+                return new TextObject("{=BC_Marriage_DirectLow}I have my reservations about this match, but we may yet come to an agreement.");
+            if (interest == MarriageInterest.Medium)
+                return new TextObject("{=BC_Marriage_DirectMedium}I see merit in such a union.");
+            if (SpeakerIsSpouse)
+                return PlayerIsSpouse
+                    ? new TextObject("{=BC_Marriage_DirectHighTogether}I must confess, the prospect of marrying you is a welcome one.")
+                    : new TextObject("{=BC_Marriage_DirectHighSpeaker}I would gladly wed {HERO}.").SetTextVariable("HERO", _selectedPlayerHero.Name);
+            return new TextObject(dynastic
+                ? "{=BC_Marriage_DirectHigh}I would gladly see our houses joined in marriage."
+                : "{=BC_Marriage_DirectHighRetainer}I would gladly give this match my blessing.");
         }
 
         private void SelectHousehold(bool matrilineal)
@@ -372,22 +419,24 @@ namespace BellumCivile.Behaviors
             agreement.RetainerElevationNegotiated = AskingForRetainer;
             bool playerReceives = destination == agreement.PlayerHouse;
             int quote = DirectMarriageNegotiation.AdjustDowry(PlayerMarriagePricing.NegotiatedQuote(agreement), score, threshold, playerReceives);
-            TextObject terms = agreement.Separate
-                ? new TextObject("{=BC_Marriage_SeparateTerms}Neither can forsake their house. Let each keep their lands and duties, and let their children belong to {HOUSE}.")
-                    .SetTextVariable("HOUSE", destination.Name)
-                : agreement.HouseholdText();
+            TextObject terms = SpokenHousehold(agreement);
+            TextObject payment;
             if (pledge)
             {
                 var betrothal = new BetrothalRecord { First = agreement.Player, Second = agreement.Other,
                     FirstHouse = agreement.PlayerHouse, SecondHouse = agreement.OtherHouse, Destination = destination,
                     Dowry = quote, RetainerElevation = agreement.RetainerElevationNegotiated, Separate = agreement.Separate };
                 if (!playerReceives && !BetrothalBehavior.CanFundDeposit(betrothal))
-                { _termsFailure = MarriagePayments.Unaffordable(destination, betrothal.Deposit); return; }
+                {
+                    _termsFailure = new TextObject("{=BC_Betrothal_CannotPledge}I would consider the match, but I cannot spare the {DEPOSIT} denars needed to seal such a pledge.")
+                        .SetTextVariable("DEPOSIT", betrothal.Deposit);
+                    return;
+                }
                 _betrothal = betrothal;
-                terms = new TextObject("{=BC_Marriage_DirectBetrothal}Then let it be a betrothal. The wedding is expected on {DATE}. {TERMS} {PAYMENT}")
+                terms = new TextObject("{=BC_Marriage_ProposedBetrothal}We could agree to a betrothal now, with the wedding expected on {DATE}. {TERMS}")
                     .SetTextVariable("DATE", betrothal.ExpectedDate(BetrothalBehavior.Adulthood).ToString())
-                    .SetTextVariable("TERMS", terms).SetTextVariable("PAYMENT",
-                        playerReceives ? BetrothalBehavior.PlayerBarterDepositText(betrothal) : BetrothalBehavior.BetrothalDepositText(betrothal));
+                    .SetTextVariable("TERMS", terms);
+                payment = BetrothalBehavior.SpokenDepositTerms(betrothal, playerReceives);
             }
             else
             {
@@ -396,37 +445,32 @@ namespace BellumCivile.Behaviors
                 { _termsFailure = new TextObject("{=BC_Marriage_EmptyDowryCoffers}I would consider the match, but my coffers will not bear a dowry at present."); return; }
                 agreement.NegotiatedDowryQuote = quote;
                 _agreement = agreement;
-                terms = new TextObject(playerReceives
-                    ? "{=BC_Marriage_QuotedDowryPrice}{TERMS} I would ask for {GOLD} denars' worth in gold or goods."
-                    : "{=BC_Marriage_QuotedDowryLimit}{TERMS} I would offer no more than {GOLD} denars for this match.")
-                    .SetTextVariable("TERMS", terms).SetTextVariable("GOLD", quote);
-                terms = new TextObject("{=BC_Marriage_DirectWedding}Then let us arrange the wedding. {TERMS}").SetTextVariable("TERMS", terms);
+                payment = new TextObject(playerReceives
+                    ? "{=BC_Marriage_DowryRequest}I would ask for a dowry of {GOLD} denars, in gold or goods."
+                    : "{=BC_Marriage_DowryOffer}I could offer a dowry of up to {GOLD} denars for such a match.")
+                    .SetTextVariable("GOLD", quote);
             }
             if (!agreement.Separate && new MarriageHouseholdPolicy().CrownHeirs.Contains(agreement.Departing))
-                terms = new TextObject("{=BC_Marriage_TermsWithCrown}{TERMS} {CROWN}")
-                    .SetTextVariable("TERMS", terms).SetTextVariable("CROWN", agreement.CrownWarning());
+                terms = new TextObject("{=BC_Marriage_SpokenCrownRights}{TERMS} {HEIR} would still stand to inherit the throne and might then leave to found a new royal house.")
+                    .SetTextVariable("TERMS", terms).SetTextVariable("HEIR", agreement.Departing.Name);
             bool dynastic = MarriageParticipantPolicy.IsDynasticPair(agreement.Player, agreement.Other);
             var alliance = new TextObject(dynastic
-                ? "{=BC_Marriage_DirectAlliance}The wedding will bind our houses in alliance."
-                : "{=BC_Marriage_DirectNoAlliance}This marriage will not bind our houses in alliance.");
-            var reply = new TextObject(interest == MarriageInterest.High
-                ? "{=BC_Marriage_DirectHigh}This union would please my house. I would gladly see it agreed."
-                : interest == MarriageInterest.Medium ? "{=BC_Marriage_DirectMedium}It is a sound match."
-                : "{=BC_Marriage_DirectLow}I have my reservations, but I will hear your terms.");
-            _termsText = new TextObject("{=BC_Marriage_DirectTerms}{INTEREST} {TERMS} {ALLIANCE}")
-                .SetTextVariable("INTEREST", reply).SetTextVariable("TERMS", terms).SetTextVariable("ALLIANCE", alliance);
+                ? (PlayerIsSpouse && SpeakerIsSpouse
+                    ? "{=BC_Marriage_OurAlliance}Our marriage would bind our houses in alliance."
+                    : "{=BC_Marriage_DirectAlliance}The wedding would make our houses allies.")
+                : "{=BC_Marriage_DirectNoAlliance}This marriage would carry no pledge of alliance.");
+            _termsText = new TextObject("{=BC_Marriage_SpokenTerms}{INTEREST} {TERMS} {ALLIANCE} {PAYMENT}")
+                .SetTextVariable("INTEREST", SpokenInterest(interest, dynastic)).SetTextVariable("TERMS", terms)
+                .SetTextVariable("ALLIANCE", alliance).SetTextVariable("PAYMENT", payment);
             if (BellumCivileDebug.ShowInGameMessages)
                 BellumCivileDebug.Trace("marriage", $"direct proposal; npc={agreement.OtherHouse.StringId}; destination={destination.StringId}; "
                     + $"betrothal={pledge}; interest={interest}; score={score:0.##}/{threshold}; dowry={quote}.", requestInGameDisplay: true);
         }
 
-        private bool ShowTermsFailure() => ShowTerms(_termsFailure);
-        private bool ShowNegotiatedTerms() => ShowTerms(_termsText);
-
-        private static bool ShowTerms(TextObject terms)
+        private static bool ShowReply(TextObject reply)
         {
-            if (terms == null) return false;
-            MBTextManager.SetTextVariable("BC_MARRIAGE_TERMS", terms);
+            if (reply == null) return false;
+            MBTextManager.SetTextVariable("BC_MARRIAGE_REPLY", reply);
             return true;
         }
 
@@ -511,7 +555,7 @@ namespace BellumCivile.Behaviors
             {
                 if (!BetrothalBehavior.CanPledgeParticipant(player, allowRetainer: true)
                     || !BetrothalBehavior.CanPledgeParticipant(other, allowRetainer: true) || !BetrothalBehavior.CompatiblePair(player, other))
-                    reason = new TextObject("{=BC_Marriage_CandidatePairRestricted}{HERO} cannot marry {OTHER} under the current marriage rules.")
+                    reason = new TextObject("{=BC_Betrothal_PairRestricted}{HERO} and {OTHER} cannot be betrothed to one another.")
                         .SetTextVariable("HERO", player.Name).SetTextVariable("OTHER", other.Name);
                 else if (PlayerMarriageAgreement.CanElevateRetainer(player, other) && !other.IsChild)
                     reason = new TextObject("{=BC_Betrothal_AdultRetainerWait}{OTHER} is already of age. You can discuss marriage once {HERO} comes of age.")
@@ -524,7 +568,7 @@ namespace BellumCivile.Behaviors
                 if (preview != null) preview.RetainerElevationNegotiated = true;
                 using (preview == null ? null : new PlayerMarriageValidationScope(preview))
                     if (!BellumMarriageModel.CanPropose(player, other))
-                        reason = new TextObject("{=BC_Marriage_CandidatePairRestricted}{HERO} cannot marry {OTHER} under the current marriage rules.")
+                        reason = new TextObject("{=BC_Marriage_CandidatePairRestricted}{HERO} and {OTHER} cannot wed one another.")
                             .SetTextVariable("HERO", player.Name).SetTextVariable("OTHER", other.Name);
             }
             return reason == null;

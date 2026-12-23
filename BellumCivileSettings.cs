@@ -341,7 +341,7 @@ namespace BellumCivile
         [SettingPropertyGroup(Marriage, GroupOrder = MarriageGroupOrder)]
         public bool EnableBellumStrategicMarriageLogic { get; set; } = true;
 
-        [SettingPropertyInteger("{=BC_MCM_MarriageAcceptance}Strategic Marriage Acceptance Threshold", C.MarriageAcceptanceSliderMin, C.MarriageAcceptanceSliderMax, Order = 10, RequireRestart = false, HintText = "{=BC_MCM_MarriageAcceptance_Hint}Higher values make houses pickier. In person, expect worse terms below this score and refusal below half. Default: 95.")]
+        [SettingPropertyInteger("{=BC_MCM_MarriageAcceptance}Strategic Marriage Acceptance Threshold", C.MarriageAcceptanceSliderMin, C.MarriageAcceptanceSliderMax, Order = 10, RequireRestart = false, HintText = "{=BC_MCM_MarriageAcceptance_Hint}In person, houses offer worse terms below this score and refuse matches below 75% of it. Default: 95.")]
         [SettingPropertyGroup(Marriage, GroupOrder = MarriageGroupOrder)]
         public int MarriageAcceptanceThreshold { get; set; } = (int)C.MarriageStrategyMinimumScore;
 

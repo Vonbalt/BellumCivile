@@ -30,13 +30,13 @@ namespace BellumCivile.Behaviors
                 "{=BC_Betrothal_BreakReply}We gave one another our word. Which pledge are you asking me to set aside?", null,
                 () => ConversationSentence.SetObjectsToRepeatOver(PledgesWith(OtherLeaderInConversation()).ToList()));
             starter.AddRepeatablePlayerLine("bc_betrothal_break_choice", "bc_betrothal_break_choose", "bc_betrothal_break_question",
-                "{=BC_Betrothal_BreakChoice}The pledge between {BC_PLEDGE_FIRST} and {BC_PLEDGE_SECOND}.",
+                "{=BC_Betrothal_PledgeChoice}{BC_PLEDGE_CHOICE}",
                 "{=BC_Betrothal_AnotherPledge}I meant another pledge.", "bc_betrothal_break_reply", ShowBreakChoice,
                 () => _breakSelection = ConversationSentence.SelectedRepeatObject as BetrothalRecord, 120);
             starter.AddPlayerLine("bc_betrothal_break_choose_back", "bc_betrothal_break_choose", "lord_pretalk",
                 "{=BC_Betrothal_LeaveIt}Let us leave it as it stands.", null, () => _breakSelection = null);
             starter.AddDialogLine("bc_betrothal_break_question", "bc_betrothal_break_question", "bc_betrothal_break_confirm",
-                "{=BC_Betrothal_BreakQuestion}My house has made plans on the strength of your word. Are you truly withdrawing it?{BC_BETROTHAL_BREAK_COST}",
+                "{=BC_Betrothal_BreakQuestion}My house has made plans on the strength of your word.{BC_BETROTHAL_BREAK_COST} Are you truly withdrawing it?",
                 ShowBreakConsequences, null);
             starter.AddPlayerLine("bc_betrothal_break_confirm", "bc_betrothal_break_confirm", "bc_betrothal_break_answer",
                 "{=BC_Betrothal_WithdrawWord}I am. The betrothal is at an end.", null,
@@ -45,7 +45,7 @@ namespace BellumCivile.Behaviors
             starter.AddPlayerLine("bc_betrothal_break_cancel", "bc_betrothal_break_confirm", "lord_pretalk",
                 "{=BC_Betrothal_LeaveIt}Let us leave it as it stands.", null, () => _breakSelection = null);
             starter.AddDialogLine("bc_betrothal_break_anger", "bc_betrothal_break_answer", "lord_pretalk",
-                "{=BC_Betrothal_BreakAnger}So your promise was worth no more than that. I shall remember what your word is worth.",
+                "{=BC_Betrothal_BreakAnger}So much for your solemn word. I shall not forget this insult to my house.",
                 () => _brokeSelectedPledge, () => _brokeSelectedPledge = false, 110);
             starter.AddDialogLine("bc_betrothal_break_stale", "bc_betrothal_break_answer", "lord_pretalk",
                 "{=BC_Betrothal_BreakStale}There is no such pledge between our houses now.", null, null, 100);
@@ -66,9 +66,22 @@ namespace BellumCivile.Behaviors
         {
             var p = ConversationSentence.CurrentProcessedRepeatObject as BetrothalRecord;
             if (p == null || !PledgesWith(OtherLeaderInConversation()).Contains(p)) return false;
-            MBTextManager.SetTextVariable("BC_PLEDGE_FIRST", p.First.Name);
-            MBTextManager.SetTextVariable("BC_PLEDGE_SECOND", p.Second.Name);
+            ConversationSentence.SelectedRepeatLine.SetTextVariable("BC_PLEDGE_CHOICE", PledgeChoice(p));
             return true;
+        }
+
+        private static TextObject PledgeChoice(BetrothalRecord p)
+        {
+            Hero player = Hero.MainHero;
+            Hero speaker = Hero.OneToOneConversationHero;
+            if (p.Includes(player))
+                return p.Includes(speaker)
+                    ? new TextObject("{=BC_Betrothal_OurPledge}Our betrothal.")
+                    : new TextObject("{=BC_Betrothal_MyPledge}My betrothal to {HERO}.").SetTextVariable("HERO", p.PartnerOf(player).Name);
+            if (p.Includes(speaker))
+                return new TextObject("{=BC_Betrothal_YourPledge}Your betrothal to {HERO}.").SetTextVariable("HERO", p.PartnerOf(speaker).Name);
+            return new TextObject("{=BC_Betrothal_BreakChoice}The pledge between {BC_PLEDGE_FIRST} and {BC_PLEDGE_SECOND}.")
+                .SetTextVariable("BC_PLEDGE_FIRST", p.First.Name).SetTextVariable("BC_PLEDGE_SECOND", p.Second.Name);
         }
 
         private bool BreakWithPlayer(BetrothalRecord p, Clan other) => p != null && other != null
@@ -330,8 +343,10 @@ namespace BellumCivile.Behaviors
                 .SetTextVariable("DEPOSIT", p.Deposit).SetTextVariable("TOTAL", p.Dowry)
                 .SetTextVariable("BALANCE", p.Dowry - p.Deposit);
 
-        internal static TextObject PlayerBarterDepositText(BetrothalRecord p) =>
-            new TextObject("{=BC_Betrothal_PlayerDepositTerms}I ask {TOTAL} denars for the match, with at least {DEPOSIT} in gold or goods now and the rest due at the wedding.")
+        internal static TextObject SpokenDepositTerms(BetrothalRecord p, bool playerPays) =>
+            new TextObject(playerPays
+                ? "{=BC_Betrothal_PlayerDepositTerms}I would ask for {TOTAL} denars, with at least {DEPOSIT} in gold or goods pledged now and the rest due at the wedding."
+                : "{=BC_Betrothal_SpeakerDepositTerms}I would pledge {DEPOSIT} denars as surety. Your house would receive the full dowry of {TOTAL} denars at the wedding.")
                 .SetTextVariable("TOTAL", p.Dowry).SetTextVariable("DEPOSIT", p.Deposit);
 
         private static string AppendFinancialTerms(TextObject intro, BetrothalRecord p, bool wedding = false)

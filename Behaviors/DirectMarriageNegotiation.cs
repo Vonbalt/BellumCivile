@@ -8,16 +8,19 @@ namespace BellumCivile.Behaviors
 
     internal static class DirectMarriageNegotiation
     {
+        private const double NegotiationMargin = 0.25d;
+
         internal static MarriageInterest Interest(float score, int threshold)
         {
-            if (float.IsNaN(score) || float.IsInfinity(score) || score < threshold * .5f) return MarriageInterest.Unacceptable;
+            if (float.IsNaN(score) || float.IsInfinity(score) || score < threshold * (1d - NegotiationMargin))
+                return MarriageInterest.Unacceptable;
             if (score < threshold) return MarriageInterest.Low;
             return score < threshold * 1.25f ? MarriageInterest.Medium : MarriageInterest.High;
         }
 
         internal static int AdjustDowry(int baseDowry, float score, int threshold, bool playerReceives)
         {
-            double reluctance = Math.Max(0d, Math.Min(1d, (threshold - score) / (threshold * .5d)));
+            double reluctance = Math.Max(0d, Math.Min(1d, (threshold - score) / (threshold * NegotiationMargin)));
             double multiplier = playerReceives ? 1d + reluctance : 1d - reluctance * .5d;
             return (int)Math.Min(int.MaxValue, Math.Round(baseDowry * multiplier, MidpointRounding.AwayFromZero));
         }
