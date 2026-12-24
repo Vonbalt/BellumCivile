@@ -1834,6 +1834,7 @@
     <string id="BC_Ideology_ExiledTreason" text="By order of {RULER_NAME}, {LEADER_NAME} of {CLAN_NAME} has been indicted for treason. The Lord has been stripped of all his properties, and has fled for his life." />
     <string id="BC_Ideology_DefiantRebellion" text="Defiant to the last, {LEADER_NAME} of {CLAN_NAME} refuses to accept the crown's judgment, they have raised their banners against {KINGDOM_NAME}!" />
     <string id="BC_Ideology_SwitchedSides" text="{LEADER_NAME} of {CLAN_NAME} has reconsidered their political allegiances in {KINGDOM_NAME}, abandoning the {OLD_FACTION} in favor of the {NEW_FACTION}." />
+    <string id="BC_CourtDisbandedNoSupport" text="The {FACTION} has disbanded for lack of support at court. Its last house, {HOUSE}, has joined the {OTHER_FACTION}." />
 
     <!-- NotificationHelper.cs Strings -->
     <string id="BC_Notification_Joined" text="The {CLAN_NAME} have pledged their support to the {FACTION_NAME} of {KINGDOM_NAME}." />

@@ -189,22 +189,22 @@ public static class CourtPoliticalTests {
   c.Leader.Relations[ruler.Leader]=60;c.Leader.Relations[friend.Leader]=100;c.Leader.Relations[c.Leader]=100;
   MarriageAllianceHelper.Pairs.Add("subject:ruler");MarriageAllianceHelper.Pairs.Add("subject:friend");MarriageAllianceHelper.Pairs.Add("subject:third");
   var ties=new CourtSocialTieContext(realm,Titles);
-  var s=ties.GetScore(c,bloc);Equal(s.Friendship,8,"ordinary friend counts");Equal(s.Marriage,8,"marriage network cap");Equal(s.Hierarchy,8,"ruler liege included");Equal(s.Total,24,"social cap");
-  int reads=ties.RelationReads;bloc.Leader=third;bloc.Members.Add(friend);s=ties.GetScore(c,bloc);Equal(s.Total,24,"leadership and duplicate-member invariance");Check(ties.RelationReads==reads && reads==3,"cached pair reads and self exclusion");
+  var s=ties.GetScore(c,bloc);Equal(s.Friendship,4,"ordinary friend counts");Equal(s.Marriage,4,"marriage network cap");Equal(s.Hierarchy,4,"ruler liege included");Equal(s.Total,12,"social cap");
+  int reads=ties.RelationReads;bloc.Leader=third;bloc.Members.Add(friend);s=ties.GetScore(c,bloc);Equal(s.Total,12,"leadership and duplicate-member invariance");Check(ties.RelationReads==reads && reads==3,"cached pair reads and self exclusion");
   bloc.Members=new List<Clan>{c};Equal(ties.GetScore(c,bloc).Total,0,"own house never attracts itself");
-  bloc.Members=new List<Clan>{ruler};Equal(ties.GetScore(c,bloc).Marriage,4,"one allied house including ruler");
-  ruler.Leader.Relations[friend.Leader]=100;bloc.Members=new List<Clan>{friend};Equal(ties.GetScore(ruler,bloc).Friendship,8,"ruler evaluates other houses normally");
+  bloc.Members=new List<Clan>{ruler};Equal(ties.GetScore(c,bloc).Marriage,2,"one allied house including ruler");
+  ruler.Leader.Relations[friend.Leader]=100;bloc.Members=new List<Clan>{friend};Equal(ties.GetScore(ruler,bloc).Friendship,4,"ruler evaluates other houses normally");
   Equal(CourtSocialTieContext.FriendshipPull(-100),0,"no negative attraction");Equal(CourtSocialTieContext.FriendshipPull(20),0,"friendship start");
-  Equal(CourtSocialTieContext.FriendshipPull(21),0.1f,"smooth threshold");Equal(CourtSocialTieContext.FriendshipPull(60),4,"moderate friendship");Equal(CourtSocialTieContext.FriendshipPull(61),4.1f,"no old cliff");
+  Equal(CourtSocialTieContext.FriendshipPull(21),0.05f,"smooth threshold");Equal(CourtSocialTieContext.FriendshipPull(60),2,"moderate friendship");Equal(CourtSocialTieContext.FriendshipPull(61),2.05f,"no old cliff");
   Title("legal",friend,friend,FeudalTitleType.County);Titles.Titles["estate"].ParentTitleId="legal";
   ties=new CourtSocialTieContext(realm,Titles);
-  bloc.Members=new List<Clan>{ruler};Equal(ties.GetScore(c,bloc).Hierarchy,4,"separate actual chain");
-  bloc.Members=new List<Clan>{friend};Equal(ties.GetScore(c,bloc).Hierarchy,4,"separate legal chain");
-  bloc.Members=new List<Clan>{friend,ruler};Equal(ties.GetScore(c,bloc).Hierarchy,8,"both lieges in bloc");
+  bloc.Members=new List<Clan>{ruler};Equal(ties.GetScore(c,bloc).Hierarchy,2,"separate actual chain");
+  bloc.Members=new List<Clan>{friend};Equal(ties.GetScore(c,bloc).Hierarchy,2,"separate legal chain");
+  bloc.Members=new List<Clan>{friend,ruler};Equal(ties.GetScore(c,bloc).Hierarchy,4,"both lieges in bloc");
   Titles.Titles["legal"].ParentTitleId="crown";Titles.Titles["legal"].DeFactoParentTitleId="crown";Titles.Titles["estate"].DeFactoParentTitleId="legal";
-  ties=new CourtSocialTieContext(realm,Titles);bloc.Members=new List<Clan>{ruler};Equal(ties.GetScore(c,bloc).Hierarchy,4,"higher liege");
+  ties=new CourtSocialTieContext(realm,Titles);bloc.Members=new List<Clan>{ruler};Equal(ties.GetScore(c,bloc).Hierarchy,2,"higher liege");
   Titles.Titles["crown"].ParentTitleId="legal";Titles.Titles["crown"].DeFactoParentTitleId="legal";
-  ties=new CourtSocialTieContext(realm,Titles);Check(ties.GetScore(c,bloc).Total<=24,"cyclic hierarchy bounded");
+  ties=new CourtSocialTieContext(realm,Titles);Check(ties.GetScore(c,bloc).Total<=12,"cyclic hierarchy bounded");
   ruler.IsEliminated=true;Equal(ties.GetScore(c,bloc).Total,0,"invalid house ignored");ruler.IsEliminated=false;
   using(var context=new CourtPoliticalPositionContext(realm)) { context.GetSocialScore(c,bloc);context.GetSocialScore(c,bloc); }
   CampaignTime.Day+=84;CampaignEvents.DailyTickEvent.Listener();Check(BellumCivileDebug.Reports.Any(r=>r.Contains("bloc_evaluations=2")&&r.Contains("relation_reads=1")),"social telemetry reuses reads");
@@ -233,7 +233,8 @@ try {
 }
 $ideology = Get-Content (Join-Path $root 'Behaviors/IdeologyBehavior.cs') -Raw
 if (!$ideology.Contains('OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched)')) { throw 'Initial scores must wait for title initialization.' }
-if (!$ideology.Contains('politicalContext = politicalContext ?? new CourtPoliticalPositionContext(kingdom)')) { throw 'Initial context must be lazy.' }
-if (([regex]::Matches($ideology, 'CalculateRawIdeologyScores\(clan, factionManager, politicalContext\)')).Count -ne 2) { throw 'Both assignment paths must share position inputs.' }
+if (!$ideology.Contains('ReviewCourtMembership(kingdom, factionManager, kingdomFactions, reviewMembers: false)') -or
+    !$ideology.Contains('ReviewCourtMembership(kingdom, manager, factions, reviewMembers: true)')) { throw 'Initial and term assignments must share the court review.' }
+if (([regex]::Matches($ideology, 'new CourtPoliticalPositionContext\(kingdom, affiliationOnly: true\)')).Count -ne 1) { throw 'Expected one shared affiliation context per batch.' }
 if ($ideology.Contains('IdeologyRoyalistRulerBonus') -or $ideology.Contains('CalculateIdeologyAristocraticTitlePull')) { throw 'Legacy political bonuses remain.' }
 Write-Host 'PASS: 10,000 cap cases, component formulas, indexed hierarchy deduplication, cached frontier, tenure lifecycle/save/load/fast calendar, failure recovery, council neutrality, aggregate telemetry, social caps, ruler/member equality, separate liege chains, cached relation reads and demand-driven wiring.'

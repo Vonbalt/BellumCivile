@@ -43,6 +43,11 @@ internal static class PlayerCourtAffiliationTests
     private static bool Alive(ref bool __result) { __result = true; return false; }
     private static bool NotNoble(ref bool __result) { __result = false; return false; }
     private static bool Name(Hero __instance, ref TextObject __result) { __result = new TextObject(__instance.StringId); return false; }
+    private static bool ClanName(Clan __instance, ref TextObject __result) { __result = new TextObject(__instance.StringId); return false; }
+    private static readonly List<string> Messages = new List<string>();
+    private static bool Message(string text) { Messages.Add(text); return false; }
+    private static CourtAgendaBehavior _court;
+    private static bool Court(ref CourtAgendaBehavior __result) { __result = _court; return false; }
     private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Zero; return false; }
     private static bool Pick(ref int __result) { __result = 0; return false; }
     private static bool Interval(ref int __result) { __result = 2; return false; }
@@ -50,6 +55,15 @@ internal static class PlayerCourtAffiliationTests
     private static bool Register(FactionObject newFaction)
     { Factions.Add(newFaction); _manager.InvalidateFactionLookupCache(false); _registrations++; return false; }
     private static bool FactionName(FactionType type, ref TextObject __result) { __result = new TextObject(type.ToString()); return false; }
+    private static readonly Dictionary<Clan, Dictionary<FactionType, float>> Preferences = new Dictionary<Clan, Dictionary<FactionType, float>>();
+    private static int _scoreReads;
+    private static bool Scores(Clan clan, ref Dictionary<FactionType, float> __result)
+    {
+        _scoreReads++;
+        __result = Preferences[clan];
+        return false;
+    }
+    private static bool Power(Clan clan, ref float __result) { __result = clan.StringId == "strong" ? 100 : 10; return false; }
     private static bool Penalty(Hero firstHero, Hero secondHero, int relationChange, string sourceId)
     {
         if (firstHero != Leaders[_player] || secondHero != Leaders[_peer] || relationChange != -1 || sourceId != "court_neutrality")
@@ -100,6 +114,189 @@ internal static class PlayerCourtAffiliationTests
         .Invoke(new IdeologyBehavior(), new object[] { _manager });
     private static bool Pending => AccessTools.Field(ManagerType, "_playerCourtReturnClan").GetValue(_manager) != null;
 
+    private static void CheckNpcFounding(Action<bool, string> check)
+    {
+        var behavior = new IdeologyBehavior();
+        var review = AccessTools.Method(typeof(IdeologyBehavior), "ReviewCourtMembership");
+        void Start()
+        {
+            Setup("home_rebels_test", null);
+            Preferences.Clear();
+            Messages.Clear();
+        }
+        void Prefer(Clan house, float nobility, float glory, float liberty)
+        {
+            Preferences[house] = new Dictionary<FactionType, float>
+            {
+                [FactionType.Nobility] = nobility, [FactionType.Glory] = glory, [FactionType.Liberty] = liberty
+            };
+        }
+        void Review(bool term = false)
+        {
+            _scoreReads = 0;
+            _manager.InvalidateFactionLookupCache(false);
+            review.Invoke(behavior, new object[] { _home, _manager, _manager.GetFactionsInKingdom(_home), term });
+            check(Factions.SelectMany(f => f.Members).Distinct().Count() == Factions.Sum(f => f.Members.Count),
+                "No house is counted by two court factions");
+        }
+
+        Start();
+        Prefer(_peer, 10, 0, 0);
+        Review();
+        check(Factions.Count == 0 && _scoreReads == 0, "A lone NPC cannot count the player or Crown as a cofounder");
+        var strong = Clan("strong", _home);
+        Prefer(strong, 10, 0, 0);
+        Review();
+        var nobility = Factions.Single();
+        check(nobility.Leader == strong && nobility.Type == FactionType.Nobility && nobility.Members.Count == 2
+            && _scoreReads == 2, "Two houses found together under the stronger house, even when it is evaluated last");
+        var dissenter = Clan("dissenter", _home);
+        Prefer(dissenter, 2, 10, 1);
+        Review();
+        check(_scoreReads == 1 && Factions.Count == 1 && nobility.Members.Contains(dissenter),
+            "A lone dissenter joins the next viable faction without rescoring incumbents");
+        Prefer(strong, 2, 9, 0);
+        Review(true);
+        check(_scoreReads == 3 && Factions.Count == 1, "A leader with a seven-point preference does not count as willing");
+        Prefer(strong, 2, 10, 0);
+        Prefer(dissenter, 2, 6, 0);
+        Realms[_player] = _temporary;
+        Review(true);
+        var glory = Factions.Single(f => f.Type == FactionType.Glory);
+        check(glory.Leader == strong && glory.Members.Count == 2 && nobility.Members.Single() == _peer,
+            "A leader and member can found at their exact eight- and four-point thresholds without dissolving the remaining house");
+        Prefer(_peer, 0, 10, 0);
+        Prefer(dissenter, 10, 0, 0);
+        Review(true);
+        check(Factions.Count == 2 && nobility.Members.Single() == dissenter && glory.Members.Contains(_peer),
+            "Simultaneous transfers retain the original faction even when all its original members depart");
+        Prefer(dissenter, 0, 10, 0);
+        Review(true);
+        check(Factions.Single() == glory && glory.Members.Count == 3, "An empty faction dissolves after all transfers");
+
+        Start();
+        Prefer(_peer, 10, 9, 0);
+        Prefer(Clan("strong", _home), 0, 9, 10);
+        Prefer(Clan("third", _home), 0, 10, 0);
+        Review();
+        check(Factions.Single().Type == FactionType.Glory && Factions.Single().Members.Count == 3,
+            "A split court with no first-choice pair chooses its highest combined score");
+
+        Start();
+        Prefer(_peer, 10, 0, 0);
+        Prefer(Clan("second", _home), 10, 0, 0);
+        Prefer(Clan("third", _home), 0, 10, 0);
+        Prefer(Clan("fourth", _home), 0, 10, 0);
+        Prefer(Clan("strong", _home), 2, 8, 10);
+        Review();
+        var secondChoice = Factions.Single(f => f.Type == FactionType.Glory);
+        check(Factions.Count == 2 && secondChoice.Members.Count == 3 && secondChoice.Leader.StringId != "strong",
+            "A strong fallback recruit joins its second choice without taking leadership from the founders");
+
+        Start();
+        var playerFaction = new FactionObject("Player", _home, _player, FactionType.Liberty);
+        Factions.Add(playerFaction);
+        Prefer(_peer, 1, 10, 8);
+        Review();
+        check(Factions.Single() == playerFaction && playerFaction.Leader == _player && playerFaction.Members.Count == 2,
+            "An existing player-founded faction can recruit its second house");
+
+        Start();
+        strong = Clan("strong", _home);
+        foreach (var clan in new[] { _peer, strong })
+        {
+            Prefer(clan, 1, 0, 0);
+            Preferences[clan][FactionType.Tradition] = 10;
+        }
+        Review();
+        check(Factions.Single().Type == FactionType.Tradition && Factions.Single().TraditionFaith == "other"
+            && Factions.Single().Leader == strong, "Tradition takes the strongest cofounder's faith");
+
+        Start();
+        var solo = new FactionObject("Glory", _home, _peer, FactionType.Glory);
+        playerFaction = new FactionObject("Liberty", _home, _player, FactionType.Liberty);
+        Factions.Add(solo);
+        Factions.Add(playerFaction);
+        Prefer(_peer, 2, 30, 9);
+        for (int i = 0; i < 3; i++) { Review(true); Review(); Review(); }
+        check(Factions.Count == 2 && Messages.Count == 0,
+            "The opening of the third term is still a chance to recover; daily assignments do not count");
+        Review(true);
+        check(Factions.Single() == playerFaction && playerFaction.Members.Contains(_peer) && playerFaction.Leader == _player,
+            "After three completed terms the NPC drops the leader threshold and joins the player, never the reverse");
+        check(Messages.Count == 1 && Messages[0].Contains("Glory") && Messages[0].Contains("Liberty")
+            && Messages[0].Contains("peer") && Messages[0].Contains("lack of support"),
+            "The player's court hears one disbandment message naming the cause, final house and destination");
+
+        Start();
+        solo = new FactionObject("Glory", _home, _peer, FactionType.Glory);
+        Factions.Add(solo);
+        Factions.Add(new FactionObject("Liberty", _home, _player, FactionType.Liberty));
+        Prefer(_peer, 0, 20, 10);
+        for (int i = 0; i < 3; i++) Review(true);
+        var recruit = Clan("recruit", _home);
+        Prefer(recruit, 0, 20, 0);
+        Review(true);
+        check(solo.Members.Count == 2 && Messages.Count == 0, "Recruitment at the final review takes priority over disbandment");
+        solo.RemoveMember(recruit);
+        Realms[recruit] = _temporary;
+        for (int i = 0; i < 3; i++) Review(true);
+        check(Factions.Contains(solo), "A recovered faction gets a fresh three-term grace period");
+        Review(true);
+        check(!Factions.Contains(solo), "A second uninterrupted period of isolation can still end the faction");
+
+        Start();
+        Realms[_player] = _temporary;
+        strong = Clan("strong", _home);
+        Factions.Add(new FactionObject("Glory", _home, _peer, FactionType.Glory));
+        Factions.Add(new FactionObject("Nobility", _home, strong, FactionType.Nobility));
+        Prefer(_peer, 5, 20, 0);
+        Prefer(strong, 20, 5, 0);
+        for (int i = 0; i < 4; i++) Review(true);
+        check(Factions.Single().Leader == strong && Factions.Single().Members.Count == 2 && Messages.Count == 0,
+            "Two isolated factions unite rather than swap houses, without sending foreign chat messages");
+
+        Start();
+        solo = new FactionObject("Glory", _home, _peer, FactionType.Glory);
+        Factions.Add(solo);
+        Prefer(_peer, 0, 20, 10);
+        for (int i = 0; i < 5; i++) Review(true);
+        check(Factions.Single() == solo, "A sole house with no eligible destination is not abandoned");
+        Factions.Add(new FactionObject("Liberty", _home, _player, FactionType.Liberty));
+        Review(true);
+        check(Factions.Single().Leader == _player, "The house can move as soon as another faction becomes available");
+
+        Start();
+        solo = new FactionObject("Glory", _home, _peer, FactionType.Glory);
+        Factions.Add(solo);
+        Factions.Add(new FactionObject("Liberty", _home, _player, FactionType.Liberty));
+        Prefer(_peer, 0, 20, 10);
+        _court = new CourtAgendaBehavior();
+        var agendas = (List<CourtAgendaRecord>)AccessTools.Field(typeof(CourtAgendaBehavior), "_agendas").GetValue(_court);
+        var motion = new CourtAgendaRecord { Realm = _home, Faction = solo, State = CourtAgendaState.Voting };
+        agendas.Add(motion);
+        for (int i = 0; i < 4; i++) Review(true);
+        check(Factions.Contains(solo), "A live vote prevents retirement of the sponsoring faction");
+        motion.State = CourtAgendaState.Passed;
+        Review(true);
+        check(!Factions.Contains(solo), "Completed business does not renew an isolated faction's grace period");
+        _court = null;
+
+        solo = Setup("bc_feud_test_holder", FactionType.Glory);
+        var alternative = new FactionObject("Liberty", _home, Clan("strong", _home), FactionType.Liberty);
+        alternative.AddMember(Clan("ally", _home));
+        Factions.Add(alternative);
+        foreach (var member in alternative.Members) Prefer(member, 0, 0, 20);
+        Prefer(_peer, 0, 20, 10);
+        Move(_player, _temporary);
+        for (int i = 0; i < 5; i++) Review(true);
+        check(Pending && Factions.Contains(solo) && solo.Members.Single() == _peer,
+            "An extended private war does not dissolve the player's original faction in their absence");
+        Move(_player, _home);
+        Restore();
+        check(solo.Members.Contains(_player) && !Pending, "Returning player rejoins the original house, not a recreated faction");
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         var oldInstance = FactionManagerBehavior.Instance;
@@ -118,7 +315,7 @@ internal static class PlayerCourtAffiliationTests
             Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "Now"), nameof(Now));
             Patch(AccessTools.Method(typeof(MBRandom), "RandomInt", new[] { typeof(int) }), nameof(Pick));
             Patch(AccessTools.Method(typeof(MBRandom), "RandomInt", new[] { typeof(int), typeof(int) }), nameof(Interval));
-            Patch(AccessTools.Method(typeof(IdeologyBehavior), "Msg"), nameof(Skip));
+            Patch(AccessTools.Method(typeof(IdeologyBehavior), "Msg"), nameof(Message));
             Patch(AccessTools.Method(typeof(RelationMemoryService), "ApplyChangeWithDefaultDuration"), nameof(Penalty));
             Patch(AccessTools.Method(typeof(FactionObject), "GetIdeologyDisplayName"), nameof(FactionName));
             Patch(AccessTools.Method(ManagerType, "RegisterNewFaction"), nameof(Register));
@@ -258,13 +455,21 @@ internal static class PlayerCourtAffiliationTests
             var forget = AccessTools.Method(ManagerType, "ForgetPlayerCourtAffiliation");
             check(PatchProcessor.GetOriginalInstructions(AccessTools.Method(typeof(FactionsWindowVM), "ExecuteJoin"))
                 .Any(i => i.Calls(forget)), "Explicit player court departure clears the saved preference through the UI");
+            Patch(AccessTools.Method(typeof(IdeologyBehavior), "CalculateRawIdeologyScores"), nameof(Scores));
+            Patch(AccessTools.PropertyGetter(typeof(CourtAgendaBehavior), "Current"), nameof(Court));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "Name"), nameof(ClanName));
+            Patch(AccessTools.Method(typeof(RebellionPowerHelper), "CalculateClanPower"), nameof(Power));
+            CheckNpcFounding(check);
         }
         finally
         {
             PoliticalContextBehavior.Clear();
+            _court = null;
+            Messages.Clear();
             h.UnpatchAll(h.Id);
             AccessTools.PropertySetter(ManagerType, "Instance").Invoke(null, new object[] { oldInstance });
             Realms.Clear(); Crowns.Clear(); Leaders.Clear();
+            Preferences.Clear();
             _manager = null; _player = _ruler = _peer = null; _home = _temporary = null;
         }
     }

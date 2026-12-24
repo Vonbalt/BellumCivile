@@ -121,7 +121,11 @@ Permanent realms have three standard member blocs: **Nobility**, **Glory**, and 
 | Liberty | Prosperity, trade, peace, limits on royal power, and shorter elective mandates |
 | Tradition (optional) | The faith upheld by its houses, local customs, lawful inheritance and internal peace |
 
-Affiliation combines personality, political position, and bounded social ties. Membership and leadership are reviewed through the court term lifecycle. The ruler cannot be an ordinary member. Legacy faction identities remain reserved for save migration.
+Affiliation combines personality, political position, and bounded social ties. The ruler cannot be an ordinary member. Legacy faction identities remain reserved for save migration.
+
+NPCs need two willing houses to found a court faction. Initial and daily assignments consider only unaffiliated NPCs; the court term review also considers members willing to switch (a 4-point lead, or 8 for leaders). Score all candidates before changing memberships. An unsupported first choice falls back to the best eligible existing or newly viable faction. If at least two unassigned houses have no option, they found the mutually eligible faction with the highest combined score. Rank founders by clan power, influence, tier and finally clan ID. The player can still found alone for 100 influence. Single-house factions can recruit but need a second eligible house to propose motions; remove empty factions only after transfers settle.
+
+At each term opening, after recruitment, a lone NPC house starts or advances its isolation counter (saved on the faction). After three full terms alone it joins its preferred eligible alternative without the leadership threshold. Receiving a second member resets the count. A faction without a destination or with unfinished business waits rather than losing its last house. A lone player house is never reassigned, and a pending player return from a temporary realm protects its faction.
 
 Joining or leaving creates no direct relation award or penalty. A live condition supplies +10 for shared affiliation or -10 for different blocs within the same realm. Unaffiliated and cross-realm pairs receive neither.
 

@@ -52,6 +52,7 @@ internal static class PoliticalPersonalityTests
         check(slots.Values.Distinct().Count() == slots.Count, "Unique save IDs across all partial FactionObject definitions");
         check(slots["_crownClaimTitleId"] == 39 && slots["_crownClaimant"] == 40 && slots["_crownClaimLastLoyalistStrongholdId"] == 46
             && slots["_traditionFaith"] == 47 && slots["_faithProvider"] == 48, "Tradition appends fields after the original Crown claims");
+        check(slots["_singleHouseTerms"] == 49, "Court isolation counter appends a new field without reusing old save IDs");
 
         var faction = (FactionObject)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(FactionObject));
         var type = typeof(FactionObject).GetField("_type", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);

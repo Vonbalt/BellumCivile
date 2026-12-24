@@ -77,6 +77,7 @@ namespace BellumCivile
         // Save IDs 39-46 belong to the partial definition in Behaviors/CrownTitleClaimRebellion.cs.
         [SaveableField(47)] private string _traditionFaith;
         [SaveableField(48)] private string _faithProvider;
+        [SaveableField(49)] private int _singleHouseTerms;
         internal string TraditionFaith => _faithProvider == CalradiaPolitics.FaithApi ? _traditionFaith : null;
 
         internal void ReviewTraditionFaith(IEnumerable<string> houseFaiths)
@@ -635,6 +636,15 @@ namespace BellumCivile
                 && rebelKingdom.IsAtWarWith(ParentKingdom);
         }
 
+        // The first opening starts the clock. Three full terms have elapsed at the fourth opening.
+        internal bool BeginSingleHouseTerm()
+        {
+            const int recoveryTerms = 3;
+            if (_singleHouseTerms >= recoveryTerms) return true;
+            _singleHouseTerms++;
+            return false;
+        }
+
         public void AddMember(Clan clan)
         {
             if (clan == null || (IsIdeology && !CourtMembershipEligibility.CanBelong(clan, ParentKingdom))) return;
@@ -647,6 +657,7 @@ namespace BellumCivile
             if (!Members.Contains(clan))
             {
                 Members.Add(clan);
+                _singleHouseTerms = 0;
                 InvalidatePowerProjection();
                 Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.InvalidateFactionLookupCache();
             }
@@ -669,6 +680,7 @@ namespace BellumCivile
             if (Members.Contains(clan))
             {
                 Members.Remove(clan);
+                _singleHouseTerms = 0;
                 InvalidatePowerProjection();
                 Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.InvalidateFactionLookupCache();
                 if (clan == Leader && Members.Count > 0 && Type != FactionType.CrownTitleClaim)

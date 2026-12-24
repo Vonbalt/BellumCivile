@@ -341,39 +341,7 @@ namespace BellumCivile.Behaviors
             if (kingdom == Clan.PlayerClan?.Kingdom)
                 factionManager.RestorePlayerCourtAffiliation();
             List<FactionObject> kingdomFactions = factionManager.GetFactionsInKingdom(kingdom);
-            List<Clan> eligibleClans = kingdom.Clans.Where(c => CourtMembershipEligibility.CanBelong(c, kingdom) && c != Clan.PlayerClan).ToList();
-
-            CourtPoliticalPositionContext politicalContext = null;
-            try
-            {
-                foreach (Clan clan in eligibleClans)
-                {
-                    if (factionManager.GetIdeologicalFaction(clan) == null)
-                    {
-                        // A ruler formally renounced by a court faction must not be silently
-                        // assigned back while the resulting grand coalition is still active.
-                        if (clan == kingdom.RulingClan && kingdomFactions.Any(f => f.IsGrandCoalition))
-                            continue;
-
-                        politicalContext = politicalContext ?? new CourtPoliticalPositionContext(kingdom, affiliationOnly: true);
-                        FactionType preferredType = DeterminePreferredIdeology(clan, factionManager, politicalContext);
-                        FactionObject targetFaction = kingdomFactions.FirstOrDefault(f => f.Type == preferredType);
-
-                        if (targetFaction != null) targetFaction.AddMember(clan);
-                        else
-                        {
-                            string factionName = GetIdeologyName(preferredType, kingdom);
-                            targetFaction = new FactionObject(factionName, kingdom, clan, preferredType);
-                            factionManager.RegisterNewFaction(targetFaction);
-                            kingdomFactions.Add(targetFaction);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                politicalContext?.Dispose();
-            }
+            ReviewCourtMembership(kingdom, factionManager, kingdomFactions, reviewMembers: false);
 
             if (!advanceMood) return;
             CourtMoodRealmFacts moodFacts = null;
@@ -427,15 +395,15 @@ namespace BellumCivile.Behaviors
         internal void BeginCourtTerm(Kingdom kingdom)
         {
             var manager = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
-            var factions = manager.GetFactionsInKingdom(kingdom).Where(f => f.IsIdeology).ToList();
+            var factions = manager.GetFactionsInKingdom(kingdom);
+            var incumbents = factions.Where(f => f.IsIdeology).ToList();
             var tradition = factions.FirstOrDefault(f => f.Type == FactionType.Tradition);
             if (tradition != null) TraditionCourt.ReviewFaith(tradition);
-            var reviewed = new HashSet<Clan>();
-            foreach (var faction in factions)
-                ReevaluateIdeologyMembership(faction, kingdom, manager, kingdom == Clan.PlayerClan?.Kingdom, reviewed);
-            foreach (var faction in manager.GetFactionsInKingdom(kingdom).Where(f => f.IsIdeology).ToList())
+            ReviewCourtMembership(kingdom, manager, factions, reviewMembers: true);
+            // New factions have just elected a founder. Only returning factions need a leadership review.
+            foreach (var faction in incumbents)
             {
-                Clan leader = GetRankedCourtFactionLeadershipCandidates(faction, kingdom, false).FirstOrDefault();
+                Clan leader = GetRankedCourtFactionLeadershipCandidates(faction, kingdom).FirstOrDefault();
                 if (leader != null && leader != faction.Leader)
                 {
                     if (leader == Clan.PlayerClan) ShowPlayerCourtFactionLeadershipInquiry(faction, kingdom);
@@ -774,7 +742,7 @@ namespace BellumCivile.Behaviors
             BellumCivileNotifications.ShowPersonal(text, color);
         }
 
-        private Dictionary<FactionType, float> CalculateRawIdeologyScores(Clan clan, FactionManagerBehavior factionManager, CourtPoliticalPositionContext politicalContext)
+        private Dictionary<FactionType, float> CalculateRawIdeologyScores(Clan clan, List<FactionObject> factions, CourtPoliticalPositionContext politicalContext)
         {
             Hero h = clan.Leader;
             int honor = h?.GetTraitLevel(DefaultTraits.Honor) ?? 0;
@@ -793,7 +761,6 @@ namespace BellumCivile.Behaviors
             scores[FactionType.Liberty] += 8 - rank * 2;
             var training = CourtAffiliationMath.Training(h);
             foreach (var type in CourtFactionRoster.Types) scores[type] += training[type];
-            var factions = factionManager.GetFactionsInKingdom(clan.Kingdom);
             if (PoliticalContextBehavior.HasFaith)
             {
                 var tradition = factions.FirstOrDefault(f => f.Type == FactionType.Tradition);
@@ -814,68 +781,192 @@ namespace BellumCivile.Behaviors
             return scores;
         }
 
-        private FactionType DeterminePreferredIdeology(Clan clan, FactionManagerBehavior factionManager, CourtPoliticalPositionContext politicalContext)
-        {
-            var scores = CalculateRawIdeologyScores(clan, factionManager, politicalContext);
-            float maximum = scores.Values.Max();
-            var tied = scores.Where(p => p.Value == maximum).Select(p => p.Key).ToList();
-            return tied[MBRandom.RandomInt(tied.Count)];
-        }
+        private const int MinimumCourtFounders = 2;
 
-        private void ReevaluateIdeologyMembership(FactionObject faction, Kingdom kingdom, FactionManagerBehavior factionManager, bool isPlayerKingdom, HashSet<Clan> reviewed = null)
+        private sealed class CourtPreference
         {
-            var membersToCheck = faction.Members
-                .Where(c => c != Clan.PlayerClan
-                         && CourtMembershipEligibility.CanBelong(c, kingdom)
-                         && c.Kingdom == kingdom
-                         && c.Leader != null
-                         && !c.Leader.IsDead)
-                .ToList();
+            internal Clan House;
+            internal FactionObject Current;
+            internal Dictionary<FactionType, float> Scores;
+            internal FactionType? Destination;
 
-            if (membersToCheck.Count == 0) return;
-            using (var politicalContext = new CourtPoliticalPositionContext(kingdom, affiliationOnly: true))
+            internal FactionType? Choose(HashSet<FactionType> available = null)
             {
-                foreach (Clan clan in membersToCheck)
+                float minimum = float.NegativeInfinity;
+                if (Current != null)
                 {
-                    if (reviewed != null && !reviewed.Add(clan)) continue;
-                    bool isFactionLeader = clan == faction.Leader;
-                    var scores = CalculateRawIdeologyScores(clan, factionManager, politicalContext);
-                    if (!scores.TryGetValue(faction.Type, out float currentScore)) continue;
+                    if (!Scores.TryGetValue(Current.Type, out float current)) return null;
+                    minimum = current + (House == Current.Leader ? C.IdeologyLeaderSwitchThreshold : C.IdeologySwitchThreshold);
+                }
 
-                    var best = scores.OrderByDescending(kv => kv.Value).First();
-                    if (best.Key == faction.Type) continue;
-                    float requiredLead = isFactionLeader ? C.IdeologyLeaderSwitchThreshold : C.IdeologySwitchThreshold;
-                    if (best.Value - currentScore < requiredLead) continue;
-
-                    FactionObject targetFaction = factionManager.GetFactionsInKingdom(kingdom)
-                        .FirstOrDefault(f => f.IsIdeology && f.Type == best.Key);
-
-                    if (targetFaction == null)
+                FactionType? best = null;
+                float highest = float.NegativeInfinity;
+                int tied = 0;
+                foreach (var score in Scores)
+                {
+                    if (score.Value < minimum || (available != null && !available.Contains(score.Key))) continue;
+                    if (score.Value > highest)
                     {
-                        targetFaction = new FactionObject(GetIdeologyName(best.Key, kingdom), kingdom, clan, best.Key);
-                        factionManager.RegisterNewFaction(targetFaction);
+                        best = score.Key;
+                        highest = score.Value;
+                        tied = 1;
                     }
-
-                    TextObject oldName = faction.GetDisplayName();
-
-                    faction.RemoveMember(clan);
-                    targetFaction.AddMember(clan);
-                    Campaign.Current?.GetCampaignBehavior<CourtPoliticalPositionBehavior>()?.RecordSwitch();
-
-                    if (faction.Members.Count == 0)
-                        factionManager.RemoveFaction(faction);
-
-                    if (isPlayerKingdom)
+                    else if (Current == null && score.Value == highest)
                     {
-                        TextObject text = new TextObject("{=BC_Ideology_SwitchedSides}{LEADER_NAME} of {CLAN_NAME} has reconsidered their political allegiances in {KINGDOM_NAME}, abandoning the {OLD_FACTION} in favor of the {NEW_FACTION}.");
-                        text.SetTextVariable("LEADER_NAME", clan.Leader.Name);
-                        text.SetTextVariable("CLAN_NAME", clan.Name);
-                        text.SetTextVariable("OLD_FACTION", oldName);
-                        text.SetTextVariable("NEW_FACTION", targetFaction.GetDisplayName());
-                        text.SetTextVariable("KINGDOM_NAME", kingdom.Name);
-                        Msg(text.ToString(), Colors.Yellow);
+                        tied++;
+                        if (MBRandom.RandomInt(tied) == 0) best = score.Key;
                     }
                 }
+                return best;
+            }
+        }
+
+        private void ReviewCourtMembership(Kingdom kingdom, FactionManagerBehavior manager, List<FactionObject> factions, bool reviewMembers)
+        {
+            // Read every preference against the same membership, before any social ties change.
+            List<CourtPreference> candidates = null;
+            foreach (var clan in kingdom.Clans)
+            {
+                if (clan == Clan.PlayerClan || !CourtMembershipEligibility.CanBelong(clan, kingdom)) continue;
+                var current = manager.GetIdeologicalFaction(clan);
+                if (current != null && (!reviewMembers || current.ParentKingdom != kingdom)) continue;
+                if (clan.Leader == null || !clan.Leader.IsAlive || clan.Leader.IsDisabled) continue;
+                if (candidates == null) candidates = new List<CourtPreference>();
+                candidates.Add(new CourtPreference { House = clan, Current = current });
+            }
+
+            if (candidates == null || (candidates.Count < MinimumCourtFounders && !factions.Any(f => f.IsIdeology))) return;
+            using (var politicalContext = new CourtPoliticalPositionContext(kingdom, affiliationOnly: true))
+            {
+                foreach (var candidate in candidates)
+                {
+                    candidate.Scores = CalculateRawIdeologyScores(candidate.House, factions, politicalContext);
+                    candidate.Destination = candidate.Choose();
+                }
+            }
+
+            var founders = ResolveCourtChoices(candidates, factions);
+            ApplyCourtChoices(kingdom, manager, factions, candidates, founders);
+            if (reviewMembers) ReviewIsolatedHouses(kingdom, manager, factions, candidates);
+        }
+
+        private void ReviewIsolatedHouses(Kingdom kingdom, FactionManagerBehavior manager,
+            List<FactionObject> factions, List<CourtPreference> candidates)
+        {
+            // Ordinary recruitment gets the last word before a lone house gives up its cause.
+            var expired = new List<CourtPreference>();
+            foreach (var candidate in candidates)
+            {
+                var faction = candidate.Current;
+                if (faction == null || faction.Members.Count != 1 || faction.Members[0] != candidate.House
+                    || manager.AwaitingPlayerReturn(faction) || !faction.BeginSingleHouseTerm()) continue;
+                var agenda = CourtAgendaBehavior.Current?.GetAgenda(kingdom, faction);
+                if (agenda != null && (agenda.IsUnopened || agenda.IsFiled || agenda.IsOngoingObjective)) continue;
+                expired.Add(candidate);
+            }
+            if (expired.Count == 0) return;
+
+            // Resolve competing departures one at a time so two isolated houses can unite, not swap places.
+            IEnumerable<CourtPreference> departures = expired;
+            if (expired.Count > 1)
+                departures = expired.OrderBy(c => RebellionPowerHelper.CalculateClanPower(c.House))
+                    .ThenBy(c => c.House.StringId, StringComparer.Ordinal);
+            foreach (var candidate in departures)
+            {
+                var previous = candidate.Current;
+                if (previous.Members.Count != 1) continue;
+                var target = factions.Where(f => f.IsIdeology && f != previous && candidate.Scores.ContainsKey(f.Type)
+                        && CourtAgendaBehavior.MemberCount(f) > 0)
+                    .OrderByDescending(f => candidate.Scores[f.Type])
+                    .ThenBy(f => f.Type).FirstOrDefault();
+                if (target == null) continue;
+
+                target.AddMember(candidate.House);
+                if (!target.Members.Contains(candidate.House)) continue;
+                previous.RemoveMember(candidate.House);
+                manager.RemoveFaction(previous);
+                Campaign.Current?.GetCampaignBehavior<CourtPoliticalPositionBehavior>()?.RecordSwitch();
+                if (kingdom != Clan.PlayerClan?.Kingdom) continue;
+
+                var text = new TextObject("{=BC_CourtDisbandedNoSupport}The {FACTION} has disbanded for lack of support at court. Its last house, {HOUSE}, has joined the {OTHER_FACTION}.")
+                    .SetTextVariable("FACTION", previous.GetProseName())
+                    .SetTextVariable("HOUSE", candidate.House.Name)
+                    .SetTextVariable("OTHER_FACTION", target.GetProseName());
+                Msg(text.ToString(), BellumNotificationColors.FactionDisbanded);
+            }
+        }
+
+        private static Dictionary<FactionType, Clan> ResolveCourtChoices(List<CourtPreference> candidates, List<FactionObject> factions)
+        {
+            var founders = new Dictionary<FactionType, Clan>();
+            var available = new HashSet<FactionType>(factions.Where(f => f.IsIdeology).Select(f => f.Type));
+            foreach (var group in candidates.Where(c => c.Destination.HasValue).GroupBy(c => c.Destination.Value))
+            {
+                if (group.Count() < MinimumCourtFounders || !available.Add(group.Key)) continue;
+                founders[group.Key] = RankCourtLeadership(group.Select(c => c.House)).First();
+            }
+
+            foreach (var candidate in candidates)
+                if (candidate.Destination.HasValue && !available.Contains(candidate.Destination.Value))
+                    candidate.Destination = candidate.Choose(available);
+
+            // A divided court without a viable first choice can still agree on a common cause.
+            // Only unaffiliated houses without an alternative take part in this compromise.
+            var unplaced = candidates.Where(c => c.Current == null && !c.Destination.HasValue).ToList();
+            if (unplaced.Count >= MinimumCourtFounders)
+            {
+                var common = CourtFactionRoster.KnownTypes.Where(type => unplaced.All(c => c.Scores.ContainsKey(type)))
+                    .OrderByDescending(type => unplaced.Sum(c => (double)c.Scores[type])).ToList();
+                if (common.Count > 0)
+                {
+                    founders[common[0]] = RankCourtLeadership(unplaced.Select(c => c.House)).First();
+                    foreach (var candidate in unplaced) candidate.Destination = common[0];
+                }
+            }
+            return founders;
+        }
+
+        private void ApplyCourtChoices(Kingdom kingdom, FactionManagerBehavior manager, List<FactionObject> factions,
+            List<CourtPreference> candidates, Dictionary<FactionType, Clan> founders)
+        {
+            // Admit members before removing them from their old factions, including simultaneous swaps.
+            foreach (var group in candidates.Where(c => c.Destination.HasValue).GroupBy(c => c.Destination.Value))
+            {
+                var target = factions.FirstOrDefault(f => f.Type == group.Key);
+                if (target == null)
+                {
+                    if (!founders.TryGetValue(group.Key, out var leader)) continue;
+                    target = new FactionObject(GetIdeologyName(group.Key, kingdom), kingdom, leader, group.Key);
+                    foreach (var candidate in group)
+                        if (candidate.House != leader) target.AddMember(candidate.House);
+                    if (target.Members.Count < MinimumCourtFounders) continue;
+                    manager.RegisterNewFaction(target);
+                    if (manager.GetFactionsInKingdom(kingdom).Contains(target)) factions.Add(target);
+                }
+                else
+                    foreach (var candidate in group) target.AddMember(candidate.House);
+            }
+
+            foreach (var candidate in candidates)
+            {
+                var previous = candidate.Current;
+                if (previous == null || !candidate.Destination.HasValue) continue;
+                var target = factions.FirstOrDefault(f => f.Type == candidate.Destination.Value);
+                var clan = candidate.House;
+                if (target == null || !target.Members.Contains(clan)) continue;
+
+                previous.RemoveMember(clan);
+                Campaign.Current?.GetCampaignBehavior<CourtPoliticalPositionBehavior>()?.RecordSwitch();
+                if (previous.Members.Count == 0) manager.RemoveFaction(previous);
+                if (kingdom != Clan.PlayerClan?.Kingdom) continue;
+
+                TextObject text = new TextObject("{=BC_Ideology_SwitchedSides}{LEADER_NAME} of {CLAN_NAME} has reconsidered their political allegiances in {KINGDOM_NAME}, abandoning the {OLD_FACTION} in favor of the {NEW_FACTION}.");
+                text.SetTextVariable("LEADER_NAME", clan.Leader.Name);
+                text.SetTextVariable("CLAN_NAME", clan.Name);
+                text.SetTextVariable("OLD_FACTION", previous.GetDisplayName());
+                text.SetTextVariable("NEW_FACTION", target.GetDisplayName());
+                text.SetTextVariable("KINGDOM_NAME", kingdom.Name);
+                Msg(text.ToString(), Colors.Yellow);
             }
         }
 
@@ -1284,26 +1375,19 @@ namespace BellumCivile.Behaviors
                 && !clan.Leader.IsDisabled;
         }
 
-        private static List<Clan> GetRankedCourtFactionLeadershipCandidates(
-            FactionObject faction,
-            Kingdom kingdom,
-            bool excludeRulingClan = false)
+        private static IEnumerable<Clan> GetRankedCourtFactionLeadershipCandidates(FactionObject faction, Kingdom kingdom)
         {
-            return faction?.Members?
-                .Where(clan => clan != null
-                    && clan.Kingdom == kingdom
-                    && CourtMembershipEligibility.CanBelong(clan, kingdom)
-                    && !clan.IsEliminated
-                    && !clan.IsUnderMercenaryService
-                    && clan.Leader != null
-                    && clan.Leader.IsAlive
-                    && !clan.Leader.IsDisabled
-                    && (faction.Type != FactionType.Tradition || TraditionCourt.CanJoin(clan, faction)))
-                .OrderByDescending(RebellionPowerHelper.CalculateClanPower)
+            return RankCourtLeadership(faction.Members.Where(clan => CourtMembershipEligibility.CanBelong(clan, kingdom)
+                    && clan.Leader != null && clan.Leader.IsAlive && !clan.Leader.IsDisabled
+                    && (faction.Type != FactionType.Tradition || TraditionCourt.CanJoin(clan, faction))));
+        }
+
+        private static IEnumerable<Clan> RankCourtLeadership(IEnumerable<Clan> members)
+        {
+            return members.OrderByDescending(RebellionPowerHelper.CalculateClanPower)
                 .ThenByDescending(clan => clan.Influence)
                 .ThenByDescending(clan => clan.Tier)
-                .ThenBy(clan => clan.StringId)
-                .ToList() ?? new List<Clan>();
+                .ThenBy(clan => clan.StringId, StringComparer.Ordinal);
         }
 
         private static void ApplyCourtFactionLeadershipChange(FactionObject faction, Kingdom kingdom, Clan newLeader)

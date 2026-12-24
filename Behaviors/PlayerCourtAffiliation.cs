@@ -11,6 +11,10 @@ namespace BellumCivile.Behaviors
         private Kingdom _playerCourtConflictRealm;
         private int _playerCourtReturnType = -1;
 
+        internal bool AwaitingPlayerReturn(FactionObject faction) =>
+            _playerCourtReturnClan != null && _playerCourtReturnClan == Clan.PlayerClan
+            && _playerCourtReturnRealm == faction.ParentKingdom && _playerCourtReturnType == (int)faction.Type;
+
         private void SyncPlayerCourtAffiliation(IDataStore store)
         {
             store.SyncData("BellumCivile_PlayerCourtReturnClan", ref _playerCourtReturnClan);

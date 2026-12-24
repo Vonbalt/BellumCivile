@@ -986,3 +986,5 @@ Fixed a crash during character creation affecting Linux players using Proton.
 Revised marriage and betrothal dialogues for better writting and tightened player initiated marriage and betrothal negotiations, making reluctant houses less willing to accept unfavorable matches through financial compensation alone.
 Added a Liberty faction motion to negotiate mutual prisoner exchanges with foreign realms during war or peace, and optimized prisoner tracking.
 Rebalanced court faction policy preferences to better reflect their political interests and create more meaningful competition between factions.
+NPCs now require at least two willing clans to establish a court faction, reducing politically inactive single-clan factions.
+Single-clan NPC court factions now disband after three consecutive terms without attracting support, joining another eligible faction.
