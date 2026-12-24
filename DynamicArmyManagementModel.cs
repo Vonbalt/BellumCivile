@@ -89,13 +89,7 @@ namespace BellumCivile
             {
                 LordshipEligibility.CheckingClanCommand = true;
                 canCreateArmy = Previous?.CanLordCreateArmy(leaderParty, out possibleArmyMembers)
-                    ?? base.CanLordCreateArmy(leaderParty, out possibleArmyMembers);
-            }
-            catch (NullReferenceException ex) when (Previous == null)
-            {
-                possibleArmyMembers = new MBList<MobileParty>();
-                LogSuppressedArmyCreationCrash(leaderParty, ex);
-                return false;
+                    ?? CanLordCreateArmyNative(leaderParty, out possibleArmyMembers);
             }
             finally
             {
@@ -118,6 +112,22 @@ namespace BellumCivile
 
             possibleArmyMembers = filteredParties;
             return canCreateArmy && possibleArmyMembers.Count > 0;
+        }
+
+        // Harmony cannot emit the exception filter on the public override when other mods patch it.
+        // Guard only the native call so errors from a previous mod's model still propagate.
+        private bool CanLordCreateArmyNative(MobileParty leaderParty, out MBList<MobileParty> possibleArmyMembers)
+        {
+            try
+            {
+                return base.CanLordCreateArmy(leaderParty, out possibleArmyMembers);
+            }
+            catch (NullReferenceException ex)
+            {
+                possibleArmyMembers = new MBList<MobileParty>();
+                LogSuppressedArmyCreationCrash(leaderParty, ex);
+                return false;
+            }
         }
 
         private static void LogSuppressedArmyCreationCrash(MobileParty leaderParty, Exception ex)

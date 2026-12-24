@@ -988,3 +988,7 @@ Added a Liberty faction motion to negotiate mutual prisoner exchanges with forei
 Rebalanced court faction policy preferences to better reflect their political interests and create more meaningful competition between factions.
 NPCs now require at least two willing clans to establish a court faction, reducing politically inactive single-clan factions.
 Single-clan NPC court factions now disband after three consecutive terms without attracting support, joining another eligible faction.
+
+1.5.10 CHANGELOG
+
+Fixed a compatibility issue preventing Traits of Calradia from applying its personality-based army creation restrictions.

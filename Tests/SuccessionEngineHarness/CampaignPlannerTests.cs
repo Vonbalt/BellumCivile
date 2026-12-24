@@ -29,6 +29,12 @@ internal static class CampaignPlannerTests
         return false;
     }
 
+    // Same postfix signature as Traits of Calradia's army-will check.
+    private static void ArmyCreationVeto(MobileParty __0, ref bool __result)
+    {
+        if (__0 != null) __result = false;
+    }
+
     private sealed class CustomArmyModel : DefaultArmyManagementCalculationModel
     {
         internal MBList<MobileParty> Roster;
@@ -122,6 +128,11 @@ internal static class CampaignPlannerTests
         var patches = new Harmony("bellum.tests.campaign-planner");
         try
         {
+            patches.Patch(AccessTools.DeclaredMethod(typeof(DynamicArmyManagementModel), "CanLordCreateArmy"),
+                postfix: new HarmonyMethod(typeof(CampaignPlannerTests), nameof(ArmyCreationVeto)));
+            check(!model.CanLordCreateArmy(ruler, out var vetoed) && vetoed.Single() == target,
+                "A Traits-style postfix can veto army creation after Bellum filters the roster");
+
             void Patch(System.Reflection.MethodInfo method, string prefix) =>
                 patches.Patch(method, prefix: new HarmonyMethod(typeof(CampaignPlannerTests), prefix));
             Patch(AccessTools.Method(typeof(DefaultArmyManagementCalculationModel), "CalculateTotalInfluenceCost"), nameof(Aggregate));
