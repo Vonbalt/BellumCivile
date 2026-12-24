@@ -529,18 +529,13 @@ namespace BellumCivile.Behaviors
                 conditions.Add(new MoodCondition { Id = id, Label = CourtMoodPresentation.Name(id, faction.Type, new TextObject("{=" + id + "}" + label).ToString()),
                     Value = value, Positive = positive, Rule = new TextObject("{=" + id + "_Rule}" + rule).ToString() });
             }
-            int support = 0, opposition = 0, centralization = 0;
-            foreach (var policy in kingdom.ActivePolicies)
-            {
-                CourtPolicyStance stance = IdeologyPolicyRoster.GetStance(faction.Type, policy);
-                if (stance == CourtPolicyStance.Support) support += 10;
-                if (stance == CourtPolicyStance.Oppose) opposition -= 10;
-                if (faction.Type != FactionType.Tradition && IdeologyPolicyRoster.IsCrownPolicy(policy)) centralization -= 5;
-            }
+            var (support, opposition, crown) = IdeologyPolicyRoster.GetMoodEffects(faction.Type, kingdom.ActivePolicies);
             Add("BC_CourtSupportedPolicies", "Supported Policies", support, true, "+10 baseline per supported policy in effect.");
             Add("BC_CourtOpposedPolicies", "Opposed Policies", opposition, false, "-10 baseline per opposed policy in effect. Unlisted policies are neutral.");
-            if (faction.Type != FactionType.Tradition)
-                Add("BC_CourtCentralization", "Centralized Authority", centralization, false, "-5 baseline per Crown-centralizing policy in effect, in addition to ideological policy preferences.");
+            if (faction.Type == FactionType.Tradition)
+                Add("BC_TraditionRoyalLaws", "Royal Authority", crown, true, "+5 for each royal law the faction favors, up to +20 in all.");
+            else
+                Add("BC_CourtCentralization", "Centralized Authority", crown, false, "-5 baseline per Crown-centralizing policy in effect, in addition to ideological policy preferences.");
 
             _kingdomPeaceDays.TryGetValue(kingdom.StringId, out int peace);
             _kingdomWarDays.TryGetValue(kingdom.StringId, out int war);

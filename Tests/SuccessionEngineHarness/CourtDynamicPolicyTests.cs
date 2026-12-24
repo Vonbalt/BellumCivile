@@ -40,6 +40,64 @@ internal static class CourtDynamicPolicyTests
     private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Days(100); return false; }
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
 
+    private static void CheckRoster(Action<bool, string> check, string[] all, HashSet<string> crowns,
+        Dictionary<FactionType, Dictionary<string, CourtPolicyStance>> stances)
+    {
+        var core = new[] { FactionType.Nobility, FactionType.Glory, FactionType.Liberty };
+        var naval = new HashSet<string>
+        {
+            "policy_fraternal_fleet_doctrine", "policy_kings_tithe_on_keels", "policy_royal_ransom_claim",
+            "policy_royal_navy_prerogative", "policy_maritime_weal_edict", "policy_Kings_pardon_for_pirates",
+            "policy_raiders_spoils", "policy_coastal_guard_edict", "policy_bolster_the_fyrd",
+            "policy_naval_conjoining_statute", "policy_arsenal_depository_act"
+        };
+        check(naval.IsSubsetOf(all), "War Sails policies use native IDs");
+        foreach (var type in core)
+        {
+            var laws = stances[type];
+            var vanilla = laws.Where(p => !naval.Contains(p.Key)).ToArray();
+            check(laws.Count == 27 && laws.Values.Count(s => s == CourtPolicyStance.Support) == 13,
+                type + " supports 13 laws and opposes 14 with War Sails");
+            check(vanilla.Count(p => p.Value == CourtPolicyStance.Support) ==
+                    (type == FactionType.Nobility ? 11 : type == FactionType.Glory ? 9 : 10)
+                && vanilla.Count(p => p.Value == CourtPolicyStance.Oppose) == (type == FactionType.Nobility ? 10 : 11),
+                type + " retains balanced interests without War Sails");
+            var others = core.Where(t => t != type).ToArray();
+            var shared = all.Where(id => others.All(t => stances[t].TryGetValue(id, out var s) && s == CourtPolicyStance.Support)).ToArray();
+            check(shared.Length == 3 && shared.All(id => laws.TryGetValue(id, out var s) && s == CourtPolicyStance.Oppose),
+                type + " opposes all three laws shared by the other two factions");
+        }
+        var tradition = stances[FactionType.Tradition];
+        check(tradition.Count == 26 && tradition.Values.Count(s => s == CourtPolicyStance.Support) == 21
+            && crowns.All(id => tradition[id] == CourtPolicyStance.Support), "Tradition favors all Crown laws by default");
+
+        PolicyObject Law(string id)
+        {
+            var policy = Blank<PolicyObject>();
+            policy.StringId = id;
+            return policy;
+        }
+        var active = new MBList<PolicyObject> { Law("policy_royal_guard") };
+        check(IdeologyPolicyRoster.GetMoodEffects(FactionType.Glory, active) == (10, 0, -5),
+            "Core factions retain the centralization cost even on favored laws");
+        check(IdeologyPolicyRoster.GetMoodEffects(FactionType.Tradition, active) == (0, 0, 5),
+            "A royal law does not also earn the ordinary support bonus");
+        foreach (var id in crowns.Where(id => id != "policy_royal_guard")) active.Add(Law(id));
+        active.Add(Law("policy_magistrates"));
+        active.Add(Law("policy_marshals"));
+        check(IdeologyPolicyRoster.GetMoodEffects(FactionType.Tradition, active) == (10, -10, 20),
+            "The royal bonus caps independently of ordinary interests");
+        active.Clear();
+        active.Add(Law("policy_royal_guard"));
+        tradition.Remove("policy_royal_guard");
+        check(IdeologyPolicyRoster.GetMoodEffects(FactionType.Tradition, active) == (0, 0, 0),
+            "A neutral override does not earn a royal bonus");
+        tradition["policy_royal_guard"] = CourtPolicyStance.Oppose;
+        check(IdeologyPolicyRoster.GetMoodEffects(FactionType.Tradition, active) == (0, -10, 0),
+            "An opposition override counts as a grievance instead");
+        tradition["policy_royal_guard"] = CourtPolicyStance.Support;
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         var assembly = typeof(CourtAgendaRecord).Assembly;
@@ -63,6 +121,7 @@ internal static class CourtDynamicPolicyTests
             var stances = (Dictionary<FactionType, Dictionary<string, CourtPolicyStance>>)AccessTools.Field(configType, "_stances").GetValue(config);
             var all = crowns.Concat(stances.Values.SelectMany(s => s.Keys)).Distinct().ToArray();
             check(all.Length == 43 && crowns.Count == 14, "Production policy roster has 43 policies and fourteen Crown laws");
+            CheckRoster(check, all, crowns, stances);
             check(!all.Contains("policy_land_grants_for_veteran")
                 && stances[FactionType.Glory]["policy_land_grands_for_veteran"] == CourtPolicyStance.Support,
                 "Glory veteran grants use the native ID");
@@ -74,15 +133,17 @@ internal static class CourtDynamicPolicyTests
             var capture = AccessTools.Method(typeof(CourtAgendaRecord), "CapturePolicyStance");
             var lost = AccessTools.Method(typeof(CourtAgendaRecord), "HasLostPolicyMandate");
             var snapshotMethod = AccessTools.Method(typeof(PolicyVoteResolutionPatch), "CaptureStances");
-            foreach (var type in new[] { FactionType.Nobility, FactionType.Glory, FactionType.Liberty })
+            foreach (var type in new[] { FactionType.Nobility, FactionType.Glory, FactionType.Liberty, FactionType.Tradition })
             foreach (var id in all.Concat(new[] { "unknown_mod_policy" }))
             {
                 var policy = Blank<PolicyObject>(); policy.StringId = id;
                 var interest = IdeologyPolicyRoster.GetStance(type, policy);
-                foreach (float mood in new[] { -100f, 20f, 20.001f, 59.999f, 60f, 100f })
+                int low = type == FactionType.Tradition ? -20 : 20;
+                int high = type == FactionType.Tradition ? 0 : 60;
+                foreach (float mood in new[] { -100f, low, low + .001f, high - .001f, high, 100f })
                 {
-                    var expected = !crowns.Contains(id) ? interest : mood <= 20 ? CourtPolicyStance.Oppose
-                        : mood >= 60 ? CourtPolicyStance.Support : CourtPolicyStance.Neutral;
+                    var expected = !crowns.Contains(id) ? interest : mood <= low ? CourtPolicyStance.Oppose
+                        : mood >= high ? CourtPolicyStance.Support : CourtPolicyStance.Neutral;
                     check(IdeologyPolicyRoster.GetEffectiveStance(type, policy, mood) == expected,
                         "Effective stance follows shared threshold: " + type + "/" + id + "/" + mood);
                     check((CourtPolicyStance)card.Invoke(null, new object[] { policy, false, (FactionType?)type, mood }) == expected,
@@ -92,8 +153,15 @@ internal static class CourtDynamicPolicyTests
                 }
             }
             _faction = Blank<FactionObject>();
-            AccessTools.Field(typeof(FactionObject), "_type").SetValue(_faction, FactionType.Glory);
             _policy = Blank<PolicyObject>(); _policy.StringId = "policy_royal_guard";
+            AccessTools.Field(typeof(FactionObject), "_type").SetValue(_faction, FactionType.Tradition);
+            var royalMotion = new CourtAgendaRecord { Faction = _faction, PolicyId = _policy.StringId, State = CourtAgendaState.Deliberating };
+            _faction.Mood = 0;
+            royalMotion.CapturePolicyStance();
+            _faction.Mood = -1;
+            check(royalMotion.SelectedPolicyStance == 1 && royalMotion.HasLostPolicyMandate(IdeologyPolicyRoster.GetEffectiveStance(_faction, _policy)),
+                "Tradition can sponsor a royal law at zero mood but loses its mandate below zero");
+            AccessTools.Field(typeof(FactionObject), "_type").SetValue(_faction, FactionType.Glory);
             var agenda = new CourtAgendaRecord { Faction = _faction, PolicyId = _policy.StringId, State = CourtAgendaState.Deliberating };
             _faction.Mood = 60;
             capture.Invoke(agenda, null);

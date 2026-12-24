@@ -140,6 +140,8 @@
     <string id="BC_TraditionForeignCustom_Rule" text="-4 when the ruler's culture differs from the realm's." />
     <string id="BC_TraditionOrder" text="Internal Peace" />
     <string id="BC_TraditionOrder_Rule" text="+5 while the realm is free of civil and private wars." />
+    <string id="BC_TraditionRoyalLaws" text="Royal Authority" />
+    <string id="BC_TraditionRoyalLaws_Rule" text="+5 for each royal law the faction favors, up to +20 in all." />
     <string id="BC_TraditionStrife" text="Internal War" />
     <string id="BC_TraditionStrife_Rule" text="-10 during a civil war or private war." />
     <string id="BC_MoodName_BC_TraditionFaith" text="Shared Faith" />
@@ -155,6 +157,8 @@
     <string id="BC_MoodName_BC_TraditionForeignCustom" text="Foreign Ways at Court" />
     <string id="BC_MoodHint_BC_TraditionForeignCustom" text="The ruler brings the customs of another people to court. The houses fear their own will be set aside." />
     <string id="BC_MoodName_BC_TraditionOrder" text="The Crown's Peace" />
+    <string id="BC_MoodName_BC_TraditionRoyalLaws" text="Royal Authority" />
+    <string id="BC_MoodHint_BC_TraditionRoyalLaws" text="A strong Crown can uphold the laws and customs of our forebears. Each royal law we favor strengthens our confidence in the throne." />
     <string id="BC_MoodHint_BC_TraditionOrder" text="The houses may quarrel over land and inheritance, but their disputes have not broken the peace. Oaths still bind them to one another." />
     <string id="BC_MoodName_BC_TraditionStrife" text="Civil Strife" />
     <string id="BC_MoodHint_BC_TraditionStrife" text="The lords of the realm have taken up arms against one another. Every broken oath weakens the authority of the Crown." />
@@ -3075,6 +3079,7 @@
     <string id="BC_PolicyNoFaction" text="Your house" />
     <string id="BC_CrownOwner" text="The Crown" />
     <string id="BC_PolicyCrownTrust" text="Further royal authority must rest upon our confidence in the Crown. At mood {LOW} or below we oppose it; above {LOW} we withhold opposition; at {HIGH} or above we lend our support. Current mood: {MOOD}.&#10;&#10;This political stance does not change the law's lasting effects on our interests or the burden of centralization." />
+    <string id="BC_PolicyTraditionCrownTrust" text="We stand by the Crown at mood {HIGH} or higher. Below {HIGH} we withhold our support, and at {LOW} or lower we oppose it. Current mood: {MOOD}.&#10;&#10;Each royal law we favor grants +{GAIN} mood, up to +{CAP} in all." />
     <string id="BC_PolicyLastingInterest" text="This law's lasting effects on the faction's interests determine its contribution to mood. Willingness to grant further royal authority may change with confidence in the Crown; consult the policy card for the current political stance." />
     <string id="BC_CourtPolicyStanceWithdrawn" text="The {FACTION} of {REALM} no longer stands behind its motion concerning {POLICY}. Its members withdraw the proposal without reproach to their leader." />
     <string id="BC_CourtPolicyStanceResolved" text="The vote on {POLICY} in {REALM} has ended. The {OWNER} had already withdrawn its backing and lays neither credit nor blame at its leader's door." />

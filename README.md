@@ -167,13 +167,14 @@ Mood ranges from -100 to +100. Material baselines reflect landholding, law, cent
 
 [ModuleData/bellum_policy_agendas.xml](ModuleData/bellum_policy_agendas.xml) distinguishes **Support**, **Neutral**, and **Oppose**. Unlisted non-Crown policies are neutral. Crown-designated centralizing policies use current bloc mood:
 
-| Mood | Effective stance |
-| --- | --- |
-| 20 or below | Oppose |
-| Above 20, below 60 | Neutral |
-| 60 or above | Support |
+| Faction | Oppose | Neutral | Support |
+| --- | --- | --- | --- |
+| Nobility, Glory, Liberty | 20 or below | Above 20, below 60 | 60 or above |
+| Tradition | -20 or below | Above -20, below 0 | 0 or above |
 
-[CourtPolicyStanceRules.cs](CourtPolicyStanceRules.cs) supplies the shared rule. Eligibility, voting, mandates, and card colors use the same stance: blue for support, untinted for neutral, red for opposition. Material policy interests remain separate from mood-baseline calculations to prevent a feedback loop. Reactions use pre-outcome stances, so a result's own mood shock cannot redefine betrayal retroactively.
+[CourtPolicyStanceRules.cs](CourtPolicyStanceRules.cs) supplies the shared rule. Eligibility, voting, mandates, and card colors use the same stance: blue for support, untinted for neutral, red for opposition. Reactions use pre-outcome stances, so a result's own mood shock cannot redefine betrayal retroactively.
+
+Enacted laws affect baseline mood through their **configured interests**, never through the current vote. Each supported law gives +10 and each opposed law costs 10. The three core factions also lose 5 per Crown law regardless of stance. Tradition instead earns +5 per supported Crown law (maximum +20 total) in place of the usual +10, with no centralization penalty. The default roster covers 32 base-game and 11 War Sails policies; each core faction supports 13 and opposes 14 across both sets.
 
 ### Political Power and Challenges
 
@@ -1286,7 +1287,7 @@ The optional [Faiths allegiance patch](Patches/FaithRealmTracking.cs) normalizes
 
 The founding house sets the faction's faith. Other eligible houses with a known faith can join regardless of the ruler's or faction's faith. At term opening, before affiliation and leadership review, a different faith needs at least two houses and a strict majority of all eligible member houses. Count each house once by its leader; missing faith data counts toward the denominator only. Conversions and successions do not remove members. NPCs use ordinary term switching thresholds; the player chooses whether to stay. The faction panel shows the current faith. NPC rulers consider favoring Tradition only if they share it.
 
-[TraditionRules](TraditionRules.cs) scores Honor, Mercy, Calculating, devotion and optional observance. Standing adds two points per legal rank up to four, one for local culture and a small faith preference toward the existing faction (or the ruler before founding). Standard social ties apply; no separate training bonus. Tradition uses normal Crown policy consent rules but no flat centralization or land concentration penalty. Paired mood conditions compare the ruler's faith with the faction's, piety within that faith, culture against the realm, and internal peace. Both Nobility and Tradition check the realm's own active civil and private wars, not foreign campaigns against rebel kingdoms. Tradition can pursue laws, appointments and peace, favors legal claims in grants and legitimacy in elections, and weighs faith and culture in ordinary foreign votes and War Enthusiasm.
+[TraditionRules](TraditionRules.cs) scores Honor, Mercy, Calculating, devotion and optional observance. Standing adds two points per legal rank up to four, one for local culture and a small faith preference toward the existing faction (or the ruler before founding). Standard social ties apply; no separate training bonus. Tradition backs Crown laws at nonnegative mood and has no flat centralization or land concentration penalty. Paired mood conditions compare the ruler's faith with the faction's, piety within that faith, culture against the realm, and internal peace. Both Nobility and Tradition check the realm's own active civil and private wars, not foreign campaigns against rebel kingdoms. Tradition can pursue laws, appointments and peace, favors legal claims in grants and legitimacy in elections, and weighs faith and culture in ordinary foreign votes and War Enthusiasm.
 
 Run the engine harness with `--political-personality` for formula parity, adapter lifecycle and cache tests. For campaign checks, compare neither mod, each separately and both. Check the same pair before and after conversion, after reloading, and after returning to the main menu and starting another campaign. Verify that the old bonus disappears and the fee in a negotiated interfaith marriage still matches the barter. The external mod can independently patch the main hero's marriage price even when its NPC marriage adjustments are off.
 

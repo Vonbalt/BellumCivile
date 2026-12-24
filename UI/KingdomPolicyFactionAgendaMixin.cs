@@ -83,10 +83,17 @@ namespace BellumCivile.ViewModelMixin
                     : playerFaction?.GetDisplayName() ?? new TextObject("{=BC_PolicyNoFaction}Your house"));
             string detail = text.ToString();
             if (!crown && playerFaction != null && IdeologyPolicyRoster.IsCrownPolicy(ViewModel.Policy))
-                detail += "\n\n" + new TextObject("{=BC_PolicyCrownTrust}Further royal authority must rest upon our confidence in the Crown. At mood {LOW} or below we oppose it; above {LOW} we withhold opposition; at {HIGH} or above we lend our support. Current mood: {MOOD}.\n\nThis political stance does not change the law's lasting effects on our interests or the burden of centralization.")
-                    .SetTextVariable("LOW", CourtPolicyStanceRules.OpposeThrough)
-                    .SetTextVariable("HIGH", CourtPolicyStanceRules.SupportFrom)
+            {
+                var trust = playerFaction.Type == FactionType.Tradition
+                    ? new TextObject("{=BC_PolicyTraditionCrownTrust}We stand by the Crown at mood {HIGH} or higher. Below {HIGH} we withhold our support, and at {LOW} or lower we oppose it. Current mood: {MOOD}.\n\nEach royal law we favor grants +{GAIN} mood, up to +{CAP} in all.")
+                        .SetTextVariable("GAIN", IdeologyPolicyRoster.TraditionRoyalLawGain)
+                        .SetTextVariable("CAP", IdeologyPolicyRoster.TraditionRoyalLawCap)
+                    : new TextObject("{=BC_PolicyCrownTrust}Further royal authority must rest upon our confidence in the Crown. At mood {LOW} or below we oppose it; above {LOW} we withhold opposition; at {HIGH} or above we lend our support. Current mood: {MOOD}.\n\nThis political stance does not change the law's lasting effects on our interests or the burden of centralization.");
+                detail += "\n\n" + trust
+                    .SetTextVariable("LOW", CourtPolicyStanceRules.OpposeThrough(playerFaction.Type))
+                    .SetTextVariable("HIGH", CourtPolicyStanceRules.SupportFrom(playerFaction.Type))
                     .SetTextVariable("MOOD", playerFaction.Mood.ToString("0.##"));
+            }
             _stanceHint = new HintViewModel(new TextObject(detail));
         }
     }

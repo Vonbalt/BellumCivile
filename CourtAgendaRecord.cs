@@ -70,9 +70,7 @@ namespace BellumCivile
         internal void CapturePolicyStance()
         {
             if (HasPolicyStanceSnapshot || Faction == null || string.IsNullOrEmpty(PolicyId) || !IsPolicy) return;
-            var config = IdeologyPolicyAgendaConfig.Instance;
-            SelectedPolicyStance = (int)CourtPolicyStanceRules.Resolve(config.GetStance(Faction.Type, PolicyId),
-                config.IsCrownPolicy(PolicyId), Faction.Mood);
+            SelectedPolicyStance = (int)CourtPolicyStanceRules.Resolve(Faction.Type, PolicyId, Faction.Mood);
             HasPolicyStanceSnapshot = true;
         }
 

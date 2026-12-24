@@ -2,14 +2,19 @@ namespace BellumCivile
 {
     internal static class CourtPolicyStanceRules
     {
-        internal const float OpposeThrough = 20f;
-        internal const float SupportFrom = 60f;
+        internal static int OpposeThrough(FactionType type) => type == FactionType.Tradition ? -20 : 20;
+        internal static int SupportFrom(FactionType type) => type == FactionType.Tradition ? 0 : 60;
 
-        internal static CourtPolicyStance Resolve(CourtPolicyStance interest, bool crown, float mood)
+        internal static CourtPolicyStance Resolve(FactionType type, string policyId, float mood)
         {
-            if (!crown) return interest;
-            if (mood >= SupportFrom) return CourtPolicyStance.Support;
-            if (mood > OpposeThrough) return CourtPolicyStance.Neutral;
+            var config = IdeologyPolicyAgendaConfig.Instance;
+            return config.IsCrownPolicy(policyId) ? ResolveCrown(type, mood) : config.GetStance(type, policyId);
+        }
+
+        internal static CourtPolicyStance ResolveCrown(FactionType type, float mood)
+        {
+            if (mood >= SupportFrom(type)) return CourtPolicyStance.Support;
+            if (mood > OpposeThrough(type)) return CourtPolicyStance.Neutral;
             return CourtPolicyStance.Oppose;
         }
 

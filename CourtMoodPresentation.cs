@@ -18,6 +18,7 @@ namespace BellumCivile
                 ["BC_TraditionChaplain"] = ("A Faithful Chaplain", "One of our own speaks for the faithful at court. We trust the Chaplain to uphold the rites of our forebears."),
                 ["BC_TraditionOtherChaplain"] = ("A Stranger to Our Faith", "The Crown has entrusted the care of our souls to one who does not share our faith. Who will speak for us at court?"),
                 ["BC_TraditionOrder"] = ("The Crown's Peace", "The houses may quarrel over land and inheritance, but their disputes have not broken the peace. Oaths still bind them to one another."),
+                ["BC_TraditionRoyalLaws"] = ("Royal Authority", "A strong Crown can uphold the laws and customs of our forebears. Each royal law we favor strengthens our confidence in the throne."),
                 ["BC_TraditionStrife"] = ("Civil Strife", "The lords of the realm have taken up arms against one another. Every broken oath weakens the authority of the Crown."),
                 ["BC_Ag_FiefHumiliation_Tradition"] = ("An Inheritance Lost", "One of the houses has been stripped of its land. Its fellows fear that the patrimony they hope to leave their children is no longer secure."),
                 ["BC_CourtSupportedPolicies"] = ("Laws in Our Favor", "The laws of the realm give weight to the causes this faction champions. Its members see their counsel reflected in the government of the realm."),

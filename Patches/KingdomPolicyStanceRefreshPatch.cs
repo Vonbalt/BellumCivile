@@ -40,7 +40,7 @@ namespace BellumCivile.Patches
             var clan = Clan.PlayerClan;
             var faction = clan == null ? null : Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.GetIdeologicalFaction(clan);
             bool crown = CourtMembershipEligibility.IsRuler(clan);
-            var band = CourtPolicyStanceRules.Resolve(CourtPolicyStance.Neutral, true, faction?.Mood ?? 0);
+            var band = faction == null ? CourtPolicyStance.Neutral : CourtPolicyStanceRules.ResolveCrown(faction.Type, faction.Mood);
             var state = States.GetValue(__instance, _ => new State());
             if (state.Faction == faction && state.Crown == crown && state.Band == band) return;
             state.Faction = faction;

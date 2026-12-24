@@ -554,6 +554,13 @@ internal static class Program
                 CourtMandateEngineTests.Run(Check);
                 Console.WriteLine($"{_checks} vote lobbying checks passed.");
             }
+            else if (args.Contains("--court-policies"))
+            {
+                PolicyCardStanceTests.Run(Check);
+                CourtDynamicPolicyTests.Run(Check);
+                TestCourtObjectiveReports();
+                Console.WriteLine($"{_checks} court policy and mood checks passed.");
+            }
             else if (args.Contains("--court-term-preparation"))
             {
                 CourtTermPreparationTests.Run(Check);
@@ -4402,9 +4409,9 @@ internal static class Program
         foreach (var fixture in new[] {
             new { Before = 40f, Shock = 10f, Expected = "+10 mood" },
             new { Before = 95f, Shock = 10f, Expected = "+5 mood" },
-            new { Before = 100f, Shock = 10f, Expected = "0 mood" },
+            new { Before = 100f, Shock = 10f, Expected = "" },
             new { Before = -95f, Shock = -10f, Expected = "-5 mood" },
-            new { Before = -100f, Shock = -10f, Expected = "0 mood" },
+            new { Before = -100f, Shock = -10f, Expected = "" },
             new { Before = 20f, Shock = -10f, Expected = "-10 mood" } })
         {
             mood.SetValue(faction, fixture.Before);
@@ -4412,12 +4419,13 @@ internal static class Program
             faction.Mood = Math.Max(-100, Math.Min(100, before + fixture.Shock));
             var state = fixture.Shock > 0 ? CourtObjectiveState.Succeeded : CourtObjectiveState.Expired;
             string rendered = build.Invoke(null, new object[] { narrative, factionName, faction.Mood - before, state }).ToString();
-            Check(rendered == "Glory welcomes Battania's submission.\nGlory: " + fixture.Expected,
-                "Objective report renders observed capped mood change: " + fixture.Expected);
+            var effect = fixture.Expected.Length == 0 ? "" : "\nGlory: " + fixture.Expected;
+            Check(rendered == "Glory welcomes Battania's submission." + effect,
+                "Objective report shows only actual mood changes at " + fixture.Before);
         }
         string cancelled = build.Invoke(null, new object[] { new TaleWorlds.Localization.TextObject("Set aside without blame."),
             factionName, 0f, CourtObjectiveState.Cancelled }).ToString();
-        Check(cancelled == "Set aside without blame.\nFaction mood unchanged.", "Neutral cancellation explicitly reports unchanged mood");
+        Check(cancelled == "Set aside without blame.", "Neutral cancellation keeps only the narrative");
         Check(color.Invoke(null, new object[] { CourtObjectiveState.Succeeded }).Equals(TaleWorlds.Library.Colors.Green), "Successful objective reports are green");
         Check(color.Invoke(null, new object[] { CourtObjectiveState.Expired }).Equals(TaleWorlds.Library.Colors.Red), "Failed objective reports are red");
         Check(color.Invoke(null, new object[] { CourtObjectiveState.Cancelled }).Equals(TaleWorlds.Library.Colors.Magenta), "Cancelled objectives retain politics color");

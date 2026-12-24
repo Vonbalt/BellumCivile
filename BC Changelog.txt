@@ -985,3 +985,4 @@ Improved AI peace proposals to avoid futile negotiations and halved influence co
 Fixed a crash during character creation affecting Linux players using Proton.
 Revised marriage and betrothal dialogues for better writting and tightened player initiated marriage and betrothal negotiations, making reluctant houses less willing to accept unfavorable matches through financial compensation alone.
 Added a Liberty faction motion to negotiate mutual prisoner exchanges with foreign realms during war or peace, and optimized prisoner tracking.
+Rebalanced court faction policy preferences to better reflect their political interests and create more meaningful competition between factions.

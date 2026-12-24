@@ -746,7 +746,7 @@ namespace BellumCivile.Behaviors
                 || !(agenda.IsUnopened || agenda.IsFiled)) return false;
             // Existing saves adopt the current stance; never invent an old political commitment.
             agenda.CapturePolicyStance();
-            var stance = IdeologyPolicyRoster.GetEffectiveStanceForId(agenda.Faction.Type, agenda.PolicyId, agenda.Faction.Mood);
+            var stance = CourtPolicyStanceRules.Resolve(agenda.Faction.Type, agenda.PolicyId, agenda.Faction.Mood);
             if (!agenda.HasLostPolicyMandate(stance)) return false;
             // Once a ballot exists it must resolve normally; Conclude suppresses obsolete mandate blame.
             if (agenda.Realm.UnresolvedDecisions.OfType<KingdomPolicyDecision>()
