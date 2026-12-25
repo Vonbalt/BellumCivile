@@ -325,6 +325,16 @@ internal static class Program
                 InitialChildGenerationAgeTests.Run(Check);
                 Console.WriteLine($"{_checks} initial child age checks passed.");
             }
+            else if (args.Contains("--clan-switch"))
+            {
+                ClanSwitchTests.Run(Check, _game);
+                Console.WriteLine($"{_checks} clan switch checks passed.");
+            }
+            else if (args.Contains("--living-handover"))
+            {
+                LivingHandoverTests.Run(Check, _game);
+                Console.WriteLine($"{_checks} living handover checks passed.");
+            }
             else if (args.Contains("--regency-adulthood"))
             {
                 RegencyAdulthoodTests.Run(Check);

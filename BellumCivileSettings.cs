@@ -250,6 +250,10 @@ namespace BellumCivile
         [SettingPropertyGroup(Succession, GroupOrder = SuccessionGroupOrder)]
         public bool AllowNewRegencies { get; set; } = true;
 
+        [SettingPropertyBool("{=BC_MCM_DynasticContinuation}Continue Through Cadet Branches", Order = 4, RequireRestart = false, HintText = "{=BC_MCM_DynasticContinuation_Hint}After death, you may follow a relative in another branch of your dynasty. Inheritance is unchanged. Non-Ironman Sandbox only.")]
+        [SettingPropertyGroup(Succession, GroupOrder = SuccessionGroupOrder)]
+        public bool DynasticContinuation { get; set; } = true;
+
         [SettingPropertyBool("{=BC_MCM_EnforcePlayerSuccessionLaw}Respect Succession Law When Choosing Heir", Order = 5, RequireRestart = false, HintText = "{=BC_MCM_EnforcePlayerSuccessionLaw_Hint}Follow your house's succession laws when choosing whom to play next. Turn off to choose freely. Default: On.")]
         [SettingPropertyGroup(Succession, GroupOrder = SuccessionGroupOrder)]
         public bool EnforcePlayerSuccessionLaw { get; set; } = true;

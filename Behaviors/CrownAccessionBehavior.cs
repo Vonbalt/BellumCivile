@@ -22,12 +22,15 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnPlayerCharacterChangedEvent.AddNonSerializedListener(this, OnPlayerChanged);
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, RegisterCrownDepartureDialogue);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, ProcessPlayerCrownDepartures);
+            CampaignEvents.TickEvent.AddNonSerializedListener(this, ProcessHouseholdChoice);
+            CampaignEvents.TickEvent.AddNonSerializedListener(this, ProcessDynasticChoice);
         }
 
         public override void SyncData(IDataStore dataStore)
         {
             dataStore.SyncData("BC_CrownAccessions", ref _accessions);
             _accessions = _accessions ?? new List<CrownAccessionRecord>();
+            SyncHouseholdChoices(dataStore);
             if (dataStore.IsLoading)
             {
                 _activeCrownDeparture = null;
@@ -140,10 +143,15 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private void OnPlayerChanged(Hero oldPlayer, Hero newPlayer, MobileParty party, bool changed) => AfterDeath(oldPlayer);
+        private void OnPlayerChanged(Hero oldPlayer, Hero newPlayer, MobileParty party, bool changed)
+        {
+            AfterDeath(oldPlayer);
+            PrepareDynasticChoice(oldPlayer, newPlayer);
+        }
 
         private void ResumePending()
         {
+            _retryDynasticChoice = true;
             foreach (var record in _accessions.Where(x => !x.Completed).ToList()) Resolve(record);
             foreach (var record in _accessions.Where(x => x.DeferredHouseDestructions?.Count > 0).ToList())
                 ReleaseInterregnumHouse(record);
@@ -245,6 +253,7 @@ namespace BellumCivile.Behaviors
                     EnsureEmergency(record);
                     return;
                 }
+                if (WaitForHouseholdChoice(record)) return;
                 if (!PrepareIncomingCrownHouse(record)) return;
                 Clan house = heir.Clan;
                 if (heir.Age < SuccessionLawHelper.GetAgeOfMajority())

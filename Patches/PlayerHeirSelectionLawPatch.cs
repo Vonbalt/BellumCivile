@@ -30,7 +30,8 @@ namespace BellumCivile.Patches
             if (!__state) return;
             try
             {
-                RegencyBehavior.Instance?.TryPreparePlayerSuccession(victim);
+                if (CrownAccessionBehavior.Instance?.IsCaretakerHouse(victim.Clan) != true)
+                    RegencyBehavior.Instance?.TryPreparePlayerSuccession(victim);
             }
             catch (Exception ex)
             {
@@ -55,6 +56,14 @@ namespace BellumCivile.Patches
             {
                 if (PlayerRegencyDeathPreparationPatch.IsOpeningDeathSelection && __instance == Clan.PlayerClan)
                 {
+                    var crowns = CrownAccessionBehavior.Instance;
+                    if (crowns?.IsCaretakerHouse(__instance) == true)
+                    {
+                        // No member of the escort inherits the player's dynasty.
+                        __result = new Dictionary<Hero, int>();
+                        crowns.OfferSurvivingHouses(__instance, __result);
+                        return;
+                    }
                     if (RegencyBehavior.Instance?.TryInjectPlayerSuccessionCandidates(
                             __instance, out Dictionary<Hero, int> candidates) == true)
                     {
@@ -68,7 +77,6 @@ namespace BellumCivile.Patches
                         foreach (Hero heir in SuccessionLawHelper.GetPlayablePlayerHeirs(__instance, Hero.MainHero))
                             lawful.Add(heir, 1000000 - lawful.Count);
                         __result = lawful;
-                        return;
                     }
                 }
 
@@ -76,6 +84,9 @@ namespace BellumCivile.Patches
                 {
                     foreach (Hero hero in __result.Keys.Where(BellumIntegrationBehavior.IsBarred).ToList())
                         __result.Remove(hero);
+                    if (__result.Count == 0 && PlayerRegencyDeathPreparationPatch.IsOpeningDeathSelection
+                        && __instance == Clan.PlayerClan)
+                        CrownAccessionBehavior.Instance?.OfferSurvivingHouses(__instance, __result);
                 }
             }
             catch (Exception ex)
@@ -94,7 +105,19 @@ namespace BellumCivile.Patches
             return AccessTools.Method("SandBox.CampaignBehaviors.HeirSelectionCampaignBehavior:OnHeirSelectionOver");
         }
 
-        public static void Prefix(ref Hero selectedHeir)
+        public static bool Prefix(ref Hero selectedHeir)
+        {
+            var crowns = CrownAccessionBehavior.Instance;
+            if (crowns?.ChoosingLastHouse == true)
+            {
+                crowns.ContinueLastHouse(selectedHeir);
+                return false;
+            }
+            SelectLocalHeir(ref selectedHeir);
+            return true;
+        }
+
+        private static void SelectLocalHeir(ref Hero selectedHeir)
         {
             if (RegencyBehavior.Instance?.TryCommitApprovedPlayerSuccession(selectedHeir) == true)
                 return;
@@ -145,6 +168,14 @@ namespace BellumCivile.Patches
     {
         public static void Postfix(HeirSelectionPopupVM __instance, Dictionary<Hero, int> heirApparents)
         {
+            var crowns = CrownAccessionBehavior.Instance;
+            if (crowns?.ChoosingLastHouse == true && __instance != null)
+            {
+                __instance.TitleText = new TextObject("{=BC_Dynasty_Title}The Future of Your Dynasty").ToString();
+                __instance.ButtonOkLabel = crowns.LastHouseAction.ToString();
+                HeirSelectionPopupLegalHeirMixinRegistry.Refresh(__instance);
+                return;
+            }
             RegencyBehavior regency = RegencyBehavior.Instance;
             if (regency?.HasPendingPlayerSuccessionSelection == true && __instance != null)
             {
@@ -201,6 +232,23 @@ namespace BellumCivile.Patches
 
         public static bool Prefix(HeirSelectionPopupVM __instance)
         {
+            var crowns = CrownAccessionBehavior.Instance;
+            if (crowns?.ChoosingLastHouse == true)
+            {
+                var commander = __instance?.CurrentSelectedHero?.Hero;
+                if (FinalizeMethod == null || !crowns.CanContinueLastHouse(commander)) return false;
+                InformationManager.ShowInquiry(new InquiryData(
+                    new TextObject("{=BC_Dynasty_Title}The Future of Your Dynasty").ToString(),
+                    crowns.LastHouseConfirmation(commander).ToString(), true, true,
+                    crowns.LastHouseAction.ToString(),
+                    new TextObject("{=BC_PlayerSuccession_Cancel}Cancel").ToString(),
+                    () =>
+                    {
+                        if (crowns.CanContinueLastHouse(commander))
+                            FinalizeMethod.Invoke(__instance, new object[] { commander });
+                    }, null), true);
+                return false;
+            }
             RegencyBehavior regency = RegencyBehavior.Instance;
             if (regency?.HasPendingPlayerSuccessionSelection == true)
             {

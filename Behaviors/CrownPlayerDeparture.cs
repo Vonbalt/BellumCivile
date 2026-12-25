@@ -76,10 +76,10 @@ namespace BellumCivile.Behaviors
         {
             _crownDeparturePostLoadTicks = 2;
             starter.AddDialogLine("bc_crown_departure_opening", "start", "bc_crown_departure_acknowledge",
-                "{=BC_CrownDeparture_Dialogue}{ADDRESS}, the Crown of {REALM} has passed to me. To take my place as sovereign, I must establish a household of my own and leave {SOURCE_CLAN}. {FAMILY_TIES}",
+                "{=BC_CrownDeparture_Dialogue}{ADDRESS}, the crown of {REALM} has fallen to me. I must leave {SOURCE_CLAN} and establish a house of my own. {FAMILY_TIES}",
                 IsCrownDepartureConversation, null, 260);
             starter.AddPlayerLine("bc_crown_departure_acknowledge", "bc_crown_departure_acknowledge", "close_window",
-                "{=BC_CrownDeparture_Acknowledge}I understand. Go and take your rightful place.",
+                "{=BC_CrownDeparture_Acknowledge}Go with my blessing. May you rule wisely.",
                 IsCrownDepartureConversation, AcknowledgeCrownDeparture);
         }
 
@@ -206,10 +206,10 @@ namespace BellumCivile.Behaviors
             Hero hero = record.PlayerDepartureHero;
             if (hero?.IsAlive != true || hero.IsDisabled || record.Realm?.IsEliminated != false
                 || record.Realm.RulingClan != record.Cadet)
-                return CrownDepartureText(record, "{=BC_CrownDeparture_LetterHistorical}Word reaches you that {HEIR} left {SOURCE_CLAN} to assume the Crown of {REALM}, establishing a new household, {NEW_CLAN}.");
+                return CrownDepartureText(record, "{=BC_CrownDeparture_LetterHistorical}Word reaches you that {HEIR} left {SOURCE_CLAN} and founded {NEW_CLAN} upon inheriting the crown of {REALM}.");
             if (hero.Age < SuccessionLawHelper.GetAgeOfMajority())
-                return CrownDepartureText(record, "{=BC_CrownDeparture_LetterMinor}Word reaches you that {HEIR} has left {SOURCE_CLAN} to assume the Crown of {REALM}. The new household, {NEW_CLAN}, will be led by a regent until {HEIR} comes of age.");
-            return CrownDepartureText(record, "{=BC_CrownDeparture_LetterBody}A sealed letter from {HEIR} reaches you.\n\n\"{ADDRESS}, I have left {SOURCE_CLAN} to assume the Crown of {REALM}. I now lead {NEW_CLAN}, a household of my own. {FAMILY_TIES}\"");
+                return CrownDepartureText(record, "{=BC_CrownDeparture_LetterMinor}{HEIR} has left {SOURCE_CLAN} to take the crown of {REALM}. A regent will govern {NEW_CLAN} until {HEIR} comes of age.");
+            return CrownDepartureText(record, "{=BC_CrownDeparture_LetterBody}A letter arrives bearing the seal of {HEIR}.\n\n\"{ADDRESS}, I have left {SOURCE_CLAN} to take the crown of {REALM}. I have founded a house of my own, {NEW_CLAN}. {FAMILY_TIES}\"");
         }
 
         private static TextObject CrownDepartureText(CrownAccessionRecord record, string template) => new TextObject(template)
@@ -224,7 +224,7 @@ namespace BellumCivile.Behaviors
             ? record.PlayerDepartureHero?.IsFemale == true
                 ? "{=BC_CrownDeparture_MarriageWife}Whatever duties this crown brings, I remain your wife."
                 : "{=BC_CrownDeparture_MarriageHusband}Whatever duties this crown brings, I remain your husband."
-            : "{=BC_CrownDeparture_FamilyUnchanged}My duties may change, but we are still family.");
+            : "{=BC_CrownDeparture_FamilyUnchanged}Though we now bear different banners, we are still family.");
 
         private static TextObject CrownDepartureAddress(Hero hero, Hero player)
         {

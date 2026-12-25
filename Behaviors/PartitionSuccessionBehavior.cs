@@ -28,6 +28,32 @@ namespace BellumCivile.Behaviors
 
         private List<PendingPartitionSuccessionRecord> _pendingPartitions = new List<PendingPartitionSuccessionRecord>();
         private Dictionary<string, string> _knownClanLeaderIds = new Dictionary<string, string>();
+        // Unlike a claim to a realm, descent survives a founder's death and changes of allegiance.
+        private Dictionary<string, string> _cadetDynasties = new Dictionary<string, string>();
+
+        private string DynastyRoot(Clan clan)
+        {
+            string id = clan?.StringId;
+            if (string.IsNullOrWhiteSpace(id)) return null;
+            return _cadetDynasties.TryGetValue(id, out var root) ? root : id;
+        }
+
+        internal bool SharesDynasty(Clan first, Clan second)
+        {
+            string root = DynastyRoot(first);
+            return !string.IsNullOrWhiteSpace(root) && root == DynastyRoot(second);
+        }
+
+        internal bool HasRecordedBranches(Clan house) => !string.IsNullOrWhiteSpace(house?.StringId)
+            && (_cadetDynasties.ContainsKey(house.StringId) || _cadetDynasties.ContainsValue(house.StringId));
+
+        private void RecordCadetDescent(Clan parent, Clan branch, Hero founder)
+        {
+            if (branch == null || branch == parent || string.IsNullOrWhiteSpace(branch.StringId)
+                || founder?.Clan != branch || !SharesDynasty(parent, founder.OriginClan)
+                || _cadetDynasties.ContainsKey(branch.StringId)) return;
+            _cadetDynasties.Add(branch.StringId, DynastyRoot(parent));
+        }
 
         internal bool HasPendingInheritance(Clan clan, Hero predecessor) => clan != null && predecessor != null
             && _pendingPartitions.Any(r => r != null && r.ParentClanId == clan.StringId
@@ -50,6 +76,8 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_KnownPartitionClanLeaders", ref _knownClanLeaderIds);
             dataStore.SyncData("BC_CrossClanDeathEstates", ref _crossClanEstates);
             dataStore.SyncData("BC_CadetClanNames", ref _cadetNames);
+            dataStore.SyncData("BC_CadetDynasties", ref _cadetDynasties);
+            _cadetDynasties = _cadetDynasties ?? new Dictionary<string, string>();
             _cadetNames = _cadetNames ?? new Dictionary<string, CadetNameRecord>();
             _crossClanEstates = _crossClanEstates ?? new List<CrossClanEstateRecord>();
             EnsureCollectionsInitialized();
@@ -616,6 +644,7 @@ namespace BellumCivile.Behaviors
                     return DeferCadetPreparation(record, "awaiting a usable regent");
             }
             else if (cadet.Leader != heir) cadet.SetLeader(heir);
+            RecordCadetDescent(parent, cadet, heir);
             cadet.ConsiderAndUpdateHomeSettlement();
             Campaign.Current.GetCampaignBehavior<CadetHouseholdBehavior>()?.EnsureFoundingMembers(cadet);
             if (!record.CadetAnnounced)
@@ -731,6 +760,7 @@ namespace BellumCivile.Behaviors
                 .Where(s => s.Heir != heir).Select(s => s.Heir).ToList();
             TransferHouseholdToCadet(parentClan, cadetClan, heir, otherEstateHeirs);
             cadetClan.SetLeader(heir);
+            RecordCadetDescent(parentClan, cadetClan, heir);
             BetrothalBehavior.Instance?.FollowSuccession(heir, parentClan, cadetClan);
             cadetClan.ConsiderAndUpdateHomeSettlement();
             Campaign.Current.GetCampaignBehavior<CadetHouseholdBehavior>()?.EnsureFoundingMembers(cadetClan);
@@ -985,6 +1015,8 @@ namespace BellumCivile.Behaviors
             return _knownClanLeaderIds.TryGetValue(clan.StringId, out string leaderId)
                 && leaderId == victim.StringId;
         }
+
+        internal void RememberLivingSuccessor(Clan clan) => _knownClanLeaderIds[clan.StringId] = clan.Leader.StringId;
 
         private void RefreshKnownClanLeaders()
         {

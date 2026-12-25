@@ -100,6 +100,10 @@ namespace BellumCivile
         [SaveableField(90)] public string PlayerDepartureRealmName;
         [SaveableField(91)] public bool PlayerDepartureIsSpouse;
         [SaveableField(92)] public CampaignTime PlayerDepartureQueuedAt;
+        [SaveableField(93)] public Hero HouseholdChoicePlayer;
+        [SaveableField(94)] public Hero HouseholdChoiceHeir;
+        [SaveableField(95)] public CampaignTime HouseholdChoiceStarted;
+        [SaveableField(96)] public bool HouseholdChoiceAnswered;
         public bool IsAbdication => VoluntaryAbdication || ForcedAbdication;
         public Clan EndowmentHouse => IncomingSourceHouse ?? PreviousHouse;
         public Hero EndowmentDonor => IncomingSourceHead ?? Predecessor;

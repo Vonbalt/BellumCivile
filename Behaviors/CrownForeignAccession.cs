@@ -12,6 +12,10 @@ namespace BellumCivile.Behaviors
         internal static bool RequiresRealmUnion(Clan house, Kingdom destination) =>
             house?.Kingdom != null && house.Kingdom != destination && house.Kingdom.RulingClan == house;
 
+        private static bool ForeignHouseBusy(Clan house) => house.Heroes.Any(h => h.IsPrisoner
+            || h.PartyBelongedTo?.MapEvent != null || h.PartyBelongedTo?.SiegeEvent != null)
+            || house.Settlements.Any(s => s.SiegeEvent != null || s.Party?.MapEvent != null);
+
         private bool PrepareForeignCrownClan(CrownAccessionRecord record, Clan house)
         {
             if (record.ForeignMovingClan == null && house.Kingdom == record.Realm) return true;
@@ -27,9 +31,7 @@ namespace BellumCivile.Behaviors
                 || house.IsUnderMercenaryService || house.IsBanditFaction
                 || NobleClanEligibilityHelper.IsNonPlayerMinorClan(house))
                 return DeferAbdication(record, "the incoming ruling house is unavailable");
-            if (!record.ForeignMoveCompleted && (house.Heroes.Any(h => h.IsPrisoner
-                || h.PartyBelongedTo?.MapEvent != null || h.PartyBelongedTo?.SiegeEvent != null)
-                || house.Settlements.Any(s => s.SiegeEvent != null || s.Party?.MapEvent != null)))
+            if (!record.ForeignMoveCompleted && ForeignHouseBusy(house))
                 return DeferAbdication(record, "foreign accession is waiting for captivity or active fighting to end");
             var titles = Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>();
             if (titles == null) return DeferAbdication(record, "title service unavailable for foreign accession");

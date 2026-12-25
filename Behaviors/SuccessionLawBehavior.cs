@@ -425,6 +425,8 @@ namespace BellumCivile.Behaviors
                 && leaderId == victim.StringId;
         }
 
+        internal void RememberLivingSuccessor(Clan clan) => _knownClanLeaderIds[clan.StringId] = clan.Leader.StringId;
+
         private void RefreshKnownClanLeaders()
         {
             _knownClanLeaderIds.Clear();

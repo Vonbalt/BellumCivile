@@ -5,6 +5,7 @@ using JetBrains.Annotations;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Map.HeirSelectionPopup;
 using TaleWorlds.Library;
+using TaleWorlds.Localization;
 
 namespace BellumCivile.ViewModelMixin
 {
@@ -29,6 +30,14 @@ namespace BellumCivile.ViewModelMixin
         public void RefreshLegalHeirState()
         {
             Hero selectedHeir = ViewModel?.CurrentSelectedHero?.Hero;
+            var crowns = CrownAccessionBehavior.Instance;
+            if (crowns?.ChoosingLastHouse == true)
+            {
+                ViewModel.TitleText = new TextObject("{=BC_Dynasty_Title}The Future of Your Dynasty").ToString();
+                ViewModel.ButtonOkLabel = crowns.LastHouseAction.ToString();
+                BellumCanConfirmLegalHeir = crowns.CanContinueLastHouse(selectedHeir);
+                return;
+            }
             RegencyBehavior regency = RegencyBehavior.Instance;
             if (regency?.HasPendingPlayerSuccessionSelection == true)
             {

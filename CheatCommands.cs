@@ -7,6 +7,8 @@
 * civilwars.win
 * civilwars.lose
 * civilwars.make_me_king
+* civilwars.clan_switch_status [optional Clan ID or name]
+* civilwars.test_clan_switch [list/Clan ID or name] (cheat mode, test saves only)
 * * --- AI / WORLD MANIPULATION ---
 * civilwars.create_faction [Kingdom Name] [FactionType]
 * civilwars.start [Kingdom Name] [FactionType]
@@ -99,6 +101,60 @@ namespace BellumCivile
     /// </summary>
     public static class CheatCommands
     {
+        [CommandLineFunctionality.CommandLineArgumentFunction("dynastic_succession", "civilwars")]
+        public static string DynasticSuccession(List<string> args)
+        {
+            return CrownAccessionBehavior.Instance?.PreviewDynasticChoice() ?? "Load a campaign first.";
+        }
+
+        [CommandLineFunctionality.CommandLineArgumentFunction("clan_switch_status", "civilwars")]
+        public static string ClanSwitchStatus(List<string> args)
+        {
+            if (Campaign.Current == null || Clan.PlayerClan == null) return "Load a campaign first.";
+            var house = Clan.PlayerClan;
+            if (args?.Count > 0 && !TryResolveClanAny(string.Join(" ", args), out house, out string error)) return error;
+            string current = PlayerClanTransfer.Describe(Clan.PlayerClan);
+            return house == Clan.PlayerClan ? current : current + "\n" + PlayerClanTransfer.Describe(house);
+        }
+
+        [CommandLineFunctionality.CommandLineArgumentFunction("test_clan_switch", "civilwars")]
+        public static string TestClanSwitch(List<string> args)
+        {
+            string block = PlayerClanTransfer.TestBlock();
+            if (block != null) return block;
+            var player = Clan.PlayerClan;
+            var partition = Campaign.Current.GetCampaignBehavior<PartitionSuccessionBehavior>();
+            bool Related(Clan c) => partition?.SharesDynasty(c, player) == true;
+            if (args == null || args.Count == 0 || args[0].Equals("list", StringComparison.OrdinalIgnoreCase))
+            {
+                var options = Clan.All.Where(c => c != null && c != player && c.Leader != null)
+                    .OrderByDescending(Related).Where(c => PlayerClanTransfer.HouseBlock(c) == null).Take(10)
+                    .Select(c => $"{c.Name} [{c.StringId}] - {c.Leader.Name}" + (Related(c) ? " (same dynasty)" : "")).ToList();
+                if (options.Count == 0) return "No other clan leaders are available. Try again later.";
+                return "Preview with civilwars.test_clan_switch <clan ID>. Test saves only.\n" + string.Join("\n", options);
+            }
+
+            // Never use name or partial matches to commit a change. An intervening
+            // succession makes a confirmation naming the previous leader invalid.
+            if (args[0].Equals("confirm", StringComparison.OrdinalIgnoreCase))
+            {
+                if (args.Count != 3) return "Preview first: civilwars.test_clan_switch <clan ID>";
+                var matches = Clan.All.Where(c => c != null && string.Equals(c.StringId, args[1], StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(c.Leader?.StringId, args[2], StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+                if (matches.Count != 1) return "No unique clan and leader match. Preview again.";
+                return PlayerClanTransfer.TestSwitch(matches[0], matches[0].Leader);
+            }
+
+            if (!TryResolveClanAny(string.Join(" ", args), out var target, out string error)) return error;
+            if (target == player) return "You already lead this house.";
+            block = PlayerClanTransfer.HouseBlock(target);
+            if (block != null) return block;
+            string lineage = Related(target) ? "Recognized dynasty." : "Unrelated or unverified house: test override only.";
+            return $"{PlayerClanTransfer.Describe(player)}\n{PlayerClanTransfer.Describe(target)}\n{lineage} {PlayerClanTransfer.ArrivalNote(target.Leader)} "
+                + "Both leaders remain alive. Ordinary quests end. Make a separate test save first.\n"
+                + $"civilwars.test_clan_switch confirm {target.StringId} {target.Leader.StringId}";
+        }
+
         [CommandLineFunctionality.CommandLineArgumentFunction("defensive_pact_threat", "civilwars")]
         public static string SetDefensivePactThreat(List<string> args)
         {

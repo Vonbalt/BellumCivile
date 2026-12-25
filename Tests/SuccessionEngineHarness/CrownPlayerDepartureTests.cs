@@ -8,12 +8,13 @@ using BellumCivile.Behaviors;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
 internal static class CrownPlayerDepartureTests
 {
-    private sealed class Manager : ICampaignBehaviorManager
+    internal sealed class Manager : ICampaignBehaviorManager
     {
         internal readonly List<CampaignBehaviorBase> Items = new List<CampaignBehaviorBase>();
         public T GetBehavior<T>() => Items.OfType<T>().FirstOrDefault();
@@ -25,13 +26,18 @@ internal static class CrownPlayerDepartureTests
         public void LoadBehaviorData() { }
         public void RegisterEvents() { }
     }
-    private sealed class Store : IDataStore
+    internal sealed class Store : IDataStore
     {
         internal readonly Dictionary<string, object> Values = new Dictionary<string, object>();
         public bool IsLoading { get; set; }
         public bool IsSaving => !IsLoading;
         public bool SyncData<T>(string key, ref T data)
-        { if (IsLoading) data = (T)Values[key]; else Values[key] = data; return true; }
+        {
+            if (IsSaving) Values[key] = data;
+            else if (Values.TryGetValue(key, out object value)) data = (T)value;
+            else return false;
+            return true;
+        }
     }
     private static readonly Type Behavior = typeof(CrownAccessionBehavior);
     private static Campaign _campaign;
@@ -67,6 +73,17 @@ internal static class CrownPlayerDepartureTests
     private static bool Eliminated(ref bool __result) { __result = _realmGone; return false; }
     private static bool Age(ref float __result) { __result = _age; return false; }
     private static bool No(ref bool __result) { __result = false; return false; }
+    private static bool Yes(ref bool __result) { __result = true; return false; }
+    private static bool Realm(ref Kingdom __result) { __result = _realm; return false; }
+    private static bool First(ref Hero __result) { __result = _heir; return false; }
+    private static bool Present(ref bool __result) { __result = _inParty; return false; }
+    private static bool Dead(Hero __instance, ref bool __result)
+    { __result = __instance != _player && __instance != _heir; return false; }
+    private static bool Handover(ref bool __result) { _headIsHeir = __result = true; return false; }
+    private static bool Silent() => false;
+    private static MultiSelectionInquiryData _selection;
+    private static bool Select(MultiSelectionInquiryData __0) { _selection = __0; return false; }
+    private static bool Members(ref IEnumerable<Hero> __result) { __result = new[] { _player, _heir }; return false; }
     private static bool MainParty(ref MobileParty __result) { __result = _party; return false; }
     private static bool Party(ref MobileParty __result) { __result = _inParty ? _party : null; return false; }
     private static bool Safe(ref bool __result) { __result = _safe && !_inquiryActive && !_conversationRunning; return false; }
@@ -148,6 +165,8 @@ internal static class CrownPlayerDepartureTests
             var store = new Store { IsLoading = true };
             store.Values["BC_CrownAccessions"] = new List<CrownAccessionRecord> { copy };
             behavior = new CrownAccessionBehavior(); behavior.SyncData(store);
+            check(((List<Hero>)AccessTools.Field(Behavior, "_formerPlayerHeads").GetValue(behavior)).Count == 0,
+                "A save without living handovers has no former player heads");
             records = (List<CrownAccessionRecord>)AccessTools.Field(Behavior, "_accessions").GetValue(behavior);
         }
         try
@@ -214,7 +233,7 @@ internal static class CrownPlayerDepartureTests
             var letter = Inquiries.Single();
             check(letter.IsAffirmativeOptionShown && !letter.IsNegativeOptionShown && letter.NegativeAction == null
                 && letter.Text.Contains("I have left Banu Shum") && letter.Text.Contains("Pethros II")
-                && letter.Text.Contains("a household of my own")
+                && letter.Text.Contains("a house of my own")
                 && letter.Text.Contains("Whatever duties this crown brings, I remain your wife.") && _opens == 0,
                 "Completed distant accession produces one acknowledgement-only letter naming the actual new house");
             AcknowledgeLetter(); Tick(); check(r.PlayerDepartureExplained && Inquiries.Count == 1, "Acknowledged letter cannot repeat");
@@ -228,7 +247,7 @@ internal static class CrownPlayerDepartureTests
                 "Spousal reassurance follows the departing hero's gender independently of the player's gender");
             r = Setup(); _inParty = _married = false; _heirFather = _player; Capture(r); Resolve(r); Tick();
             check(Inquiries.Single().Text.Contains("Father,")
-                && Inquiries.Single().Text.Contains("My duties may change, but we are still family.")
+                && Inquiries.Single().Text.Contains("Though we now bear different banners, we are still family.")
                 && !Inquiries.Single().Text.Contains("I remain your wife."),
                 "Other relatives use the natural family reassurance rather than marriage wording");
 
@@ -265,10 +284,10 @@ internal static class CrownPlayerDepartureTests
             r = Setup(); Capture(r); _inParty = false;
             check(!Waiting(r), "A relative leaving the main party before presentation releases the farewell gate");
             r = Setup(); _age = 12; _married = false; Capture(r); Resolve(r); Tick();
-            check(_opens == 0 && Inquiries.Single().Text.Contains("The new household, Pethros II, will be led by a regent"), "Minor heirs receive a regency notice rather than an adult farewell conversation");
+            check(_opens == 0 && Inquiries.Single().Text.Contains("A regent will govern Pethros II until Ira comes of age"), "Minor heirs receive a regency notice rather than an adult farewell conversation");
             r = Setup(); _inParty = false; Capture(r); Resolve(r); _dead = true; Tick();
             check(Inquiries.Single().Text.StartsWith("Word reaches you") && !Inquiries.Single().Text.Contains("I now lead")
-                && Inquiries.Single().Text.Contains("establishing a new household, Pethros II."),
+                && Inquiries.Single().Text.Contains("founded Pethros II"),
                 "Late notice uses historical wording instead of making a dead former ruler speak");
             r = Setup(); _inParty = false; Capture(r); Resolve(r); r.TitleTransferred = false; Tick();
             check(Inquiries.Count == 0 && r.PlayerDepartureExplained,
@@ -315,8 +334,118 @@ internal static class CrownPlayerDepartureTests
             var fields = typeof(CrownAccessionRecord).GetFields().Select(field => field.GetCustomAttributesData()
                 .SingleOrDefault(attribute => attribute.AttributeType.Name == "SaveableFieldAttribute"))
                 .Where(attribute => attribute != null).Select(attribute => Convert.ToInt32(attribute.ConstructorArguments[0].Value)).ToArray();
-            check(fields.Length == 92 && fields.Distinct().Count() == 92 && fields.Min() == 1 && fields.Max() == 92,
-                "Departure receipts append unique save fields after the original eighty accession fields");
+            check(fields.Length == 96 && fields.Distinct().Count() == 96 && fields.Min() == 1 && fields.Max() == 96,
+                "Household choices append four unique save fields after the 92 original accession and farewell fields");
+
+            var transfer = Behavior.Assembly.GetType("BellumCivile.Behaviors.LivingHouseholdHandover", true);
+            Patch(AccessTools.Method(transfer, "Supported"), nameof(Yes));
+            Patch(AccessTools.Method(transfer, "CanShareCommand"), nameof(Present));
+            Patch(AccessTools.Method(transfer, "TryTransfer"), nameof(Handover));
+            Patch(AccessTools.Method(Behavior, "NotifyHousehold"), nameof(Silent));
+            Patch(AccessTools.Method(Behavior, "FirstHeir"), nameof(First));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "Kingdom"), nameof(Realm));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "IsUnderMercenaryService"), nameof(No));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsDead"), nameof(Dead));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsActive"), nameof(Yes));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsLord"), nameof(Yes));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsWanderer"), nameof(No));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsNotable"), nameof(No));
+            Patch(AccessTools.Method(Behavior.Assembly.GetType("BellumCivile.HouseholdMembership"), "IsFamily"), nameof(Yes));
+            Patch(AccessTools.Method(Behavior.Assembly.GetType("BellumCivile.HereditaryRealmSuccession"), "CanConsiderClan"), nameof(Yes));
+            Patch(AccessTools.Method(typeof(BellumKingdomVisibilityHelper), "IsTemporaryBellumKingdom"), nameof(No));
+            CrownAccessionRecord NewCrown()
+            {
+                var record = Setup();
+                _married = _complete = false;
+                _heirFather = _player;
+                record.Predecessor = Blank<Hero>();
+                record.PreviousHouse = _ruling = Blank<Clan>();
+                record.IncomingSourceHouse = null;
+                record.CreatesCadet = false;
+                return record;
+            }
+            bool Wait() => (bool)Call(behavior, "WaitForHouseholdChoice", r);
+            void Choose() => Call(behavior, "ProcessHouseholdChoice", .1f);
+            r = NewCrown();
+            check(Call(behavior, "RelinquishBlock", _player, null) != null && Wait(),
+                "A genuine Crown waives the ordinary age limit without changing the player");
+            _safe = false; Choose(); check(Inquiries.Count == 0, "No switch or inquiry inside an unsafe menu");
+            Load(r); r = records.Single(); _safe = true; Choose(); Choose();
+            check(Inquiries.Count == 1 && Inquiries.Single().Text.Contains("Ira") && !r.HouseholdChoiceAnswered,
+                "Pending inheritance survives loading and shows its named choice once");
+            Inquiries.Single().NegativeAction(); _inquiryActive = false; Choose(); Choose();
+            check(!_headIsHeir && r.HouseholdChoiceAnswered && r.PlayerDepartureExplained && !Wait() && _resolves == 1,
+                "Blessing the departure continues normal cadet settlement without a second farewell");
+            r = NewCrown(); Wait(); Choose(); AcknowledgeLetter();
+            check(!_headIsHeir, "Accepting does not switch inside the inquiry callback");
+            Choose(); Choose();
+            check(_headIsHeir && r.HouseholdChoiceAnswered && _resolves == 1 && !r.CreatesCadet,
+                "Acceptance transfers leadership once, before Crown settlement");
+            var saved = new Store();
+            behavior.SyncData(saved); saved.IsLoading = true;
+            behavior = new CrownAccessionBehavior(); behavior.SyncData(saved);
+            check(((List<Hero>)AccessTools.Field(Behavior, "_formerPlayerHeads").GetValue(behavior)).Single() == _player,
+                "Former leader survives a save/load cycle");
+            r = NewCrown(); Wait(); Choose(); AcknowledgeLetter(); _inParty = false; Choose();
+            check(!_headIsHeir && _resolves == 1, "A stale acceptance cannot take command after the heir leaves");
+            r = NewCrown(); _inParty = false;
+            check(Wait(), "A temporarily unavailable heir retains the right to the Crown offer");
+            Choose(); _day += 2;
+            check(Wait() && Inquiries.Count == 0 && !r.HouseholdChoiceAnswered, "No offer until command is safe");
+            Load(r); r = records.Single(); Choose();
+            check(!r.HouseholdChoiceAnswered && Inquiries.Count == 0, "Reload does not force a decision for a busy heir");
+            _inParty = true; Wait(); Choose(); AcknowledgeLetter(); Choose();
+            check(_headIsHeir && _resolves == 1, "The original offer is available when the heir returns");
+            r = NewCrown(); _inParty = false; Wait(); _day += 3;
+            check(!Wait() && r.HouseholdChoiceAnswered && !_headIsHeir,
+                "After three days a blocked command lets the Crown settle without taking control");
+            r = NewCrown(); _heirFather = null; _married = true;
+            check(!Wait(), "Marriage alone cannot create dynastic eligibility");
+            r = NewCrown(); _heirClan = _cadet;
+            check(!Wait(), "A relative in another house cannot use a living transfer");
+            r = NewCrown(); _age = 12;
+            check(!Wait(), "Minor heirs retain the existing regency path");
+            r = NewCrown(); r.HouseLaw = HouseSuccessionLaw.Tanistry;
+            check(!Wait(), "An elective law cannot grant early retirement even on an older record without election flags");
+            r = NewCrown(); _ruling = _source;
+            check(!Wait() && Call(behavior, "RelinquishBlock", _player, null) != null, "Sovereigns cannot bypass abdication");
+            foreach (var field in new[] { "ForcedAbdication", "VoluntaryAbdication", "ElectiveElection", "MandateExpiry",
+                "Emergency", "RegentReplacement", "ChallengeConcession", "IncomingHousePrepared", "TitleTransferred", "Completed" })
+            {
+                r = NewCrown();
+                AccessTools.Field(typeof(CrownAccessionRecord), field).SetValue(r, true);
+                check(!Wait(), "No living choice during " + field);
+            }
+            r = NewCrown(); records.Clear(); _age = 39;
+            check(Call(behavior, "RelinquishBlock", _player, null) != null, "Ordinary handover is locked below age forty");
+            _age = 40;
+            check(Call(behavior, "RelinquishBlock", _player, null) == null, "Ordinary handover unlocks at forty");
+            check(Call(behavior, "CandidateBlock", _player, _heir, _player) != null,
+                "An otherwise available adult cannot bypass a prior lawful heir");
+            Patch(AccessTools.PropertyGetter(Behavior.Assembly.GetType("BellumCivile.BellumCivileOptions"), "EnforcePlayerSuccessionLaw"), nameof(No));
+            check(Call(behavior, "CandidateBlock", _player, _heir, _player) == null,
+                "With law enforcement off an eligible alternative can be chosen");
+            AccessTools.Field(typeof(Hero), "_originClan").SetValue(_heir, _cadet);
+            check(Call(behavior, "CandidateBlock", _player, _heir, _heir) != null,
+                "Blood alone does not admit an heir born to another dynasty");
+            AccessTools.Field(typeof(Hero), "_originClan").SetValue(_heir, _source);
+            Patch(AccessTools.Method(Behavior.Assembly.GetType("BellumCivile.HouseholdMembership"), "Members"), nameof(Members));
+            Patch(AccessTools.Method(typeof(MBInformationManager), "ShowMultiSelectionInquiry"), nameof(Select));
+            void SelectHeir()
+            {
+                Call(behavior, "SelectHouseholdHeir", _player);
+                var selected = _selection.InquiryElements.Single();
+                check(selected.Identifier == _heir && selected.IsEnabled, "The clan action lists the eligible heir, not the current player");
+                _selection.AffirmativeAction(new List<InquiryElement> { selected });
+            }
+            SelectHeir();
+            _safe = false; Choose();
+            check(Inquiries.Count == 0 && !_headIsHeir, "Leaving the clan screen is required before handing over");
+            _safe = true; Choose();
+            Inquiries.Last().NegativeAction(); _inquiryActive = false; Choose();
+            check(!_headIsHeir && _resolves == 0, "Cancelling relinquishment has no effect on either leadership or the Crown");
+            SelectHeir(); Choose(); AcknowledgeLetter(); Choose(); Choose();
+            check(_headIsHeir && _resolves == 0, "A confirmed voluntary transfer does not settle a Crown");
         }
         finally { harmony.UnpatchAll(harmony.Id); ticksPerDay.SetValue(null, previousTicksPerDay); _campaign = null; }
     }

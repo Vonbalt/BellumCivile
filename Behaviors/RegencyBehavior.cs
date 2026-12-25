@@ -104,6 +104,17 @@ namespace BellumCivile.Behaviors
             return ward != null && ward.IsAlive ? ward : clan?.Leader;
         }
 
+        internal bool MatchesMinorRegency(Clan house, Hero ward, Hero regent)
+        {
+            return house != null && regent != null && house.Leader == regent && regent.Clan == house
+                && regent.IsAlive && !regent.IsDisabled && regent.DeathMark == KillCharacterAction.KillCharacterActionDetail.None
+                && regent.Age >= SuccessionLawHelper.GetAgeOfMajority() && !IsRegentDeathInProgress(regent)
+                && ward != regent && IsUnderageWard(ward, house) && !ward.IsDisabled
+                && ward.DeathMark == KillCharacterAction.KillCharacterActionDetail.None && !IsWardDeathInProgress(ward)
+                && TryGetRegency(house, out var record)
+                && record.RegentHeroId == regent.StringId && record.WardHeroId == ward.StringId;
+        }
+
         public bool EnsureCrownHeirRegency(Clan clan, Hero ward, Hero predecessor)
         {
             if (RegencyPolicy.HasContinuingRegency(ward) && ward.Clan == clan
@@ -195,7 +206,8 @@ namespace BellumCivile.Behaviors
             }
 
             bool hasActiveRegency = TryGetRegency(Clan.PlayerClan, out RegencyRecord activeRegency);
-            if (!BellumCivileOptions.EnforcePlayerSuccessionLaw && !hasActiveRegency)
+            if (!BellumCivileOptions.EnforcePlayerSuccessionLaw && !hasActiveRegency
+                && CrownAccessionBehavior.Instance?.CanArrangeDynasticRegency(dyingPlayer) != true)
                 return false;
 
             if (_pendingPlayerSuccession?.DyingHeroId == dyingPlayer.StringId
@@ -367,7 +379,7 @@ namespace BellumCivile.Behaviors
         {
             Hero ward = GetPendingPlayerSuccessionWard();
             TextObject text = IsPlayerRegentSelectionActive
-                ? new TextObject("{=BC_PlayerRegency_SelectionConfirm}Appoint {REGENT} as regent for {WARD}? You will continue playing as {REGENT} until {WARD} comes of age.")
+                ? new TextObject("{=BC_PlayerRegency_SelectionConfirm}Appoint {REGENT} as regent? You will govern as {REGENT} until {WARD} comes of age, then continue as {WARD}.")
                 : new TextObject("{=BC_PlayerRegency_WardSuccessionConfirm}{WARD} has already come of age and will now succeed as the rightful head of the house. You will continue playing as {WARD}.");
             text.SetTextVariable("REGENT", selectedHero?.Name ?? new TextObject("?"));
             text.SetTextVariable("WARD", ward?.Name ?? new TextObject("?"));
@@ -714,17 +726,17 @@ namespace BellumCivile.Behaviors
             TextObject description;
             if (pending.Mode == PlayerSuccessionMode.ReplaceRegent)
             {
-                description = new TextObject("{=BC_PlayerRegency_ReplacementIntro}{WARD} remains the rightful head of your house but is still underage. With {REGENT} no longer able to serve, you must appoint a new regent and will continue playing as that regent until {WARD} comes of age.");
+                description = new TextObject("{=BC_PlayerRegency_ReplacementIntro}{REGENT} can no longer serve as regent. Who shall govern until {WARD} comes of age?");
                 description.SetTextVariable("REGENT", predecessor.Name);
             }
             else if (pending.UsedHouseContinuityFallback)
             {
-                description = new TextObject("{=BC_PlayerRegency_ContinuityIntro}Your house's inheritance law leaves no member eligible to inherit its lands. {WARD} is its nearest surviving continuation but is still underage, so the estate will follow the law's reversion rules while a regent preserves the house. You must appoint that regent and will continue playing as them until {WARD} comes of age.");
+                description = new TextObject("{=BC_PlayerRegency_ContinuityIntro}No one in the household can inherit its lands, but your line lives on through {WARD}. Choose a regent to govern until {WARD} comes of age.");
             }
             else
             {
                 SuccessionLawSet laws = SuccessionLawHelper.GetLawsForClan(Clan.PlayerClan);
-                description = new TextObject("{=BC_PlayerRegency_Intro}Under your house's {GENDER_LAW} and {SUCCESSION_LAW} laws, {WARD} is the rightful heir. As {WARD} is still underage, you must appoint an adult regent and will continue playing as that regent until {WARD} comes of age.");
+                description = new TextObject("{=BC_PlayerRegency_Intro}Under the laws of {GENDER_LAW} and {SUCCESSION_LAW}, {WARD} is your heir. Choose a regent to govern in the child's name until {WARD} comes of age.");
                 description.SetTextVariable("GENDER_LAW", SuccessionLawHelper.GetGenderLawName(laws.GenderLaw));
                 description.SetTextVariable("SUCCESSION_LAW", SuccessionLawHelper.GetSuccessionLawName(laws.SuccessionLaw));
             }
@@ -733,7 +745,7 @@ namespace BellumCivile.Behaviors
             Hero generatedRegent = ResolveHero(pending.GeneratedCandidateHeroId);
             if (generatedRegent != null)
             {
-                TextObject withGeneratedRegent = new TextObject("{=BC_PlayerRegency_GeneratedIntro}{DESCRIPTION}\n\nWith no suitable adult member of the house available, {REGENT}, a distant relative, has come forward to assume the regency.");
+                TextObject withGeneratedRegent = new TextObject("{=BC_PlayerRegency_GeneratedIntro}{DESCRIPTION}\n\nNo one in the household can serve. A noble by the name of {REGENT} has offered to act as regent.");
                 withGeneratedRegent.SetTextVariable("DESCRIPTION", description);
                 withGeneratedRegent.SetTextVariable("REGENT", generatedRegent.Name);
                 description = withGeneratedRegent;
@@ -1103,7 +1115,7 @@ namespace BellumCivile.Behaviors
                 if (record == null
                     || clan == null
                     || clan.IsEliminated
-                    || (clan != Clan.PlayerClan && !CanUseRegency(clan)))
+                    || (clan != Clan.PlayerClan && !CanUseRegency(clan, maintaining: true)))
                 {
                     _regencies.Remove(record);
                     continue;
@@ -1273,6 +1285,13 @@ namespace BellumCivile.Behaviors
         private static Hero CreateGeneratedRegent(Clan clan)
         {
             if (!BellumCivileOptions.AllowNewRegencies) return null;
+            return CreateHouseholdCaretaker(clan);
+        }
+
+        // A landless attendant awaiting a dynastic handover is not a new
+        // minority regency, but must have the same succession exclusions.
+        internal static Hero CreateHouseholdCaretaker(Clan clan)
+        {
             MBReadOnlyList<CharacterObject> templates = clan?.Culture?.LordTemplates;
             if (clan == null || templates == null || templates.Count == 0)
                 return null;
@@ -1443,12 +1462,14 @@ namespace BellumCivile.Behaviors
                     || hero == predecessor?.Spouse || HouseholdMembership.IsFamily(hero));
         }
 
-        private static bool CanUseRegency(Clan clan)
+        private static bool CanUseRegency(Clan clan, bool maintaining = false)
         {
             return clan != null
                 && clan != Clan.PlayerClan
                 && !clan.IsEliminated
-                && clan.IsNoble
+                // A former Sandbox vassal can lack the native noble bit. Keep its
+                // existing appointment without broadening eligibility for new ones.
+                && (clan.IsNoble || (maintaining && CrownAccessionBehavior.Instance?.HasSuspendedMinorFlag(clan) == true))
                 && !clan.IsBanditFaction
                 && !clan.IsMinorFaction
                 && !clan.IsClanTypeMercenary
