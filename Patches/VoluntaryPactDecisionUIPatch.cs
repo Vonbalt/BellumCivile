@@ -27,7 +27,8 @@ namespace BellumCivile.Patches
         [HarmonyPrefix, HarmonyPriority(Priority.First)]
         private static bool Prefix(KingdomDecision ____decision)
         {
-            if (!(____decision is CourtClientMotionDecision) && !(____decision is PrisonerExchangeDecision)) return true;
+            if (!(____decision is CourtClientMotionDecision) && !(____decision is PrisonerExchangeDecision)
+                && !(____decision is DefensivePactJoinDecision)) return true;
             var motion = ____decision;
             if (motion.IsAllowed()) return true;
             // An already-open ballot can become obsolete after native StartElection checked it.

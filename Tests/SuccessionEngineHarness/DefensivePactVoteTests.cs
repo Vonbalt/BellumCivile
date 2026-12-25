@@ -44,6 +44,7 @@ internal static class DefensivePactVoteTests
     private static bool No(ref bool __result) { __result = false; return false; }
     private static bool Yes(ref bool __result) { __result = true; return false; }
     private static bool IgnoreLog() => false;
+    private static bool RemoveVote(KingdomDecision __0) { _pending.Remove(__0); return false; }
     private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Days(0); return false; }
     private static bool Realm(Clan __instance, ref Kingdom __result)
     { __result = __instance == _sponsor ? _member : _target; return false; }
@@ -263,6 +264,51 @@ internal static class DefensivePactVoteTests
             check(lowThreatOk && highThreatOk
                 && (int)(KingdomElection.ElectionOutcomeSupport)lowThreatPreview[4] > (int)(KingdomElection.ElectionOutcomeSupport)highThreatPreview[4],
                 "The real native council predicts more support for departure when the target's threat falls");
+
+            Patch(AccessTools.Method(typeof(Kingdom), "RemoveDecision"), nameof(RemoveVote));
+            var previous = ClientKingdomBehavior.Instance;
+            try
+            {
+                var clients = new ClientKingdomBehavior();
+                clients.SyncData(new Store { IsSaving = true });
+                var records = (List<ClientKingdomRecord>)AccessTools.Field(typeof(ClientKingdomBehavior), "_clients").GetValue(clients);
+                var client = new ClientKingdomRecord(_member.StringId, "third_realm", 0, false, 0);
+                _mode = "pending";
+                check(FileDeparture(), "An independent member can file a departure vote before submission");
+                var departure = (DefensivePactJoinDecision)_pending.Single();
+                records.Add(client);
+                var saved = new Store { IsSaving = true };
+                _owner.SyncData(saved);
+                _owner = new DefensivePactBehavior();
+                saved.IsSaving = false;
+                _owner.SyncData(saved);
+                _owner.WithdrawClient(_member);
+                _owner.WithdrawClient(_member);
+                check(!Joined() && _pending.Count == 0 && !departure.IsAllowed(),
+                    "Reconciling a saved client retires its membership and native departure ballot exactly once");
+                float influence = _sponsor.Influence;
+                bool Join(string id) => _owner.TryJoin(id, _target.StringId, 0, 75, 50, 2, 40, 100, -10, true, false, false, false);
+                check(!_owner.CanProposeJoin(_sponsor, _target, out var reason) && reason.GetID() == "BC_DefensivePact_ClientBlocked"
+                    && !FileVote() && !Join(_member.StringId) && _sponsor.Influence == influence,
+                    "A client gets the overlord explanation and cannot pay for or bypass the blocked vote");
+                records.Clear();
+                check(FileVote(), "Release restores ordinary defensive pact eligibility");
+                var stale = (DefensivePactJoinDecision)_pending.Single();
+                records.Add(client);
+                _owner.WithdrawClient(_member);
+                records.Clear();
+                stale.ApplyChosenOutcome(stale.DetermineInitialCandidates().First());
+                check(!Joined() && _pending.Count == 0, "An obsolete ballot cannot bind the realm after its release");
+                check(Join(_member.StringId) && Join("victim") && Join("ally") && _owner.Activate(_target.StringId, "victim", 1),
+                    "An independent realm can still be called to an activated pact");
+                records.Add(client);
+                _owner.WithdrawClient(_member);
+                var pact = ((List<DefensivePactRecord>)AccessTools.Field(typeof(DefensivePactBehavior), "_pacts").GetValue(_owner)).Single();
+                check(pact.Calls.Single(c => c.RealmId == _member.StringId).Outcome == DefensivePactCallOutcome.Unavailable
+                    && !pact.Calls.Single(c => c.RealmId == "ally").Completed && _owner.IsCooldownActive(_target.StringId, 2),
+                    "Submission cancels only the new client's call and preserves other calls and cooldowns");
+            }
+            finally { AccessTools.PropertySetter(typeof(ClientKingdomBehavior), "Instance").Invoke(null, new object[] { previous }); }
         }
         finally { harmony.UnpatchAll(harmony.Id); ticks.SetValue(null, originalTicks); _assessment = null; _owner = null; }
     }

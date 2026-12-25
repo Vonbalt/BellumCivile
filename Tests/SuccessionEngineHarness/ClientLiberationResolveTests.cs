@@ -80,14 +80,16 @@ internal static class ClientLiberationResolveTests
             var item = Activator.CreateInstance(itemType);
             AccessTools.Property(itemType, "TargetKingdom").SetValue(item, _target);
             AccessTools.Property(itemType, "Score").SetValue(item, 60f);
-            AccessTools.Property(itemType, "DefensivePactPenaltyApplied").SetValue(item, _appliedPactPenalty);
+            AccessTools.Property(itemType, "ReinforcementPenaltyApplied").SetValue(item, _appliedPactPenalty);
             list.Add(item);
         }
         __result = list;
         return false;
     }
-    private static bool EmptyFront(MethodBase __originalMethod, ref object __result)
-    { __result = FormatterServices.GetUninitializedObject(((MethodInfo)__originalMethod).ReturnType); return false; }
+    private static bool NoFronts(ref MBReadOnlyList<IFaction> __result)
+    { __result = new MBReadOnlyList<IFaction>(Array.Empty<IFaction>()); return false; }
+    private static bool Realms(ref MBReadOnlyList<Kingdom> __result)
+    { __result = new MBReadOnlyList<Kingdom>(new[] { _client, _suzerain }); return false; }
 
     internal static void Run(Action<bool, string> check)
     {
@@ -167,7 +169,8 @@ internal static class ClientLiberationResolveTests
             foreach (string name in new[] { "Valor", "Mercy", "Calculating" })
                 Patch(AccessTools.PropertyGetter(typeof(DefaultTraits), name), nameof(Trait));
             Patch(AccessTools.Method(typeof(CourtAgendaBehavior), "ValidRealm"), nameof(Yes));
-            Patch(AccessTools.Method(assembly.GetType("BellumCivile.WarPeace.WarFrontReadinessService"), "Assess"), nameof(EmptyFront));
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "FactionsAtWarWith"), nameof(NoFronts));
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"), nameof(Realms));
 
             var assignments = AccessTools.Method(assembly.GetType("BellumCivile.PrivyCouncilAssignmentRegistry"), "GetAssignments");
             bool HasReassurance() => ((IEnumerable)assignments.Invoke(null, new object[] { PrivyCouncilOffice.Chancellor }))

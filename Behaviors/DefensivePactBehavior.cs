@@ -99,14 +99,15 @@ namespace BellumCivile.Behaviors
         // Diplomatic and geographic facts must be freshly assessed by the caller before this operation.
         internal bool TryJoin(string memberId, string targetId, double now, double threat, int joiningThreshold,
             int fiefs, double strength, double targetStrength, int rulerRelation, bool atPeace,
-            bool alliedToTarget, bool pactWithTarget, bool clientOfTarget)
+            bool alliedToTarget, bool pactWithTarget, bool memberIsClient)
         {
             if (!BellumCivileOptions.DefensivePactsActive || string.IsNullOrWhiteSpace(memberId) || string.IsNullOrWhiteSpace(targetId) || memberId == targetId
-                || !DefensivePactThreatRules.Finite(now) || now < 0) return false;
+                || !DefensivePactThreatRules.Finite(now) || now < 0
+                || ClientKingdomBehavior.Instance?.GetClientRecordById(memberId) != null) return false;
             bool alreadyMember = _activeByMember.ContainsKey(memberId);
             bool cooldown = _cooldowns.TryGetValue(targetId, out double until) && now < until;
             if (!DefensivePactEligibilityRules.CanJoin(threat, joiningThreshold, fiefs, strength, targetStrength,
-                rulerRelation, atPeace, alreadyMember, alliedToTarget, pactWithTarget, clientOfTarget, cooldown)) return false;
+                rulerRelation, atPeace, alreadyMember, alliedToTarget, pactWithTarget, memberIsClient, cooldown)) return false;
             bool created = !_activeByTarget.TryGetValue(targetId, out var pact);
             if (created) pact = new DefensivePactRecord(targetId);
             if (!pact.TryJoin(memberId, joiningThreshold)) return false;
@@ -170,7 +171,7 @@ namespace BellumCivile.Behaviors
                 && Clan.PlayerClan.IsUnderMercenaryService == false;
             return DefensivePactEligibilityRules.MustLeaveWithoutVote(threats.GetThreat(target.StringId, now), entry.JoiningThreshold,
                 memberLeader.GetRelation(targetLeader), member.IsAllyWith(target), hostages.HasPactBetween(member, target),
-                clients.IsClientOf(member, target), playerRealm);
+                clients.IsClientKingdom(member), playerRealm);
         }
 
         private void RecheckBeforeAttack(DefensivePactRecord pact, string attackedMemberId, double now)
@@ -196,6 +197,44 @@ namespace BellumCivile.Behaviors
             _activeByMember.Remove(memberId);
             if (pact.Members.Count == 0) { _activeByTarget.Remove(pact.TargetId); _pacts.Remove(pact); }
             return true;
+        }
+
+        // Becoming a client ends only this realm's commitments. Keep threat, cooldowns,
+        // completed calls and the obligations of the other signatories intact.
+        internal void WithdrawClient(Kingdom client)
+        {
+            if (client == null) return;
+            TryLeave(client.StringId);
+            if (_hasPendingCalls)
+            {
+                foreach (var pact in _pacts)
+                {
+                    if (pact?.Activated != true) continue;
+                    foreach (var call in pact.Calls)
+                    {
+                        if (call == null || call.Completed || call.RealmId != client.StringId) continue;
+                        if (call.Attempted) call.TryFinish(DefensivePactCallOutcome.Unavailable);
+                        else call.TrySkip();
+                        if (pact.NoticeRealmId == client.StringId) pact.AcknowledgeNotice();
+                    }
+                }
+            }
+
+            foreach (var vote in _joinVotes)
+                if (vote?.Member == client) vote.Resolved = true;
+            if (client.UnresolvedDecisions?.Count > 0)
+            {
+                foreach (var vote in client.UnresolvedDecisions.OfType<DefensivePactJoinDecision>().ToArray())
+                {
+                    vote.Resolved = true;
+                    try
+                    {
+                        client.RemoveDecision(vote);
+                        CampaignEventDispatcher.Instance?.OnKingdomDecisionCancelled(vote, Clan.PlayerClan?.Kingdom == client);
+                    }
+                    catch (Exception ex) { BellumCivileLogger.Log($"Client pact ballot cleanup interrupted; client={client.StringId}; error={ex}"); }
+                }
+            }
         }
 
         internal bool HasMembership(string realmId) => !string.IsNullOrWhiteSpace(realmId) && _activeByMember.ContainsKey(realmId);
@@ -259,7 +298,7 @@ namespace BellumCivile.Behaviors
                         || !IsPermanentRealm(member) || attacker.IsAtWarWith(member)
                         || ShouldLeave(entry, member, attacker, threats, hostages, clients, now) != false
                         || !CanDefensiveMemberDeclare(member, attacker, hostages, clients)) continue;
-                    float strength = FeudingVassals.DefensiveStrength(member);
+                    float strength = FeudingVassals.DefensiveStrength(member) + clients.WarBlocs.Reinforcements(attacker, member);
                     if (!float.IsNaN(strength) && !float.IsInfinity(strength) && strength > 0) total += strength;
                 }
                 return (float)Math.Min(float.MaxValue, total);
@@ -270,7 +309,7 @@ namespace BellumCivile.Behaviors
         private static bool CanDefensiveMemberDeclare(Kingdom member, Kingdom attacker,
             HostagePactBehavior hostages, ClientKingdomBehavior clients)
             => member != null && attacker != null && !member.IsAllyWith(attacker)
-                && clients?.IsClientOf(member, attacker) != true && clients?.IsClientOf(attacker, member) != true
+                && clients?.IsClientKingdom(member) != true && clients?.IsClientOf(attacker, member) != true
                 && hostages?.GetActivePacts(member).Any(p => p.FirstRealm == attacker || p.SecondRealm == attacker) != true;
 
         internal bool IsCooldownActive(string targetId, double now) => !string.IsNullOrWhiteSpace(targetId)
@@ -301,7 +340,7 @@ namespace BellumCivile.Behaviors
             return assessment?.IsEligible == true && TryJoin(member.StringId, target.StringId, CampaignTime.Now.ToDays,
                 assessment.Threat, assessment.JoiningThreshold, assessment.Fiefs, assessment.MemberStrength,
                 assessment.TargetStrength, assessment.RulerRelation, assessment.AtPeace, assessment.Allied,
-                assessment.HasPledge, assessment.IsTargetClient);
+                assessment.HasPledge, assessment.MemberIsClient);
         }
 
         private bool HasPendingJoinVote(Kingdom member) => _joinVotes.Any(v => v != null && v.Member == member
@@ -319,6 +358,8 @@ namespace BellumCivile.Behaviors
             if (!BellumCivileOptions.DefensivePactsActive || member == null || target == null || member == target
                 || proposer.IsEliminated || proposer.IsUnderMercenaryService || target.IsEliminated)
                 reason = new TextObject("{=BC_DefensivePact_ProposeUnavailable}A defensive pact cannot be proposed under the current circumstances.");
+            else if (ClientKingdomBehavior.Instance?.IsClientKingdom(member) == true)
+                reason = new TextObject("{=BC_DefensivePact_ClientBlocked}As a client realm, we must leave matters of foreign defense to our overlord.");
             else if (HasMembership(member.StringId))
                 reason = new TextObject("{=BC_DefensivePact_AlreadyMember}Your realm already belongs to a defensive pact.");
             else if (HasPendingJoinVote(member))
@@ -335,7 +376,7 @@ namespace BellumCivile.Behaviors
                     reason = new TextObject("{=BC_DefensivePact_AssessmentPending}The realms' current circumstances and frontiers are still being assessed.");
                 else if (!assessment.AtPeace)
                     reason = new TextObject("{=BC_DefensivePact_PeaceRequired}Your realm must be at peace to join a defensive pact.");
-                else if (assessment.Allied || assessment.HasPledge || assessment.IsTargetClient)
+                else if (assessment.Allied || assessment.HasPledge || assessment.MemberIsClient)
                     reason = new TextObject("{=BC_DefensivePact_ProtectedTie}Your realm has a protected agreement or client relationship with this realm.");
                 else if (assessment.RulerRelation >= 0)
                     reason = new TextObject("{=BC_DefensivePact_RelationRequired}The rulers must have negative relations.");
@@ -358,6 +399,7 @@ namespace BellumCivile.Behaviors
         {
             Kingdom member = proposer?.Kingdom;
             if (member == null || target == null || proposer.IsEliminated || proposer.IsUnderMercenaryService
+                || ClientKingdomBehavior.Instance?.IsClientKingdom(member) == true
                 || float.IsNaN(proposer.Influence) || float.IsInfinity(proposer.Influence)
                 || proposer.Influence < DefensivePactVoteRules.InfluenceCost
                 || HasPendingJoinVote(member)) return false;
@@ -374,6 +416,8 @@ namespace BellumCivile.Behaviors
                 || proposer.IsEliminated || proposer.IsUnderMercenaryService || member.IsEliminated || target.IsEliminated
                 || !IsMemberAgainst(member.StringId, target.StringId))
                 reason = new TextObject("{=BC_DefensivePact_LeaveUnavailable}Your realm cannot propose leaving this defensive pact now.");
+            else if (ClientKingdomBehavior.Instance?.IsClientKingdom(member) == true)
+                reason = new TextObject("{=BC_DefensivePact_ClientBlocked}As a client realm, we must leave matters of foreign defense to our overlord.");
             else if (HasPendingJoinVote(member))
                 reason = new TextObject("{=BC_DefensivePact_VotePending}Your realm is already considering a defensive pact.");
             else if (float.IsNaN(proposer.Influence) || float.IsInfinity(proposer.Influence)
@@ -586,7 +630,8 @@ namespace BellumCivile.Behaviors
                 var realms = Kingdom.All.Where(k => k != null && !string.IsNullOrWhiteSpace(k.StringId) && needed.Contains(k.StringId))
                     .GroupBy(k => k.StringId).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
                 Kingdom Realm(string id) => id != null && realms.TryGetValue(id, out var realm) ? realm : null;
-                bool Available(string target, string member) => IsPermanentRealm(Realm(target)) && IsPermanentRealm(Realm(member));
+                bool Available(string target, string member) => IsPermanentRealm(Realm(target)) && IsPermanentRealm(Realm(member))
+                    && ClientKingdomBehavior.Instance?.IsClientKingdom(Realm(member)) != true;
                 bool AtWar(string target, string member) => Realm(member)?.IsAtWarWith(Realm(target)) == true;
                 bool CanDeclare(string target, string member)
                 {

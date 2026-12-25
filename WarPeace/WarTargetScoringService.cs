@@ -258,7 +258,12 @@ namespace BellumCivile.WarPeace
                     frontierPrize.Name, frontierPrize.StringId);
             }
 
-            float powerScore = CalculatePowerScore(sourceKingdom, targetKingdom);
+            var frontReadiness = WarFrontReadinessService.Assess(sourceKingdom, targetKingdom);
+            float powerScore = DefensivePactWarRisk.PowerScore(frontReadiness.RealmStrength, frontReadiness.ProposedTargetStrength);
+            if (frontReadiness.ClientReinforcements > 0)
+                result.Reasons.Add($"overlord and client reinforcements {frontReadiness.ClientReinforcements:0}");
+            if (frontReadiness.PactReinforcements > 0)
+                result.Reasons.Add($"defensive pact additional strength {frontReadiness.PactReinforcements:0}");
             if (Math.Abs(powerScore) > 0.01f)
             {
                 result.Score += powerScore;
@@ -267,27 +272,11 @@ namespace BellumCivile.WarPeace
                     : $"target looks dangerous {powerScore:0}");
             }
 
-            float pactPenalty = 0f;
-            if (!activeWar && !liberationTarget)
-            {
-                float additional = Campaign.Current?.GetCampaignBehavior<DefensivePactBehavior>()
-                    ?.AdditionalDefensiveStrength(sourceKingdom, targetKingdom) ?? 0f;
-                pactPenalty = additional > 0f ? DefensivePactWarRisk.AdditionalTargetPenalty(sourceKingdom.CurrentTotalStrength,
-                    FeudingVassals.DefensiveStrength(targetKingdom), additional) : 0f;
-                if (pactPenalty > .01f)
-                {
-                    result.Score -= pactPenalty;
-                    result.Reasons.Add($"defensive pact additional strength {additional:0}; target score -{pactPenalty:0}");
-                }
-            }
-            if (powerScore - pactPenalty > .01f)
-                AddMotive(result, WarTargetMotiveType.MilitaryVulnerability, powerScore - pactPenalty);
+            if (powerScore > .01f)
+                AddMotive(result, WarTargetMotiveType.MilitaryVulnerability, powerScore);
 
             if (!activeWar && !liberationTarget)
             {
-                WarFrontReadinessAssessment frontReadiness = WarFrontReadinessService.Assess(
-                    sourceKingdom,
-                    targetKingdom);
                 if (frontReadiness.IsAdditionalFront)
                 {
                     if (frontReadiness.TargetScorePenalty > 0.01f)
@@ -344,7 +333,7 @@ namespace BellumCivile.WarPeace
                 result.Score -= hostageDeterrence;
                 result.Reasons.Add($"hostage-backed peace -{hostageDeterrence:0}");
             }
-            result.DefensivePactPenaltyApplied = DefensivePactWarRisk.AppliedToClampedScore(result.Score, pactPenalty);
+            result.ReinforcementPenaltyApplied = DefensivePactWarRisk.AppliedToClampedScore(result.Score, frontReadiness.ReinforcementPenalty);
             result.Score = Math.Max(0f, Math.Min(100f, result.Score));
             return result;
         }
@@ -434,13 +423,6 @@ namespace BellumCivile.WarPeace
 
             int count = targetFiefs.Count(settlement => settlement.Culture == clan.Culture);
             return Math.Min(30f, count * C.WarPeaceRevampSameCultureFiefScore);
-        }
-
-        private static float CalculatePowerScore(Kingdom sourceKingdom, Kingdom targetKingdom)
-        {
-            float sourceStrength = Math.Max(1f, sourceKingdom?.CurrentTotalStrength ?? 1f);
-            float targetStrength = Math.Max(1f, FeudingVassals.DefensiveStrength(targetKingdom));
-            return DefensivePactWarRisk.PowerScore(sourceStrength, targetStrength);
         }
 
         private static float CalculateRelationScore(Clan clan, Kingdom targetKingdom)

@@ -19,7 +19,7 @@ namespace BellumCivile
         internal bool AtPeace { get; private set; }
         internal bool Allied { get; private set; }
         internal bool HasPledge { get; private set; }
-        internal bool IsTargetClient { get; private set; }
+        internal bool MemberIsClient { get; private set; }
         internal bool IsEligible { get; private set; }
 
         internal static bool SharesCulture(Kingdom member, Kingdom target) => member?.Culture != null && member.Culture == target?.Culture;
@@ -53,11 +53,11 @@ namespace BellumCivile
                 AtPeace = !member.FactionsAtWarWith.OfType<Kingdom>().Any(enemy => enemy != null && !enemy.IsEliminated),
                 Allied = member.IsAllyWith(target),
                 HasPledge = hostages?.HasPactBetween(member, target) == true,
-                IsTargetClient = clients?.IsClientOf(member, target) == true
+                MemberIsClient = clients.IsClientKingdom(member)
             };
             result.IsEligible = DefensivePactEligibilityRules.CanJoin(result.Threat, result.JoiningThreshold, result.Fiefs,
                 result.MemberStrength, result.TargetStrength, result.RulerRelation, result.AtPeace,
-                pacts.HasMembership(member.StringId), result.Allied, result.HasPledge, result.IsTargetClient,
+                pacts.HasMembership(member.StringId), result.Allied, result.HasPledge, result.MemberIsClient,
                 pacts.IsCooldownActive(target.StringId, now));
             return result;
         }

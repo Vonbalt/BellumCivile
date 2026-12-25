@@ -68,6 +68,7 @@ namespace BellumCivile
         private bool BasicIdentityValid => Owner != null && ProposerClan != null && !ProposerClan.IsEliminated
             && !ProposerClan.IsUnderMercenaryService && Member != null && ProposerClan.Kingdom == Member
             && Kingdom == Member && Target != null && Member != Target && !Member.IsEliminated && !Target.IsEliminated
+            && ClientKingdomBehavior.Instance?.IsClientKingdom(Member) != true
             && BellumCivileOptions.DefensivePactsActive && Member.RulingClan?.Leader?.IsAlive == true
             && Target.RulingClan?.Leader?.IsAlive == true && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(Member)
             && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(Target);
@@ -138,14 +139,14 @@ namespace BellumCivile
                 Resolved = true;
                 return;
             }
-            if (owner.IsMemberAgainst(Member?.StringId, Target?.StringId)) { Joined = true; Resolved = true; return; }
             if (!BasicIdentityValid) { Resolved = true; return; }
+            if (owner.IsMemberAgainst(Member.StringId, Target.StringId)) { Joined = true; Resolved = true; return; }
             var assessment = owner.Assess(Member, Target);
             if (assessment == null) return;
             Joined = assessment.IsEligible && owner.TryJoin(Member.StringId, Target.StringId, CampaignTime.Now.ToDays,
                 assessment.Threat, assessment.JoiningThreshold, assessment.Fiefs, assessment.MemberStrength,
                 assessment.TargetStrength, assessment.RulerRelation, assessment.AtPeace, assessment.Allied,
-                assessment.HasPledge, assessment.IsTargetClient);
+                assessment.HasPledge, assessment.MemberIsClient);
             Resolved = true;
         }
 

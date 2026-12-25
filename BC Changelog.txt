@@ -996,3 +996,6 @@ Added Dynastic Continuity, allowing players to relinquish clan leadership to an 
 Expanded Bellum's public API to expose client kingdoms' overlords for improved compatibility with campaign AI overhauls.
 Added Court Alignment tooltips to court faction portraits, explaining each house's political preferences and likely allegiance next term.
 Added claim feud portrait tooltips explaining each house's involvement, reasons for support and contribution to the balance of power.
+Improved AI war declarations to account for the combined military strength of client realms and their overlords.
+Fixed client realms independently forming or joining defensive pacts.
+Fixed wars involving client realms incorrectly counting as multiple fronts and accelerating war exhaustion.

@@ -307,6 +307,55 @@ internal static partial class WarReconciliationTests
             check(gaps.SequenceEqual(new[] { 20f, 0f, 21f }),
                 "Yearly intervals include cross-year and same-day peace but exclude overlaps, civil wars and client liberation");
             FeudingVassalCases(check, manager, Realm, Patch, harmony);
+            var previousClients = ClientKingdomBehavior.Instance;
+            try
+            {
+                var clients = new ClientKingdomBehavior();
+                clients.SyncData(new Store());
+                var source = Realm("bloc_invader");
+                var subject = Realm("bloc_client");
+                var lord = Realm("bloc_overlord");
+                var sibling = Realm("bloc_sibling");
+                var unrelated = Realm("bloc_unrelated");
+                var records = (List<ClientKingdomRecord>)AccessTools.Field(typeof(ClientKingdomBehavior), "_clients").GetValue(clients);
+                foreach (var member in new[] { subject, sibling })
+                    records.Add(new ClientKingdomRecord(member.StringId, lord.StringId, 0, false, 0));
+                foreach (var opponent in new[] { subject, lord, sibling }) FactionManager.DeclareWar(source, opponent);
+                object LoadForSource() => AccessTools.Method(will, "GetConflictLoad").Invoke(null, new object[] { source, true });
+                float ExtraLoad()
+                {
+                    var load = LoadForSource();
+                    return (float)AccessTools.Property(load.GetType(), "AdditionalConflictLoad").GetValue(load);
+                }
+                var live = new WarPeaceRevampBehavior();
+                var declare = AccessTools.Method(will, "OnWarDeclared");
+                Openings.Clear();
+                var starting = AccessTools.PropertySetter(typeof(ClientKingdomBehavior), "IsApplyingStartingClientage");
+                starting.Invoke(clients, new object[] { true });
+                declare.Invoke(live, new object[] { source, subject, DeclareWarAction.DeclareWarDetail.Default });
+                check(Openings.Count == 0 && Markers(live).Count == 0,
+                    "Starting clientage defers opening effects until the scenario's alliances are published");
+                starting.Invoke(clients, new object[] { false });
+                foreach (var opponent in new[] { lord, sibling, subject })
+                    declare.Invoke(live, new object[] { source, opponent, DeclareWarAction.DeclareWarDetail.Default });
+                check(ExtraLoad() == 0 && Openings.Count == 4 && Openings.Count(o => o.Realm == source) == 1
+                    && Openings.All(o => o.Load == 0) && Markers(live).Count == 3,
+                    "A live invasion gives one opening per realm and no multiple-front fatigue for auxiliary client stances");
+                Openings.Clear();
+                var recovered = new WarPeaceRevampBehavior();
+                Initialize(recovered);
+                check(Openings.Count(o => o.Realm == source) == 1 && Load(source, lord) == 0,
+                    "Recovery opens the principal war only once even when the client appears first");
+                Openings.Clear();
+                FactionManager.DeclareWar(source, unrelated);
+                Initialize(recovered);
+                check(ExtraLoad() == 1 && Openings.Count == 2 && Load(source, unrelated) == 1,
+                    "A separate foreign enemy adds exactly one front to both recovered momentum and daily fatigue");
+            }
+            finally
+            {
+                AccessTools.PropertySetter(typeof(ClientKingdomBehavior), "Instance").Invoke(null, new object[] { previousClients });
+            }
         }
         finally
         {

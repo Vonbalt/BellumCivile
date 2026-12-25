@@ -20,6 +20,7 @@ namespace BellumCivile.Behaviors
 
         public static ClientKingdomBehavior Instance { get; private set; }
         public bool IsSynchronizingDiplomacy => _diplomaticSyncDepth > 0;
+        internal Kingdom DefendingClient { get; private set; }
         public int RuntimeRevision => _runtimeRevision;
 
         public override void RegisterEvents()
@@ -38,6 +39,7 @@ namespace BellumCivile.Behaviors
         {
             Instance = this;
             dataStore.SyncData("BellumCivile_ClientKingdoms", ref _clients);
+            if (dataStore.IsLoading) _warBlocs = null;
             dataStore.SyncData("BellumCivile_StartingClientagePending", ref _startingClientagePending);
             dataStore.SyncData("BellumCivile_PendingStartingClientages", ref _pendingStartingClientages);
             EnsureCollectionsInitialized();
@@ -49,10 +51,11 @@ namespace BellumCivile.Behaviors
             return _clients.ToList();
         }
 
-        public ClientKingdomRecord GetClientRecord(Kingdom client)
+        public ClientKingdomRecord GetClientRecord(Kingdom client) => GetClientRecordById(client?.StringId);
+
+        internal ClientKingdomRecord GetClientRecordById(string id)
         {
             // Load and reconciliation clean the records. Planner queries must not change them.
-            string id = client?.StringId;
             if (string.IsNullOrWhiteSpace(id) || _clients == null) return null;
             foreach (var record in _clients)
                 if (record?.ClientKingdomId == id) return record;
@@ -718,7 +721,7 @@ namespace BellumCivile.Behaviors
                 Kingdom firstBlocLeader = firstSuzerain ?? first;
                 Kingdom secondBlocLeader = secondSuzerain ?? second;
                 CallClientsToWar(firstBlocLeader, secondBlocLeader);
-                CallClientsToWar(secondBlocLeader, firstBlocLeader);
+                CallClientsToWar(secondBlocLeader, firstBlocLeader, defending: true);
             });
         }
 
@@ -853,6 +856,8 @@ namespace BellumCivile.Behaviors
 
         private void EnsureProtectedAgreements(Kingdom client, Kingdom suzerain)
         {
+            // Also runs on load and for inherited or scenario-defined clients.
+            Campaign.Current?.CampaignBehaviorManager?.GetBehavior<DefensivePactBehavior>()?.WithdrawClient(client);
             IAllianceCampaignBehavior alliances = Campaign.Current?.GetCampaignBehavior<IAllianceCampaignBehavior>();
             if (alliances?.IsAllyWithKingdom(client, suzerain) != true)
                 alliances?.StartAlliance(suzerain, client);
@@ -918,14 +923,17 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private void CallClientsToWar(Kingdom suzerain, Kingdom target)
+        private void CallClientsToWar(Kingdom suzerain, Kingdom target, bool defending = false)
         {
             if (suzerain == null || target == null || suzerain == target)
                 return;
             foreach (Kingdom client in GetClients(suzerain))
             {
-                if (client != target && !client.IsAtWarWith(target))
-                    DeclareWarAction.ApplyByDefault(client, target);
+                if (client == target || client.IsAtWarWith(target)) continue;
+                // The native call lists the client first even when answering an invasion.
+                if (defending) DefendingClient = client;
+                try { DeclareWarAction.ApplyByDefault(client, target); }
+                finally { DefendingClient = null; }
             }
         }
 
@@ -1077,6 +1085,7 @@ namespace BellumCivile.Behaviors
 
         private void AdvanceRuntimeRevision()
         {
+            _warBlocs = null;
             unchecked
             {
                 _runtimeRevision++;

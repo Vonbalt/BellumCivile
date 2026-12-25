@@ -8960,7 +8960,8 @@
     <string id="BC_DefensivePact_TooltipStrengthLimit" text="Below 80% of the target's" />
     <string id="BC_DefensivePact_TooltipRelations" text="Ruler relations" />
     <string id="BC_DefensivePact_TooltipNegative" text="Negative" />
-    <string id="BC_DefensivePact_TooltipProtectedTies" text="An alliance, hostage pact, or clientage with the target blocks joining." />
+    <string id="BC_DefensivePact_TooltipProtectedTies" text="Only independent realms may join. An alliance or hostage pact with the target also prevents joining." />
+    <string id="BC_DefensivePact_ClientBlocked" text="As a client realm, we must leave matters of foreign defense to our overlord." />
     <string id="BC_DefensivePact_TooltipOtherBlocks" text="Existing pact membership and cooldowns also block joining." />
     <string id="BC_DefensivePact_ProposeUnavailable" text="A defensive pact cannot be proposed under the current circumstances." />
     <string id="BC_DefensivePact_AlreadyMember" text="Your realm already belongs to a defensive pact." />

@@ -587,15 +587,9 @@ namespace BellumCivile.Behaviors
             raw -= Campaign.Current?.GetCampaignBehavior<HostagePactBehavior>()?.WarDeterrence(voter, target, council: true) ?? 0;
             if (!liberationTarget)
             {
-                float additional = Campaign.Current?.GetCampaignBehavior<DefensivePactBehavior>()
-                    ?.AdditionalDefensiveStrength(source, target) ?? 0f;
-                if (additional > 0f)
-                {
-                    float pactPenalty = DefensivePactWarRisk.AdditionalTargetPenalty(source.CurrentTotalStrength,
-                        FeudingVassals.DefensiveStrength(target), additional);
-                    raw -= DefensivePactWarRisk.CouncilPenalty(pactPenalty, targetScore?.DefensivePactPenaltyApplied ?? 0f);
-                }
                 WarFrontReadinessAssessment frontReadiness = WarFrontReadinessService.Assess(source, target);
+                raw -= DefensivePactWarRisk.CouncilPenalty(frontReadiness.ReinforcementPenalty,
+                    targetScore?.ReinforcementPenaltyApplied ?? 0f);
                 if (frontReadiness.IsAdditionalFront)
                 {
                     raw = frontReadiness.CanPropose(decision.ProposerClan)
@@ -1066,13 +1060,23 @@ namespace BellumCivile.Behaviors
             InvalidateKingdom(second);
             if (!IsRevampEnabled() || !IsValidWarKingdom(first) || !IsValidWarKingdom(second))
                 return;
+            // Scenario setup publishes clientage only after all the stances match.
+            // Let the first reconciliation apply momentum using the complete roster.
+            if (ClientKingdomBehavior.Instance?.IsApplyingStartingClientage == true) return;
             if (Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()
                 ?.IsPendingOpeningCivilWarPair(first, second) == true)
                 return;
 
             bool scripted = StorylineWarProtectionHelper.IsPeaceBlocked(first, second);
-            ApplyWarOpeningMomentum(first, second, isDefender: false, scripted ? 0 : GetConflictLoad(first, enthusiasmOnly: true).AdditionalConflictLoad, "war declared");
-            ApplyWarOpeningMomentum(second, first, isDefender: true, scripted ? 0 : GetConflictLoad(second, enthusiasmOnly: true).AdditionalConflictLoad, "realm attacked");
+            var blocs = ClientWarBlocs.Current;
+            if (!blocs.IsAuxiliaryOpponent(first, second))
+            {
+                bool defending = ClientKingdomBehavior.Instance?.DefendingClient == first;
+                ApplyWarOpeningMomentum(first, second, defending, scripted ? 0 : GetConflictLoad(first, enthusiasmOnly: true).AdditionalConflictLoad,
+                    defending ? "realm attacked" : "war declared");
+            }
+            if (!blocs.IsAuxiliaryOpponent(second, first))
+                ApplyWarOpeningMomentum(second, first, isDefender: true, scripted ? 0 : GetConflictLoad(second, enthusiasmOnly: true).AdditionalConflictLoad, "realm attacked");
 
             _initializedWarMomentumByConflictId[BuildWarMomentumKey(first, second)] = true;
         }
@@ -1107,6 +1111,7 @@ namespace BellumCivile.Behaviors
             EnsureCollectionsInitialized();
             WarScoreBehavior warScore = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>();
             var initializedForeignWarsByKingdomId = new Dictionary<string, int>();
+            var blocs = ClientWarBlocs.Current;
             var pending = new List<(Kingdom First, Kingdom Second, string Key)>();
             var wars = ActiveKingdomWarPairs.Capture(kingdom => IsValidWarKingdom(kingdom) && !IsTemporaryWarKingdom(kingdom), exhaustive);
             foreach (var (first, second) in wars)
@@ -1118,17 +1123,20 @@ namespace BellumCivile.Behaviors
                 }
                 else if (!StorylineWarProtectionHelper.IsPeaceBlocked(first, second))
                 {
-                    IncrementCount(initializedForeignWarsByKingdomId, first.StringId);
-                    IncrementCount(initializedForeignWarsByKingdomId, second.StringId);
+                    if (!blocs.IsAuxiliaryOpponent(first, second)) IncrementCount(initializedForeignWarsByKingdomId, first.StringId);
+                    if (!blocs.IsAuxiliaryOpponent(second, first)) IncrementCount(initializedForeignWarsByKingdomId, second.StringId);
                 }
             }
 
             // Count all existing fronts before applying any missing opening effects in encounter order.
             foreach (var (first, second, key) in pending)
             {
-                WarScoreRecord war = warScore?.GetActiveWar(first, second);
-                Kingdom attacker = ResolveKingdom(war?.AttackerKingdomId);
-                Kingdom defender = ResolveKingdom(war?.DefenderKingdomId);
+                var principalA = blocs.Principal(first);
+                var principalB = blocs.Principal(second);
+                WarScoreRecord war = warScore?.GetActiveWar(principalA, principalB);
+                Kingdom attacker = war?.AttackerKingdomId == principalA.StringId ? first
+                    : war?.AttackerKingdomId == principalB.StringId ? second : null;
+                Kingdom defender = attacker == first ? second : first;
                 if (attacker == null || defender == null)
                 {
                     bool firstIsAttacker = MBRandom.RandomFloat < 0.5f;
@@ -1137,17 +1145,17 @@ namespace BellumCivile.Behaviors
                 }
 
                 bool scripted = StorylineWarProtectionHelper.IsPeaceBlocked(attacker, defender);
-                float attackerExistingLoad = scripted ? 0 : GetInternalConflictLoad(attacker) + GetCount(initializedForeignWarsByKingdomId, attacker.StringId);
-                float defenderExistingLoad = scripted ? 0 : GetInternalConflictLoad(defender) + GetCount(initializedForeignWarsByKingdomId, defender.StringId);
-                ApplyWarOpeningMomentum(attacker, defender, isDefender: false, attackerExistingLoad, "starting war; aggressor inferred");
-                ApplyWarOpeningMomentum(defender, attacker, isDefender: true, defenderExistingLoad, "starting war; defender inferred");
-
-                _initializedWarMomentumByConflictId[key] = true;
-                if (!scripted)
+                void OpenSide(Kingdom realm, Kingdom opponent, bool defending)
                 {
-                    IncrementCount(initializedForeignWarsByKingdomId, attacker.StringId);
-                    IncrementCount(initializedForeignWarsByKingdomId, defender.StringId);
+                    if (blocs.IsAuxiliaryOpponent(realm, opponent)) return;
+                    float load = scripted ? 0 : GetInternalConflictLoad(realm) + GetCount(initializedForeignWarsByKingdomId, realm.StringId);
+                    ApplyWarOpeningMomentum(realm, opponent, defending, load,
+                        defending ? "starting war; defender inferred" : "starting war; aggressor inferred");
+                    if (!scripted) IncrementCount(initializedForeignWarsByKingdomId, realm.StringId);
                 }
+                OpenSide(attacker, defender, false);
+                OpenSide(defender, attacker, true);
+                _initializedWarMomentumByConflictId[key] = true;
                 BellumCivileLogger.Log($"Initialized existing-war momentum; attacker={attacker.StringId}; defender={defender.StringId}; war={key}.");
             }
         }
@@ -1611,14 +1619,23 @@ namespace BellumCivile.Behaviors
             int civilWars = 0;
             int claimFeudWars = 0;
             WarScoreBehavior warScore = Campaign.Current?.GetCampaignBehavior<WarScoreBehavior>();
+            var blocs = ClientWarBlocs.Current;
+            HashSet<Kingdom> countedFronts = null;
             foreach (Kingdom opponent in GetActiveDirectWarKingdoms(kingdom))
             {
                 // The liege already accounts for these auxiliary stances.
                 if (FeudingVassals.IsShell(opponent) && FeudingVassals.ExternalPair(kingdom, opponent)) continue;
-                // Quest-locked fronts still count for strategic readiness, not passive fatigue.
-                if (enthusiasmOnly && StorylineWarProtectionHelper.IsPeaceBlocked(kingdom, opponent)) continue;
+                // Check the principal too: an auxiliary stance cannot bypass a scripted war's protection.
+                var principal = blocs.Principal(opponent);
+                if (principal == kingdom) principal = opponent;
+                if (enthusiasmOnly && (StorylineWarProtectionHelper.IsPeaceBlocked(kingdom, opponent)
+                    || principal != opponent && StorylineWarProtectionHelper.IsPeaceBlocked(kingdom, principal))) continue;
                 WarScoreConflictType conflictType = warScore?.GetActiveWar(kingdom, opponent)?.ConflictType
                     ?? WarScoreConflictType.ForeignWar;
+                // Keep private and civil conflicts distinct, even if the parent realm is a client.
+                var front = conflictType == WarScoreConflictType.ForeignWar ? principal : opponent;
+                if (countedFronts == null) countedFronts = new HashSet<Kingdom>();
+                if (!countedFronts.Add(front)) continue;
                 if (conflictType == WarScoreConflictType.CivilWar)
                     civilWars++;
                 else if (conflictType == WarScoreConflictType.ClaimFeud)
@@ -1626,11 +1643,11 @@ namespace BellumCivile.Behaviors
                 else
                 {
                     foreignWars++;
-                    if (tradition != null && !IsTemporaryWarKingdom(kingdom) && !IsTemporaryWarKingdom(opponent))
+                    if (tradition != null && !IsTemporaryWarKingdom(kingdom) && !IsTemporaryWarKingdom(principal))
                     {
                         traditionTotal += TraditionRules.DailyWarStep(
-                            PoliticalContextBehavior.Compare(tradition.TraditionFaith, opponent.RulingClan?.Leader),
-                            TraditionCourt.SameCulture(tradition, opponent));
+                            PoliticalContextBehavior.Compare(tradition.TraditionFaith, principal.RulingClan?.Leader),
+                            TraditionCourt.SameCulture(tradition, principal));
                         eligibleFronts++;
                     }
                 }
@@ -1649,8 +1666,7 @@ namespace BellumCivile.Behaviors
 
             return kingdom.FactionsAtWarWith
                 .OfType<Kingdom>()
-                .Where(other => other != null && other != kingdom && !other.IsEliminated)
-                .Distinct();
+                .Where(other => other != null && other != kingdom && !other.IsEliminated);
         }
 
         private static int CountActiveRealmFeuds(Kingdom kingdom)

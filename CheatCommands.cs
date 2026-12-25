@@ -190,6 +190,7 @@ namespace BellumCivile
             var clients = ClientKingdomBehavior.Instance;
             if (pacts == null || threats?.IsReady != true || hostages == null || clients == null)
                 return "Error: Defensive pact tracking is not ready. Wait until the campaign finishes loading.";
+            if (clients.IsClientKingdom(member)) return "Error: Client realms cannot join independent defensive pacts.";
             if (pacts.HasMembership(member.StringId)) return $"Error: {member.Name} already belongs to a defensive pact against {pacts.GetMembershipTarget(member.StringId)}.";
             double now = CampaignTime.Now.ToDays;
             if (pacts.IsCooldownActive(target.StringId, now)) return "Error: The target's defensive-pact cooldown is active.";
@@ -200,7 +201,7 @@ namespace BellumCivile
                 var assessment = pacts.Assess(member, target);
                 if (assessment == null) return "Error: Frontier assessment is not ready. Let campaign time pass, or use | force for setup.";
                 if (!assessment.IsEligible)
-                    return $"Error: Normal eligibility failed: threat {assessment.Threat:0.##}/{assessment.JoiningThreshold}; fiefs {assessment.Fiefs}/24; strength {assessment.MemberStrength:0.##}/{assessment.TargetStrength:0.##}; ruler relation {assessment.RulerRelation}; at peace {assessment.AtPeace}; allied {assessment.Allied}; hostage pact {assessment.HasPledge}; target client {assessment.IsTargetClient}. Use | force only for a test setup.";
+                    return $"Error: Normal eligibility failed: threat {assessment.Threat:0.##}/{assessment.JoiningThreshold}; fiefs {assessment.Fiefs}/24; strength {assessment.MemberStrength:0.##}/{assessment.TargetStrength:0.##}; ruler relation {assessment.RulerRelation}; at peace {assessment.AtPeace}; allied {assessment.Allied}; hostage pact {assessment.HasPledge}. Use | force only for a test setup.";
                 if (!pacts.TryJoinAfterVote(member, target)) return "Error: The pact could not be joined; circumstances may have changed.";
             }
             else

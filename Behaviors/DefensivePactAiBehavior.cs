@@ -59,7 +59,8 @@ namespace BellumCivile.Behaviors
             if (pacts == null || threat?.IsReady != true) return;
             foreach (var realm in TakeDue(today))
             {
-                if (realm.IsEliminated || realm.RulingClan?.Leader == null || realm.RulingClan == Clan.PlayerClan) continue;
+                if (realm.IsEliminated || realm.RulingClan?.Leader == null || realm.RulingClan == Clan.PlayerClan
+                    || ClientKingdomBehavior.Instance?.IsClientKingdom(realm) == true) continue;
                 double roll = MBRandom.RandomFloat;
                 if (roll >= MaximumRoll) continue;
                 try { Evaluate(pacts, threat, realm, now, roll); }

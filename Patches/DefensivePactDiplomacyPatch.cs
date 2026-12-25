@@ -22,7 +22,8 @@ namespace BellumCivile.Patches
                 || source == target || Clan.PlayerClan?.Kingdom != source) return;
             var owner = Campaign.Current?.GetCampaignBehavior<DefensivePactBehavior>();
             if (owner == null) return;
-            var pending = owner.GetPendingVote(source, target);
+            bool client = ClientKingdomBehavior.Instance?.IsClientKingdom(source) == true;
+            var pending = client ? null : owner.GetPendingVote(source, target);
             if (pending != null)
             {
                 bool canResolve = CampaignUIHelper.GetMapScreenActionIsEnabledWithReason(out var disabledReason);
@@ -45,12 +46,12 @@ namespace BellumCivile.Patches
             var description = new TextObject(leaving ? "{=BC_DefensivePact_LeaveAction}Leave defensive pact"
                 : joining ? "{=BC_DefensivePact_JoinAction}Join defensive pact"
                 : "{=BC_DefensivePact_FormAction}Form defensive pact");
-            if (DefensivePactVotePreview.TryEvaluate(owner, Clan.PlayerClan, target, leaving, out var support))
+            if (!client && DefensivePactVotePreview.TryEvaluate(owner, Clan.PlayerClan, target, leaving, out var support))
                 description = new TextObject(leaving ? "{=BC_DefensivePact_LeaveActionSupport}Leave defensive pact ({SUPPORT})"
                     : joining ? "{=BC_DefensivePact_JoinActionSupport}Join defensive pact ({SUPPORT})"
                     : "{=BC_DefensivePact_FormActionSupport}Form defensive pact ({SUPPORT})")
                     .SetTextVariable("SUPPORT", VoluntaryPactPreview.SupportText(support));
-            else
+            else if (!client)
                 description = new TextObject(leaving ? "{=BC_DefensivePact_LeaveSupportUnavailable}Leave defensive pact (support unavailable)"
                     : joining ? "{=BC_DefensivePact_JoinSupportUnavailable}Join defensive pact (support unavailable)"
                     : "{=BC_DefensivePact_FormSupportUnavailable}Form defensive pact (support unavailable)");

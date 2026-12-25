@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using BellumCivile;
 using BellumCivile.Behaviors;
+using BellumCivile.WarPeace;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -182,7 +183,7 @@ internal static class WarTargetPerformanceTests
         {
             var motives = ((IEnumerable)Read(score, "Motives")).Cast<object>().Select(note =>
                 string.Join(":", new[] { "Type", "Score", "Subject" }.Select(key => _motiveType.GetProperty(key).GetValue(note)?.ToString())));
-            return string.Join("|", new object[] { Target(score).StringId, Read(score, "Score"), Read(score, "DefensivePactPenaltyApplied"),
+            return string.Join("|", new object[] { Target(score).StringId, Read(score, "Score"), Read(score, "ReinforcementPenaltyApplied"),
                 Flag(score, "IsClaimTarget"), Flag(score, "IsActiveWar"), Flag(score, "IsLiberationTarget"), Flag(score, "IsNeighboringRealm"),
                 Flag(score, "IsMaritimeNeighbor"), Flag(score, "IsLocalLandNeighbor"), Flag(score, "IsLocalMaritimeNeighbor"),
                 string.Join(";", Reasons(score)), string.Join(";", motives) });
@@ -472,6 +473,31 @@ internal static class WarTargetPerformanceTests
             records.Clear();
             check(ButtonAllows() && DecisionAllows(playerDecision) && (bool)applyBallot.Invoke(null, new object[] { playerDecision }),
                 "Former clients return to normal war rules");
+
+            var revise = AccessTools.Method(typeof(ClientKingdomBehavior), "AdvanceRuntimeRevision");
+            records.Add(new ClientKingdomRecord(target.StringId, Realms[5].StringId, 0, false, 0));
+            records.Add(new ClientKingdomRecord(Realms[7].StringId, Realms[5].StringId, 0, false, 0));
+            revise.Invoke(clients, null);
+            var protectedTarget = WarFrontReadinessService.Assess(Realms[0], target);
+            check(protectedTarget.ProposedTargetStrength == 270 && protectedTarget.ClientReinforcements == 170
+                && WarFrontReadinessService.Assess(Realms[0], Realms[5]).ProposedTargetStrength == 270
+                && WarFrontReadinessService.Assess(Realms[0], Realms[7]).ProposedTargetStrength == 270,
+                "A client, sibling client and overlord all expose the same combined military opposition");
+            check(WarFrontReadinessService.Assess(Realms[5], target).ProposedTargetStrength == 100
+                && WarFrontReadinessService.Assess(target, Realms[5]).ProposedTargetStrength == 170,
+                "Punitive expeditions exclude the overlord; liberation counts only the remaining loyal clients");
+            check(Near(firstFront - 35f * .35f, Support(playerDecision)),
+                "Council support charges the protection penalty once, including any part hidden by the ranking floor or cap");
+            _fronts = new MBReadOnlyList<IFaction>(new IFaction[] { target, Realms[5], Realms[7] });
+            var combined = WarFrontReadinessService.Assess(Realms[0], Realms[6]);
+            check(combined.ExistingForeignWarCount == 1 && combined.ExistingEnemyStrength == 270
+                && combined.CombinedOppositionStrength == 370 && !combined.IsThirdOrLaterFront,
+                "Three linked enemy stances count as one front without losing or duplicating defensive power");
+            _fronts = new MBReadOnlyList<IFaction>(Array.Empty<IFaction>());
+            records.Clear();
+            revise.Invoke(clients, null);
+            check(WarFrontReadinessService.Assess(Realms[0], target).ProposedTargetStrength == 100
+                && Near(firstFront, Support(playerDecision)), "Client release immediately clears protection from the vote and target");
 
             var settings = Activator.CreateInstance(settingsField.FieldType, nonPublic: true);
             settingsField.SetValue(null, settings);

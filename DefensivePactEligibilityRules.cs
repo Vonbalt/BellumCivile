@@ -28,7 +28,7 @@ namespace BellumCivile
 
         internal static bool CanJoin(double threat, int joiningThreshold, int fiefs, double realmStrength,
             double targetStrength, int rulerRelation, bool atPeace, bool alreadyMember, bool alliedToTarget,
-            bool pactWithTarget, bool clientOfTarget, bool cooldownActive)
+            bool pactWithTarget, bool memberIsClient, bool cooldownActive)
         {
             return DefensivePactThreatRules.Finite(threat) && threat >= 0 && threat <= 100
                 && IsJoiningThreshold(joiningThreshold)
@@ -37,24 +37,24 @@ namespace BellumCivile
                 && DefensivePactThreatRules.Finite(targetStrength) && targetStrength > 0
                 && realmStrength < targetStrength * .8d && rulerRelation < 0
                 && atPeace && !alreadyMember && !alliedToTarget && !pactWithTarget
-                && !clientOfTarget && !cooldownActive;
+                && !memberIsClient && !cooldownActive;
         }
 
         internal static bool MustLeave(double threat, int joiningThreshold, int rulerRelation,
-            bool alliedToTarget, bool pactWithTarget, bool clientOfTarget)
+            bool alliedToTarget, bool pactWithTarget, bool memberIsClient)
         {
             if (!DefensivePactThreatRules.Finite(threat) || threat < 0 || threat > 100
                 || !IsJoiningThreshold(joiningThreshold))
                 throw new ArgumentOutOfRangeException();
             return threat < joiningThreshold / 2d || rulerRelation >= 60
-                || alliedToTarget || pactWithTarget || clientOfTarget;
+                || alliedToTarget || pactWithTarget || memberIsClient;
         }
 
         internal static bool MustLeaveWithoutVote(double threat, int joiningThreshold, int rulerRelation,
-            bool alliedToTarget, bool pactWithTarget, bool clientOfTarget, bool playerRealm)
+            bool alliedToTarget, bool pactWithTarget, bool memberIsClient, bool playerRealm)
         {
-            bool ordinaryExit = MustLeave(threat, joiningThreshold, rulerRelation, alliedToTarget, pactWithTarget, clientOfTarget);
-            return ordinaryExit && (!playerRealm || alliedToTarget || pactWithTarget || clientOfTarget);
+            bool ordinaryExit = MustLeave(threat, joiningThreshold, rulerRelation, alliedToTarget, pactWithTarget, memberIsClient);
+            return ordinaryExit && (!playerRealm || alliedToTarget || pactWithTarget || memberIsClient);
         }
     }
 }

@@ -130,6 +130,7 @@ internal static class ClientOccupationTreatyTests
             Patch(candidates, nameof(RefreshCandidates));
             h.Unpatch(candidates, HarmonyPatchType.All, h.Id);
             Patch(AccessTools.PropertyGetter(typeof(ClientKingdomBehavior), "Instance"), nameof(Instance));
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"), nameof(AllRealms));
             Patch(AccessTools.Method(typeof(ClientKingdomBehavior), "ResolveKingdom"), nameof(Resolve));
             Patch(AccessTools.Method(typeof(ClientKingdomBehavior), "IsValidPermanentRealm"), nameof(True));
             Patch(AccessTools.Method(_contextType, "Realm"), nameof(Resolve));
@@ -311,8 +312,6 @@ internal static class ClientOccupationTreatyTests
                 var staleImpact = AccessTools.Method(journalType, "EvaluateDelivered").Invoke(staleJournal, null);
                 var staleImpacts = (IDictionary)AccessTools.Property(staleImpact.GetType(), "Impacts").GetValue(staleImpact);
                 check(staleSealed && staleImpacts.Count == 0, "A failed direct transfer contributes no journaled threat");
-                directHarmony.Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"),
-                    prefix: new HarmonyMethod(typeof(ClientOccupationTreatyTests), nameof(AllRealms)));
                 directHarmony.Patch(AccessTools.PropertyGetter(typeof(FeudingVassals), "Current"),
                     prefix: new HarmonyMethod(typeof(ClientOccupationTreatyTests), nameof(Vassals)));
                 var house = Blank<Kingdom>();
@@ -354,7 +353,6 @@ internal static class ClientOccupationTreatyTests
                 ratesHarmony.Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "ToDays"), prefix: new HarmonyMethod(typeof(ClientOccupationTreatyTests), nameof(Days)));
                 ratesHarmony.Patch(AccessTools.PropertyGetter(typeof(Settlement), "IsTown"), prefix: new HarmonyMethod(typeof(ClientOccupationTreatyTests), nameof(True)));
                 ratesHarmony.Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), prefix: new HarmonyMethod(typeof(ClientOccupationTreatyTests), nameof(HeroClan)));
-                ratesHarmony.Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"), prefix: new HarmonyMethod(typeof(ClientOccupationTreatyTests), nameof(AllRealms)));
                 ratesHarmony.Patch(AccessTools.PropertyGetter(typeof(Clan), "Fiefs"), prefix: new HarmonyMethod(typeof(ClientOccupationTreatyTests), nameof(ClanFiefs)));
                 AccessTools.Field(typeof(Kingdom), "_fiefsCache").SetValue(Realms["a"], new MBList<Town> { _town, _town });
                 AccessTools.Field(typeof(Kingdom), "_fiefsCache").SetValue(Realms["b"], new MBList<Town> { _town });
@@ -480,6 +478,9 @@ internal static class ClientOccupationTreatyTests
                 records.Add(new ClientKingdomRecord("b", "a", 0, false, 0));
                 check(!Eligible(Assess(2)), "A target's client cannot join a defensive pact against its suzerain");
                 records.RemoveAt(records.Count - 1);
+                records.Add(new ClientKingdomRecord("b", "stranger", 0, false, 0));
+                check(!Eligible(Assess(2)), "A client cannot join a defensive pact against an unrelated realm");
+                records.RemoveAt(records.Count - 1);
                 var pactBehavior = new DefensivePactBehavior();
                 var pactBehaviorType = typeof(DefensivePactBehavior);
                 var frontierType = assembly.GetType("BellumCivile.DefensivePactFrontierCache", true);
@@ -506,6 +507,17 @@ internal static class ClientOccupationTreatyTests
                 Hostilities.Add(Pair(Realms["b"], Realms["stranger"]));
                 check(Math.Abs(Additional(0) - 40f) < .001f,
                     "Targeting accounts for another signatory even when the two pact members are at war");
+                void RefreshClients() => AccessTools.Method(typeof(ClientKingdomBehavior), "AdvanceRuntimeRevision").Invoke(_clients, null);
+                var original = records[1];
+                records[1] = new ClientKingdomRecord("bc", "stranger", 0, false, 0);
+                RefreshClients();
+                check(Math.Abs(Additional(0) - 80f) < .001f, "A pact responder brings its clients to the defense");
+                records[1] = original;
+                records.Add(new ClientKingdomRecord("stranger", "b", 0, false, 0));
+                RefreshClients();
+                check(Additional(0) == 0f, "A client with a stale pledge is not counted as a separate pact responder");
+                records.RemoveAt(records.Count - 1);
+                RefreshClients();
                 Hostilities.Add(Pair(Realms["a"], Realms["stranger"]));
                 check(Additional(0) == 0f, "An existing enemy is not counted again as a new defensive-pact front");
                 Hostilities.Remove(Pair(Realms["a"], Realms["stranger"]));

@@ -49,7 +49,7 @@ namespace BellumCivile.UI
             Add("{=BC_DefensivePact_TooltipSize}Realm size", new TextObject("{=BC_DefensivePact_TooltipSizeLimit}Fewer than 25 towns or castles").ToString());
             Add("{=BC_DefensivePact_TooltipStrength}Relative strength", new TextObject("{=BC_DefensivePact_TooltipStrengthLimit}Below 80% of the target's").ToString());
             Add("{=BC_DefensivePact_TooltipRelations}Ruler relations", new TextObject("{=BC_DefensivePact_TooltipNegative}Negative").ToString());
-            rows.Add(Note(new TextObject("{=BC_DefensivePact_TooltipProtectedTies}An alliance, hostage pact, or clientage with the target blocks joining.")));
+            rows.Add(Note(new TextObject("{=BC_DefensivePact_TooltipProtectedTies}Only independent realms may join. An alliance or hostage pact with the target also prevents joining.")));
             rows.Add(Note(new TextObject("{=BC_DefensivePact_TooltipOtherBlocks}Existing pact membership and cooldowns also block joining.")));
             return rows;
         }
