@@ -441,8 +441,10 @@ internal static class PeaceParleyPresentationTests
         check(!vmSource.Contains("DraftTerms.Add(new TreatyTermVM(first))")
             && !vmSource.Contains("DraftTerms.Add(new TreatyTermVM(second))"),
             "Threat forecasts no longer occupy draft-term rows");
-        check(vmSource.Contains("new TreatyThreatIndicatorVM(playerSide.Name, threats.GetThreat(playerSide.StringId, now), playerImpact)")
-            && vmSource.Contains("new TreatyThreatIndicatorVM(opponent.Name, threats.GetThreat(opponent.StringId, now), opponentImpact)")
+        check(vmSource.Contains("new TreatyThreatIndicatorVM(playerSide.Name, threats.GetThreat(playerSide.StringId, now),")
+            && vmSource.Contains("threats.GetWeeklyDecay(playerSide), playerImpact)")
+            && vmSource.Contains("new TreatyThreatIndicatorVM(opponent.Name, threats.GetThreat(opponent.StringId, now),")
+            && vmSource.Contains("threats.GetWeeklyDecay(opponent), opponentImpact)")
             && vmSource.Contains("PlayerThreat?.ExecuteEndHint()") && vmSource.Contains("OpponentThreat?.ExecuteEndHint()")
             && vmSource.Contains("war?.ConflictType == WarScoreConflictType.ForeignWar"),
             "Each realm uses its own live threat and treaty impact; hints close on refresh and foreign-war gating remains");

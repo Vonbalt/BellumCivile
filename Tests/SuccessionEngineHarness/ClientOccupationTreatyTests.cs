@@ -360,6 +360,9 @@ internal static class ClientOccupationTreatyTests
                 var rateType = typeof(DefensivePactThreatBehavior);
                 var addThreat = AccessTools.Method(rateType, "AdjustThreat");
                 var getThreat = AccessTools.Method(rateType, "GetThreat");
+                check(Math.Abs(rateBehavior.GetWeeklyDecay(Realms["a"]) - 1d / 1.2d) < .000001
+                    && ((IList)AccessTools.Field(rateType, "_records").GetValue(rateBehavior)).Count == 0,
+                    "A realm without threat previews its size-adjusted rate without creating a ledger");
                 addThreat.Invoke(rateBehavior, new object[] { "a", 0d, 1d, 50d });
                 addThreat.Invoke(rateBehavior, new object[] { "b", 0d, 1d, 50d });
                 AccessTools.Field(rateType, "_ratesInitialized").SetValue(rateBehavior, true);
@@ -399,7 +402,8 @@ internal static class ClientOccupationTreatyTests
                     chancellorEffect.Invoke(null, new object[] { active, 50d }) });
                 refresh.Invoke(rateBehavior, new object[] { new[] { "a" }, 14d, (Func<string, double>)(_ => CouncilRate(true)) });
                 aLater = (double)getThreat.Invoke(rateBehavior, new object[] { "a", 21d });
-                check(Math.Abs(aLater - (aAfter - 3d / 1.1d)) < .000001,
+                check(Math.Abs(aLater - (aAfter - 3d / 1.1d)) < .000001
+                    && Math.Abs(rateBehavior.GetWeeklyDecay(Realms["a"]) - (aAfter - aLater)) < .000001,
                     "An active chancellor's competence increases only the size-adjusted decay from the assignment time");
                 refresh.Invoke(rateBehavior, new object[] { new[] { "a" }, 21d, (Func<string, double>)(_ => CouncilRate(false)) });
                 double aAfterSuspension = (double)getThreat.Invoke(rateBehavior, new object[] { "a", 28d });

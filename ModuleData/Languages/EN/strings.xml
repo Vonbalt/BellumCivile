@@ -8942,6 +8942,9 @@
     <string id="BC_DefensivePact_ForecastUnavailable" text="Treaty threat forecast unavailable." />
     <string id="BC_DefensivePact_ThreatTitle" text="Threat" />
     <string id="BC_DefensivePact_TooltipCurrent" text="Current threat" />
+    <string id="BC_DefensivePact_TooltipWeeklyDecay" text="Weekly decay" />
+    <string id="BC_DefensivePact_TooltipDecayFactors" text="Threat fades more slowly in larger realms. A Chancellor can hasten its decline by reassuring other realms, but a setback slows it." />
+    <string id="BC_DefensivePact_TooltipDecayDisabled" text="Threat does not fade while weekly decay is set to zero." />
     <string id="BC_DefensivePact_TooltipChange" text="Treaty change" />
     <string id="BC_DefensivePact_TooltipProjected" text="After treaty" />
     <string id="BC_DefensivePact_TooltipBands" text="Pact Thresholds" />

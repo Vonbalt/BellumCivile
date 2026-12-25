@@ -241,7 +241,7 @@ internal static class DefensivePactThreatTests
         var indicatorType = assembly.GetType("BellumCivile.UI.Parley.TreatyThreatIndicatorVM", true);
         object Indicator(double before, object impact) => Activator.CreateInstance(indicatorType,
             BindingFlags.Instance | BindingFlags.NonPublic, null,
-            new object[] { new TaleWorlds.Localization.TextObject("Vlandia"), before, impact }, null);
+            new object[] { new TaleWorlds.Localization.TextObject("Vlandia"), before, .75d, impact }, null);
         string Display(object indicator) => (string)AccessTools.Property(indicatorType, "ValueText").GetValue(indicator);
         List<TooltipProperty> Hint(object indicator) => ((Func<List<TooltipProperty>>)AccessTools.Field(typeof(BasicTooltipViewModel), "_tooltipProperties")
             .GetValue(AccessTools.Field(indicatorType, "_hint").GetValue(indicator)))();

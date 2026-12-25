@@ -215,6 +215,10 @@ namespace BellumCivile.Behaviors
             return _byRealm.TryGetValue(realmId, out var record) ? record.Peek(now) : 0d;
         }
 
+        // A realm that has never gained threat has no ledger yet. Preview its rate without creating one.
+        internal double GetWeeklyDecay(Kingdom realm) => _byRealm.TryGetValue(realm.StringId, out var record)
+            ? record.WeeklyDecay : CampaignWeeklyRate(realm, _baseWeeklyDecay);
+
         internal bool SetThreatForTesting(Kingdom realm, double value, double now)
         {
             if (!_ratesInitialized || !BellumCivileOptions.DefensivePactsActive || realm == null || realm.IsEliminated || string.IsNullOrWhiteSpace(realm.StringId)

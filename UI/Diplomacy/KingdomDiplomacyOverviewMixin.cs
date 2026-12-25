@@ -83,7 +83,8 @@ namespace BellumCivile.ViewModelMixin
                 return false;
             TextObject name = realm.Name;
             double threat = tracker.GetThreat(realm.StringId, now);
-            hint.SetToolipCallback(() => DefensivePactThreatHint.Build(name, threat));
+            double weeklyDecay = tracker.GetWeeklyDecay(realm);
+            hint.SetToolipCallback(() => DefensivePactThreatHint.Build(name, threat, weeklyDecay));
             return true;
         }
 

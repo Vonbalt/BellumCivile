@@ -10,11 +10,11 @@ namespace BellumCivile.UI.Parley
         private readonly BasicTooltipViewModel _hint;
         private bool _hintVisible;
 
-        internal TreatyThreatIndicatorVM(TextObject realm, double current, DefensivePactTreatyThreat impact)
+        internal TreatyThreatIndicatorVM(TextObject realm, double current, double weeklyDecay, DefensivePactTreatyThreat impact)
         {
             double after = impact?.Project(current) ?? current;
             ValueText = DefensivePactThreatHint.FormatValue(current) + " " + DefensivePactThreatHint.FormatChange(current, after);
-            _hint = new BasicTooltipViewModel(() => DefensivePactThreatHint.Build(realm, current, after));
+            _hint = new BasicTooltipViewModel(() => DefensivePactThreatHint.Build(realm, current, weeklyDecay, after));
         }
 
         internal TreatyThreatIndicatorVM()

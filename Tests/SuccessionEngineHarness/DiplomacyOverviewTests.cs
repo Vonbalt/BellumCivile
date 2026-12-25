@@ -260,8 +260,8 @@ internal static class DiplomacyOverviewTests
 
         var threatHint = assembly.GetType("BellumCivile.UI.DefensivePactThreatHint", true);
         var currentHint = AccessTools.Method(threatHint, "Build");
-        List<TooltipProperty> CurrentThreatRows(string name, double value) => (List<TooltipProperty>)currentHint
-            .Invoke(null, new object[] { new TextObject(name), value, null });
+        List<TooltipProperty> CurrentThreatRows(string name, double value, double weekly = 1d) => (List<TooltipProperty>)currentHint
+            .Invoke(null, new object[] { new TextObject(name), value, weekly, null });
         List<TooltipProperty> TooltipRows(BasicTooltipViewModel vm) =>
             ((Func<List<TooltipProperty>>)AccessTools.Field(typeof(BasicTooltipViewModel), "_tooltipProperties").GetValue(vm))();
         string Value(IEnumerable<TooltipProperty> rows, string label) => rows.Single(row => row.DefinitionLabel == label).ValueLabel;
@@ -271,7 +271,17 @@ internal static class DiplomacyOverviewTests
             && firstThreat[0].PropertyModifier == (int)TooltipProperty.TooltipPropertyFlags.Title
             && Value(firstThreat, "Current threat") == "10" && Value(secondThreat, "Current threat") == "25"
             && !firstThreat.Any(row => row.DefinitionLabel == "After treaty"),
-            "Each diplomacy tooltip uses the correct realm as its gold header and shows only current threat");
+            "Each diplomacy tooltip uses the correct realm as its gold header and omits treaty projections");
+        int currentIndex = firstThreat.FindIndex(row => row.DefinitionLabel == "Current threat");
+        check(firstThreat[currentIndex + 1].DefinitionLabel == "Weekly decay" && firstThreat[currentIndex + 1].ValueLabel == "1"
+            && firstThreat[currentIndex + 2].ValueLabel.Contains("towns and castles")
+            && firstThreat[currentIndex + 2].ValueLabel.Contains("Chancellor")
+            && firstThreat[currentIndex + 2].ValueLabel.Contains("setback"),
+            "The weekly rate and its explanation follow current threat");
+        var disabled = CurrentThreatRows("First Realm", 10, 0);
+        check(Value(disabled, "Weekly decay") == "0" && disabled[currentIndex + 2].ValueLabel.Contains("does not fade")
+            && Value(CurrentThreatRows("First Realm", 0, .0025), "Weekly decay") == .0025.ToString("0.####"),
+            "A disabled rate is distinct from a small positive rate even when current threat is zero");
         (string Label, string Value, int Style)[] Explanation(IEnumerable<TooltipProperty> rows) => rows
             .SkipWhile(row => row.DefinitionLabel != "Pact Thresholds")
             .Select(row => (row.DefinitionLabel, row.ValueLabel, row.PropertyModifier)).ToArray();
@@ -284,11 +294,12 @@ internal static class DiplomacyOverviewTests
             "The shared structured sections show all bands, the early qualification, and the existing requirements");
         var parleyType = assembly.GetType("BellumCivile.UI.Parley.TreatyThreatIndicatorVM", true);
         var parleyIndicator = Activator.CreateInstance(parleyType, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
-            null, new object[] { new TextObject("First Realm"), 10d, null }, null);
+            null, new object[] { new TextObject("First Realm"), 10d, .5d, null }, null);
         var parleyHint = TooltipRows((BasicTooltipViewModel)AccessTools.Field(parleyType, "_hint").GetValue(parleyIndicator));
-        check(Explanation(parleyHint).SequenceEqual(explanation) && Value(parleyHint, "After treaty") == "10",
+        check(Explanation(parleyHint).SequenceEqual(explanation) && Value(parleyHint, "After treaty") == "10"
+            && Value(parleyHint, "Weekly decay") == .5.ToString("0.##"),
             "Diplomacy and peace parley use the same actual defensive-pact explanation");
-        check(new[] { "Current", "Projected", "Bands", "EarlyBand", "Requirements" }
+        check(new[] { "Current", "WeeklyDecay", "DecayFactors", "DecayDisabled", "Projected", "Bands", "EarlyBand", "Requirements" }
             .All(suffix => localizedIds.Count(id => id == "BC_DefensivePact_Tooltip" + suffix) == 1),
             "Current threat and shared rules have unique English localization entries");
 
@@ -401,7 +412,7 @@ internal static class DiplomacyOverviewTests
         var tracker = new DefensivePactThreatBehavior();
         var adjust = AccessTools.Method(typeof(DefensivePactThreatBehavior), "AdjustThreat");
         adjust.Invoke(tracker, new object[] { "first", 0d, 1d, 10d });
-        adjust.Invoke(tracker, new object[] { "second", 0d, 1d, 25d });
+        adjust.Invoke(tracker, new object[] { "second", 0d, 2d, 25d });
         var updateThreat = AccessTools.Method(mixinType, "UpdateThreatHint");
         var leftHint = new BasicTooltipViewModel(); var rightHint = new BasicTooltipViewModel();
         var hintHarmony = new Harmony("bellum.tests.overview.threat");
@@ -410,16 +421,16 @@ internal static class DiplomacyOverviewTests
             hintHarmony.Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Name"),
                 prefix: new HarmonyMethod(typeof(DiplomacyOverviewTests), nameof(RealmName)));
             bool Update(Kingdom realm, double day, BasicTooltipViewModel hint) => (bool)updateThreat.Invoke(null, new object[] { realm, tracker, day, hint });
-            bool Shows(BasicTooltipViewModel hint, string realm, string value)
+            bool Shows(BasicTooltipViewModel hint, string realm, string value, string weekly)
             {
                 var rows = TooltipRows(hint);
-                return rows[0].DefinitionLabel == realm && Value(rows, "Current threat") == value;
+                return rows[0].DefinitionLabel == realm && Value(rows, "Current threat") == value && Value(rows, "Weekly decay") == weekly;
             }
             check(Update(first, 0, leftHint) && Update(second, 0, rightHint)
-                && Shows(leftHint, "first", "10") && Shows(rightHint, "second", "25"),
+                && Shows(leftHint, "first", "10", "1") && Shows(rightHint, "second", "25", "2"),
                 "Diplomacy reads each selected kingdom's actual threat ledger");
             check(Update(second, 7, leftHint) && Update(first, 7, rightHint)
-                && Shows(leftHint, "second", "24") && Shows(rightHint, "first", "9")
+                && Shows(leftHint, "second", "23", "2") && Shows(rightHint, "first", "9", "1")
                 && !Update(null, 7, leftHint),
                 "Switching realms refreshes the correct hint and reads lazy threat decay; missing realms are hidden");
         }

@@ -110,8 +110,10 @@ namespace BellumCivile.UI.Parley
                     double now = CampaignTime.Now.ToDays;
                     projection.Impacts.TryGetValue(playerSide.StringId, out var playerImpact);
                     projection.Impacts.TryGetValue(opponent.StringId, out var opponentImpact);
-                    var first = new TreatyThreatIndicatorVM(playerSide.Name, threats.GetThreat(playerSide.StringId, now), playerImpact);
-                    var second = new TreatyThreatIndicatorVM(opponent.Name, threats.GetThreat(opponent.StringId, now), opponentImpact);
+                    var first = new TreatyThreatIndicatorVM(playerSide.Name, threats.GetThreat(playerSide.StringId, now),
+                        threats.GetWeeklyDecay(playerSide), playerImpact);
+                    var second = new TreatyThreatIndicatorVM(opponent.Name, threats.GetThreat(opponent.StringId, now),
+                        threats.GetWeeklyDecay(opponent), opponentImpact);
                     PlayerThreat = first;
                     OpponentThreat = second;
                     return;

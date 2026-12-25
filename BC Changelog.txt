@@ -999,3 +999,4 @@ Added claim feud portrait tooltips explaining each house's involvement, reasons 
 Improved AI war declarations to account for the combined military strength of client realms and their overlords.
 Fixed client realms independently forming or joining defensive pacts.
 Fixed wars involving client realms incorrectly counting as multiple fronts and accelerating war exhaustion.
+Improved threat tooltip of realms to show their current weekly decay.
