@@ -33,6 +33,15 @@ namespace BellumCivile
             return Campaign.Current.GetCampaignBehavior<DynasticHeirBehavior>()?.PeekReigningHeir(realm);
         }
 
+        /// <summary>Current overlord of a client kingdom, or null. Does not resolve rebels or feuding vassals.</summary>
+        public static Kingdom GetSuzerain(Kingdom client)
+        {
+            BellumIntegrationBehavior.RequireCampaignThread();
+            if (client == null || client.IsEliminated || string.IsNullOrWhiteSpace(client.StringId)) return null;
+            var suzerain = Campaign.Current.GetCampaignBehavior<ClientKingdomBehavior>()?.GetSuzerain(client);
+            return suzerain?.IsEliminated == false && suzerain.StringId != client.StringId ? suzerain : null;
+        }
+
         /// <summary>Liege of a private war side or the Crown opposed by a rebellion. Never a client overlord.</summary>
         public static Kingdom GetParentRealm(Kingdom side)
         {

@@ -51,10 +51,12 @@ namespace BellumCivile.Behaviors
 
         public ClientKingdomRecord GetClientRecord(Kingdom client)
         {
-            if (client == null)
-                return null;
-            EnsureCollectionsInitialized();
-            return _clients.FirstOrDefault(record => record?.ClientKingdomId == client.StringId);
+            // Load and reconciliation clean the records. Planner queries must not change them.
+            string id = client?.StringId;
+            if (string.IsNullOrWhiteSpace(id) || _clients == null) return null;
+            foreach (var record in _clients)
+                if (record?.ClientKingdomId == id) return record;
+            return null;
         }
 
         public Kingdom GetSuzerain(Kingdom client)

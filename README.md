@@ -1162,6 +1162,7 @@ objects. Read on the campaign thread once per relevant conflict/side or clan, no
 | `GetWarScore(realm, enemy)` | `float?`. Positive favors the first realm; zero is tied, null means no active record. |
 | `IsPeacePending(realm, enemy)` | `bool`. Parley, pending white peace offer, queued terminal settlement or resolution in progress. Not a prediction of acceptance. |
 | `GetRaidedVillages(realm, enemy)` | `IReadOnlyList<Settlement>` already credited to the first side in this war, even if the villages recovered. |
+| `GetSuzerain(client)` | Current overlord (`Kingdom`) of a client kingdom. Null for independent realms, missing or eliminated parties, and temporary realms. |
 | `GetParentRealm(side)` | `Kingdom` of the Crown opposed by rebels or liege of either feuding house. Null for ordinary realms, including clients. |
 | `GetFeudTargets(side)` | `IReadOnlyList<Settlement>` under the disputed de facto title. Pass the temporary kingdom, not its parent. |
 | `ControlsFeudTargets(side)` | `bool?`: true if this side controls the objective, false if its opponent does, null for neither or no active private war. Higher titles count immediate de facto child titles, not the number of forts. |
@@ -1169,6 +1170,11 @@ objects. Read on the campaign thread once per relevant conflict/side or clan, no
 | `GetWarWill(clan)` | `float` from 0 to 100. Raw war will, not offensive willingness. A new house reads the configured starting value without writing a record. |
 | `GetRealmHeir(realm)` | `Hero` recorded for the reigning house or null. Never starts a succession calculation. |
 | `GetClaimedSettlements(clan)` | `IReadOnlyList<Settlement>` covered by active claims, expanding higher titles through de jure baronies and removing duplicates. |
+
+War queries use the exact pair supplied. For a client fighting alongside its overlord, resolve
+`GetSuzerain(realm) ?? realm` on **both** sides. If the two resulting kingdoms are at war with
+each other, use that pair for `GetWarAimType`, `GetWarAimTargets` and `IsPeacePending`.
+Otherwise keep the original pair. Recheck before committing to a siege or raid, not for every party.
 
 Foreign aims use the recorded declaration, not a new vote or a randomly selected Marshal quest.
 `Reclaim`, `CulturalUnification`, `Conquest` and `Frontier` designate forts. `Plunder` includes the

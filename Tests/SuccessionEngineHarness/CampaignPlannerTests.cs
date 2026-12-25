@@ -197,6 +197,8 @@ internal static class CampaignPlannerTests
             && !BellumIntegration.GetRaidedVillages(enemy, realm).Any(), "Only the credited side sees the raid");
         war.BeginParley(false, 3);
         check(BellumIntegration.IsPeacePending(realm, enemy), "Active parley is visible");
+        declaration.SetPublicDeclarationMotive(new WarTargetMotive { Type = WarTargetMotiveType.RichFrontierPrize, SubjectId = "fort" });
+        CheckClientWar(check, items, realm, enemy);
         war.MarkEnded(4);
         check(!BellumIntegration.IsPeacePending(realm, enemy) && BellumIntegration.GetWarScore(enemy, realm) == null
             && !BellumIntegration.GetWarAimTargets(realm, enemy).Any(), "Ended war cannot leak cached targets");
@@ -208,10 +210,38 @@ internal static class CampaignPlannerTests
         Field<List<FactionObject>>(items.OfType<FactionManagerBehavior>().Single(), "_activeFactions").Add(revolt);
         var civil = new WarScoreRecord(key, enemy.StringId, realm.StringId, 5, war.FiefSnapshots, WarScoreConflictType.CivilWar);
         Field<List<WarScoreRecord>>(scores, "_wars").Add(civil);
-        check(BellumIntegration.GetParentRealm(enemy) == realm
+        check(BellumIntegration.GetParentRealm(enemy) == realm && BellumIntegration.GetSuzerain(enemy) == null
             && BellumIntegration.GetWarAimType(realm, enemy) == "Independence"
             && BellumIntegration.GetWarAimTargets(enemy, realm).Single() == _fort,
             "New civil war between the same realms uses the rebel's initial holdings without rolling a quest");
+    }
+
+    private static void CheckClientWar(Action<bool, string> check, List<CampaignBehaviorBase> items, Kingdom realm, Kingdom enemy)
+    {
+        var client = Realm("client");
+        check(BellumIntegration.GetSuzerain(client) == null, "Missing client behavior has no overlord");
+        var clients = new ClientKingdomBehavior();
+        items.Add(clients);
+        var records = Field<List<ClientKingdomRecord>>(clients, "_clients");
+        records.Add(null);
+        records.Add(new ClientKingdomRecord(client.StringId, realm.StringId, 0, true, 0));
+        var principal = BellumIntegration.GetSuzerain(client);
+        check(principal == realm && BellumIntegration.GetParentRealm(client) == null
+            && BellumIntegration.GetSuzerain(realm) == null && BellumIntegration.GetSuzerain(null) == null,
+            "Clientage is distinct from an internal war and has no reverse lookup");
+        check(!BellumIntegration.IsPeacePending(client, enemy) && BellumIntegration.IsPeacePending(principal, enemy)
+            && BellumIntegration.GetWarAimType(principal, enemy) == "Conquest"
+            && BellumIntegration.GetWarAimTargets(principal, enemy).Single() == _fort,
+            "The client's planner can see the principal war's peace talks and objective");
+        check(records.Count == 2 && clients.RuntimeRevision == 0, "Planner lookups do not reconcile client records");
+        Set(client, "_isEliminated", true);
+        check(BellumIntegration.GetSuzerain(client) == null, "Eliminated client is ignored");
+        Set(client, "_isEliminated", false);
+        Set(realm, "_isEliminated", true);
+        check(BellumIntegration.GetSuzerain(client) == null, "Eliminated overlord is ignored");
+        Set(realm, "_isEliminated", false);
+        records.Clear();
+        check(BellumIntegration.GetSuzerain(client) == null, "Released client immediately loses its overlord");
     }
 
     private static void CheckFeud(Action<bool, string> check, List<CampaignBehaviorBase> items, Kingdom realm, Clan claimant, Clan holder)
@@ -228,7 +258,8 @@ internal static class CampaignPlannerTests
             "", "fort", "", 0, 0);
         Field<Dictionary<string, FeudalTitleRecord>>(titles, "_titlesById").Add("barony", title);
         check(BellumIntegration.GetParentRealm(first) == realm && BellumIntegration.GetParentRealm(second) == realm
-            && BellumIntegration.GetParentRealm(realm) == null, "Both feud sides point to the liege");
+            && BellumIntegration.GetParentRealm(realm) == null && BellumIntegration.GetSuzerain(first) == null,
+            "Both feud sides point to the liege without becoming clients");
         check(BellumIntegration.GetFeudTargets(first).Single() == _fort && BellumIntegration.ControlsFeudTargets(first) == true
             && BellumIntegration.ControlsFeudTargets(second) == false && BellumIntegration.ControlsFeudTargets(realm) == null,
             "Feud objectives use live de facto control and invert for the holder");
