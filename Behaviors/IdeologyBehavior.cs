@@ -23,7 +23,7 @@ namespace BellumCivile.Behaviors
     /// Why did I do this file?
     /// This is the core tick engine for the permanent political parties. It drives the sorting of lords into ideologies, calculates the target baseline mood, applies daily drift, and evaluates triggers for armed rebellions, massive map events, and cascading defections.
     /// </summary>
-    public class IdeologyBehavior : CampaignBehaviorBase
+    public partial class IdeologyBehavior : CampaignBehaviorBase
     {
         internal static bool IsModAddingDecision = false;
 
@@ -742,7 +742,8 @@ namespace BellumCivile.Behaviors
             BellumCivileNotifications.ShowPersonal(text, color);
         }
 
-        private Dictionary<FactionType, float> CalculateRawIdeologyScores(Clan clan, List<FactionObject> factions, CourtPoliticalPositionContext politicalContext)
+        private Dictionary<FactionType, float> CalculateRawIdeologyScores(Clan clan, List<FactionObject> factions,
+            CourtPoliticalPositionContext politicalContext, CourtAlignment preview = null)
         {
             Hero h = clan.Leader;
             int honor = h?.GetTraitLevel(DefaultTraits.Honor) ?? 0;
@@ -750,17 +751,29 @@ namespace BellumCivile.Behaviors
             int mercy = h?.GetTraitLevel(DefaultTraits.Mercy) ?? 0;
             int valor = h?.GetTraitLevel(DefaultTraits.Valor) ?? 0;
             int calculating = h?.GetTraitLevel(DefaultTraits.Calculating) ?? 0;
-            var scores = CourtAffiliationMath.Personality(honor, generosity, mercy, valor, calculating);
+            if (preview != null)
+                preview.Nature = new CourtDisposition
+                {
+                    Honor = honor, Generosity = generosity, Mercy = mercy, Valor = valor, Calculating = calculating
+                };
+            var scores = CourtAffiliationMath.Personality(honor, generosity, mercy, valor, calculating,
+                preview == null ? null : new Action<FactionType, CourtDisposition>(preview.RecordDisposition));
             var titles = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
             int rank = 0;
             if (titles != null)
                 foreach (var title in titles.GetTitlesHeldByClan(clan, true).Where(t => t.IsActive))
-                    rank = Math.Max(rank, CourtAffiliationMath.Rank(title.TitleType));
-            scores[FactionType.Nobility] += rank * 2;
-            scores[FactionType.Glory] += Math.Max(0, Math.Min(8, 2 * (clan.Tier - 2)));
-            scores[FactionType.Liberty] += 8 - rank * 2;
+                {
+                    int weight = CourtAffiliationMath.Rank(title.TitleType);
+                    if (weight <= rank) continue;
+                    rank = weight;
+                    if (preview != null) preview.Title = title;
+                }
+            AddStanding(FactionType.Nobility, rank * 2);
+            AddStanding(FactionType.Glory, Math.Max(0, Math.Min(8, 2 * (clan.Tier - 2))));
+            AddStanding(FactionType.Liberty, 8 - rank * 2);
             var training = CourtAffiliationMath.Training(h);
             foreach (var type in CourtFactionRoster.Types) scores[type] += training[type];
+            if (preview != null) training.TryGetValue(preview.Allegiance, out preview.Training);
             if (PoliticalContextBehavior.HasFaith)
             {
                 var tradition = factions.FirstOrDefault(f => f.Type == FactionType.Tradition);
@@ -770,15 +783,34 @@ namespace BellumCivile.Behaviors
                         ? PoliticalContextBehavior.Relationship(h, clan.Kingdom.RulingClan?.Leader)
                         : PoliticalContextBehavior.Compare(tradition.TraditionFaith, h);
                     bool local = h.Culture != null && h.Culture == clan.Kingdom.Culture;
-                    scores[FactionType.Tradition] = TraditionRules.Affiliation(honor, calculating, mercy,
-                        PoliticalContextBehavior.Devotion(h), PoliticalContextBehavior.For(h).Observance)
-                        + TraditionRules.Standing(rank, local, affinity);
+                    var traits = TraditionRules.Disposition(honor, calculating, mercy,
+                        PoliticalContextBehavior.Devotion(h), PoliticalContextBehavior.For(h).Observance);
+                    scores[FactionType.Tradition] = traits.Total + TraditionRules.Standing(rank, local, affinity,
+                        out int peerage, out int culture, out int faith);
+                    if (preview?.Allegiance == FactionType.Tradition)
+                    {
+                        preview.Traits = traits;
+                        preview.Standing = peerage;
+                        preview.Culture = culture;
+                        preview.Faith = faith;
+                    }
                 }
             }
             foreach (var faction in factions)
-                if (scores.ContainsKey(faction.Type))
-                    scores[faction.Type] += politicalContext.GetSocialScore(clan, faction).Total;
+            {
+                if (!scores.ContainsKey(faction.Type)) continue;
+                bool explain = preview?.Allegiance == faction.Type;
+                var ties = politicalContext.GetSocialScore(clan, faction, explain ? preview.Ties : null);
+                scores[faction.Type] += ties.Total;
+                if (explain) preview.Social = ties;
+            }
             return scores;
+
+            void AddStanding(FactionType type, int value)
+            {
+                scores[type] += value;
+                if (preview?.Allegiance == type) preview.Standing = value;
+            }
         }
 
         private const int MinimumCourtFounders = 2;
@@ -860,8 +892,7 @@ namespace BellumCivile.Behaviors
                 var faction = candidate.Current;
                 if (faction == null || faction.Members.Count != 1 || faction.Members[0] != candidate.House
                     || manager.AwaitingPlayerReturn(faction) || !faction.BeginSingleHouseTerm()) continue;
-                var agenda = CourtAgendaBehavior.Current?.GetAgenda(kingdom, faction);
-                if (agenda != null && (agenda.IsUnopened || agenda.IsFiled || agenda.IsOngoingObjective)) continue;
+                if (HasUnfinishedBusiness(kingdom, faction)) continue;
                 expired.Add(candidate);
             }
             if (expired.Count == 0) return;

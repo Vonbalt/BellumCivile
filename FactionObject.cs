@@ -636,11 +636,12 @@ namespace BellumCivile
                 && rebelKingdom.IsAtWarWith(ParentKingdom);
         }
 
+        internal bool HasSpentThreeTermsAlone => _singleHouseTerms >= 3;
+
         // The first opening starts the clock. Three full terms have elapsed at the fourth opening.
         internal bool BeginSingleHouseTerm()
         {
-            const int recoveryTerms = 3;
-            if (_singleHouseTerms >= recoveryTerms) return true;
+            if (HasSpentThreeTermsAlone) return true;
             _singleHouseTerms++;
             return false;
         }

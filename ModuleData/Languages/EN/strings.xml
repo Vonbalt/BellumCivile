@@ -931,6 +931,47 @@
     <string id="BC_Score_ActiveRebelMember" text="This clan is fighting in the {REBEL_KINGDOM} against {PARENT_KINGDOM} with the objective of {DEMAND}" />
     <string id="BC_Score_TooltipTitle" text="{LEADER_NAME}" />
     <string id="BC_Score_TooltipTitleUnknown" text="Rebellious Intent" />
+    <string id="BC_Alignment_Title" text="Court Alignment" />
+    <string id="BC_Alignment_Unknown" text="The loyalties of this house are uncertain." />
+    <string id="BC_Alignment_Total" text="Total Affinity" />
+    <string id="BC_Alignment_Next" text="Next Court Term" />
+    <string id="BC_Alignment_Unformed" text="{FACTION} (not founded)" />
+    <string id="BC_Alignment_Honor" text="Sense of honor" />
+    <string id="BC_Alignment_Dishonor" text="Disregard for honor" />
+    <string id="BC_Alignment_Generosity" text="Generosity" />
+    <string id="BC_Alignment_Greed" text="Stinginess" />
+    <string id="BC_Alignment_Mercy" text="Merciful nature" />
+    <string id="BC_Alignment_Cruelty" text="Cruel nature" />
+    <string id="BC_Alignment_Valor" text="Valor in battle" />
+    <string id="BC_Alignment_Timid" text="Fear of battle" />
+    <string id="BC_Alignment_Caution" text="Calculating nature" />
+    <string id="BC_Alignment_Impulse" text="Impulsive nature" />
+    <string id="BC_Alignment_Devotion" text="Religious devotion" />
+    <string id="BC_Alignment_Doubt" text="Doubts about the faith" />
+    <string id="BC_Alignment_Observance" text="Pious habits" />
+    <string id="BC_Alignment_Lax" text="Neglect of religious duties" />
+    <string id="BC_Alignment_Culture" text="Ties to the realm's culture" />
+    <string id="BC_Alignment_Faith" text="Shared faith" />
+    <string id="BC_Alignment_Difference" text="Religious differences" />
+    <string id="BC_Alignment_Renown" text="Renown of the house" />
+    <string id="BC_Alignment_NoRank" text="Modest standing" />
+    <string id="BC_Alignment_Rank" text="Rank of {RANK}" />
+    <string id="BC_Alignment_Military" text="Military experience" />
+    <string id="BC_Alignment_Diplomacy" text="Diplomacy and trade" />
+    <string id="BC_Alignment_Steward" text="Stewardship and leadership" />
+    <string id="BC_Alignment_Friend" text="Friendship with {HOUSE}" />
+    <string id="BC_Alignment_Marriage" text="Marriage ties with {HOUSE}" />
+    <string id="BC_Alignment_Liege" text="Allegiance to {HOUSE}" />
+    <string id="BC_Alignment_Legal" text="Rightful liege: {HOUSE}" />
+    <string id="BC_Alignment_Actual" text="Present liege: {HOUSE}" />
+    <string id="BC_Alignment_Player" text="The allegiance of your house is yours to decide." />
+    <string id="BC_Alignment_Switch" text="{LORD} may leave the {CURRENT} to join the {RIVAL} next term." />
+    <string id="BC_Alignment_Isolated" text="Unless another house rallies to the {CURRENT}, {LORD} may disband it next term." />
+    <string id="BC_Alignment_Fallback" text="{LORD} may seek allies to found the {RIVAL}. Failing that, the {OTHER} may win this house over." />
+    <string id="BC_Alignment_Found" text="{LORD} would need another house's backing to found the {RIVAL}." />
+    <string id="BC_Alignment_Leader" text="Though drawn to the {RIVAL}, {LORD} is reluctant to forsake those who look to them for leadership." />
+    <string id="BC_Alignment_Lean" text="{LORD} favors the {RIVAL}, yet seems reluctant to leave the {CURRENT}." />
+    <string id="BC_Alignment_Stay" text="{LORD} is likely to stand by the {CURRENT}." />
     <string id="BC_Score_Label_Status" text="Status" />
     <string id="BC_Score_Label_Regards" text="Regards" />
     <string id="BC_Score_Label_Grievances" text="Grievances" />
@@ -2031,6 +2072,26 @@
     <string id="BC_FeudHover_MoreExpected" text="Other houses may answer the call ({COUNT})." />
     <string id="BC_FeudHover_ExpectedNote" text="Expected support is not pledged and does not count toward current power." />
     <string id="BC_FeudHover_ReasonUnknown" text="Reason not recorded" />
+    <string id="BC_FeudHover_Claimant" text="Claimant" />
+    <string id="BC_FeudHover_Defender" text="Defender" />
+    <string id="BC_FeudHover_Defense" text="This house defends its hold on the {TITLE} against {RIVAL}." />
+    <string id="BC_FeudHover_Strong" text="This house presses a strong claim to the {TITLE}, held by {RIVAL}." />
+    <string id="BC_FeudHover_Weak" text="This house presses a weak claim to the {TITLE}, held by {RIVAL}." />
+    <string id="BC_FeudHover_OtherHouse" text="another house" />
+    <string id="BC_FeudHover_Supports" text="Supports" />
+    <string id="BC_FeudHover_Contribution" text="Military Contribution" />
+    <string id="BC_FeudHover_Strength" text="Clan Strength" />
+    <string id="BC_FeudHover_Total" text="Total Power" />
+    <string id="BC_FeudHover_VassalWar" text="This house has taken up arms in service to its liege." />
+    <string id="BC_FeudHover_Vassal" text="Bound by feudal duty, this house has pledged its support to its liege." />
+    <string id="BC_FeudHover_MarriageWar" text="Bound by marriage, this house has taken up arms alongside its allies." />
+    <string id="BC_FeudHover_Marriage" text="This house has pledged its support in honor of a marriage alliance." />
+    <string id="BC_FeudHover_KinWar" text="This house has taken up arms alongside its kin." />
+    <string id="BC_FeudHover_Kin" text="This house has pledged its support to its kin." />
+    <string id="BC_FeudHover_FriendWar" text="This house has taken up arms for a close friend." />
+    <string id="BC_FeudHover_Friend" text="This house has pledged its support to a close friend." />
+    <string id="BC_FeudHover_InArms" text="This house has taken up arms in the dispute." />
+    <string id="BC_FeudHover_Pledged" text="This house has pledged its support in the dispute." />
     <string id="BC_ClaimFeud_Status_WaitForeignWar" text="Private war pending: the realm is at war abroad" />
     <string id="BC_ClaimFeud_Status_WaitFiefAllocation" text="Private war pending: fief distribution" />
     <string id="BC_ClaimFeud_PauseForeignWar" text="the realm is at war abroad" />

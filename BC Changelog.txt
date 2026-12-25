@@ -994,3 +994,5 @@ Single-clan NPC court factions now disband after three consecutive terms without
 Fixed a compatibility issue preventing Traits of Calradia from applying its personality-based army creation restrictions.
 Added Dynastic Continuity, allowing players to relinquish clan leadership to an heir or continue their dynasty through eligible cadet branches after death, including support for regencies.
 Expanded Bellum's public API to expose client kingdoms' overlords for improved compatibility with campaign AI overhauls.
+Added Court Alignment tooltips to court faction portraits, explaining each house's political preferences and likely allegiance next term.
+Added claim feud portrait tooltips explaining each house's involvement, reasons for support and contribution to the balance of power.

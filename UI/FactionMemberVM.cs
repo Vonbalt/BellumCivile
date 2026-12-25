@@ -15,8 +15,7 @@ using O = BellumCivile.BellumCivileOptions;
 namespace BellumCivile.UI
 {
     /// <summary>
-    /// Why did I do this file?
-    /// To provide the ViewModel for individual clan members within a faction, handling their visual banner display and generating the detailed tooltip breaking down exactly why they want to rebel.
+    /// A house's portrait and banner, with a tooltip specific to its roster.
     /// </summary>
     public class FactionMemberVM : ViewModel
     {
@@ -26,7 +25,19 @@ namespace BellumCivile.UI
         private BannerImageIdentifierVM _bannerVisual;
         private CharacterImageIdentifierVM _portraitVisual;
         private HintViewModel _scoreHint;
-        private readonly BasicTooltipViewModel _scoreTooltip;
+        private BasicTooltipViewModel _scoreTooltip;
+        private readonly FactionObject _courtFaction;
+        private readonly Func<List<TooltipProperty>> _feudHint;
+
+        internal FactionMemberVM(Clan clan, Func<List<TooltipProperty>> feudHint) : this(clan, false)
+        {
+            _feudHint = feudHint;
+        }
+
+        internal FactionMemberVM(Clan clan, FactionObject faction) : this(clan, !faction.IsIdeology)
+        {
+            if (faction.IsIdeology) _courtFaction = faction;
+        }
 
         public FactionMemberVM(Clan clan, bool showRebelliousIntent = true)
         {
@@ -374,6 +385,35 @@ namespace BellumCivile.UI
 
         [DataSourceProperty] public bool ShowRebelliousIntent => _showRebelliousIntent;
         [DataSourceProperty] public bool ShowPlainPortrait => !_showRebelliousIntent;
+
+        public void ExecuteBeginFeudHint()
+        {
+            if (_feudHint == null) return;
+            var rows = _feudHint();
+            _scoreTooltip = new BasicTooltipViewModel(() => rows);
+            _scoreTooltip.ExecuteBeginHint();
+        }
+
+        public void ExecuteEndFeudHint()
+        {
+            if (_feudHint == null) return;
+            _scoreTooltip?.ExecuteEndHint();
+            _scoreTooltip = null;
+        }
+
+        public void ExecuteBeginAlignmentHint()
+        {
+            if (_courtFaction == null) return;
+            _scoreTooltip = CourtAlignmentTooltip.Create(_clan, _courtFaction);
+            _scoreTooltip.ExecuteBeginHint();
+        }
+
+        public void ExecuteEndAlignmentHint()
+        {
+            if (_courtFaction == null) return;
+            _scoreTooltip?.ExecuteEndHint();
+            _scoreTooltip = null;
+        }
 
         public void ExecuteBeginScoreHint()
         {

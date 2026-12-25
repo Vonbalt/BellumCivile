@@ -13,7 +13,7 @@ using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
-internal static class PlayerCourtAffiliationTests
+internal static partial class PlayerCourtAffiliationTests
 {
     private static readonly Dictionary<Clan, Kingdom> Realms = new Dictionary<Clan, Kingdom>();
     private static readonly Dictionary<Kingdom, Clan> Crowns = new Dictionary<Kingdom, Clan>();
@@ -49,7 +49,7 @@ internal static class PlayerCourtAffiliationTests
     private static CourtAgendaBehavior _court;
     private static bool Court(ref CourtAgendaBehavior __result) { __result = _court; return false; }
     private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Zero; return false; }
-    private static bool Pick(ref int __result) { __result = 0; return false; }
+    private static bool Pick(ref int __result) { _draws++; __result = 0; return false; }
     private static bool Interval(ref int __result) { __result = 2; return false; }
     private static bool Skip() => false;
     private static bool Register(FactionObject newFaction)
@@ -455,9 +455,10 @@ internal static class PlayerCourtAffiliationTests
             var forget = AccessTools.Method(ManagerType, "ForgetPlayerCourtAffiliation");
             check(PatchProcessor.GetOriginalInstructions(AccessTools.Method(typeof(FactionsWindowVM), "ExecuteJoin"))
                 .Any(i => i.Calls(forget)), "Explicit player court departure clears the saved preference through the UI");
-            Patch(AccessTools.Method(typeof(IdeologyBehavior), "CalculateRawIdeologyScores"), nameof(Scores));
             Patch(AccessTools.PropertyGetter(typeof(CourtAgendaBehavior), "Current"), nameof(Court));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Name"), nameof(ClanName));
+            CheckAlignment(check);
+            Patch(AccessTools.Method(typeof(IdeologyBehavior), "CalculateRawIdeologyScores"), nameof(Scores));
             Patch(AccessTools.Method(typeof(RebellionPowerHelper), "CalculateClanPower"), nameof(Power));
             CheckNpcFounding(check);
         }

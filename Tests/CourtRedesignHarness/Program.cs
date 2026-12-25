@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -64,9 +65,19 @@ internal static class Program
             int[] trait = new int[5];
             for (int axis = 0; axis < 5; axis++) { trait[axis] = n % 5 - 2; n /= 5; }
             var result = CourtAffiliationMath.Personality(trait[0], trait[1], trait[2], trait[3], trait[4]);
+            var reasons = new Dictionary<FactionType, CourtDisposition>();
+            var preview = CourtAffiliationMath.Personality(trait[0], trait[1], trait[2], trait[3], trait[4], reasons.Add);
             for (int bloc = 0; bloc < 3; bloc++)
+            {
                 Check(result[types[bloc]] == Enumerable.Range(0, 5).Sum(a => trait[a] * weights[a, bloc]), "Personality matrix");
+                var row = reasons[types[bloc]];
+                int[] parts = { row.Honor, row.Generosity, row.Mercy, row.Valor, row.Calculating };
+                Check(preview[types[bloc]] == result[types[bloc]] && row.Total == result[types[bloc]]
+                    && Enumerable.Range(0, 5).All(a => parts[a] == trait[a] * weights[a, bloc]), "Signed court disposition matches each trait");
+            }
         }
+        Check(new CourtDisposition { Honor = 6, Devotion = 9, Observance = -2 }.Total == 13,
+            "Devotion and observance each contribute once, including opposing signs");
         foreach (var anchor in new[] { (0,0f), (60,0f), (80,.5f), (100,1f), (150,2f), (200,3f), (250,4f), (300,4f) })
             Check(CourtAffiliationMath.Competence(anchor.Item1) == anchor.Item2, "Training competence anchor");
         var hero = new Hero();

@@ -75,6 +75,7 @@ internal static class ClaimFeudTooltipTests
             Set(clan, "<CurrentTotalStrength>k__BackingField", power);
             Set(clan, "_kingdom", realm);
             var hero = Blank<Hero>();
+            Set(hero, "_name", new TextObject("Lord of " + name));
             Set(hero, "_heroState", Hero.CharacterStates.Active);
             Set(clan, "_leader", hero);
             houses.Add(clan);
@@ -88,7 +89,8 @@ internal static class ClaimFeudTooltipTests
         _vassal = House("Vassal House", 105);
         _ally = holder;
         _married = House("Married House", 210);
-        _rival = House("Divided House", 310).Leader;
+        var divided = House("Divided House", 310);
+        _rival = divided.Leader;
         _favored = holder.Leader;
         _other = claimant.Leader;
         House("Neutral House", 600);
@@ -99,6 +101,10 @@ internal static class ClaimFeudTooltipTests
         var claimantSide = new List<Clan> { claimant };
         var holderSide = new List<Clan> { holder };
         var prepare = AccessTools.Method(typeof(ClaimFeudItemVM), "RefreshFeudTooltips");
+        var portrait = AccessTools.Method(typeof(ClaimFeudItemVM), "BuildFeudPortraitTooltip");
+        List<TooltipProperty> Portrait(Clan clan, Clan leader) =>
+            (List<TooltipProperty>)portrait.Invoke(view, new object[] { clan, leader,
+                leader == claimant ? holder : claimant, new TextObject("Barony of Charas") });
         var mod = typeof(ClaimFeudBehavior).Assembly;
         var power = AccessTools.Method(mod.GetType("BellumCivile.RebellionPowerHelper"), "CalculateFactionPower");
         void Refresh()
@@ -136,6 +142,13 @@ internal static class ClaimFeudTooltipTests
                 "Forecasting never rolls, records a pledge, or adds forecast power to the bar");
             check(Contains(Rows(view.BalanceOfPowerHint), "At 100%") && Contains(Rows(view.BalanceOfPowerHint), "Expected support is not counted"),
                 "Balance tooltip explains parity and excludes expected support");
+            var pressing = Portrait(claimant, claimant);
+            var defending = Portrait(holder, holder);
+            check(pressing[0].DefinitionLabel == "Lord of Claimant" && Contains(pressing, "weak claim to the Barony of Charas, held by Holder")
+                && defending[0].DefinitionLabel == "Lord of Holder" && Contains(defending, "defends its hold on the Barony of Charas against Claimant"),
+                "Leader portraits identify the opposing houses, disputed title and claim strength");
+            check(_rolls == 0 && !Contains(pressing, "Vassal House") && !Contains(defending, "Married House"),
+                "Portraits do not roll or include expected supporters");
             var intensity = Rows(view.FeudIntensityHint);
             check(Contains(intensity, "Rising by") && Contains(intensity, "33%") && Contains(intensity, "66%")
                 && Contains(intensity, "80%") && Contains(intensity, "100%"), "Intensity shows the live rate and four milestones");
@@ -162,7 +175,30 @@ internal static class ClaimFeudTooltipTests
             var save = (Dictionary<string, int>)savedField.GetValue(record);
             savedField.SetValue(record, new Dictionary<string, int>(save));
             check(Contains(Rows(view.ClaimantPowerHint), "vassal of Claimant"), "Saved reasons round-trip as IDs");
+            Set(_vassal, "_influence", 40f);
+            var vassal = Portrait(_vassal, claimant);
+            check(vassal.Any(row => row.DefinitionLabel == "Supports" && row.ValueLabel == "Claimant") && Contains(vassal, "feudal duty")
+                && Contains(Portrait(_married, holder), "marriage alliance") && Contains(Portrait(divided, holder), "close friend"),
+                "Both sides use the saved reason for each pledge even after relations change");
+            check(vassal.Any(row => row.DefinitionLabel == "Clan Strength" && row.ValueLabel == "105")
+                && vassal.Any(row => row.DefinitionLabel == "Influence" && row.ValueLabel == "40")
+                && vassal.Any(row => row.DefinitionLabel == "Total Power" && row.ValueLabel == "145")
+                && Portrait(claimant, claimant).Any(row => row.DefinitionLabel == "Total Power" && row.ValueLabel == "392"),
+                "Portrait power combines only that house's military strength and influence");
+            var savedReasons = (Dictionary<string, int>)savedField.GetValue(record);
+            savedReasons[_vassal.StringId] = (int)Enum.Parse(mod.GetType("BellumCivile.CivilWarSolidarityReason"), "DynasticKin");
+            var beforeWar = record.State;
+            record.SetState(ClaimFeudState.DefiedPendingWar);
+            check(Contains(Portrait(_vassal, claimant), "pledged its support to its kin"), "Pending war still describes a pledge");
+            record.SetState(ClaimFeudState.WarActive);
+            check(Contains(Portrait(_vassal, claimant), "taken up arms alongside its kin")
+                && Contains(Portrait(_married, holder), "taken up arms") && Contains(Portrait(divided, holder), "taken up arms"),
+                "Private war changes the wording without losing the reason for support");
             savedField.SetValue(record, null);
+            check(Contains(Portrait(_married, holder), "taken up arms in the dispute"), "War without a saved reason has neutral wording");
+            record.SetState(beforeWar);
+            check(Contains(Portrait(_vassal, claimant), "pledged its support in the dispute") && _rolls == 3,
+                "Legacy portraits do not infer motives from present ties or reroll calls");
             check(Contains(Rows(view.ClaimantPowerHint), "Reason not recorded") && Contains(Rows(view.ClaimantPowerHint), "Vassal House"),
                 "Legacy saves keep their pledge without inventing a reason");
             for (int i = 0; i < 6; i++) claimantSide.Add(House("Extra House " + i, 80f - i));
@@ -174,8 +210,9 @@ internal static class ClaimFeudTooltipTests
             savedField.SetValue(record, save);
             AccessTools.Method(typeof(ClaimFeudRecord), "RecordWithdrawal").Invoke(record, new object[] { _vassal.StringId });
             check(!save.ContainsKey(_vassal.StringId), "Removing a pledge drops its saved reason");
-            record.Reactivate(realm.StringId, FeudalClaimStrength.Weak, 10f, 12f, "claim", "");
+            record.Reactivate(realm.StringId, FeudalClaimStrength.Strong, 10f, 12f, "claim", "");
             check(save.Count == 0, "A renewed feud does not carry over old pledge reasons");
+            check(Contains(Portrait(claimant, claimant), "strong claim"), "A renewed feud displays the new claim strength");
         }
         finally
         {

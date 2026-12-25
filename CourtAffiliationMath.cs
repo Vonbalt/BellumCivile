@@ -6,16 +6,36 @@ using TaleWorlds.Core;
 
 namespace BellumCivile
 {
+    internal struct CourtDisposition
+    {
+        internal int Honor, Generosity, Mercy, Valor, Calculating, Devotion, Observance;
+        internal int Total => Honor + Generosity + Mercy + Valor + Calculating + Devotion + Observance;
+    }
+
     internal static class CourtAffiliationMath
     {
-        internal static Dictionary<FactionType, float> Personality(int honor, int generosity, int mercy, int valor, int calculating)
+        internal static Dictionary<FactionType, float> Personality(int honor, int generosity, int mercy, int valor, int calculating,
+            Action<FactionType, CourtDisposition> explain = null)
         {
-            return new Dictionary<FactionType, float>
+            var scores = new Dictionary<FactionType, float>();
+            void Add(FactionType type, CourtDisposition traits)
             {
-                [FactionType.Nobility] = 8 * honor - 4 * generosity + 2 * mercy + 4 * calculating,
-                [FactionType.Glory] = 2 * honor + 2 * generosity - 4 * mercy + 8 * valor - 4 * calculating,
-                [FactionType.Liberty] = 4 * honor + 8 * generosity + 4 * mercy + 2 * calculating
-            };
+                scores[type] = traits.Total;
+                explain?.Invoke(type, traits);
+            }
+            Add(FactionType.Nobility, new CourtDisposition
+            {
+                Honor = 8 * honor, Generosity = -4 * generosity, Mercy = 2 * mercy, Calculating = 4 * calculating
+            });
+            Add(FactionType.Glory, new CourtDisposition
+            {
+                Honor = 2 * honor, Generosity = 2 * generosity, Mercy = -4 * mercy, Valor = 8 * valor, Calculating = -4 * calculating
+            });
+            Add(FactionType.Liberty, new CourtDisposition
+            {
+                Honor = 4 * honor, Generosity = 8 * generosity, Mercy = 4 * mercy, Calculating = 2 * calculating
+            });
+            return scores;
         }
         internal static int Rank(FeudalTitleType type)
         {

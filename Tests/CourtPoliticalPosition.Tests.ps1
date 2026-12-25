@@ -190,6 +190,15 @@ public static class CourtPoliticalTests {
   MarriageAllianceHelper.Pairs.Add("subject:ruler");MarriageAllianceHelper.Pairs.Add("subject:friend");MarriageAllianceHelper.Pairs.Add("subject:third");
   var ties=new CourtSocialTieContext(realm,Titles);
   var s=ties.GetScore(c,bloc);Equal(s.Friendship,4,"ordinary friend counts");Equal(s.Marriage,4,"marriage network cap");Equal(s.Hierarchy,4,"ruler liege included");Equal(s.Total,12,"social cap");
+  var details=new CourtSocialTieDetails();Equal(ties.GetScore(c,bloc,details).Total,s.Total,"explanations preserve social scores");
+  Check(details.Friend==friend && details.Marriages.SequenceEqual(new[]{ruler,friend}),"strongest friendship and only credited marriages");
+  Check(details.LegalLiege==ruler && details.ActualLiege==ruler && details.ActualShare+details.LegalShare==s.Hierarchy,"one house can be both lieges");
+  Clan.PlayerClan=c;c.IsMinorFaction=true;
+  Equal(ties.GetScore(c,bloc).Total,12,"the player's own alignment includes social ties despite the minor flag");
+  friend.Leader.Relations[c.Leader]=100;
+  Equal(ties.GetScore(friend,new FactionObject {Members=new List<Clan>{c}}).Total,0,"player preview does not change NPC recruitment");
+  c.IsUnderMercenaryService=true;Equal(ties.GetScore(c,bloc).Total,0,"mercenary service still excluded");
+  c.IsUnderMercenaryService=false;c.IsMinorFaction=false;Clan.PlayerClan=null;
   int reads=ties.RelationReads;bloc.Leader=third;bloc.Members.Add(friend);s=ties.GetScore(c,bloc);Equal(s.Total,12,"leadership and duplicate-member invariance");Check(ties.RelationReads==reads && reads==3,"cached pair reads and self exclusion");
   bloc.Members=new List<Clan>{c};Equal(ties.GetScore(c,bloc).Total,0,"own house never attracts itself");
   bloc.Members=new List<Clan>{ruler};Equal(ties.GetScore(c,bloc).Marriage,2,"one allied house including ruler");
@@ -201,12 +210,15 @@ public static class CourtPoliticalTests {
   bloc.Members=new List<Clan>{ruler};Equal(ties.GetScore(c,bloc).Hierarchy,2,"separate actual chain");
   bloc.Members=new List<Clan>{friend};Equal(ties.GetScore(c,bloc).Hierarchy,2,"separate legal chain");
   bloc.Members=new List<Clan>{friend,ruler};Equal(ties.GetScore(c,bloc).Hierarchy,4,"both lieges in bloc");
+  details=new CourtSocialTieDetails();ties.GetScore(c,bloc,details);
+  Check(details.LegalLiege==friend && details.ActualLiege==ruler && details.LegalShare==2 && details.ActualShare==2,"separate lieges share the credit");
   Titles.Titles["legal"].ParentTitleId="crown";Titles.Titles["legal"].DeFactoParentTitleId="crown";Titles.Titles["estate"].DeFactoParentTitleId="legal";
   ties=new CourtSocialTieContext(realm,Titles);bloc.Members=new List<Clan>{ruler};Equal(ties.GetScore(c,bloc).Hierarchy,2,"higher liege");
   Titles.Titles["crown"].ParentTitleId="legal";Titles.Titles["crown"].DeFactoParentTitleId="legal";
   ties=new CourtSocialTieContext(realm,Titles);Check(ties.GetScore(c,bloc).Total<=12,"cyclic hierarchy bounded");
   ruler.IsEliminated=true;Equal(ties.GetScore(c,bloc).Total,0,"invalid house ignored");ruler.IsEliminated=false;
   using(var context=new CourtPoliticalPositionContext(realm)) { context.GetSocialScore(c,bloc);context.GetSocialScore(c,bloc); }
+  using(var preview=new CourtPoliticalPositionContext(realm,true,true))preview.GetSocialScore(c,bloc,new CourtSocialTieDetails());
   CampaignTime.Day+=84;CampaignEvents.DailyTickEvent.Listener();Check(BellumCivileDebug.Reports.Any(r=>r.Contains("bloc_evaluations=2")&&r.Contains("relation_reads=1")),"social telemetry reuses reads");
  }
  public static void Run() { Formula();Tenure();Context();Social(); }

@@ -35,22 +35,22 @@ namespace BellumCivile
         private bool _frontierUnavailable;
         private CourtSocialTieContext _socialTies;
 
-        internal CourtSocialTieScore GetSocialScore(Clan clan, FactionObject faction)
+        internal CourtSocialTieScore GetSocialScore(Clan clan, FactionObject faction, CourtSocialTieDetails details = null)
         {
             long started = Stopwatch.GetTimestamp();
             _socialTies = _socialTies ?? new CourtSocialTieContext(_realm, _titles);
             int previousReads = _socialTies.RelationReads;
-            CourtSocialTieScore score = _socialTies.GetScore(clan, faction);
+            CourtSocialTieScore score = _socialTies.GetScore(clan, faction, details);
             _history?.RecordSocialEvaluation(score, ElapsedMilliseconds(started), _socialTies.RelationReads - previousReads);
             return score;
         }
 
-        internal CourtPoliticalPositionContext(Kingdom realm, bool affiliationOnly = false)
+        internal CourtPoliticalPositionContext(Kingdom realm, bool affiliationOnly = false, bool preview = false)
         {
             long started = Stopwatch.GetTimestamp();
             _realm = realm;
             _titles = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
-            _history = Campaign.Current?.GetCampaignBehavior<CourtPoliticalPositionBehavior>();
+            _history = preview ? null : Campaign.Current?.GetCampaignBehavior<CourtPoliticalPositionBehavior>();
             _affiliationOnly = affiliationOnly;
             if (affiliationOnly) return;
             foreach (Clan clan in realm.Clans)

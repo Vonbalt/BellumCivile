@@ -75,14 +75,78 @@ namespace BellumCivile.UI
             return rows;
         }
 
+        private List<TooltipProperty> BuildFeudPortraitTooltip(Clan clan, Clan leader, Clan opponent, TextObject titleName)
+        {
+            var rows = CreateTooltipWithTitle(clan.Leader?.Name ?? clan.Name);
+            TextObject story;
+            if (clan == leader)
+            {
+                bool claimant = clan.StringId == _record.ClaimantClanId;
+                AddTooltipRow(rows, claimant ? new TextObject("{=BC_FeudHover_Claimant}Claimant")
+                    : new TextObject("{=BC_FeudHover_Defender}Defender"), clan.Name.ToString());
+                if (!claimant)
+                    story = new TextObject("{=BC_FeudHover_Defense}This house defends its hold on the {TITLE} against {RIVAL}.");
+                else if (_record.ClaimStrength == FeudalClaimStrength.Strong)
+                    story = new TextObject("{=BC_FeudHover_Strong}This house presses a strong claim to the {TITLE}, held by {RIVAL}.");
+                else
+                    story = new TextObject("{=BC_FeudHover_Weak}This house presses a weak claim to the {TITLE}, held by {RIVAL}.");
+                story.SetTextVariable("TITLE", titleName);
+                story.SetTextVariable("RIVAL", opponent?.Name ?? new TextObject("{=BC_FeudHover_OtherHouse}another house"));
+            }
+            else
+            {
+                AddTooltipRow(rows, new TextObject("{=BC_FeudHover_Supports}Supports"), leader?.Name?.ToString() ?? "?");
+                story = SupportStory(_record.GetSupportReason(clan.StringId), _record.EffectiveState == ClaimFeudState.WarActive);
+            }
+            rows.Add(new TooltipProperty(string.Empty, story.ToString(), 0, false, TooltipProperty.TooltipPropertyFlags.MultiLine));
+
+            var (military, influence) = HouseContribution(clan);
+            rows.Add(new TooltipProperty(new TextObject("{=BC_FeudHover_Contribution}Military Contribution").ToString(),
+                string.Empty, 0, false, TooltipProperty.TooltipPropertyFlags.Title));
+            AddTooltipRow(rows, new TextObject("{=BC_FeudHover_Strength}Clan Strength"), military.ToString("N0"));
+            AddTooltipRow(rows, new TextObject("{=BC_ClanSupport_Influence}Influence"), influence.ToString("N0"));
+            AddTooltipSeparator(rows);
+            AddTooltipRow(rows, new TextObject("{=BC_FeudHover_Total}Total Power"), (military + influence).ToString("N0"));
+            return rows;
+        }
+
+        private static TextObject SupportStory(CivilWarSolidarityReason? reason, bool atWar)
+        {
+            switch (reason)
+            {
+                case CivilWarSolidarityReason.DirectVassal:
+                    return atWar
+                        ? new TextObject("{=BC_FeudHover_VassalWar}This house has taken up arms in service to its liege.")
+                        : new TextObject("{=BC_FeudHover_Vassal}Bound by feudal duty, this house has pledged its support to its liege.");
+                case CivilWarSolidarityReason.MarriageAlliance:
+                    return atWar
+                        ? new TextObject("{=BC_FeudHover_MarriageWar}Bound by marriage, this house has taken up arms alongside its allies.")
+                        : new TextObject("{=BC_FeudHover_Marriage}This house has pledged its support in honor of a marriage alliance.");
+                case CivilWarSolidarityReason.DynasticKin:
+                    return atWar
+                        ? new TextObject("{=BC_FeudHover_KinWar}This house has taken up arms alongside its kin.")
+                        : new TextObject("{=BC_FeudHover_Kin}This house has pledged its support to its kin.");
+                case CivilWarSolidarityReason.Friendship:
+                    return atWar
+                        ? new TextObject("{=BC_FeudHover_FriendWar}This house has taken up arms for a close friend.")
+                        : new TextObject("{=BC_FeudHover_Friend}This house has pledged its support to a close friend.");
+                default:
+                    return atWar
+                        ? new TextObject("{=BC_FeudHover_InArms}This house has taken up arms in the dispute.")
+                        : new TextObject("{=BC_FeudHover_Pledged}This house has pledged its support in the dispute.");
+            }
+        }
+
+        private static (float Military, float Influence) HouseContribution(Clan clan) =>
+            clan?.IsEliminated == false ? (RebellionPowerHelper.GetClanMilitaryStrength(clan), clan.Influence) : (0f, 0f);
+
         private List<TooltipProperty> BuildSidePowerTooltip(Clan leader, List<Clan> side, int total, bool claimant,
             Lazy<(Clan Clan, bool SupportsClaimant, CivilWarSolidarityReason Reason, float Chance)[]> expected)
         {
             var title = claimant ? new TextObject("{=BC_FeudHover_ClaimantPower}{HOUSE} - Claimant Power")
                 : new TextObject("{=BC_FeudHover_HolderPower}{HOUSE} - Holder Power");
             var rows = CreateTooltipWithTitle(title.SetTextVariable("HOUSE", leader?.Name ?? new TextObject("?")));
-            float military = leader?.IsEliminated == false ? RebellionPowerHelper.GetClanMilitaryStrength(leader) : 0f;
-            float influence = leader?.IsEliminated == false ? leader.Influence : 0f;
+            var (military, influence) = HouseContribution(leader);
             AddTooltipRow(rows, new TextObject("{=BC_UI_OwnPower}  Own power"), (military + influence).ToString("N0"));
             AddTooltipRow(rows, new TextObject("{=BC_UI_MilitaryStrength}    Military strength"), military.ToString("N0"));
             AddTooltipRow(rows, new TextObject("{=BC_UI_InfluencePower}    Influence"), influence.ToString("N0"));

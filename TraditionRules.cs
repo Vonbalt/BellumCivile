@@ -21,17 +21,29 @@ namespace BellumCivile
             return current;
         }
 
-        internal static int Affiliation(int honor, int calculating, int mercy, string devotion, int observance)
+        internal static int Affiliation(int honor, int calculating, int mercy, string devotion, int observance) =>
+            Disposition(honor, calculating, mercy, devotion, observance).Total;
+
+        internal static CourtDisposition Disposition(int honor, int calculating, int mercy, string devotion, int observance)
         {
             int piety = devotion == "devout" ? 9 : devotion == "practising" ? 5 : devotion == "sceptical" ? -6 : 0;
-            return 6 * honor - 2 * calculating + 2 * mercy + piety + observance;
+            return new CourtDisposition
+            {
+                Honor = 6 * honor, Calculating = -2 * calculating, Mercy = 2 * mercy, Devotion = piety, Observance = observance
+            };
         }
 
-        internal static int Standing(int rank, bool localCulture, FaithAffinity affinity)
+        internal static int Standing(int rank, bool localCulture, FaithAffinity affinity) =>
+            Standing(rank, localCulture, affinity, out _, out _, out _);
+
+        internal static int Standing(int rank, bool localCulture, FaithAffinity affinity,
+            out int peerage, out int culture, out int faith)
         {
-            int ties = affinity == FaithAffinity.Same ? 1 : affinity == FaithAffinity.Hostile ? -3
+            peerage = System.Math.Min(4, rank * 2);
+            culture = localCulture ? 1 : 0;
+            faith = affinity == FaithAffinity.Same ? 1 : affinity == FaithAffinity.Hostile ? -3
                 : affinity == FaithAffinity.Different ? -1 : 0;
-            return System.Math.Min(4, rank * 2) + (localCulture ? 1 : 0) + ties;
+            return peerage + culture + faith;
         }
 
         internal static int RulerFaith(FaithAffinity affinity) =>

@@ -12,6 +12,15 @@ namespace BellumCivile
         internal float Total => Math.Min(C.IdeologyFactionSocialGravityCap, Friendship + Marriage + Hierarchy);
     }
 
+    // Requested only for the hovered house's current allegiance.
+    internal sealed class CourtSocialTieDetails
+    {
+        internal Clan Friend;
+        internal readonly List<Clan> Marriages = new List<Clan>();
+        internal Clan LegalLiege, ActualLiege;
+        internal float LegalShare, ActualShare;
+    }
+
     // Pair reads live only for one affiliation batch, never across campaign ticks.
     internal sealed class CourtSocialTieContext
     {
@@ -42,9 +51,9 @@ namespace BellumCivile
         internal static float FriendshipPull(int relation) => Math.Min(C.IdeologyFactionFriendshipCap,
             Math.Max(0f, relation - C.IdeologyFactionFriendshipThreshold) * C.IdeologyFactionFriendshipScale);
 
-        internal CourtSocialTieScore GetScore(Clan clan, FactionObject faction)
+        internal CourtSocialTieScore GetScore(Clan clan, FactionObject faction, CourtSocialTieDetails details = null)
         {
-            if (!IsEligible(clan) || faction == null || !faction.IsIdeology)
+            if (!IsEligible(clan, subject: true) || faction == null || !faction.IsIdeology)
                 return default;
             if (!_ties.TryGetValue(clan, out HouseTies ties))
             {
@@ -72,20 +81,43 @@ namespace BellumCivile
                     };
                     ties.Connections.Add(member, connection);
                 }
-                score.Friendship = Math.Max(score.Friendship, connection.Friendship);
-                if (connection.Marriage) alliedHouses++;
-                if (ties.LegalLieges.TryGetValue(member.StringId, out float legal))
-                    legalPull = Math.Max(legalPull, legal);
-                if (ties.ActualLieges.TryGetValue(member.StringId, out float actual))
-                    actualPull = Math.Max(actualPull, actual);
+                if (connection.Friendship > score.Friendship)
+                {
+                    score.Friendship = connection.Friendship;
+                    if (details != null) details.Friend = member;
+                }
+                if (connection.Marriage)
+                {
+                    if (details != null && alliedHouses * C.IdeologyFactionMemberMarriageAllianceBonus < C.IdeologyFactionMemberMarriageAllianceCap)
+                        details.Marriages.Add(member);
+                    alliedHouses++;
+                }
+                if (ties.LegalLieges.TryGetValue(member.StringId, out float legal) && legal > legalPull)
+                {
+                    legalPull = legal;
+                    if (details != null) details.LegalLiege = member;
+                }
+                if (ties.ActualLieges.TryGetValue(member.StringId, out float actual) && actual > actualPull)
+                {
+                    actualPull = actual;
+                    if (details != null) details.ActualLiege = member;
+                }
             }
             score.Marriage = Math.Min(C.IdeologyFactionMemberMarriageAllianceCap,
                 alliedHouses * C.IdeologyFactionMemberMarriageAllianceBonus);
             score.Hierarchy = (legalPull + actualPull) * 0.5f;
+            if (details != null)
+            {
+                details.LegalShare = legalPull * 0.5f;
+                details.ActualShare = actualPull * 0.5f;
+            }
             return score;
         }
 
-        private bool IsEligible(Clan clan) => CourtPoliticalPositionBehavior.IsNoble(clan)
+        // Sandbox can mark the player's sworn house as minor. Include its own
+        // perspective without changing which members attract NPCs at term review.
+        private bool IsEligible(Clan clan, bool subject = false) => (CourtPoliticalPositionBehavior.IsNoble(clan)
+            || (subject && clan != null && clan == Clan.PlayerClan && !clan.IsEliminated && !clan.IsUnderMercenaryService))
             && clan.Leader != null && !clan.Leader.IsDead
             && (clan.Kingdom == _realm || CourtPoliticalPositionBehavior.ResolveRealm(clan.Kingdom) == _realm);
 

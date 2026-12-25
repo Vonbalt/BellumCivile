@@ -67,23 +67,27 @@ namespace BellumCivile.UI
             dateText.SetTextVariable("DATE", CampaignTime.Days(startedDay).ToString());
             FoundingDate = dateText.ToString();
 
+            TextObject titleName = FormatTitle(title, claimant);
             TextObject demandsText = new TextObject("{=BC_ClaimFeud_Demands}Demands: {CLAIMANT_CLAN} claim to {TITLE_NAME}");
             demandsText.SetTextVariable("CLAIMANT_CLAN", claimant?.Name ?? new TextObject("?"));
-            demandsText.SetTextVariable("TITLE_NAME", FormatTitle(title, claimant));
+            demandsText.SetTextVariable("TITLE_NAME", titleName);
             Demands = demandsText.ToString();
 
             ClaimantSideText = claimant?.Name?.ToString() ?? "?";
             HolderSideText = holder?.Name?.ToString() ?? "?";
 
-            ClaimantLeader = claimant != null ? new FactionMemberVM(claimant, false) : null;
-            HolderLeader = holder != null ? new FactionMemberVM(holder, false) : null;
+            FactionMemberVM Portrait(Clan clan, Clan leader, Clan opponent) => clan == null ? null
+                : new FactionMemberVM(clan, () => BuildFeudPortraitTooltip(clan, leader, opponent, titleName));
+
+            ClaimantLeader = Portrait(claimant, claimant, holder);
+            HolderLeader = Portrait(holder, holder, claimant);
 
             ClaimantMembers.Clear();
             HolderMembers.Clear();
             foreach (Clan clan in ResolveSupporters(_record?.ClaimantSupporterIds, claimant))
-                ClaimantMembers.Add(new FactionMemberVM(clan, false));
+                ClaimantMembers.Add(Portrait(clan, claimant, holder));
             foreach (Clan clan in ResolveSupporters(_record?.HolderSupporterIds, holder))
-                HolderMembers.Add(new FactionMemberVM(clan, false));
+                HolderMembers.Add(Portrait(clan, holder, claimant));
 
             List<Clan> claimantSide = BuildSide(_record?.ClaimantSupporterIds, claimant);
             List<Clan> holderSide = BuildSide(_record?.HolderSupporterIds, holder);

@@ -151,7 +151,7 @@ namespace BellumCivile.UI
                     {
                         if (clan != faction.Leader)
                         {
-                            Members.Add(new FactionMemberVM(clan, _showRebelliousIntent));
+                            Members.Add(new FactionMemberVM(clan, faction));
                         }
                     }
                 }
@@ -191,6 +191,20 @@ namespace BellumCivile.UI
 
         [DataSourceProperty] public bool ShowRebelliousIntent => _showRebelliousIntent;
         [DataSourceProperty] public bool ShowPlainPortrait => !_showRebelliousIntent;
+
+        public void ExecuteBeginAlignmentHint()
+        {
+            if (_showRebelliousIntent || !(BackendFactionModel is FactionObject faction)) return;
+            _leaderScoreTooltip = CourtAlignmentTooltip.Create(_leaderClan, faction);
+            _leaderScoreTooltip.ExecuteBeginHint();
+        }
+
+        public void ExecuteEndAlignmentHint()
+        {
+            if (_showRebelliousIntent) return;
+            _leaderScoreTooltip?.ExecuteEndHint();
+            _leaderScoreTooltip = null;
+        }
 
         public void ExecuteBeginScoreHint()
         {
