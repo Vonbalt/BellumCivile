@@ -11,7 +11,9 @@ $backend=Read 'Behaviors/FeudalTitleBehavior.cs'
 $agenda=Read 'Behaviors/CourtAgendaBehavior.cs'
 $patch=Read 'Patches/CourtTitleGrantPatches.cs'
 Check ($source.Contains('title.TitleType >= sovereign.TitleType') -and $source.Contains('title.TitleType <= FeudalTitleType.Barony')) 'Title grants cover higher ranks strictly below the sovereign.'
-Check ($source.Contains('HasActiveClaim(recipient, title)') -and $source.Contains('GetChildTitles(title, FeudalHierarchyMode.DeFacto)') -and $source.Contains('GetChildTitles(title, FeudalHierarchyMode.DeJure)')) 'Claim and immediate subordinate title required in either hierarchy.'
+Check ($source.Contains('HasActiveClaim(recipient, title)') -and $source.Contains('GetChildTitles(title, FeudalHierarchyMode.DeFacto)') -and $source.Contains('GetChildTitles(title, FeudalHierarchyMode.DeJure)') -and $source.Contains('x.Claimed && o.Faction.Members')) 'Immediate ties considered in both hierarchies; Nobility always requires a claim.'
+Check ($source.Contains('OrderByDescending(x => x.Score)') -and $source.Contains('holdings.CanRecognize')) 'Prefer the strongest eligible candidate before title deduplication.'
+Check ($agenda.Contains('BC_TribunalRewardOffers') -and (Read 'Behaviors/CourtAgendaPlayerFlow.cs').Contains('ProcessTribunalRewardInquiry()')) 'Tribunal offers are saved separately and use the safe inquiry pump.'
 Check ($source.Contains('c.TitleGrantCandidates') -and $source.Contains('c.ManualSelection || score >= 60')) 'Per-pass title discovery and player bypass of NPC willingness retained.'
 Check ($source.Contains('FactionType.Nobility') -and $source.Contains('Mood > -60') -and $source.Contains('MemberCount(o.Faction) >= 2')) 'Nobility petitions use normal faction eligibility.'
 Check ($agenda.Contains('new CourtTitleGrantObjectiveSource(CourtTitleGrantRules.Grant), "higher_titles"') -and $agenda.Contains('new CourtTitleGrantObjectiveSource(CourtTitleGrantRules.Petition), "higher_titles"')) 'Both sources share a weighted family.'
@@ -34,7 +36,8 @@ Check ($recipientFlow.Contains('CourtObjectiveState.Cancelled, "recipient_refuse
 Check ($null -ne $ui.SelectSingleNode('//*[@Command.Click="ExecuteReviewTitlePetition"]')) 'Faction panel exposes deferred petition review.'
 [xml]$xml=Read 'ModuleData/Languages/EN/strings.xml'
 $texts=$behavior+$flow+$recipientFlow+$picker+(Read 'CourtAgendaPresentation.cs')+(Read 'UI/FactionItemVM.cs')+(Read 'RelationMemoryService.cs')
-$ids=[regex]::Matches($texts,'\{=(BC_TitleGrant[^}]+)\}') | ForEach-Object {$_.Groups[1].Value} | Sort-Object -Unique
+$texts+=(Read 'Behaviors/CourtTribunalOffers.cs')+(Read 'Behaviors/CivilWarResolutionBehavior.cs')
+$ids=[regex]::Matches($texts,'\{=(BC_(?:TitleGrant[^}]+|TribunalTitleOffer|TribunalFiefOffer|TribunalRewardAccepted|Resolution_TribunalAlternateReward))\}') | ForEach-Object {$_.Groups[1].Value} | Sort-Object -Unique
 foreach ($id in $ids) {
     $nodes=@($xml.SelectNodes("//string[@id='$id']"))
     Check ($nodes.Count -eq 1) "Unique title localization: $id"

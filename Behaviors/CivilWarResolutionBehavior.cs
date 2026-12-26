@@ -2815,6 +2815,38 @@ namespace BellumCivile.Behaviors
             return new TextObject("{=BC_Tribunal_Punish_Desc}Confiscate one major fief from the clan. If that leaves them landless, they will be expelled from the realm.").ToString();
         }
 
+        private static (FeudalTitleRecord Title, Clan Recipient) ChooseTribunalReward(FeudalTitleBehavior titles,
+            Kingdom realm, FeudalTitleRecord source, List<Clan> candidates, HashSet<string> winningHouses)
+        {
+            var crown = realm.RulingClan;
+            if (crown == Clan.PlayerClan || winningHouses == null || winningHouses.Count == 0) return default;
+            var winners = candidates.Where(c => c != crown && winningHouses.Contains(c.StringId)
+                && CourtAgendaBehavior.Eligible(c, realm) && c.Leader.IsAlive).ToList();
+            if (winners.Count == 0) return default;
+
+            FeudalTitleRecord best = null;
+            Clan recipient = null;
+            int bestScore = int.MinValue;
+            // Preserve the original loyalist order for equally good matches.
+            foreach (var title in titles.TribunalRewardTitles(realm, source).OrderBy(t => t.TitleType).ThenBy(t => t.TitleId, StringComparer.Ordinal))
+            {
+                if (CourtAgendaBehavior.Current?.TitleReserved(realm, title.TitleId) == true) continue;
+                var holdings = new TitleGrantHoldings(titles, title);
+                foreach (var house in winners)
+                {
+                    if (!holdings.Connected(house)) continue;
+                    int claim = CourtTitleGrantObjectiveSource.ClaimWeight(titles, title, house);
+                    if (!titles.CanReceiveTribunalReward(crown, house, title, holdings, claim == 0)) continue;
+                    int score = holdings.Fit(crown, house) + claim - 10 * ((int)title.TitleType - 1);
+                    if (score <= bestScore) continue;
+                    bestScore = score;
+                    best = title;
+                    recipient = house;
+                }
+            }
+            return (best, recipient);
+        }
+
         private bool ApplyPostWarPunishment(Kingdom rewardKingdom, Hero winnerRuler, Clan losingClan, List<Clan> rewardCandidates, ref int nextRewardeeIndex, HashSet<string> winningHouses = null)
         {
             Clan crown = rewardKingdom?.RulingClan;
@@ -2823,17 +2855,21 @@ namespace BellumCivile.Behaviors
                 && titles?.TryConfiscateTribunalUpperTitle(rewardKingdom, losingClan, out FeudalTitleRecord title) == true)
             {
                 Clan recipient = crown;
-                if (crown != Clan.PlayerClan && winningHouses?.Count > 0)
+                var reward = ChooseTribunalReward(titles, rewardKingdom, title, rewardCandidates, winningHouses);
+                if (reward.Recipient != null)
                 {
-                    Clan claimant = rewardCandidates.FirstOrDefault(c => c != crown && winningHouses.Contains(c.StringId)
-                        && titles.CanReceiveTribunalUpperTitle(c, title));
-                    if (claimant != null && titles.TryGrantTitleByRuler(crown, claimant, title, false, out _, out _))
-                        recipient = claimant;
+                    if (reward.Recipient == Clan.PlayerClan)
+                        CourtAgendaBehavior.Current?.OfferTribunalTitle(rewardKingdom, title, reward.Title, reward.Recipient);
+                    else if (titles.TryGrantTitleByRuler(crown, reward.Recipient, reward.Title, false, out _, out _))
+                        recipient = reward.Recipient;
                 }
 
                 string titleName = FeudalTitleDisplayHelper.FormatTitleName(title, losingClan);
                 TextObject confiscation = recipient == crown
                     ? new TextObject("{=BC_Resolution_TribunalUpperCustody}{RULER_NAME} has stripped the {CLAN_NAME} of {TITLE_NAME} and taken the title into the Crown's keeping.")
+                    : reward.Title != title
+                    ? new TextObject("{=BC_Resolution_TribunalAlternateReward}{RULER_NAME} has stripped the {CLAN_NAME} of {TITLE_NAME} and rewarded the {RECIPIENT_CLAN_NAME} with {REWARD_TITLE} for their loyalty.")
+                        .SetTextVariable("REWARD_TITLE", FeudalTitleDisplayHelper.FormatTitleName(reward.Title, recipient))
                     : new TextObject("{=BC_Resolution_TribunalUpperReward}{RULER_NAME} has stripped the {CLAN_NAME} of {TITLE_NAME} and granted the title to the {RECIPIENT_CLAN_NAME}.");
                 confiscation.SetTextVariable("RULER_NAME", winnerRuler.Name);
                 confiscation.SetTextVariable("CLAN_NAME", losingClan.Name);
@@ -2862,12 +2898,16 @@ namespace BellumCivile.Behaviors
                     ? rewardCandidates[nextRewardeeIndex++ % rewardCandidates.Count]
                     : rewardKingdom.RulingClan);
 
+            bool offerFief = loyalistRewardee != null && loyalistRewardee == Clan.PlayerClan && loyalistRewardee != crown;
+            if (offerFief) loyalistRewardee = crown;
             if (loyalistRewardee?.Leader != null)
                 ChangeOwnerOfSettlementAction.ApplyByDefault(loyalistRewardee.Leader, mostProsperousFief.Settlement);
             if (loyalistRewardee == null || mostProsperousFief.Settlement.OwnerClan != loyalistRewardee)
                 return false;
 
-            TextObject confiscateText = confiscateToPlayer
+            if (offerFief)
+                CourtAgendaBehavior.Current?.OfferTribunalFief(rewardKingdom, mostProsperousFief.Settlement, Clan.PlayerClan);
+            TextObject confiscateText = confiscateToPlayer || offerFief
                 ? new TextObject("{=BC_Resolution_SpoilsOfWar_PlayerCustody}As spoils of war, {RULER_NAME} has stripped the {CLAN_NAME} of {FIEF_NAME}. The fief has been placed under {RECIPIENT_CLAN_NAME} authority pending redistribution.")
                 : new TextObject("{=BC_Resolution_SpoilsOfWar}As spoils of war, {RULER_NAME} has stripped the {CLAN_NAME} of {FIEF_NAME} and granted it to the {RECIPIENT_CLAN_NAME}.");
             confiscateText.SetTextVariable("RULER_NAME", winnerRuler.Name);

@@ -87,6 +87,7 @@ namespace BellumCivile.Behaviors
             if (ProcessExchangeInquiry()) return;
             if (ProcessProtectionInquiry()) return;
             if (ProcessTitlePetitionInquiry()) return;
+            if (_tribunalOffers.Count > 0 && ConflictOutcomeBehavior.Current?.HasPending != true && ProcessTribunalRewardInquiry()) return;
             if (ProcessTitleGrantOfferInquiry()) return;
             var agenda = _agendas.Where(ValidPlayerAgenda)
                 .Where(a => a.Faction != null)

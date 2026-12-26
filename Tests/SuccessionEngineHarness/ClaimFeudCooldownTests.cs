@@ -115,6 +115,17 @@ internal static partial class ClaimFeudCooldownTests
     private static bool No(ref bool __result) { __result = false; return false; }
     private static bool ZeroFloat(ref float __result) { __result = 0; return false; }
     private static bool ZeroInt(ref int __result) { __result = 0; return false; }
+    private static int _rulerRelation;
+    private static bool Relation(ref int __result) { __result = _rulerRelation; return false; }
+    private static bool _deliveredFromCustody;
+    private static bool TransferTribunalFief(Hero __0, Settlement __1)
+    {
+        _deliveredFromCustody = (bool)Call(_titles, "ConsumeAllocationCustody",
+            FeudalTitleBehavior.BuildBaronyTitleId(__1), Owners[__1].StringId, __0.Clan.StringId,
+            ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.Default);
+        Owners[__1] = __0.Clan;
+        return false;
+    }
     private static Kingdom _tenureEnemy;
     private static bool TestKingdomReference(string value, ref Kingdom __result)
     {
@@ -207,7 +218,7 @@ internal static partial class ClaimFeudCooldownTests
     }
     private static void Reset(FeudalClaimStrength strength = FeudalClaimStrength.Strong, bool registerClaim = true)
     {
-        Houses.Clear(); Heads.Clear(); WarEnemies.Clear(); PendingVotes.Clear(); _manager.Items.Clear(); _day = 20; _influence = 1000; _spends = 0;
+        Houses.Clear(); Heads.Clear(); WarEnemies.Clear(); PendingVotes.Clear(); _manager.Items.Clear(); _day = 20; _influence = 1000; _spends = 0; _rulerRelation = 0;
         _realm = Blank<Kingdom>(); _realm.StringId = "realm";
         _crown = House("crown"); _player = _claimant = House("claimant");
         _holder = House("holder"); _other = House("other");
@@ -298,7 +309,7 @@ internal static partial class ClaimFeudCooldownTests
             Patch(AccessTools.Method(mod.GetType("BellumCivile.ClanFiefDesireHelper"), "CalculateFiefDesirePressure"), nameof(ZeroFloat));
             Patch(AccessTools.Method(typeof(ClaimFeudBehavior), "CalculatePowerAdvantageScore"), nameof(ZeroFloat));
             Patch(AccessTools.Method(typeof(ClaimFeudBehavior), "CalculatePersonalityScore"), nameof(ZeroFloat));
-            Patch(AccessTools.Method(typeof(Hero), "GetRelation", new[] { typeof(Hero) }), nameof(ZeroInt));
+            Patch(AccessTools.Method(typeof(Hero), "GetRelation", new[] { typeof(Hero) }), nameof(Relation));
             Patch(AccessTools.Method(mod.GetType("BellumCivile.MarriageAllianceHelper"), "HasMarriageAlliance"), nameof(No));
             Patch(AccessTools.Method(typeof(ClaimFeudBehavior), "AreCloseDynasticKin"), nameof(No));
             Patch(AccessTools.Method(mod.GetType("BellumCivile.NotificationHelper"), "ShowClaimFeudStarted"), nameof(Skip));
@@ -676,6 +687,115 @@ internal static partial class ClaimFeudCooldownTests
         _titles.RegisterClaim(_other, _title, FeudalClaimStrength.Weak, "fixture");
         check(Punish(_other) && _title.DeFactoHolderClanId == _player.StringId,
             "A player ruler keeps the confiscated county even when a winning claimant could take it");
+
+        CourtAgendaBehavior RoyalCounty(int relation, bool playerVassal)
+        {
+            SetupTenure();
+            _rulerRelation = relation;
+            if (playerVassal) _player = _other;
+            duchy.SetDeJureHolder(_holder.StringId); duchy.SetDeFactoHolder(_holder.StringId);
+            _title.SetDeJureHolder(_crown.StringId); _title.SetDeFactoHolder(_crown.StringId);
+            first.SetDeJureHolder(_other.StringId); first.SetDeFactoHolder(_other.StringId);
+            Call(_titles, "RebuildRuntimeIndexes", true, false);
+            var court = new CourtAgendaBehavior();
+            _manager.AddBehavior(court);
+            _inquiry = null;
+            return court;
+        }
+        List<CourtTitleGrantRecord> Offers(CourtAgendaBehavior office) =>
+            Field<List<CourtTitleGrantRecord>>(office, "_tribunalOffers");
+
+        RoyalCounty(29, false);
+        check(Punish(_other) && duchy.DeFactoHolderClanId == _crown.StringId && _title.DeFactoHolderClanId == _crown.StringId,
+            "Controlling both baronies is insufficient for claimless recognition below +30");
+        RoyalCounty(30, false);
+        _sovereign = new FeudalTitleRecord("crown_title", "Realm", FeudalTitleType.Kingdom,
+            _crown.StringId, _crown.StringId, "", "", _realm.StringId, 0, 0);
+        var source = typeof(CourtAgendaBehavior).Assembly.GetType("BellumCivile.CourtTitleGrantObjectiveSource");
+        bool CrownEligible(bool byPossession) => (bool)AccessTools.Method(source, "Eligible")
+            .Invoke(null, new object[] { _realm, _title, _other, byPossession });
+        check(CrownEligible(true) && !CrownEligible(false),
+            "The Crown may recognize both baronies without making the house eligible to petition without a claim");
+        _rulerRelation = 29;
+        check(!CrownEligible(true), "A pending Crown recognition rechecks the relationship floor");
+        _rulerRelation = 30;
+        check(Punish(_other) && duchy.DeFactoHolderClanId == _crown.StringId && duchy.DeJureHolderClanId == _crown.StringId
+            && _title.DeFactoHolderClanId == _other.StringId && _title.DeJureHolderClanId == _other.StringId
+            && _titles.GetStrongestActiveClaim(_holder, duchy)?.Strength == FeudalClaimStrength.Strong,
+            "Jarjara stays with the Crown while the loyal holder of Quyaz and Tubilis receives Jabal Tamar instead");
+        RoyalCounty(80, false);
+        first.SetDeFactoHolder(_holder.StringId);
+        Call(_titles, "RebuildRuntimeIndexes", true, false);
+        check(Punish(_other) && _title.DeFactoHolderClanId == _crown.StringId,
+            "Legal rights without actual control cannot justify a claimless grant");
+        RoyalCounty(80, false);
+        _title.SetDeJureHolder(_claimant.StringId);
+        Call(_titles, "RebuildRuntimeIndexes", true, false);
+        check(Punish(_other) && _title.DeFactoHolderClanId == _crown.StringId && _title.DeJureHolderClanId == _claimant.StringId,
+            "The Crown cannot substitute a county whose legal rights belong to another house");
+
+        var office = RoyalCounty(30, true);
+        check(Punish(_other) && Offers(office).Single().ByPossession && _title.DeFactoHolderClanId == _crown.StringId
+            && _inquiry == null, "The player is offered a postwar county without immediate transfer or a popup inside the sentence");
+        var loaded = new CourtAgendaBehavior();
+        Offers(loaded).AddRange(Offers(office));
+        check((bool)Call(loaded, "ProcessTribunalRewardInquiry") && _inquiry.Text.Contains("Test county")
+            && _inquiry.Text.Contains("rebellion") && _inquiry.Text.Contains("Relations: -10"),
+            "A pending offer can resume from its saved record with a named reward and refusal consequence");
+        _inquiry.AffirmativeAction(); _inquiry.NegativeAction();
+        check(_title.DeFactoHolderClanId == _player.StringId && duchy.DeFactoHolderClanId == _crown.StringId
+            && _spends == 0 && Offers(loaded).Count == 0, "Acceptance gives only the county and does not charge for a court motion");
+        office = RoyalCounty(30, true);
+        check(Punish(_other) && (bool)Call(office, "ProcessTribunalRewardInquiry"), "A second fixture offers the county to the player");
+        _inquiry.NegativeAction(); _inquiry.AffirmativeAction();
+        check(_title.DeFactoHolderClanId == _crown.StringId && Offers(office).Count == 0 && _spends == 0,
+            "A declined honor stays with the Crown even on a repeated answer");
+        office = RoyalCounty(30, true);
+        check(Punish(_other) && (bool)Call(office, "ProcessTribunalRewardInquiry"), "A third fixture offers the county to the player");
+        _rulerRelation = 29;
+        _inquiry.AffirmativeAction();
+        check(_title.DeFactoHolderClanId == _crown.StringId && Offers(office).Count == 0,
+            "A stale offer cannot bypass the relationship requirement");
+        SetupTenure();
+        _player = _other;
+        office = new CourtAgendaBehavior();
+        _manager.AddBehavior(office);
+        _titles.RegisterClaim(_other, _title, FeudalClaimStrength.Weak, "fixture");
+        check(Punish(_other) && Offers(office).Single().TribunalSourceTitleId == _title.TitleId
+            && _title.DeFactoHolderClanId == _crown.StringId && (bool)Call(office, "ProcessTribunalRewardInquiry"),
+            "A claimed confiscated title itself still needs player consent");
+        _inquiry.AffirmativeAction();
+        check(_title.DeFactoHolderClanId == _player.StringId, "The Crown can deliver the exact confiscated title after acceptance");
+
+        var custody = new Harmony("bellum.test.tribunal_fief_delivery");
+        try
+        {
+            custody.Patch(AccessTools.Method(typeof(ChangeOwnerOfSettlementAction), "ApplyByDefault"),
+                prefix: new HarmonyMethod(typeof(ClaimFeudCooldownTests), nameof(TransferTribunalFief)));
+            custody.Patch(AccessTools.PropertyGetter(typeof(Settlement), "Name"),
+                prefix: new HarmonyMethod(typeof(ClaimFeudCooldownTests), nameof(Name)));
+            var fief = Blank<Settlement>(); fief.StringId = "reward_castle";
+            AccessTools.Field(typeof(Settlement), "Town").SetValue(fief, Blank<Town>());
+            Owners.Add(fief, _crown);
+            var key = FeudalTitleBehavior.BuildBaronyTitleId(fief);
+            var barony = new FeudalTitleRecord(key, "Reward Castle", FeudalTitleType.Barony,
+                _crown.StringId, _crown.StringId, "", fief.StringId, _realm.StringId, 0, 0);
+            Field<Dictionary<string, FeudalTitleRecord>>(_titles, "_titlesById").Add(key, barony);
+            Call(_titles, "RebuildRuntimeIndexes", true, false);
+            Call(office, "OfferTribunalFief", _realm, fief, _player);
+            check((bool)Call(office, "ProcessTribunalRewardInquiry") && _inquiry.Text.Contains("fief of")
+                && Owners[fief] == _crown, "An offered castle remains with the Crown pending player consent");
+            _inquiry.NegativeAction();
+            check(Owners[fief] == _crown && Offers(office).Count == 0, "Refusing the castle leaves the Crown in possession");
+            Call(office, "OfferTribunalFief", _realm, fief, _player);
+            check((bool)Call(office, "ProcessTribunalRewardInquiry"), "A fresh castle offer reaches the player");
+            _deliveredFromCustody = false;
+            _inquiry.AffirmativeAction();
+            check(Owners[fief] == _player && _deliveredFromCustody && !(bool)Call(_titles, "IsHeldForAllocation", fief, _crown),
+                "Accepted castle transfers from custody without manufacturing a Crown claim or leaving an allocation marker");
+        }
+        finally { custody.UnpatchAll(custody.Id); }
+        _inquiry = null;
 
         SetupTenure();
         _sovereign = _title;

@@ -19,8 +19,12 @@ namespace BellumCivile
                 || realm.Leader.IsDead || client.Leader.IsDead || client.IsAtWarWith(realm)
                 || ClientKingdomBehavior.Instance?.GetSuzerain(client) != realm
                 || !CourtAgendaBehavior.Eligible(realm.RulingClan, realm) || !CourtAgendaBehavior.Eligible(client.RulingClan, client)
-                || fief?.Town == null || fief.OwnerClan != realm.RulingClan || fief.IsUnderSiege
                 || realm.RulingClan.Fiefs.Count <= 1) return false;
+            return AvailableCrownFief(realm, fief);
+        }
+        internal static bool AvailableCrownFief(Kingdom realm, Settlement fief)
+        {
+            if (fief?.Town == null || fief.OwnerClan != realm.RulingClan || fief.IsUnderSiege) return false;
             var titles = CourtTitleGrantObjectiveSource.Titles;
             if (titles == null || !titles.TryGetBarony(fief, out var title) || !title.IsActive
                 || title.DeFactoHolderClanId != realm.RulingClan.StringId

@@ -38,7 +38,16 @@ internal static class CourtTitleGrantTests
             }
         }
         var ids=typeof(CourtTitleGrantRecord).GetFields().Select(f=>f.GetCustomAttribute<SaveableFieldAttribute>()?.Id).ToArray();
-        check(ids.Length==30 && ids.All(x=>x.HasValue) && ids.Distinct().Count()==30,"Title delivery and recipient response saved fields are unique");
+        check(ids.Length==33 && ids.All(x=>x.HasValue) && ids.Distinct().Count()==33,"Title delivery and recipient response saved fields are unique");
+        check(CourtTitleGrantRules.CanRecognize(2,2,30) && !CourtTitleGrantRules.CanRecognize(2,2,29)
+            && !CourtTitleGrantRules.CanRecognize(2,3,100) && !CourtTitleGrantRules.CanRecognize(0,0,100),
+            "Recognition needs a complete, nonempty set of direct holdings and +30 relations");
+        check(CourtTitleGrantRules.Territory(2,2,0,false)==30 && CourtTitleGrantRules.Territory(3,5,0,false)==15
+            && CourtTitleGrantRules.Territory(1,2,1,false)==0 && CourtTitleGrantRules.Territory(1,3,0,false)==-10
+            && CourtTitleGrantRules.Territory(0,2,2,true)==-55, "Direct control, Crown majority and skipped ranks affect the score independently");
+        check(CourtTitleGrantRules.Score(1,0,30,0,0,false,true,true,30) >= 60
+            && CourtTitleGrantRules.Score(2,25,100,1,1,true,true,true,-55) < 60,
+            "The Crown favors recognizing a fully controlled county over skipping it for a Crown-dominated duchy");
         check(CourtTitleGrantRules.Score(1,25,0,0,0,false,true,true)==60,"Neutral strong-claim county grant meets threshold");
         check(CourtTitleGrantRules.Score(3,25,0,0,0,false,true,true)==40,"Kingdom grant remains more reluctant");
     }

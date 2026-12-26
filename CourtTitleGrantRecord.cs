@@ -37,12 +37,22 @@ namespace BellumCivile
         [SaveableField(28)] public bool RecipientAccepted;
         [SaveableField(29)] public bool RecipientRefused;
         [SaveableField(30)] public bool RefusalRelationApplied;
+        [SaveableField(31)] public bool ByPossession;
+        [SaveableField(32)] public string TribunalSourceTitleId;
+        [SaveableField(33)] public TaleWorlds.CampaignSystem.Settlements.Settlement TribunalFief;
     }
     internal static class CourtTitleGrantRules
     {
         internal const string Grant = "court_bestow_title", Petition = "court_petition_title";
-        internal static float Score(int rank, int claim, int relation, int generosity, int honor, bool favored, bool practical, bool full) =>
-            Math.Max(0, Math.Min(100, 40 + claim + Math.Max(-15, Math.Min(15, relation * .15f))
+        internal static bool CanRecognize(int owned, int total, int relation) =>
+            total > 0 && owned == total && relation >= 30;
+        internal static int Territory(int owned, int total, int crown, bool skipsRank)
+        {
+            int fit = total == 0 ? 0 : owned == total ? 30 : owned * 2 > total ? 15 : owned * 2 < total ? -10 : 0;
+            return fit - (crown * 2 > total ? 20 : 0) - (skipsRank ? 25 : 0);
+        }
+        internal static float Score(int rank, int claim, int relation, int generosity, int honor, bool favored, bool practical, bool full, int territory = 0) =>
+            Math.Max(0, Math.Min(100, 40 + claim + territory + Math.Max(-15, Math.Min(15, relation * .15f))
                 + generosity * 8 + honor * 5 + (favored ? 15 : 0) - 10 * (rank - 1) * (practical ? 1 : .5f) - (full ? 5 : 0)));
         internal static int Reward(int rank, bool full) => 15 + 5 * rank + (full ? 5 : 0);
         internal static bool Delivered(CourtTitleGrantRecord p, string legal, string practical) => p?.Recipient != null

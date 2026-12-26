@@ -119,10 +119,12 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BC_CourtAgendas", ref _agendas);
             dataStore.SyncData("BC_CourtProtectionOffers", ref _protectionOffers);
             dataStore.SyncData("BC_CourtTitleDeliveries", ref _titleDeliveries);
+            dataStore.SyncData("BC_TribunalRewardOffers", ref _tribunalOffers);
             dataStore.SyncData("BC_CourtRallies", ref _rallies);
             _rallies = _rallies ?? new List<CourtAgendaRecord>();
             _rallyIndex = null;
             _titleDeliveries = _titleDeliveries ?? new List<CourtTitleGrantRecord>();
+            _tribunalOffers = _tribunalOffers ?? new List<CourtTitleGrantRecord>();
             _protectionOffers = _protectionOffers ?? new List<CourtProtectionRecord>();
             dataStore.SyncData("BC_CourtClaimGrace", ref _claimGrace);
             _claimGrace = _claimGrace ?? new List<CourtAgendaRecord>();

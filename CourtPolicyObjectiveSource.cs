@@ -46,8 +46,8 @@ namespace BellumCivile
             if (!_rallyCandidates.TryGetValue(faction,out var candidates)) _rallyCandidates[faction]=candidates=CourtRallyObjectiveSource.Discover(this,faction);
             return candidates;
         }
-        private IReadOnlyList<CourtObjectiveCandidate> _titleGrantCandidates;
-        internal IReadOnlyList<CourtObjectiveCandidate> TitleGrantCandidates => _titleGrantCandidates ?? (_titleGrantCandidates = CourtTitleGrantObjectiveSource.Discover(this));
+        private IReadOnlyList<CourtTitleGrantObjectiveSource.Option> _titleGrantCandidates;
+        internal IReadOnlyList<CourtTitleGrantObjectiveSource.Option> TitleGrantCandidates => _titleGrantCandidates ?? (_titleGrantCandidates = CourtTitleGrantObjectiveSource.Discover(this));
         private IReadOnlyDictionary<Kingdom, float> _tradeCandidates;
         private Dictionary<string, PrisonerExchange> _exchanges;
         internal Dictionary<string, PrisonerExchange> Exchanges => _exchanges ?? (_exchanges = PrisonerExchange.Discover(Realm));

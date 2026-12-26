@@ -28,11 +28,16 @@ namespace BellumCivile.Behaviors
 
         private static TextObject TitleOfferText(CourtTitleGrantRecord p)
         {
+            if (p.TribunalFief != null)
+                return TitleText(p, new TextObject("{=BC_TribunalFiefOffer}An envoy from {RULER} brings word that your loyalty during the rebellion has not gone unnoticed. The Crown offers your house the fief of {TITLE} in reward for your service.\n\nRefusing this honor will offend {RULER}. (Relations: {PENALTY})"))
+                    .SetTextVariable("PENALTY", TitleOfferRefusalRelation);
             var rights = new TextObject(p.Legal && p.Practical
                 ? "{=BC_TitleGrantOfferBothRights}The grant conveys both lawful title and practical authority."
                 : p.Legal ? "{=BC_TitleGrantOfferLegalRights}The grant conveys lawful title only; practical authority remains unchanged."
                 : "{=BC_TitleGrantOfferPracticalRights}The grant conveys practical authority only; lawful ownership remains unchanged.");
-            return TitleText(p, new TextObject("{=BC_TitleGrantOfferBody}An envoy from {RULER} brings word that the Crown wishes to bestow {TITLE} upon your household, honoring your house's claim.\n\n{RIGHTS}\nYour household will remain a vassal of {REALM}. This grant does not include its subordinate towns or castles.\n\nRefusing this honor will offend {RULER}. (Relations: {PENALTY})"))
+            return TitleText(p, new TextObject(p.TribunalSourceTitleId != null
+                ? "{=BC_TribunalTitleOffer}In recognition of your loyalty during the rebellion, {RULER} offers your house {TITLE}.\n\n{RIGHTS}\nYour household will remain a vassal of {REALM}. This grant does not include its subordinate towns or castles.\n\nRefusing this honor will offend {RULER}. (Relations: {PENALTY})"
+                : "{=BC_TitleGrantOfferBody}An envoy from {RULER} brings word that the Crown wishes to bestow {TITLE} upon your household.\n\n{RIGHTS}\nYour household will remain a vassal of {REALM}. This grant does not include its subordinate towns or castles.\n\nRefusing this honor will offend {RULER}. (Relations: {PENALTY})"))
                 .SetTextVariable("RIGHTS", rights).SetTextVariable("PENALTY", TitleOfferRefusalRelation);
         }
 
@@ -43,12 +48,17 @@ namespace BellumCivile.Behaviors
             if (a == null) return false;
             var p = a.TitleGrant;
             _activePlayerInquiry = a;
+            ShowTitleOffer(p, accept => AnswerTitleGrantOffer(a, p, accept));
+            return true;
+        }
+
+        private static void ShowTitleOffer(CourtTitleGrantRecord p, Action<bool> reply)
+        {
             InformationManager.ShowInquiry(new InquiryData(new TextObject("{=BC_TitleGrantOfferTitle}A Royal Honor").ToString(),
                 TitleOfferText(p).ToString(), true, true,
                 new TextObject("{=BC_TitleGrantOfferAccept}Accept the honor").ToString(),
                 new TextObject("{=BC_TitleGrantOfferRefuse}Refuse").ToString(),
-                () => AnswerTitleGrantOffer(a, p, true), () => AnswerTitleGrantOffer(a, p, false)), true);
-            return true;
+                () => reply(true), () => reply(false)), true);
         }
 
         private void AnswerTitleGrantOffer(CourtAgendaRecord a, CourtTitleGrantRecord p, bool accept)
@@ -84,13 +94,19 @@ namespace BellumCivile.Behaviors
                 agenda.TitleGrant.Response = CourtTitleResponse.Refused;
                 FinishTitleAgenda(agenda, CourtObjectiveState.Cancelled, "recipient_refused");
             }
+            ApplyTitleRefusal(p);
+        }
+
+        private static void ApplyTitleRefusal(CourtTitleGrantRecord p)
+        {
             try
             {
                 if (!p.RefusalRelationApplied)
                 {
                     p.RefusalRelationApplied = true;
                     RelationMemoryService.ApplyChange(p.Ruler, p.Beneficiary, TitleOfferRefusalRelation, true,
-                        RelationMemorySources.RefusedCourtTitleGrant, TitleOfferRefusalYears, RelationMemoryScope.Personal, TitleGrantName(p.TitleId).ToString());
+                        RelationMemorySources.RefusedCourtTitleGrant, TitleOfferRefusalYears, RelationMemoryScope.Personal,
+                        (p.TribunalFief?.Name ?? TitleGrantName(p.TitleId)).ToString());
                 }
                 if (!p.Reported)
                 {

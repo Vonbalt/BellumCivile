@@ -263,7 +263,7 @@ internal static class CourtTitleGrantEngineTests
 
             var savedFields = typeof(CourtTitleGrantRecord).GetFields(BindingFlags.Instance | BindingFlags.Public);
             var saveIds = savedFields.Select(f => Convert.ToInt32(f.GetCustomAttributesData().Single(x => x.AttributeType.Name == "SaveableFieldAttribute").ConstructorArguments[0].Value)).ToArray();
-            check(saveIds.Length == 30 && saveIds.OrderBy(x => x).SequenceEqual(Enumerable.Range(1, 30)),
+            check(saveIds.Length == 33 && saveIds.OrderBy(x => x).SequenceEqual(Enumerable.Range(1, 33)),
                 "Recipient response and refusal receipts append save IDs without renumbering existing fields");
         }
         finally {h.UnpatchAll(h.Id);}

@@ -88,6 +88,38 @@ namespace BellumCivile.Behaviors
             => HasActiveClaim(candidate, title) && RecipientHoldsImmediateChildTitle(candidate, title)
                 && HasUpperTitleFooting(title, candidate.StringId);
 
+        internal bool CanReceiveTribunalReward(Clan crown, Clan candidate, FeudalTitleRecord title, TitleGrantHoldings holdings, bool byPossession)
+            => byPossession
+                ? holdings.CanRecognize(crown, candidate) && HasUpperTitleFooting(title, candidate.StringId)
+                : CanReceiveTribunalUpperTitle(candidate, title);
+
+        // The sentence determines what is forfeited, not what the victor must give away.
+        // Only descend the legal branch; an unrelated Crown holding is never a substitute.
+        internal IEnumerable<FeudalTitleRecord> TribunalRewardTitles(Kingdom realm, FeudalTitleRecord source)
+        {
+            var crown = realm?.RulingClan;
+            if (crown == null || !IsOrdinaryUpperRank(source) || !source.IsInTribunalCustody(crown.StringId)) yield break;
+            var sovereign = GetRealmSovereignTitle(realm, FeudalHierarchyMode.DeFacto) ?? GetKingdomPoliticalTitle(realm);
+            var disputed = GetProtectedFeudTitles();
+            foreach (var title in Branch(source))
+            {
+                if (title.IsDeliberatelyDissolved || sovereign != null && title.TitleType >= sovereign.TitleType
+                    || IsSovereignTitle(title, realm) || IsUpperTitleSuccessionProtected(title) || disputed.Contains(title.TitleId)) continue;
+                if (title != source && (title.DeJureHolderClanId != crown.StringId || title.DeFactoHolderClanId != crown.StringId
+                    || title.IsInTribunalCustody(crown.StringId) || !IsTitleWithinOriginRealm(title, realm))) continue;
+                yield return title;
+            }
+
+            IEnumerable<FeudalTitleRecord> Branch(FeudalTitleRecord root)
+            {
+                yield return root;
+                if (root.TitleType <= FeudalTitleType.County) yield break;
+                foreach (var child in GetChildTitles(root, FeudalHierarchyMode.DeJure))
+                    if (IsOrdinaryUpperRank(child) && child.TitleType < root.TitleType)
+                        foreach (var descendant in Branch(child)) yield return descendant;
+            }
+        }
+
         private void RegisterFormerUpperTitleHolderClaim(FeudalTitleRecord title, Clan former, Hero source, string reason)
         {
             if (former?.IsEliminated == false && former.Leader?.IsAlive == true)

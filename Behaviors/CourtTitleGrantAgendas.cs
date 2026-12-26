@@ -15,8 +15,11 @@ namespace BellumCivile.Behaviors
             && a.ObjectiveData.HasTermSnapshot && (a.IsUnopened || a.IsOngoingObjective);
         private static bool TitleAnnounced(CourtAgendaRecord a) => TitleOpen(a) && (a.State == CourtAgendaState.Announced || a.IsOngoingObjective);
         internal bool TitleFactionFavored(Kingdom realm, FactionType type) => GetFavoredBloc(realm) == type;
-        internal bool ConflictingTitleMotion(Kingdom realm, string title, Clan recipient, CourtAgendaRecord excluded) => _agendas.Any(a => a != excluded
-            && TitleOpen(a) && a.Realm == realm && a.TitleGrant.TitleId == title && a.TitleGrant.Recipient != recipient);
+        internal bool ConflictingTitleMotion(Kingdom realm, string title, Clan recipient, CourtAgendaRecord excluded) =>
+            _tribunalOffers.Any(p => p?.Realm == realm && p.TitleId == title) || _agendas.Any(a => a != excluded
+                && TitleOpen(a) && a.Realm == realm && a.TitleGrant.TitleId == title && a.TitleGrant.Recipient != recipient);
+        internal bool TitleReserved(Kingdom realm, string title) => ConflictingTitleMotion(realm, title, null, null)
+            || _titleDeliveries.Any(p => p?.Realm == realm && p.TitleId == title && p.Response == CourtTitleResponse.Accepted);
         private static bool GrantIdentity(CourtTitleGrantRecord p) => ValidRealm(p.Realm) && p.Grantor?.Leader == p.Ruler && p.Ruler?.IsAlive == true
             && p.Realm.RulingClan == p.Grantor && p.Recipient?.Leader == p.Beneficiary && p.Beneficiary?.IsAlive == true && Eligible(p.Recipient, p.Realm);
         private static bool GrantOwner(CourtAgendaRecord a) => a.Faction == null || a.Faction.Type == FactionType.Nobility
@@ -30,8 +33,8 @@ namespace BellumCivile.Behaviors
         private static bool GrantUnchanged(CourtTitleGrantRecord p)
         {
             var title = CourtTitleGrantObjectiveSource.Title(p.TitleId);
-            return title?.DeJureHolderClanId == p.OldLegal && title.DeFactoHolderClanId == p.OldPractical
-                && CourtTitleGrantObjectiveSource.Eligible(p.Realm, title, p.Recipient);
+            return title != null && title.DeJureHolderClanId == p.OldLegal && title.DeFactoHolderClanId == p.OldPractical
+                && CourtTitleGrantObjectiveSource.Eligible(p.Realm, title, p.Recipient, p.ByPossession);
         }
         private static TextObject TitleGrantName(string titleId)
         {
@@ -208,13 +211,14 @@ namespace BellumCivile.Behaviors
             BellumCivileLogger.Log($"Court title agenda concluded; title={a.TitleGrant?.TitleId}; state={state}; reason={reason}.");
         }
         private static TextObject TitleText(CourtTitleGrantRecord p, TextObject text) => text
-            .SetTextVariable("TITLE", TitleGrantName(p.TitleId))
+            .SetTextVariable("TITLE", p.TribunalFief?.Name ?? TitleGrantName(p.TitleId))
             .SetTextVariable("RECIPIENT", p.Recipient?.Name ?? TextObject.GetEmpty()).SetTextVariable("RULER", p.Ruler?.Name ?? TextObject.GetEmpty())
-            .SetTextVariable("REALM", p.Realm?.Name ?? TextObject.GetEmpty()).SetTextVariable("DATE", CampaignTime.Days((float)p.Deadline).ToString());
+            .SetTextVariable("REALM", p.Realm?.Name ?? TextObject.GetEmpty())
+            .SetTextVariable("DATE", p.Deadline > 0 ? CampaignTime.Days((float)p.Deadline).ToString() : string.Empty);
         private static void ReportTitle(CourtTitleGrantRecord p, string text) => BellumCivileNotifications.Show(TitleText(p, new TextObject(text)), BellumNotificationColors.Politics, primaryKingdom: p.Realm);
         private static void ReportTitleSuccess(CourtTitleGrantRecord p)
         {
-            var text = TitleText(p, new TextObject("{=BC_TitleGrantDelivered}{RULER} has bestowed {TITLE} upon {RECIPIENT}. The house remains a vassal of {REALM}; its claim has been honored by royal grant."));
+            var text = TitleText(p, new TextObject("{=BC_TitleGrantDelivered}{RULER} has bestowed {TITLE} upon {RECIPIENT}. The house remains a vassal of {REALM}."));
             if (p.RewardFaction != null)
                 text = CourtObjectiveReports.WithMood(text, p.RewardFaction.GetDisplayName(), p.ApprovalGranted, CourtObjectiveState.Succeeded);
             BellumCivileNotifications.Show(text, CourtObjectiveReports.Color(CourtObjectiveState.Succeeded), primaryKingdom: p.Realm);

@@ -44,5 +44,24 @@ namespace BellumCivile.Behaviors
 
         internal bool IsHeldForAllocation(Settlement settlement, Clan clan)
             => settlement != null && clan != null && IsAllocationCustodian(BuildBaronyTitleId(settlement), clan.StringId);
+
+        internal bool DeliverTribunalFief(CourtTitleGrantRecord offer)
+        {
+            var fief = offer.TribunalFief;
+            if (fief?.OwnerClan != offer.Grantor || _allocationCustodianByTitle.ContainsKey(offer.TitleId)) return false;
+            // Only the accepted handoff counts as distribution. Refusal leaves a normal
+            // Crown estate; no pending-vote flag should survive a failed transfer.
+            _allocationCustodianByTitle[offer.TitleId] = offer.Grantor.StringId;
+            try
+            {
+                ChangeOwnerOfSettlementAction.ApplyByDefault(offer.Beneficiary, fief);
+                return fief.OwnerClan == offer.Recipient;
+            }
+            finally
+            {
+                if (IsAllocationCustodian(offer.TitleId, offer.Grantor.StringId))
+                    _allocationCustodianByTitle.Remove(offer.TitleId);
+            }
+        }
     }
 }
