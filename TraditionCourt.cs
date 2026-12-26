@@ -71,9 +71,10 @@ namespace BellumCivile
         internal static void Reconcile(FactionObject faction, FactionManagerBehavior manager)
         {
             if (!Context.Started) return;
-            if (Context.FaithUnavailable || string.IsNullOrEmpty(faction.TraditionFaith))
+            bool retired = Context.FaithUnavailable || string.IsNullOrEmpty(faction.TraditionFaith);
+            if (retired)
                 foreach (var member in faction.Members.ToList()) faction.RemoveMember(member);
-            if (faction.Members.Count == 0) manager.RemoveFaction(faction);
+            if (faction.Members.Count == 0 && (retired || !faction.HasAbsentHouses)) manager.RemoveFaction(faction);
         }
     }
 }

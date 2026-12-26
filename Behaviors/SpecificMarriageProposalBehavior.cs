@@ -25,6 +25,7 @@ namespace BellumCivile.Behaviors
         private BetrothalRecord _betrothal;
         private TextObject _termsText, _termsFailure;
         private bool _termsRefused;
+        private bool _householdFull;
         private DirectBetrothalOutcome _pledgeOutcome;
 
         public override void RegisterEvents()
@@ -124,6 +125,9 @@ namespace BellumCivile.Behaviors
                     (out TextObject reason) => CanChooseHousehold(choice, out reason), null);
             }
 
+            starter.AddDialogLine("bc_specific_marriage_household_full", terms + "_prompt", household,
+                "{=BC_Marriage_HouseholdFull}Your household is full enough as it is. If these two are to wed, let them make their home in my service.",
+                () => _householdFull, SetHouseholdChoices, 125);
             starter.AddDialogLine("bc_specific_marriage_terms_refused", terms + "_prompt", "lord_pretalk",
                 "{=BC_Marriage_DirectRefused}I fear there is little to be gained for my house in such a union.",
                 () => _termsRefused, ClearSelection, 120);
@@ -342,8 +346,9 @@ namespace BellumCivile.Behaviors
                 reason = ready ? null : new TextObject("{=BC_Betrothal_HouseholdBlocked}This betrothal would take a house's leader or heir away, or leave it without a successor.");
                 return ready;
             }
+            // Let the lord object in conversation and offer the other household.
             return PlayerMarriageAgreement.CanChoose(_selectedPlayerHero, _selectedOtherHero, destination,
-                true, new MarriageHouseholdPolicy(), out reason, AskingForRetainer);
+                true, new MarriageHouseholdPolicy(), out reason, AskingForRetainer, checkCompanionLimit: false);
         }
 
         private bool PlayerIsSpouse => _selectedPlayerHero == Hero.MainHero;
@@ -404,12 +409,15 @@ namespace BellumCivile.Behaviors
         private void SelectHousehold(bool matrilineal)
         {
             _agreement = null; _betrothal = null; _termsText = null; _termsRefused = false; _termsFailure = null;
+            _householdFull = false;
             _pledgeOutcome = DirectBetrothalOutcome.None;
             if (!HasSelectedMarriagePair()) return;
             if (!CanChooseHousehold(matrilineal, out TextObject reason))
             { _termsFailure = reason; return; }
             var destination = Household(matrilineal);
             bool pledge = NeedsBetrothal(_selectedPlayerHero, _selectedOtherHero);
+            if (!pledge && MarriageParticipantPolicy.LacksCompanionSlot(_selectedPlayerHero, _selectedOtherHero, destination))
+            { _householdFull = true; return; }
             int threshold = BellumCivileOptions.MarriageAcceptanceThreshold;
             float score = BellumMarriageStrategyHelper.DirectProposalScore(_selectedOtherHero, _selectedPlayerHero, destination, pledge);
             MarriageInterest interest = DirectMarriageNegotiation.Interest(score, threshold);
@@ -590,6 +598,7 @@ namespace BellumCivile.Behaviors
             _betrothal = null;
             _termsText = _termsFailure = null;
             _termsRefused = false;
+            _householdFull = false;
             _pledgeOutcome = DirectBetrothalOutcome.None;
             _selectedPlayerHero = null;
             _selectedOtherHero = null;

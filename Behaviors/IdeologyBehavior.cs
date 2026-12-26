@@ -403,6 +403,7 @@ namespace BellumCivile.Behaviors
             // New factions have just elected a founder. Only returning factions need a leadership review.
             foreach (var faction in incumbents)
             {
+                if (faction.HasActingLeader || faction.DormantCourt) continue;
                 Clan leader = GetRankedCourtFactionLeadershipCandidates(faction, kingdom).FirstOrDefault();
                 if (leader != null && leader != faction.Leader)
                 {
@@ -988,7 +989,7 @@ namespace BellumCivile.Behaviors
 
                 previous.RemoveMember(clan);
                 Campaign.Current?.GetCampaignBehavior<CourtPoliticalPositionBehavior>()?.RecordSwitch();
-                if (previous.Members.Count == 0) manager.RemoveFaction(previous);
+                if (previous.Members.Count == 0 && !previous.HasAbsentHouses) manager.RemoveFaction(previous);
                 if (kingdom != Clan.PlayerClan?.Kingdom) continue;
 
                 TextObject text = new TextObject("{=BC_Ideology_SwitchedSides}{LEADER_NAME} of {CLAN_NAME} has reconsidered their political allegiances in {KINGDOM_NAME}, abandoning the {OLD_FACTION} in favor of the {NEW_FACTION}.");
@@ -1406,7 +1407,7 @@ namespace BellumCivile.Behaviors
                 && !clan.Leader.IsDisabled;
         }
 
-        private static IEnumerable<Clan> GetRankedCourtFactionLeadershipCandidates(FactionObject faction, Kingdom kingdom)
+        internal static IEnumerable<Clan> GetRankedCourtFactionLeadershipCandidates(FactionObject faction, Kingdom kingdom)
         {
             return RankCourtLeadership(faction.Members.Where(clan => CourtMembershipEligibility.CanBelong(clan, kingdom)
                     && clan.Leader != null && clan.Leader.IsAlive && !clan.Leader.IsDisabled

@@ -9,6 +9,15 @@ namespace BellumCivile
 
         internal static bool IsParticipant(Hero hero) => hero != null && (hero.IsLord || IsCompanion(hero));
 
+        internal static bool BringsRetainerIntoService(Hero player, Hero other, Clan destination) =>
+            destination != null && destination == Clan.PlayerClan && player?.Clan == destination
+            && other?.Clan != null && other.Clan != destination
+            && HouseholdMembership.IsRetainer(player) && HouseholdMembership.IsRetainer(other);
+
+        internal static bool LacksCompanionSlot(Hero player, Hero other, Clan destination) =>
+            BringsRetainerIntoService(player, other, destination)
+            && destination.Companions.Count >= destination.CompanionLimit;
+
         internal static bool SameMarriageStanding(Hero first, Hero second) =>
             !BellumCivileOptions.EnableBellumStrategicMarriageLogic || first?.Clan == null || second?.Clan == null
             || !HouseholdMembership.Supports(first.Clan) || !HouseholdMembership.Supports(second.Clan)

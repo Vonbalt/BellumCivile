@@ -4,6 +4,7 @@ using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.Localization;
 
 namespace BellumCivile.Behaviors
 {
@@ -50,6 +51,13 @@ namespace BellumCivile.Behaviors
         internal static Kingdom Realm(Kingdom realm) => IsShell(realm) ? Current.Parent(realm) ?? realm : realm;
         internal ClaimFeudWarRecord War(Kingdom house) =>
             house != null && _wars.TryGetValue(house, out var war) ? war : null;
+        internal static TextObject Dispute(Clan clan)
+        {
+            var war = Current.War(clan?.Kingdom);
+            var title = war == null ? null : Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>()?.GetTitle(war.TargetTitleId);
+            return title == null ? TextObject.GetEmpty()
+                : new TextObject("{=BC_PrivateWar_Dispute} over {TITLE}").SetTextVariable("TITLE", FeudalTitleDisplayHelper.FormatTitleName(title));
+        }
         internal IReadOnlyList<Kingdom> Houses(Kingdom realm)
         {
             if (realm != null && _houses.TryGetValue(realm, out var houses)) return houses;

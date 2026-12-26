@@ -46,6 +46,26 @@ namespace BellumCivile.Patches
                 SetRegularWeddingClan(hero, employer, destination);
                 return;
             }
+            Hero partner = hero.Spouse;
+            if (destination != null && destination == Clan.PlayerClan && partner?.Clan == destination
+                && NpcMarriageClanContext.TryResolve(partner, hero, out Clan agreed) && agreed == destination)
+            {
+                if (MarriageParticipantPolicy.BringsRetainerIntoService(partner, hero, destination))
+                {
+                    // CompanionOf takes precedence over the lord clan. Clear the old
+                    // lord roster only after the new household is visible to listeners.
+                    hero.CompanionOf = destination;
+                    if (employer == null) hero.Clan = null;
+                    else CampaignEventDispatcher.Instance.OnHeroChangedClan(hero, employer);
+                    CampaignEventDispatcher.Instance.OnNewCompanionAdded(hero);
+                    return;
+                }
+                if (employer != null && HouseholdMembership.IsFamily(partner))
+                {
+                    SetRegularWeddingClan(hero, employer, destination);
+                    return;
+                }
+            }
             if (!hero.IsWanderer || employer == null) { hero.Clan = destination; return; }
             // Keep native companion rosters in sync without also inserting a wanderer into the lord roster.
             hero.CompanionOf = destination;

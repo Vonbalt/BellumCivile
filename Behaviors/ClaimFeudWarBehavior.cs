@@ -890,6 +890,7 @@ namespace BellumCivile.Behaviors
                 if (influenceSnapshot.TryGetValue(clan.StringId, out float influence) && clan.Influence < influence)
                     clan.Influence = influence;
             }
+            Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.RestorePlayerCourtAffiliation();
         }
 
         private Kingdom ResolveReturnKingdom(ClaimFeudWarRecord war)

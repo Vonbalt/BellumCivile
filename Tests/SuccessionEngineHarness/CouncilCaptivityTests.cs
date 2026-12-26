@@ -92,7 +92,12 @@ internal static partial class CouncilCaptivityTests
     private static bool Yes(ref bool __result) { __result = true; return false; }
     private static bool No(ref bool __result) { __result = false; return false; }
     private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Days(_day); return false; }
-    private static bool Realm(ref Kingdom __result) { __result = _realm; return false; }
+    private static bool _feuding;
+    private static bool Realm(Clan __instance, ref Kingdom __result)
+    {
+        __result = _feuding && (__instance == _holder || __instance == _newCaptive) ? _enemy : _realm;
+        return false;
+    }
     private static bool Eligible(Kingdom kingdom, ref bool __result) { __result = kingdom == _realm; return false; }
     private static bool Kingdoms(ref MBReadOnlyList<Kingdom> __result)
     { __result = new MBReadOnlyList<Kingdom>(new List<Kingdom> { _realm, _enemy }); return false; }
@@ -298,6 +303,60 @@ internal static partial class CouncilCaptivityTests
             }
 
             Captives.Clear(); _player = _challenger;
+            var previousWar = _war;
+            var previousDay = _day;
+            var feuds = new ClaimFeudWarBehavior();
+            manager.AddBehavior(feuds);
+            _enemy.StringId = "bc_feud_council_claimant";
+            var feud = new ClaimFeudWarRecord("test", "feud", _realm.StringId, _enemy.StringId, "bc_feud_council_holder",
+                "barony", _holder.StringId, "rival", _holder.StringId, "rival", "", "", _day);
+            AccessTools.Field(typeof(ClaimFeudWarBehavior), "_wars").SetValue(feuds, new List<ClaimFeudWarRecord> { feud });
+            foreach (PrivyCouncilOffice office in Enum.GetValues(typeof(PrivyCouncilOffice)))
+            {
+                _war = false;
+                var seat = Seat(office);
+                if (seat.Timed) seat.BeginWork(Heads[_holder].StringId, _day, 60, .4f, legacy: true);
+                float support = b.CalculateAppointmentSupport(_realm, _challenger, _holder, office);
+                float due = seat.DueDay;
+                int serial = seat.Serial;
+                _feuding = true;
+                AccessTools.Method(type, "OnFeudTransfer").Invoke(b, new object[] { _holder, _realm, _enemy });
+                var nomineesForFeud = b.GetAppointmentCandidatesForVote(_realm, office);
+                check(nomineesForFeud.Contains(_holder) && !nomineesForFeud.Contains(_newCaptive),
+                    office + ": only the incumbent can stand while fighting a private war");
+                check(!b.TrySetOfficeAssignment(_realm, office, seat.AssignmentId, _crown, true, out var hint)
+                    && hint.ToString().Contains("until the dispute is settled"), office + ": private war prevents new duties");
+                check(b.GetAssignmentEffectMultiplier(_realm, office, seat.AssignmentId) == 0
+                    && b.GetAssignmentDrawbackMultiplier(_realm, office, seat.AssignmentId) == 0
+                    && b.GetDailySalary(_realm, office) == 0, office + ": feud suspends effects and pay");
+                _war = true;
+                Captives.Add(Heads[_holder]);
+                check(Math.Abs(support - b.CalculateAppointmentSupport(_realm, _challenger, _holder, office)
+                    - (office == PrivyCouncilOffice.Marshal ? 20 : 10)) < .001f, office + ": only one absence penalty");
+                for (int day = 0; day < 4; day++) Daily();
+                Captives.Clear();
+                for (int day = 0; day < 3; day++) Daily();
+                check(b.GetOfficeHolder(_realm, office) == _holder && Math.Abs(seat.Controversy - 25) < .001f,
+                    office + ": feud retains seat, adds five in seven days even while captive");
+                _feuding = false;
+                AccessTools.Method(type, "OnFeudTransfer").Invoke(b, new object[] { _holder, _enemy, _realm });
+                check(!seat.Timed || (seat.Serial == serial && seat.DueDay == due + 7),
+                    office + ": original commission resumes without rerolling");
+                Daily();
+                check(seat.Controversy < 25 && b.GetAssignmentEffectMultiplier(_realm, office, seat.AssignmentId) > 0,
+                    office + ": duties and recovery resume once the dispute is settled");
+            }
+            var neglected = Seat(PrivyCouncilOffice.Seneschal, 99.5f);
+            _feuding = true;
+            Daily();
+            _feuding = false;
+            AccessTools.Method(type, "OnFeudTransfer").Invoke(b, new object[] { _holder, _enemy, _realm });
+            check(neglected.Controversy == 100 && b.GetOfficeHolder(_realm, neglected.Office) == null,
+                "A councillor disgraced during a private war is not reinstated on settlement");
+            _war = previousWar;
+            _day = previousDay;
+            _enemy.StringId = "enemy";
+            manager.ClearBehaviors(); manager.AddBehavior(b);
             Seat(PrivyCouncilOffice.Seneschal);
             check(b.GetSeneschalTaxBonusRate(_realm) > 0, "Free seneschal supplies tax bonus");
             Captives.Add(Heads[_holder]);

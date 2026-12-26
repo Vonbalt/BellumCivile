@@ -237,8 +237,7 @@ namespace BellumCivile.Behaviors
                 if (!CivilWarConflictBehavior.IsFactionTransferPending(faction)) faction.DailyTick();
 
             int removedFactions = _activeFactions.RemoveAll(f => !CivilWarConflictBehavior.IsFactionTransferPending(f) && (
-                f.Members.Count == 0 ||
-                f.Leader == null ||
+                (!f.HasAbsentHouses && (f.Members.Count == 0 || f.Leader == null)) ||
                 f.ParentKingdom == null ||
                 (f.IsIdeology && f.ParentKingdom.IsEliminated) ||
                 (!f.IsIdeology && !f.HasTrackedRebelKingdom && !f.IsChallengeStartupPending
@@ -735,6 +734,12 @@ namespace BellumCivile.Behaviors
             TrackPlayerCourtTransfer(clan, oldKingdom, newKingdom);
             foreach (FactionObject faction in _activeFactions.ToList())
             {
+                if (faction.IsAwayAtWar(clan))
+                {
+                    if (!FeudingVassals.IsShell(newKingdom))
+                        ReconcileCourtAbsence(faction, clan);
+                    continue;
+                }
                 if (!faction.Members.Contains(clan)) continue;
                 if (!faction.IsIdeology && Campaign.Current?.GetCampaignBehavior<CivilWarResolutionBehavior>()?
                     .OwnsCollapseHouseholdTransfer(faction, clan, oldKingdom, newKingdom) == true) continue;
@@ -743,13 +748,19 @@ namespace BellumCivile.Behaviors
 
                 if (faction.IsIdeology)
                 {
+                    // Both shells move their houses before the private war is registered.
+                    if (oldKingdom == faction.ParentKingdom && FeudingVassals.IsShell(newKingdom))
+                    {
+                        faction.SuspendCourtHouse(clan);
+                        continue;
+                    }
                     if (ShouldKeepIdeologyMembership(faction, oldKingdom, newKingdom))
                     {
                         continue;
                     }
 
                     faction.RemoveMember(clan);
-                    if (faction.Members.Count == 0)
+                    if (faction.Members.Count == 0 && !faction.HasAbsentHouses)
                     {
                         RemoveFaction(faction);
                     }
@@ -996,6 +1007,12 @@ namespace BellumCivile.Behaviors
 
             foreach (FactionObject faction in _activeFactions.ToList())
             {
+                if (faction.IsAwayAtWar(clan))
+                {
+                    faction.EndCourtAbsence(clan, restore: false);
+                    if (!faction.HasAbsentHouses && faction.Members.Count == 0) RemoveFaction(faction);
+                    continue;
+                }
                 if (faction.Members.Contains(clan))
                 {
                     bool preserveQueuedLoyalistResolution = !faction.IsIdeology
@@ -1007,7 +1024,7 @@ namespace BellumCivile.Behaviors
                         BellumCivileLogger.Log(
                             $"Preserved queued loyalist civil-war faction snapshot during clan destruction; faction={faction.Name}; clan={clan.StringId}.");
 
-                    if (!preserveQueuedLoyalistResolution && faction.Members.Count == 0)
+                    if (!preserveQueuedLoyalistResolution && faction.Members.Count == 0 && !faction.HasAbsentHouses)
                     {
                         RemoveFaction(faction);
                         continue;
@@ -1107,10 +1124,28 @@ namespace BellumCivile.Behaviors
                 QueueSettlementRefresh(clan);
         }
 
+        private void ReconcileCourtAbsence(FactionObject faction, Clan house)
+        {
+            if (house != null && !house.IsEliminated && !house.IsUnderMercenaryService)
+            {
+                if (FeudingVassals.IsShell(house.Kingdom)) return;
+                // The player's existing return receipt also handles a successor realm or a newer choice.
+                if (house == Clan.PlayerClan && AwaitingPlayerReturn(faction) && house.Kingdom == faction.ParentKingdom)
+                    return;
+            }
+            bool restore = faction.ParentKingdom?.IsEliminated == false
+                && CourtMembershipEligibility.CanBelong(house, faction.ParentKingdom)
+                && !_activeFactions.Any(f => f.IsIdeology && f.Members.Contains(house));
+            faction.EndCourtAbsence(house, restore);
+            if (faction.Members.Count == 0 && !faction.HasAbsentHouses) RemoveFaction(faction);
+        }
+
         private void SanitizeIdeologyMemberships()
         {
             foreach (FactionObject faction in _activeFactions.Where(f => f.IsIdeology).ToList())
             {
+                if (faction.HasAbsentHouses)
+                    foreach (var house in faction.AwayAtPrivateWar.ToList()) ReconcileCourtAbsence(faction, house);
                 HashSet<Kingdom> validRebelKingdoms = new HashSet<Kingdom>(_activeFactions
                     .Where(f => !f.IsIdeology && f.ParentKingdom == faction.ParentKingdom && f.IsCivilWarActive())
                     .Select(f => f.GetRebelKingdom())
@@ -1128,10 +1163,16 @@ namespace BellumCivile.Behaviors
 
                     if (isValidMember) continue;
 
+                    if (member?.IsEliminated == false && FeudingVassals.IsShell(member.Kingdom)
+                        && FeudingVassals.Current.Parent(member.Kingdom) == faction.ParentKingdom)
+                    {
+                        faction.SuspendCourtHouse(member);
+                        continue;
+                    }
                     faction.RemoveMember(member);
                 }
 
-                if (faction.Members.Count == 0)
+                if (faction.Members.Count == 0 && !faction.HasAbsentHouses)
                 {
                     RemoveFaction(faction);
                 }
@@ -1149,7 +1190,7 @@ namespace BellumCivile.Behaviors
                     faction.RemoveMember(member);
                 }
 
-                if (faction.Members.Count == 0)
+                if (faction.Members.Count == 0 && !faction.HasAbsentHouses)
                 {
                     RemoveFaction(faction);
                 }

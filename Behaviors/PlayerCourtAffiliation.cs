@@ -25,6 +25,9 @@ namespace BellumCivile.Behaviors
 
         internal void ForgetPlayerCourtAffiliation()
         {
+            if (_playerCourtReturnClan != null && !FeudingVassals.IsShell(_playerCourtReturnClan.Kingdom))
+                foreach (var faction in _activeFactions.Where(f => f.IsAwayAtWar(_playerCourtReturnClan)).ToList())
+                    faction.EndCourtAbsence(_playerCourtReturnClan, restore: false);
             _playerCourtReturnClan = null;
             _playerCourtReturnRealm = null;
             _playerCourtConflictRealm = null;
@@ -126,6 +129,7 @@ namespace BellumCivile.Behaviors
                 target = new FactionObject(FactionObject.GetIdeologyDisplayName(type, realm).ToString(), realm, player, type);
                 RegisterNewFaction(target);
             }
+            else if (target.IsAwayAtWar(player)) target.EndCourtAbsence(player, restore: true);
             else target.AddMember(player);
             if (!target.Members.Contains(player)) return;
             InvalidateFactionLookupCache();

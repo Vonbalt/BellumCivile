@@ -297,6 +297,53 @@ internal static partial class PlayerCourtAffiliationTests
         check(solo.Members.Contains(_player) && !Pending, "Returning player rejoins the original house, not a recreated faction");
     }
 
+    private static void CheckPrivateWarAbsence(Action<bool, string> check)
+    {
+        var court = Setup("bc_feud_test_holder");
+        var strong = Clan("strong", _home);
+        court.AddMember(strong);
+        Move(_peer, _temporary);
+        check(court.IsAwayAtWar(_peer) && court.Leader == strong && court.HasActingLeader
+            && _manager.GetIdeologicalFaction(_peer) == null && CourtAgendaBehavior.MemberCount(court) == 2,
+            "The strongest eligible house acts for the absent leader; only active houses count");
+        var hint = CourtAlignmentTooltip.Build(_peer, court, null);
+        check(hint.Any(r => r.DefinitionLabel == "Absent from Court")
+            && hint.Any(r => r.ValueLabel.Contains("until the dispute is settled")),
+            "Away portraits explain the absence instead of predicting alignment");
+        var otherSide = Realm("bc_feud_test_claimant");
+        Move(strong, otherSide);
+        check(court.Leader == _player && CourtAgendaBehavior.MemberCount(court) == 1
+            && !Enumerable.Range(0, 5).Any(_ => court.BeginSingleHouseTerm()),
+            "Absences on both sides pause the lone-house timer and prevent two-house motions");
+        Move(_player, _temporary);
+        Call("SanitizeIdeologyMemberships");
+        check(court.DormantCourt && court.Leader == null && court.DisplayLeader == _peer
+            && court.Members.Count == 0 && Factions.Single() == court,
+            "An entirely absent court retains its identity without an active leader or troops");
+        var save = new Store(); _manager.SyncData(save); save.IsLoading = true;
+        _manager = new FactionManagerBehavior(); _manager.SyncData(save);
+        Move(strong, _home);
+        check(court.Leader == strong && court.Members.Single() == strong && court.AwayAtPrivateWar.Count == 2,
+            "One returning supporter can resume the court before the leader arrives");
+        Move(_peer, _home);
+        Move(_player, _home); Restore(); Restore();
+        check(court.Leader == _peer && !court.HasActingLeader && !court.HasAbsentHouses
+            && court.Members.Count == 3 && court.Members.Distinct().Count() == 3,
+            "Settlement restores the original leader and every member exactly once");
+
+        court = Setup("bc_feud_second_holder");
+        Move(_peer, _temporary);
+        Move(_peer, Realm("foreign"));
+        Move(_peer, _home);
+        check(!court.HasAbsentHouses && !court.Members.Contains(_peer) && court.Leader == _player && !court.HasActingLeader,
+            "Genuine defection ends the absence without restoring a seat or its leadership");
+        court = Setup("bc_feud_third_claimant");
+        Move(_peer, _temporary);
+        Crowns[_home] = _peer;
+        Move(_peer, _home);
+        check(!court.HasAbsentHouses && !court.Members.Contains(_peer), "An absent house taking the Crown cannot rejoin");
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         var oldInstance = FactionManagerBehavior.Instance;
@@ -312,6 +359,7 @@ internal static partial class PlayerCourtAffiliationTests
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Clans"), nameof(Clans));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "IsAlive"), nameof(Alive));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "Name"), nameof(Name));
+            Patch(AccessTools.Method(typeof(RebellionPowerHelper), "CalculateClanPower"), nameof(Power));
             Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "Now"), nameof(Now));
             Patch(AccessTools.Method(typeof(MBRandom), "RandomInt", new[] { typeof(int) }), nameof(Pick));
             Patch(AccessTools.Method(typeof(MBRandom), "RandomInt", new[] { typeof(int), typeof(int) }), nameof(Interval));
@@ -459,7 +507,7 @@ internal static partial class PlayerCourtAffiliationTests
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Name"), nameof(ClanName));
             CheckAlignment(check);
             Patch(AccessTools.Method(typeof(IdeologyBehavior), "CalculateRawIdeologyScores"), nameof(Scores));
-            Patch(AccessTools.Method(typeof(RebellionPowerHelper), "CalculateClanPower"), nameof(Power));
+            CheckPrivateWarAbsence(check);
             CheckNpcFounding(check);
         }
         finally

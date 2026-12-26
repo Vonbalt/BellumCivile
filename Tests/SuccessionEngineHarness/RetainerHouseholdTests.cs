@@ -6,12 +6,92 @@ using BellumCivile.Behaviors;
 using BellumCivile.Patches;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.CampaignBehaviors;
+using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.CampaignSystem.ViewModelCollection.ClanManagement;
 using TaleWorlds.CampaignSystem.ViewModelCollection.ClanManagement.Categories;
 using TaleWorlds.Library;
+using TaleWorlds.Localization;
 
 internal static partial class RetainerMarriageTests
 {
+    private static int _limit, _companionEvents, _notices;
+    private static bool Limit(ref int __result) { __result = _limit; return false; }
+    private static bool Joined() { _companionEvents++; return false; }
+    private static bool CanOffer(ref bool __result) { __result = true; return false; }
+    private static bool Notice(TextObject reason)
+    {
+        if (reason?.GetID() == "BC_Marriage_WaitingForCompanionSlot") _notices++;
+        return false;
+    }
+
+    private static void CheckMarriageCapacity(Action<bool, string> check, Harmony harmony,
+        Hero local, Hero foreign, Hero speaker)
+    {
+        var other = foreign.Clan;
+        int used = _player.Companions.Count;
+        _limit = used;
+        var policy = new MarriageHouseholdPolicy();
+        policy.UseCrownHeirs(new HashSet<Hero>());
+        // No heirs in these two service households.
+        harmony.Patch(AccessTools.Method(typeof(MarriageHouseholdPolicy), "MustRemain"),
+            prefix: new HarmonyMethod(typeof(RetainerMarriageTests), nameof(No)));
+        var direct = PlayerMarriageAgreement.Create(local, foreign, _player, true);
+        check(!policy.CanOfferToPlayer(foreign, local, _player, out var reason)
+            && reason.GetID() == "BC_Marriage_CompanionLimit"
+            && !policy.CanOfferToPlayer(local, foreign, _player, out _)
+            && policy.CanOfferToPlayer(local, foreign, other, out _),
+            "Only proposals bringing a new retainer home require a free slot, in either pairing order");
+        check(!PlayerMarriageAgreementBehavior.Ready(direct, out reason)
+            && reason.GetID() == "BC_Marriage_CompanionLimit",
+            "A full roster blocks a stale barter before settlement");
+        var dialogue = new SpecificMarriageProposalBehavior();
+        var type = dialogue.GetType();
+        _conversationHero = speaker;
+        AccessTools.Field(type, "_selectedPlayerHero").SetValue(dialogue, local);
+        AccessTools.Field(type, "_selectedOtherHero").SetValue(dialogue, foreign);
+        bool Available(bool maternal) => (bool)AccessTools.Method(type, "CanChooseHousehold")
+            .Invoke(dialogue, new object[] { maternal, null });
+        check(Available(false) && Available(true), "Both household choices remain selectable at the limit");
+        AccessTools.Method(type, "SelectHousehold").Invoke(dialogue, new object[] { false });
+        check((bool)AccessTools.Field(type, "_householdFull").GetValue(dialogue)
+            && AccessTools.Field(type, "_agreement").GetValue(dialogue) == null && Available(true),
+            "The spoken refusal leaves the opposite household available without opening barter");
+
+        var behavior = new PlayerMarriageAgreementBehavior();
+        Campaign.Current.CampaignBehaviorManager.AddBehavior(behavior);
+        var accepted = PlayerMarriageAgreement.Create(local, foreign, _player, false);
+        accepted.Accepted = accepted.DowrySettled = true;
+        ((List<PlayerMarriageAgreement>)AccessTools.Field(typeof(PlayerMarriageAgreementBehavior), "_agreements")
+            .GetValue(behavior)).Add(accepted);
+        AccessTools.Field(typeof(MarriageOfferCampaignBehavior), "_acceptedMarriageOffersThatWaitingForAvailability")
+            .SetValue(PlayerMarriageAgreementBehavior.Native, new Dictionary<Hero, Hero> { [local] = foreign });
+        harmony.Patch(AccessTools.Method(typeof(DefaultMarriageModel), "ShouldNpcMarriageBetweenClansBeAllowed"),
+            prefix: new HarmonyMethod(typeof(RetainerMarriageTests), nameof(CanOffer)));
+        harmony.Patch(AccessTools.Method(typeof(PlayerMarriageAgreementBehavior), "Notify"),
+            prefix: new HarmonyMethod(typeof(RetainerMarriageTests), nameof(Notice)));
+        _notices = 0;
+        behavior.BeforeHourlyTick();
+        behavior.BeforeHourlyTick();
+        check(behavior.Find(local, foreign) == accepted && PlayerMarriageAgreementBehavior.Waiting[local] == foreign
+            && _notices == 1, "Queued marriages stay on the native waiting list with just one capacity notice");
+        var model = Campaign.Current.Models.MarriageModel;
+        check(accepted.Validate(out _) && !model.IsCoupleSuitableForMarriage(local, foreign),
+            "A queued wedding stays valid but waits if the last slot was filled");
+        _limit = used + 1;
+        check(model.IsCoupleSuitableForMarriage(local, foreign) && direct.Validate(out _),
+            "Capacity is checked again when the companion limit increases");
+        _clanEvents = _companionEvents = 0;
+        using (new NpcMarriageClanContext(local, foreign, _player))
+            MarriageAction.Apply(foreign, local, false);
+        check(local.Spouse == foreign && foreign.Clan == _player && foreign.IsLord && foreign.IsPlayerCompanion
+            && _player.Companions.Count == used + 1 && _player.Heroes.Count(h => h == foreign) == 1
+            && !_player.AliveLords.Contains(foreign) && !other.Heroes.Contains(foreign) && !other.AliveLords.Contains(foreign)
+            && _changedFrom == other && _clanEvents == 1 && _companionEvents == 1,
+            "An incoming lord retainer fills exactly one native slot and leaves the old household once");
+    }
+
     private static void CheckRetainerRoster(Action<bool, string> check, Harmony harmony, Hero son,
         Hero elevated, Hero hired, Hero wife, Hero child)
     {

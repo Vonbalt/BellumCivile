@@ -433,7 +433,7 @@ namespace BellumCivile.Behaviors
             var seat = council.GetOfficeRecord(realm, office);
             if (!PrivyCouncilOfficeRecord.UsesCommissions(office)) return council.IsAssignmentActive(realm, office, duty);
             return seat?.Preparing == true && seat.AssignmentId == duty && seat.Advice == CouncilAdvice.Ordinary
-                && !council.IsOfficeHolderCaptive(realm, office);
+                && PrivyCouncilBehavior.CanPerformCouncilDuties(council.GetOfficeHolder(realm, office));
         }
 
         internal void ReviewPetition(Kingdom realm, PrivyCouncilBehavior council, PrivyCouncilOfficeRecord seat, float day)
@@ -688,7 +688,7 @@ namespace BellumCivile.Behaviors
             Clan holder = council.GetOfficeHolder(kingdom, office);
             if (assignment == null
                 || holder?.Leader == null
-                || holder.Leader.IsPrisoner
+                || !PrivyCouncilBehavior.CanPerformCouncilDuties(holder)
                 || holder.StringId != _pendingHolderClanId
                 || !string.Equals(assignment.Id, _pendingAssignmentId, StringComparison.OrdinalIgnoreCase)
                 || (_pendingWork != 0

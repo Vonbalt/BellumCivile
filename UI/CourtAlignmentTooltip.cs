@@ -15,7 +15,8 @@ namespace BellumCivile.UI
         internal static BasicTooltipViewModel Create(Clan clan, FactionObject faction)
         {
             // Gauntlet can request the properties more than once during one hover.
-            var rows = Build(clan, faction, Campaign.Current?.GetCampaignBehavior<IdeologyBehavior>()?.PreviewAlignment(clan, faction));
+            var rows = Build(clan, faction, faction?.IsAwayAtWar(clan) == true ? null
+                : Campaign.Current?.GetCampaignBehavior<IdeologyBehavior>()?.PreviewAlignment(clan, faction));
             return new BasicTooltipViewModel(() => rows);
         }
 
@@ -24,6 +25,13 @@ namespace BellumCivile.UI
             var rows = new List<TooltipProperty>();
             var heading = new TextObject("{=BC_Alignment_Title}Court Alignment");
             Title(rows, clan?.Leader?.Name ?? clan?.Name ?? heading);
+            if (faction?.IsAwayAtWar(clan) == true)
+            {
+                Title(rows, new TextObject("{=BC_Alignment_Absent}Absent from Court"));
+                Message(rows, new TextObject("{=BC_Alignment_PrivateWar}This house is fighting a private war{DISPUTE}. It can lend neither troops nor influence to the faction until the dispute is settled.")
+                    .SetTextVariable("DISPUTE", FeudingVassals.Dispute(clan)));
+                return rows;
+            }
             if (alignment == null || !alignment.Scores.TryGetValue(alignment.Allegiance, out float total))
             {
                 Message(rows, new TextObject("{=BC_Alignment_Unknown}The loyalties of this house are uncertain."));

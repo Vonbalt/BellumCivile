@@ -1184,7 +1184,7 @@ namespace BellumCivile.UI
                 leftMsg.SetTextVariable("FACTION_NAME", GetDynamicFactionName(selectedBackendFaction));
                 BellumCivileNotifications.ShowPersonal(leftMsg, BellumNotificationColors.Warning);
 
-                if (selectedBackendFaction.Members.Count == 0)
+                if (selectedBackendFaction.Members.Count == 0 && !selectedBackendFaction.HasAbsentHouses)
                 {
                     var factionManager = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
                     factionManager?.RemoveFaction(selectedBackendFaction);

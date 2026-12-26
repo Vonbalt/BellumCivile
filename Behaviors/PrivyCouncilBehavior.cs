@@ -24,6 +24,7 @@ namespace BellumCivile.Behaviors
         public const float EmergencyVacancyDays = 30f;
         private const float VacancyControversyPerDay = 1f;
         private const float CaptiveCouncillorControversyPerDay = 0.5f;
+        private const float FeudControversyPerSevenDays = 5f;
         private const int FirstAdvisorStrongholdRequirement = 30;
         private const int BaseDailyCouncilSalary = 500;
         private const float DailyCouncilInfluence = 1f;
@@ -115,6 +116,8 @@ namespace BellumCivile.Behaviors
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ReviewAssignmentsHourly);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, CheckHighwayWatch);
             CampaignEvents.RulingClanChanged.AddNonSerializedListener(this, OnRulingClanChanged);
+            CampaignEvents.OnClanChangedKingdomEvent.AddNonSerializedListener(this,
+                (clan, from, to, detail, notify) => OnFeudTransfer(clan, from, to));
             CampaignEvents.SettlementEntered.AddNonSerializedListener(this, OnSettlementEntered);
             CampaignEvents.HeroPrisonerTaken.AddNonSerializedListener(this, OnCouncillorCaptured);
             CampaignEvents.HeroPrisonerReleased.AddNonSerializedListener(this, OnCouncillorReleased);
@@ -365,7 +368,35 @@ namespace BellumCivile.Behaviors
         }
 
         internal static bool CanPerformCouncilDuties(Clan holder) =>
-            holder?.Leader != null && !holder.Leader.IsPrisoner;
+            holder?.Leader != null && !holder.Leader.IsPrisoner && !FeudingVassals.IsShell(holder.Kingdom);
+
+        internal bool IsOfficeHolderFeuding(Kingdom realm, PrivyCouncilOffice office) =>
+            FeudingVassals.IsShell(GetOfficeHolder(realm, office)?.Kingdom);
+
+        internal TextObject GetFeudAbsenceHint(Kingdom realm, PrivyCouncilOffice office)
+        {
+            Clan holder = GetOfficeHolder(realm, office);
+            return new TextObject("{=BC_Council_FeudAbsence}{NAME} is away fighting a private war{DISPUTE}. Duties and pay are suspended until the dispute is settled.\nControversy: +{RATE} every 7 days.\nSupport for reappointment: -{PENALTY}.")
+                .SetTextVariable("NAME", holder?.Leader?.Name ?? holder?.Name ?? TextObject.GetEmpty())
+                .SetTextVariable("DISPUTE", FeudingVassals.Dispute(holder))
+                .SetTextVariable("RATE", (int)FeudControversyPerSevenDays)
+                .SetTextVariable("PENALTY", (int)GetAbsenceSupportPenalty(realm, office));
+        }
+
+        private void OnFeudTransfer(Clan clan, Kingdom from, Kingdom to)
+        {
+            if (clan == null || FeudingVassals.IsShell(from) == FeudingVassals.IsShell(to)) return;
+            Kingdom realm = FeudingVassals.IsShell(to) ? from : to;
+            if (realm == null) return;
+            EnsureRecordIndexes();
+            if (!_recordsByKingdomId.TryGetValue(realm.StringId, out var seats)) return;
+            var seat = seats.FirstOrDefault(r => r.HolderClanId == clan.StringId);
+            if (seat == null) return;
+            if (seat.Timed) seat.PauseWork((float)CampaignTime.Now.ToDays, !CanPerformCouncilDuties(clan));
+            InvalidateRuntimeCache();
+            if (Chaplaincy.Enabled) Chaplaincy.MarkDirty();
+            RefreshThreatDecayForCouncil(realm);
+        }
 
         private void EnsureRecordIndexes()
         {
@@ -699,6 +730,11 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
+            if (FeudingVassals.IsShell(holder.Kingdom))
+            {
+                failureReason = GetFeudAbsenceHint(kingdom, office);
+                return false;
+            }
             if (holder.Leader?.IsPrisoner == true)
             {
                 failureReason = GetAssignmentCaptivityHint(kingdom, office);
@@ -1015,6 +1051,8 @@ namespace BellumCivile.Behaviors
 
         public TextObject GetAssignmentStatusHint(Kingdom kingdom, PrivyCouncilOffice office)
         {
+            if (IsOfficeHolderFeuding(kingdom, office))
+                return GetFeudAbsenceHint(kingdom, office);
             if (IsOfficeHolderCaptive(kingdom, office))
                 return GetAssignmentCaptivityHint(kingdom, office);
 
@@ -1373,7 +1411,7 @@ namespace BellumCivile.Behaviors
 
             PrivyCouncilOfficeRecord mostControversial = GetOfficeRecords(kingdom)
                 .Where(record => record.Office <= PrivyCouncilOffice.Spymaster
-                    && !string.IsNullOrEmpty(record.HolderClanId))
+                    && !string.IsNullOrEmpty(record.HolderClanId) && !IsOfficeHolderFeuding(kingdom, record.Office))
                 .OrderByDescending(record => record.Controversy)
                 .FirstOrDefault();
             if (mostControversial?.Controversy > 0f)
@@ -1545,7 +1583,7 @@ namespace BellumCivile.Behaviors
                 Clan holder = ResolveClan(record?.HolderClanId);
                 if (holder?.Leader == null
                     || holder.Leader == ruler
-                    || holder.Leader.IsPrisoner)
+                    || !CanPerformCouncilDuties(holder))
                     continue;
 
                 PrivyCouncilAssignmentDefinition assignment = GetOfficeAssignment(kingdom, record.Office);
@@ -1703,7 +1741,7 @@ namespace BellumCivile.Behaviors
                 .Where(record => record != null
                     && !record.Timed
                     && IsOfficeUnlocked(kingdom, record.Office)
-                    && GetOfficeHolder(kingdom, record.Office)?.Leader?.IsPrisoner == false
+                    && CanPerformCouncilDuties(GetOfficeHolder(kingdom, record.Office))
                     && record.NextAssignmentReviewDay > 0f
                     && currentDay >= record.NextAssignmentReviewDay)
                 .OrderBy(record => record.NextAssignmentReviewDay)
@@ -2198,14 +2236,20 @@ namespace BellumCivile.Behaviors
                 .OrderBy(candidate => candidate.StringId).ToList();
         }
 
-        private static IEnumerable<Clan> SelectAppointmentCandidates(Kingdom kingdom, string incumbentId,
+        private IEnumerable<Clan> SelectAppointmentCandidates(Kingdom kingdom, string incumbentId,
             IEnumerable<PrivyCouncilOfficeRecord> records)
         {
             HashSet<string> occupiedClanIds = new HashSet<string>(records
                 .Where(record => record != null && !string.IsNullOrEmpty(record.HolderClanId))
                 .Select(record => record.HolderClanId));
 
-            return GetEligibleCouncilClans(kingdom, includePrisoners: true)
+            var candidates = GetEligibleCouncilClans(kingdom, includePrisoners: true);
+            // A house away at private war may defend its own seat, never stand for another.
+            Clan incumbent = ResolveClan(incumbentId);
+            if (incumbent != null && IsTemporarilyServingInPrivateFeud(incumbent, kingdom)
+                && NobleClanEligibilityHelper.IsLiveNobleClan(incumbent))
+                candidates.Add(incumbent);
+            return candidates
                 .Where(candidate => candidate != kingdom.RulingClan
                     && (candidate.StringId == incumbentId || !candidate.Leader.IsPrisoner)
                     && (candidate.StringId == incumbentId || !occupiedClanIds.Contains(candidate.StringId)));
@@ -2271,7 +2315,7 @@ namespace BellumCivile.Behaviors
         public int GetDailySalary(Kingdom kingdom, PrivyCouncilOffice office)
         {
             Clan holder = GetOfficeHolder(kingdom, office);
-            if (holder?.Leader == null || holder == kingdom?.RulingClan)
+            if (holder?.Leader == null || holder == kingdom?.RulingClan || FeudingVassals.IsShell(holder.Kingdom))
                 return 0;
 
             float competence = CalculateCompetence(holder.Leader, office);
@@ -2494,7 +2538,8 @@ namespace BellumCivile.Behaviors
                 || voter?.Leader == null
                 || candidate?.Leader == null
                 || voter.Kingdom != kingdom
-                || candidate.Kingdom != kingdom
+                || (candidate.Kingdom != kingdom && (candidate != GetOfficeHolder(kingdom, office)
+                    || !IsTemporarilyServingInPrivateFeud(candidate, kingdom)))
                 || candidate == kingdom.RulingClan)
             {
                 return -100f;
@@ -2521,7 +2566,7 @@ namespace BellumCivile.Behaviors
             {
                 float controversy = GetOfficeRecord(kingdom, office)?.Controversy ?? 100f;
                 score += 15f - controversy * 0.35f;
-                score -= GetCaptivitySupportPenalty(kingdom, office);
+                score -= GetAbsenceSupportPenalty(kingdom, office);
             }
 
             return Clamp(score, -100f, 100f);
@@ -2529,7 +2574,12 @@ namespace BellumCivile.Behaviors
 
         internal float GetCaptivitySupportPenalty(Kingdom kingdom, PrivyCouncilOffice office)
         {
-            if (!IsOfficeHolderCaptive(kingdom, office)) return 0f;
+            return IsOfficeHolderCaptive(kingdom, office) ? GetAbsenceSupportPenalty(kingdom, office) : 0f;
+        }
+
+        internal float GetAbsenceSupportPenalty(Kingdom kingdom, PrivyCouncilOffice office)
+        {
+            if (!IsOfficeHolderCaptive(kingdom, office) && !IsOfficeHolderFeuding(kingdom, office)) return 0f;
             bool wartimeMarshal = office == PrivyCouncilOffice.Marshal && Kingdom.All.Any(other =>
                 other != null && other != kingdom && !other.IsEliminated && kingdom.IsAtWarWith(other));
             return wartimeMarshal ? 20f : 10f;
@@ -2794,7 +2844,7 @@ namespace BellumCivile.Behaviors
 
             EnsureCouncilForKingdom(kingdom);
             PrivyCouncilOfficeRecord record = GetOfficeRecord(kingdom, office);
-            if (record == null || !IsOfficeUnlocked(kingdom, office))
+            if (record == null || !IsOfficeUnlocked(kingdom, office) || IsOfficeHolderFeuding(kingdom, office))
                 return 0f;
 
             float scaledAmount = amount;
@@ -2909,6 +2959,13 @@ namespace BellumCivile.Behaviors
                             AdvanceCommission(kingdom, record, holder.Leader, currentDay);
                             if (record.Controversy >= 100f && TryDismissDisgracedOfficeHolder(kingdom, record, currentDay))
                                 continue;
+                        }
+                        // Prorate by days served, independent of the campaign's week length.
+                        if (FeudingVassals.IsShell(holder?.Kingdom))
+                        {
+                            record.ChangeControversy(FeudControversyPerSevenDays / 7f, "private war", currentDay);
+                            TryDismissDisgracedOfficeHolder(kingdom, record, currentDay);
+                            continue;
                         }
                         if (holder?.Leader?.IsPrisoner == true)
                         {
@@ -3025,7 +3082,7 @@ namespace BellumCivile.Behaviors
 
         internal void OnConspiracyErupted(Kingdom kingdom)
         {
-            if (GetOfficeHolder(kingdom, PrivyCouncilOffice.Spymaster)?.Leader?.IsPrisoner == false)
+            if (CanPerformCouncilDuties(GetOfficeHolder(kingdom, PrivyCouncilOffice.Spymaster)))
                 AddControversy(kingdom, PrivyCouncilOffice.Spymaster, 12f, "rebellion escaped detection");
         }
 
@@ -3041,7 +3098,7 @@ namespace BellumCivile.Behaviors
             {
                 var seat = council.GetOfficeRecord(kingdom, office);
                 seat?.RecordPressure(0f, null);
-                if (seat == null || council.GetOfficeHolder(kingdom, office)?.Leader?.IsPrisoner != false) return;
+                if (seat == null || !CanPerformCouncilDuties(council.GetOfficeHolder(kingdom, office))) return;
                 _record = seat;
                 _scale = GetShockMultiplier(council.GetEffectiveCoreOfficeCompetence(kingdom, office))
                     * WeeklyControversyScale(CampaignTime.DaysInWeek);
@@ -3223,8 +3280,7 @@ namespace BellumCivile.Behaviors
             if (holder?.Kingdom == null || parentKingdom == null || holder.Kingdom == parentKingdom)
                 return false;
 
-            ClaimFeudWarBehavior feudWars = Campaign.Current?.GetCampaignBehavior<ClaimFeudWarBehavior>();
-            return feudWars?.IsTemporaryFeudKingdomForParent(holder.Kingdom, parentKingdom) == true;
+            return FeudingVassals.IsShell(holder.Kingdom) && FeudingVassals.Current.Parent(holder.Kingdom) == parentKingdom;
         }
 
         internal static int DismissalSeverity(float controversy, bool captivity)
@@ -3342,7 +3398,7 @@ namespace BellumCivile.Behaviors
         private PrivyCouncilAssignmentContext BuildAssignmentContext(Kingdom kingdom, PrivyCouncilOffice office)
         {
             Clan holder = GetOfficeHolder(kingdom, office);
-            if (kingdom == null || holder?.Leader == null || holder.Leader.IsPrisoner)
+            if (kingdom == null || !CanPerformCouncilDuties(holder))
                 return null;
 
             return new PrivyCouncilAssignmentContext(

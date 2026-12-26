@@ -711,6 +711,11 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                 enabled = false;
                 hint = new TextObject("{=BC_Council_AssignmentVacant}Appoint a councillor before assigning duties.");
             }
+            else if (_behavior?.IsOfficeHolderFeuding(_kingdom, Office) == true)
+            {
+                enabled = false;
+                hint = _behavior.GetFeudAbsenceHint(_kingdom, Office);
+            }
             else if (_behavior?.IsOfficeHolderCaptive(_kingdom, Office) == true)
             {
                 enabled = false;
@@ -798,6 +803,8 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                     : new TextObject("{=BC_Council_LockedEmpire}Locked: requires an empire-tier sovereign").ToString();
             }
 
+            if (behavior.IsOfficeHolderFeuding(kingdom, office))
+                return new TextObject("{=BC_Council_FeudStatus}At private war: duties suspended").ToString();
             if (holder != null)
                 return holder.Leader?.IsPrisoner == true
                     ? new TextObject("{=BC_Council_CaptiveStatus}Held captive: duties suspended").ToString() : string.Empty;
@@ -887,7 +894,10 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
             var council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
             AddTooltipRow(properties, new TextObject("{=BC_Council_TooltipRecovery}Daily recovery"),
                 (council?.GetDailyOfficeRecovery(kingdom, office) ?? 0f).ToString("0.00##"));
-            if (council?.IsOfficeHolderCaptive(kingdom, office) == true)
+            if (council?.IsOfficeHolderFeuding(kingdom, office) == true)
+                properties.Add(new TooltipProperty(string.Empty, council.GetFeudAbsenceHint(kingdom, office).ToString(),
+                    0, false, TooltipProperty.TooltipPropertyFlags.MultiLine));
+            else if (council?.IsOfficeHolderCaptive(kingdom, office) == true)
                 properties.Add(new TooltipProperty(string.Empty, council.GetCaptivityEffectsHint(kingdom, office).ToString(),
                     0, false, TooltipProperty.TooltipPropertyFlags.MultiLine));
 
@@ -963,6 +973,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Factions
                 case "war on multiple fronts": return new TextObject("{=BC_Council_ReasonMultipleFronts}War on multiple fronts").ToString();
                 case "ruler held captive": return new TextObject("{=BC_Council_ReasonRulerCaptive}Ruler held captive").ToString();
                 case "councillor held captive": return new TextObject("{=BC_Council_ReasonCouncillorCaptive}Councillor held captive").ToString();
+                case "private war": return new TextObject("{=BC_Council_ReasonFeud}Duties neglected during a private war").ToString();
                 case "disastrous war progress": return new TextObject("{=BC_Council_ReasonDisastrousWar}Disastrous war progress").ToString();
                 case "poor war progress": return new TextObject("{=BC_Council_ReasonPoorWar}Poor war progress").ToString();
                 case "court factions in open discontent": return new TextObject("{=BC_Council_ReasonOpenDiscontent}Court factions in open discontent").ToString();

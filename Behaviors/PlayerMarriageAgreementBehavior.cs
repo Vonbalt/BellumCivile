@@ -138,7 +138,16 @@ namespace BellumCivile.Behaviors
                 bool queued = Waiting?.TryGetValue(record.Player, out Hero partner) == true && partner == record.Other;
                 bool active = record.Matches(ActivePlayer, ActiveOther);
                 if (!queued && !active) { Remove(record); continue; }
-                if (StillLegal(record, out TextObject reason)) continue;
+                if (StillLegal(record, out TextObject reason))
+                {
+                    if (queued && !record.CompanionWaitReported && record.WaitingForCompanionSlot)
+                    {
+                        record.CompanionWaitReported = true;
+                        Notify(new TextObject("{=BC_Marriage_WaitingForCompanionSlot}The wedding of {FIRST} and {SECOND} must wait until you have room for another companion.")
+                            .SetTextVariable("FIRST", record.Player.Name).SetTextVariable("SECOND", record.Other.Name));
+                    }
+                    continue;
+                }
                 if (queued) Waiting.Remove(record.Player);
                 if (active) Native.OnMarriageOfferDeclinedOnPopUp();
                 Remove(record);

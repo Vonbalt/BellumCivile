@@ -91,7 +91,7 @@ namespace BellumCivile.Behaviors
                     faction.Leader = faction.Members.Where(c => CourtMembershipEligibility.CanBelong(c, courtRealm) && c.Leader?.IsAlive == true)
                         .OrderByDescending(RebellionPowerHelper.CalculateClanPower).ThenByDescending(c => c.Influence)
                         .ThenByDescending(c => c.Tier).ThenBy(c => c.StringId).FirstOrDefault();
-                if (faction.Members.Count == 0 || faction.Leader == null) manager.RemoveFaction(faction);
+                if (!faction.HasAbsentHouses && (faction.Members.Count == 0 || faction.Leader == null)) manager.RemoveFaction(faction);
                 foreach (var agenda in _agendas.Where(a => a.Faction == faction && a.IsUnopened).ToList())
                     if (agenda.Sponsor == realm.RulingClan || MemberCount(faction) < 2) Cancel(agenda, "accession_invalidated_unfiled_faction_motion");
             }

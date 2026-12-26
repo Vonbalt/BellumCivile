@@ -41,6 +41,8 @@ internal static class LongRunRecoveryTests
     { __result = __instance == _historical && _destroyed; return false; }
     private static bool Ruler(ref Clan __result) { __result = _ruler; return false; }
     private static bool Head(ref Hero __result) { __result = _hero; return false; }
+    private static bool Household(ref Clan __result) { __result = _winner; return false; }
+    private static bool Age(Hero __instance, ref float __result) { __result = __instance == _ward ? 8 : 40; return false; }
     private static bool Alive(ref bool __result) { __result = true; return false; }
     private static bool Title(ref FeudalTitleRecord __result) { __result = _political; return false; }
     private static bool Cluster(ref IReadOnlyCollection<FeudalTitleRecord> __result) { __result = _cluster; return false; }
@@ -61,6 +63,7 @@ internal static class LongRunRecoveryTests
     {
         T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
         var old = Campaign.Current;
+        var oldRegencies = RegencyBehavior.Instance;
         var harmony = new Harmony("bellum.test.long_run_recovery");
         void Patch(MethodBase method, string prefix) => harmony.Patch(method,
             prefix: new HarmonyMethod(typeof(LongRunRecoveryTests), prefix));
@@ -107,7 +110,7 @@ internal static class LongRunRecoveryTests
             Patch(AccessTools.Method(typeof(FeudalTitleBehavior), "GetDeFactoSovereignClan"), nameof(Ruler));
             var resolution = new CivilWarResolutionBehavior();
             var tribunal = AccessTools.Method(typeof(CivilWarResolutionBehavior), "TryQueueChallengeTribunal");
-            check((bool)tribunal.Invoke(resolution, new object[] { faction, _realm }) && record.TribunalQueued,
+            check((bool)tribunal.Invoke(resolution, new object[] { faction, _realm, null }) && record.TribunalQueued,
                 "Superseded historical victory cannot put the current reigning house on trial");
 
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "All"), nameof(All));
@@ -132,11 +135,14 @@ internal static class LongRunRecoveryTests
             check(!Dormant(), "Unresolved settlement reference cannot bypass sovereign protection");
 
             var regencies = new RegencyBehavior();
+            AccessTools.PropertySetter(typeof(RegencyBehavior), "Instance").Invoke(null, new object[] { regencies });
             manager.AddBehavior(new SuccessionYearlySummaryBehavior());
             _ward = Blank<Hero>(); _ward.StringId = "ward";
             _hero.StringId = "regent";
             var predecessor = Blank<Hero>(); predecessor.StringId = "predecessor";
             _regencyStarts = _regentReplacements = 0; _install = true;
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(Household));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "Age"), nameof(Age));
             Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "Now"), nameof(Now));
             Patch(AccessTools.Method(typeof(RegencyBehavior), "CanUseRegency"), nameof(Alive));
             Patch(AccessTools.Method(typeof(RegencyBehavior), "IsUnderageWard"), nameof(Alive));
@@ -153,7 +159,7 @@ internal static class LongRunRecoveryTests
             Patch(AccessTools.Method(typeof(SuccessionYearlySummaryBehavior), "RecordRegentReplaced"), nameof(Replace));
             check(regencies.EnsureCrownHeirRegency(_winner, _ward, predecessor) && _regencyStarts == 1,
                 "Crown-heir regency records its successful opening");
-            check(regencies.EnsureCrownHeirRegency(_winner, _ward, predecessor) && _regencyStarts == 1,
+            check(regencies.EnsureCrownHeirRegency(_winner, _ward, predecessor) && _regencyStarts == 1 && _regentReplacements == 0,
                 "Crown recovery retry does not count the same regency twice");
             _hero = Blank<Hero>(); _hero.StringId = "replacement";
             check(regencies.EnsureCrownHeirRegency(_winner, _ward, predecessor)
@@ -166,6 +172,7 @@ internal static class LongRunRecoveryTests
         finally
         {
             harmony.UnpatchAll(harmony.Id);
+            AccessTools.PropertySetter(typeof(RegencyBehavior), "Instance").Invoke(null, new object[] { oldRegencies });
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { old });
         }
 

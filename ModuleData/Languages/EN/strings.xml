@@ -932,6 +932,10 @@
     <string id="BC_Score_TooltipTitle" text="{LEADER_NAME}" />
     <string id="BC_Score_TooltipTitleUnknown" text="Rebellious Intent" />
     <string id="BC_Alignment_Title" text="Court Alignment" />
+    <string id="BC_Alignment_Absent" text="Absent from Court" />
+    <string id="BC_Alignment_ActingLeader" text="Acting Leader" />
+    <string id="BC_Alignment_PrivateWar" text="This house is fighting a private war{DISPUTE}. It can lend neither troops nor influence to the faction until the dispute is settled." />
+    <string id="BC_PrivateWar_Dispute" text=" over {TITLE}" />
     <string id="BC_Alignment_Unknown" text="The loyalties of this house are uncertain." />
     <string id="BC_Alignment_Total" text="Total Affinity" />
     <string id="BC_Alignment_Next" text="Next Court Term" />
@@ -3949,6 +3953,10 @@
     <string id="BC_Council_AssignmentVacant" text="Appoint a councillor before assigning duties." />
     <string id="BC_Council_AssignmentCaptive" text="{COUNCILLOR_NAME} is a prisoner. Council business must wait until their release." />
     <string id="BC_Council_CaptiveStatus" text="Held captive: duties suspended" />
+    <string id="BC_Council_FeudStatus" text="At private war: duties suspended" />
+    <string id="BC_Council_FeudAbsence" text="{NAME} is away fighting a private war{DISPUTE}. Duties and pay are suspended until the dispute is settled.&#10;Controversy: +{RATE} every 7 days.&#10;Support for reappointment: -{PENALTY}." />
+    <string id="BC_Council_ReasonFeud" text="Duties neglected during a private war" />
+    <string id="BC_CouncilNomination_ReasonFeudingIncumbent" text="The present councillor has put a private quarrel before the affairs of the realm. I would see another take the seat." />
     <string id="BC_Council_CaptivityEffects" text="Duties are suspended during captivity. Controversy rises by {CONTROVERSY} each day and appointment support scores are reduced by {PENALTY}. Salary and court representation continue." />
     <string id="BC_CouncilNomination_ReasonCaptiveIncumbent" text="The present councillor is held captive. I favor someone able to attend to the duties of the office." />
     <string id="BC_Council_AssignmentInvalid" text="That assignment is not available to this council office." />
@@ -8594,6 +8602,9 @@
     <string id="BC_Marriage_RetainerSurprise" text="You would welcome one of my retainers into your family? An unusual proposition, but I will hear it." />
     <string id="BC_Marriage_RetainerSurpriseSelf" text="You would wed one of my retainers? An unusual choice, I must say. Still, I am listening." />
     <string id="BC_Marriage_RetainerJoinsPlayer" text="For this match, their retainer must join your house." />
+    <string id="BC_Marriage_HouseholdFull" text="Your household is full enough as it is. If these two are to wed, let them make their home in my service." />
+    <string id="BC_Marriage_CompanionLimit" text="You must have a free companion slot to take another retainer into your service." />
+    <string id="BC_Marriage_WaitingForCompanionSlot" text="The wedding of {FIRST} and {SECOND} must wait until you have room for another companion." />
     <string id="BC_Marriage_EmptyDowryCoffers" text="I would consider the match, but my coffers will not bear a dowry at present." />
     <string id="BC_Marriage_DowryOffer" text="I could offer a dowry of up to {GOLD} denars for such a match." />
     <string id="BC_Marriage_DowryRequest" text="I would ask for a dowry of {GOLD} denars, in gold or goods." />

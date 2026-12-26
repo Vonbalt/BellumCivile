@@ -14,6 +14,17 @@ using O = BellumCivile.BellumCivileOptions;
 
 namespace BellumCivile.UI
 {
+    public sealed class FactionPortraitVM : CharacterImageIdentifierVM
+    {
+        internal FactionPortraitVM(Clan house, bool absent)
+            : base(PortraitAppearance.Create(house.Leader.CharacterObject))
+        {
+            CourtPortraitAlpha = absent ? 0.45f : 1f;
+        }
+
+        [DataSourceProperty] public float CourtPortraitAlpha { get; }
+    }
+
     /// <summary>
     /// A house's portrait and banner, with a tooltip specific to its roster.
     /// </summary>
@@ -23,7 +34,7 @@ namespace BellumCivile.UI
         private readonly bool _showRebelliousIntent;
         private string _clanName;
         private BannerImageIdentifierVM _bannerVisual;
-        private CharacterImageIdentifierVM _portraitVisual;
+        private FactionPortraitVM _portraitVisual;
         private HintViewModel _scoreHint;
         private BasicTooltipViewModel _scoreTooltip;
         private readonly FactionObject _courtFaction;
@@ -34,19 +45,21 @@ namespace BellumCivile.UI
             _feudHint = feudHint;
         }
 
-        internal FactionMemberVM(Clan clan, FactionObject faction) : this(clan, !faction.IsIdeology)
+        internal FactionMemberVM(Clan clan, FactionObject faction) : this(clan, !faction.IsIdeology, faction.IsAwayAtWar(clan))
         {
             if (faction.IsIdeology) _courtFaction = faction;
         }
 
-        public FactionMemberVM(Clan clan, bool showRebelliousIntent = true)
+        public FactionMemberVM(Clan clan, bool showRebelliousIntent = true) : this(clan, showRebelliousIntent, false) { }
+
+        private FactionMemberVM(Clan clan, bool showRebelliousIntent, bool absent)
         {
             _clan = clan;
             _showRebelliousIntent = showRebelliousIntent;
             ClanName = clan.Name.ToString();
             BannerVisual = new BannerImageIdentifierVM(clan.Banner, true);
             if (clan.Leader?.CharacterObject != null)
-                PortraitVisual = new CharacterImageIdentifierVM(BellumCivile.UI.PortraitAppearance.Create(clan.Leader.CharacterObject));
+                PortraitVisual = new FactionPortraitVM(clan, absent);
             if (_showRebelliousIntent)
             {
                 ScoreHint = new HintViewModel(new TextObject(GenerateScoreBreakdown(clan)));
@@ -444,7 +457,7 @@ namespace BellumCivile.UI
         public BannerImageIdentifierVM BannerVisual { get => _bannerVisual; set { if (value != _bannerVisual) { _bannerVisual = value; OnPropertyChangedWithValue(value, "BannerVisual"); } } }
 
         [DataSourceProperty]
-        public CharacterImageIdentifierVM PortraitVisual { get => _portraitVisual; set { if (value != _portraitVisual) { _portraitVisual = value; OnPropertyChangedWithValue(value, "PortraitVisual"); } } }
+        public FactionPortraitVM PortraitVisual { get => _portraitVisual; set { if (value != _portraitVisual) { _portraitVisual = value; OnPropertyChangedWithValue(value, "PortraitVisual"); } } }
 
         [DataSourceProperty]
         public HintViewModel ScoreHint { get => _scoreHint; set { if (value != _scoreHint) { _scoreHint = value; OnPropertyChangedWithValue(value, "ScoreHint"); } } }

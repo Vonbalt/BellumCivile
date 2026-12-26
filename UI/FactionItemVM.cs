@@ -30,7 +30,7 @@ namespace BellumCivile.UI
         private bool _showRebelliousIntent;
 
         private BannerImageIdentifierVM _bannerVisual;
-        private CharacterImageIdentifierVM _leaderPortraitVisual;
+        private FactionPortraitVM _leaderPortraitVisual;
         private HintViewModel _leaderScoreHint;
         private HintViewModel _activityHint;
         private HintViewModel _faithHint;
@@ -73,7 +73,7 @@ namespace BellumCivile.UI
             _onSelection = onSelection;
             Members = new MBBindingList<FactionMemberVM>();
 
-            if (backendModel is FactionObject faction && faction.Leader != null)
+            if (backendModel is FactionObject faction && faction.DisplayLeader != null)
             {
                 TextObject foundedText = new TextObject("{=BC_Item_Founded}Founded: {DATE}");
                 foundedText.SetTextVariable("DATE", faction.CreationDate.ToString());
@@ -85,16 +85,17 @@ namespace BellumCivile.UI
 
         public void Refresh()
         {
-            if (BackendFactionModel is FactionObject faction && faction.Leader != null)
+            if (BackendFactionModel is FactionObject faction && faction.DisplayLeader != null)
             {
                 _showRebelliousIntent = !faction.IsIdeology;
                 OnPropertyChanged(nameof(ShowRebelliousIntent));
                 OnPropertyChanged(nameof(ShowPlainPortrait));
-                _leaderClan = faction.Leader;
-                ClanName = faction.Leader.Name.ToString();
-                BannerVisual = new BannerImageIdentifierVM(faction.Leader.Banner, true);
-                if (faction.Leader.Leader?.CharacterObject != null)
-                    LeaderPortraitVisual = new CharacterImageIdentifierVM(BellumCivile.UI.PortraitAppearance.Create(faction.Leader.Leader.CharacterObject));
+                _leaderClan = faction.DisplayLeader;
+                OnPropertyChanged(nameof(LeaderText));
+                ClanName = _leaderClan.Name.ToString();
+                BannerVisual = new BannerImageIdentifierVM(_leaderClan.Banner, true);
+                if (_leaderClan.Leader?.CharacterObject != null)
+                    LeaderPortraitVisual = new FactionPortraitVM(_leaderClan, faction.IsAwayAtWar(_leaderClan));
                 
                 TextObject demandsText = new TextObject("{=BC_Item_Demands}Demands: {DEMANDS}");
                 demandsText.SetTextVariable("DEMANDS", faction.GetDemandDescription());
@@ -155,6 +156,9 @@ namespace BellumCivile.UI
                         }
                     }
                 }
+                foreach (var clan in faction.AwayAtPrivateWar)
+                    if (clan != null && !clan.IsEliminated && clan != _leaderClan)
+                        Members.Add(new FactionMemberVM(clan, faction));
                 HasMembers = Members.Count > 0;
 
                 RebellionPowerProjection projection = faction.CalculatePowerProjection();
@@ -247,7 +251,7 @@ namespace BellumCivile.UI
         [DataSourceProperty] public bool IsSelected { get => _isSelected; set { if (value != _isSelected) { _isSelected = value; OnPropertyChangedWithValue(value, "IsSelected"); } } }
         [DataSourceProperty] public bool HasMembers { get => _hasMembers; set { if (value != _hasMembers) { _hasMembers = value; OnPropertyChangedWithValue(value, "HasMembers"); } } }
         [DataSourceProperty] public BannerImageIdentifierVM BannerVisual { get => _bannerVisual; set { if (value != _bannerVisual) { _bannerVisual = value; OnPropertyChangedWithValue(value, "BannerVisual"); } } }
-        [DataSourceProperty] public CharacterImageIdentifierVM LeaderPortraitVisual { get => _leaderPortraitVisual; set { if (value != _leaderPortraitVisual) { _leaderPortraitVisual = value; OnPropertyChangedWithValue(value, "LeaderPortraitVisual"); } } }
+        [DataSourceProperty] public FactionPortraitVM LeaderPortraitVisual { get => _leaderPortraitVisual; set { if (value != _leaderPortraitVisual) { _leaderPortraitVisual = value; OnPropertyChangedWithValue(value, "LeaderPortraitVisual"); } } }
         [DataSourceProperty] public HintViewModel LeaderScoreHint { get => _leaderScoreHint; set { if (value != _leaderScoreHint) { _leaderScoreHint = value; OnPropertyChangedWithValue(value, "LeaderScoreHint"); } } }
         [DataSourceProperty] public MBBindingList<FactionMemberVM> Members { get => _members; set { if (value != _members) { _members = value; OnPropertyChangedWithValue(value, "Members"); } } }
 
@@ -257,7 +261,9 @@ namespace BellumCivile.UI
         [DataSourceProperty] public string PowerText { get => _powerText; set { if (value != _powerText) { _powerText = value; OnPropertyChangedWithValue(value, "PowerText"); } } }
         [DataSourceProperty] public string DiscontentText { get => _discontentText; set { if (value != _discontentText) { _discontentText = value; OnPropertyChangedWithValue(value, "DiscontentText"); } } }
 
-        [DataSourceProperty] public string LeaderText => new TextObject("{=BC_UI_Leader}Leader").ToString();
+        [DataSourceProperty] public string LeaderText => BackendFactionModel is FactionObject faction && faction.HasActingLeader
+            ? new TextObject("{=BC_Alignment_ActingLeader}Acting Leader").ToString()
+            : new TextObject("{=BC_UI_Leader}Leader").ToString();
         [DataSourceProperty] public string MembersText => new TextObject("{=BC_UI_Members}Members").ToString();
         [DataSourceProperty] public string BalanceOfPowerLabel => new TextObject("{=BC_UI_BalanceOfPower}Balance of Power: ").ToString();
         [DataSourceProperty]

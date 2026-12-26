@@ -300,6 +300,10 @@ internal static partial class RetainerMarriageTests
             Patch(AccessTools.Method(typeof(ChangeRomanticStateAction), "Apply"), nameof(Skip));
             Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnHeroOccupationChanged"), nameof(OccupationChanged));
             Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnCompanionRemoved"), nameof(CompanionRemoved));
+            Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnNewCompanionAdded"), nameof(Joined));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "CompanionLimit"), nameof(Limit));
+            _limit = 50;
+            _companionEvents = 0;
             Patch(AccessTools.PropertyGetter(typeof(Hero), "OneToOneConversationHero"), nameof(ConversationHero));
             Patch(AccessTools.PropertyGetter(typeof(CharacterObject), "OneToOneConversationCharacter"), nameof(ConversationCharacter));
             check(h.CreateClassProcessor(Type("Patches.CompanionMarriageTransferPatch")).Patch().Count == 1
@@ -351,13 +355,16 @@ internal static partial class RetainerMarriageTests
                 null, new object[] { staying, incoming, _player }, null)) MarriageAction.Apply(staying, incoming, false);
             check(staying.Spouse == incoming && staying.CompanionOf == _player && incoming.CompanionOf == _player
                 && staying.IsWanderer && incoming.IsWanderer
-                && !other.Companions.Contains(incoming) && _player.Companions.Count(x => x == incoming) == 1,
+                && !other.Companions.Contains(incoming) && _player.Companions.Count(x => x == incoming) == 1
+                && _companionEvents == 1,
                 "Companion-to-companion marriage supports an incoming spouse while the player companion stays home");
             var elevated = Person(other, "elevated_retainer", true, true);
+            _limit = _player.Companions.Count;
             Invalidate();
             var direct = new PlayerMarriageAgreement { Player = son, Other = elevated, PlayerHouse = _player,
                 OtherHouse = other, Destination = _player, Negotiated = true };
             AccessTools.Property(typeof(PlayerMarriageAgreement), "RetainerElevationNegotiated").SetValue(direct, true);
+            check(direct.Validate(out _), "A full companion roster does not block a match into the family");
             check(!model.IsCoupleSuitableForMarriage(son, elevated), "Automatic marriage remains prohibited for this same mixed-rank pair");
             using ((IDisposable)Activator.CreateInstance(Type("PlayerMarriageValidationScope"),
                 BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { direct }, null))
@@ -367,9 +374,35 @@ internal static partial class RetainerMarriageTests
                 check(model.IsCoupleSuitableForMarriage(son, elevated), "A direct agreement permits precisely the incoming retainer match");
                 MarriageAction.Apply(son, elevated, false);
             }
-            check(elevated.Clan == _player && son.Spouse == elevated && elevated.CompanionOf == _player
+            check(elevated.Clan == _player && son.Spouse == elevated && elevated.CompanionOf == null
+                && elevated.IsLord && _player.AliveLords.Contains(elevated) && !other.Companions.Contains(elevated)
+                && _player.Companions.Count == _limit && _companionEvents == 1
                 && (bool)AccessTools.Method(household, "IsFamily").Invoke(null, new object[] { elevated }),
-                "The agreed wedding recognizes the incoming companion as married-in family without breaking native companion membership");
+                "A spouse joining the family becomes a regular clan member without using a slot");
+
+            var local = Person(_player, "local_retainer", companion: true);
+            var foreign = Person(other, "foreign_retainer", true);
+            Invalidate();
+            CheckMarriageCapacity(check, h, local, foreign, head);
+            int afterWedding = _player.Companions.Count;
+            var newborn = Person(_player, "newborn"); newborn.Father = local; newborn.Mother = foreign; Ages[newborn] = 0;
+            Invalidate();
+            check(HouseholdMembership.IsRetainer(newborn) && _player.Companions.Count == afterWedding,
+                "Retainer children are not new recruits");
+            Ages[newborn] = 19;
+            check(HouseholdMembership.IsRetainer(newborn) && _player.Companions.Count == afterWedding,
+                "Coming of age does not use a slot");
+            var prospective = Person(other, "second_retainer", true);
+            var next = PlayerMarriageAgreement.Create(newborn, prospective, _player, true);
+            check(!next.Validate(out var full) && full.GetID() == "BC_Marriage_CompanionLimit",
+                "A second retainer cannot reuse the last slot after the first wedding");
+            var away = Person(other, "other_groom");
+            var departure = PlayerMarriageAgreement.Create(femaleCompanion, away, other, true);
+            check(departure.Validate(out _), "A companion can marry out even at the limit");
+            using (new NpcMarriageClanContext(femaleCompanion, away, other))
+                MarriageAction.Apply(femaleCompanion, away, false);
+            check(femaleCompanion.Clan == other && _player.Companions.Count == afterWedding - 1
+                && next.Validate(out _), "An outgoing wedding releases the place for the next match");
 
             var noble = Person(_player, "marrying_son"); noble.Father = _main;
             daughter.Clan = _player;

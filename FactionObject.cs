@@ -78,6 +78,8 @@ namespace BellumCivile
         [SaveableField(47)] private string _traditionFaith;
         [SaveableField(48)] private string _faithProvider;
         [SaveableField(49)] private int _singleHouseTerms;
+        [SaveableField(50)] private List<Clan> _awayAtPrivateWar;
+        [SaveableField(51)] private Clan _absentCourtLeader;
         internal string TraditionFaith => _faithProvider == CalradiaPolitics.FaithApi ? _traditionFaith : null;
 
         internal void ReviewTraditionFaith(IEnumerable<string> houseFaiths)
@@ -638,9 +640,43 @@ namespace BellumCivile
 
         internal bool HasSpentThreeTermsAlone => _singleHouseTerms >= 3;
 
+        // Keep absent houses out of Members: that list also pledges troops, influence and votes.
+        internal IReadOnlyList<Clan> AwayAtPrivateWar => (IReadOnlyList<Clan>)_awayAtPrivateWar ?? Array.Empty<Clan>();
+        internal bool HasAbsentHouses => _awayAtPrivateWar?.Count > 0;
+        internal bool DormantCourt => HasAbsentHouses && Members.Count == 0;
+        internal bool HasActingLeader => _absentCourtLeader != null && Leader != null;
+        internal Clan DisplayLeader => Leader ?? _absentCourtLeader ?? _awayAtPrivateWar?.FirstOrDefault();
+        internal bool IsAwayAtWar(Clan house) => house != null && _awayAtPrivateWar?.Contains(house) == true;
+
+        internal void SuspendCourtHouse(Clan house)
+        {
+            if (!IsIdeology || house == null || !Members.Contains(house)) return;
+            if (_awayAtPrivateWar == null) _awayAtPrivateWar = new List<Clan>();
+            if (!_awayAtPrivateWar.Contains(house)) _awayAtPrivateWar.Add(house);
+            if (Leader == house && _absentCourtLeader == null) _absentCourtLeader = house;
+            int terms = _singleHouseTerms;
+            RemoveMember(house);
+            _singleHouseTerms = terms;
+        }
+
+        internal void EndCourtAbsence(Clan house, bool restore)
+        {
+            if (_awayAtPrivateWar?.Remove(house) != true) return;
+            bool heldLeadership = house != null && _absentCourtLeader == house;
+            if (heldLeadership) _absentCourtLeader = null;
+            if (!restore || !CourtMembershipEligibility.CanBelong(house, ParentKingdom)) return;
+            int terms = _singleHouseTerms;
+            AddMember(house);
+            if (!Members.Contains(house)) return;
+            if (Members.Count == 1) _singleHouseTerms = terms;
+            if (heldLeadership && house.Leader?.IsAlive == true && !house.Leader.IsDisabled)
+                Leader = house;
+        }
+
         // The first opening starts the clock. Three full terms have elapsed at the fourth opening.
         internal bool BeginSingleHouseTerm()
         {
+            if (HasAbsentHouses) return false;
             if (HasSpentThreeTermsAlone) return true;
             _singleHouseTerms++;
             return false;
@@ -658,6 +694,7 @@ namespace BellumCivile
             if (!Members.Contains(clan))
             {
                 Members.Add(clan);
+                if (IsIdeology && Leader == null) Leader = clan;
                 _singleHouseTerms = 0;
                 InvalidatePowerProjection();
                 Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.InvalidateFactionLookupCache();
@@ -684,7 +721,9 @@ namespace BellumCivile
                 _singleHouseTerms = 0;
                 InvalidatePowerProjection();
                 Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.InvalidateFactionLookupCache();
-                if (clan == Leader && Members.Count > 0 && Type != FactionType.CrownTitleClaim)
+                if (clan == Leader && HasAbsentHouses)
+                    Leader = IdeologyBehavior.GetRankedCourtFactionLeadershipCandidates(this, ParentKingdom).FirstOrDefault();
+                else if (clan == Leader && Members.Count > 0 && Type != FactionType.CrownTitleClaim)
                     Leader = Members.Where(c => !c.IsEliminated).OrderByDescending(c => c.Influence).FirstOrDefault()
                              ?? Members.First();
             }

@@ -23,6 +23,9 @@ namespace BellumCivile
         // Only the active in-person barter can authorize this exception.
         internal bool RetainerElevationNegotiated { get; set; }
         internal int? NegotiatedDowryQuote { get; set; }
+        internal bool CompanionWaitReported { get; set; }
+        internal bool WaitingForCompanionSlot => Accepted && !Separate
+            && MarriageParticipantPolicy.LacksCompanionSlot(Player, Other, Destination);
 
         internal bool Matches(Hero a, Hero b) => Player == a && Other == b || Player == b && Other == a;
         internal Hero Departing => Destination == PlayerHouse ? Other : Player;
@@ -42,7 +45,8 @@ namespace BellumCivile
                 Separate = new MarriageHouseholdPolicy().Separate(player, other) };
 
         internal static bool CanChoose(Hero player, Hero other, Clan destination, bool negotiated,
-            MarriageHouseholdPolicy policy, out TextObject reason, bool preserveStanding = false, bool keepSeparate = false)
+            MarriageHouseholdPolicy policy, out TextObject reason, bool preserveStanding = false, bool keepSeparate = false,
+            bool checkCompanionLimit = true)
         {
             reason = null;
             if (player?.Clan == null || other?.Clan == null || player.Clan != Clan.PlayerClan
@@ -71,6 +75,8 @@ namespace BellumCivile
                     reason = new TextObject("{=BC_Marriage_LastContinuation}This house cannot give up its last viable continuation of the family line.");
                 else if (leaving == other && !negotiated && policy.MustRemain(other))
                     reason = new TextObject("{=BC_Marriage_HeirMustStay}This offer requires the heir to remain in their own house.");
+                else if (checkCompanionLimit && MarriageParticipantPolicy.LacksCompanionSlot(player, other, destination))
+                    reason = new TextObject("{=BC_Marriage_CompanionLimit}You must have a free companion slot to take another retainer into your service.");
             }
             return reason == null;
         }
@@ -86,8 +92,10 @@ namespace BellumCivile
             { reason = new TextObject("{=BC_Marriage_AgreementChanged}This marriage can no longer proceed on the agreed terms."); return false; }
             if (Accepted && (separateNow || MarriageHouseholdPolicy.IsHead(Departing)
                 && MarriageParticipantPolicy.IsDynasticPair(Player, Other))) Separate = true;
+            // A full roster delays an accepted wedding, but doesn't dissolve the agreement.
             return CanChoose(Player, Other, Destination, Negotiated, policy, out reason,
-                Accepted && !StandingRequired || AllowsRetainerElevation(Player, Other), keepSeparate: Accepted && Separate);
+                Accepted && !StandingRequired || AllowsRetainerElevation(Player, Other), keepSeparate: Accepted && Separate,
+                checkCompanionLimit: !Accepted);
         }
 
         internal static TextObject SeparateText() => new TextObject("{=BC_Marriage_SeparateHouses}Each spouse will remain in their own house.");

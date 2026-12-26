@@ -50,8 +50,9 @@ namespace BellumCivile.Behaviors
                 ReleaseCommission(realm, seat, day);
                 return;
             }
-            seat.PauseWork(day, officer.IsPrisoner);
-            if (officer.IsPrisoner) return;
+            bool suspended = officer.IsPrisoner || IsOfficeHolderFeuding(realm, seat.Office);
+            seat.PauseWork(day, suspended);
+            if (suspended) return;
             if (seat.DueDay > day)
             {
                 if (seat.Preparing) ReviewWork(realm, seat, officer, day);

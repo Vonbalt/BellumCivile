@@ -69,7 +69,7 @@ namespace BellumCivile
                 && !(agreement == null && (PlayerMarriageAgreementBehavior.Waiting?.TryGetValue(firstHero, out var firstPartner) == true && firstPartner == secondHero
                     || PlayerMarriageAgreementBehavior.Waiting?.TryGetValue(secondHero, out var secondPartner) == true && secondPartner == firstHero))) return false;
             if (agreement?.Accepted == true && !MarriageProspectEvaluation.Active
-                && !PlayerMarriageAgreementBehavior.CanFund(agreement)) return false;
+                && (agreement.WaitingForCompanionSlot || !PlayerMarriageAgreementBehavior.CanFund(agreement))) return false;
             using (agreement == null && PlayerMarriageValidationScope.Current == null
                 ? null : new PlayerMarriageValidationScope(agreement))
             {
