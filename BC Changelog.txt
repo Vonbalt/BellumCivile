@@ -1008,3 +1008,4 @@ Councillors and court faction members now retain their positions during private 
 Fixed overlapping treason proceedings against houses awaiting judgment following a civil war.
 Fixed untranslated title names appearing in relationship memories related to feuds and calls to arms.
 Improved royal title grants and postwar rewards to favor territorial consolidation, and added confirmation prompts allowing players to accept or refuse rewards.
+Updated Diplomacy compatibility checks for version 1.5.8, including detection of conflicting Secret Plots settings.

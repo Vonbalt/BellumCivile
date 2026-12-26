@@ -3651,16 +3651,17 @@
     <string id="BC_Ideology_PlayerLeader_Refused" text="Having declined leadership of the {FACTION_NAME}, you leave {CLAN_NAME} to represent its interests in court." />
     <string id="BC_DiplomacyCompat_Title" text="Diplomacy Compatibility Warning" />
     <string id="BC_DiplomacyCompat_Understood" text="Understood" />
-    <string id="BC_DiplomacyCompat_Body" text="Bellum Civile detected Diplomacy settings that can independently alter systems currently controlled by Bellum. Adjust the following options in Diplomacy's MCM before continuing this campaign:{NEW_LINE}{NEW_LINE}{SETTINGS}{NEW_LINE}{NEW_LINE}This warning will return whenever the campaign is loaded until these conflicts are corrected. Bellum does not change another mod's settings automatically." />
-    <string id="BC_DiplomacyCompat_Setting_StartFaction" text="Civil Wars: Daily Chance to Start Rebel Faction must be 0" />
-    <string id="BC_DiplomacyCompat_Setting_JoinFaction" text="Civil Wars: Daily Chance to Join Rebel Faction must be 0" />
-    <string id="BC_DiplomacyCompat_Setting_StartCivilWar" text="Civil Wars: Daily Chance to Start Civil War must be 0" />
-    <string id="BC_DiplomacyCompat_Setting_WarExhaustion" text="War Exhaustion must be disabled (restart required by Diplomacy)" />
-    <string id="BC_DiplomacyCompat_Setting_FiefRepatriation" text="Fief Repatriation must be disabled" />
-    <string id="BC_DiplomacyCompat_Setting_PlayerControl" text="Player Diplomacy Control must be disabled" />
-    <string id="BC_DiplomacyCompat_Setting_KingdomElimination" text="Kingdom Elimination must be disabled" />
-    <string id="BC_DiplomacyCompat_Setting_MinimumWarDuration" text="Minimum War Duration must be 0" />
-    <string id="BC_DiplomacyCompat_Setting_WarCooldown" text="Declare War Cooldown must be 0" />
+    <string id="BC_DiplomacyCompat_Body" text="To avoid conflicts with Bellum Civile, change these settings in Diplomacy's MCM:{NEW_LINE}{NEW_LINE}{SETTINGS}{NEW_LINE}{NEW_LINE}Bellum checks again when you load a campaign. It won't change these settings for you." />
+    <string id="BC_DiplomacyCompat_Setting_SecretPlots" text="Civil Wars: Enable Secret Plots: Off" />
+    <string id="BC_DiplomacyCompat_Setting_StartFaction" text="Civil Wars: Daily Chance To Start Rebel Faction: 0%" />
+    <string id="BC_DiplomacyCompat_Setting_JoinFaction" text="Civil Wars: Daily Chance To Join Rebel Faction: 0%" />
+    <string id="BC_DiplomacyCompat_Setting_StartCivilWar" text="Civil Wars: Daily Chance To Start Civil War: 0%" />
+    <string id="BC_DiplomacyCompat_Setting_WarExhaustion" text="Enable War Exhaustion: Off (restart the game)" />
+    <string id="BC_DiplomacyCompat_Setting_FiefRepatriation" text="Enable Fief Repatriation: Off" />
+    <string id="BC_DiplomacyCompat_Setting_PlayerControl" text="Enable Player Kingdom Diplomacy Control: Off" />
+    <string id="BC_DiplomacyCompat_Setting_KingdomElimination" text="Delay Fiefless Kingdom Elimination: Off" />
+    <string id="BC_DiplomacyCompat_Setting_MinimumWarDuration" text="Minimum War Duration in Days: 0" />
+    <string id="BC_DiplomacyCompat_Setting_WarCooldown" text="Declare War Cooldown in Days: 0" />
     <string id="BC_DiplomacyCompat_ParleyUnavailable" text="Bellum could not find an active foreign conflict for this peace proposal." />
     <string id="BC_DiplomacyCompat_InfluenceRequired" text="You need {INFLUENCE} influence to bring this proposal before the realm." />
     <string id="BC_DiplomacyCompat_ClientPactBlocked" text="A client kingdom cannot form an independent non-aggression pact." />

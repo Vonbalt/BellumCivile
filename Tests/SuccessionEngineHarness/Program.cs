@@ -720,6 +720,7 @@ internal static class Program
             else if (args.Contains("--diplomacy-overview"))
             {
                 DiplomacyOverviewTests.Run(Check, _game);
+                DiplomacyPactSettingsTests.Run(Check);
                 Console.WriteLine($"{_checks} diplomacy overview checks passed.");
             }
             else if (args.Contains("--client-liberation"))

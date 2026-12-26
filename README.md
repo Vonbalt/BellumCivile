@@ -1364,11 +1364,11 @@ Run the engine harness with `--political-personality` for formula parity, adapte
 
 ### Diplomacy
 
-Diplomacy is a soft integration and should load above Bellum. Disable its three civil-war formation/join/escalation chances (set all three to **0**) in either mode: Bellum's internal politics remain active independently of the revamp.
+Diplomacy is optional and should load above Bellum. In **Civil Wars**, disable **Enable Secret Plots** (Diplomacy 1.5.8+) and set the daily chances to start a rebel faction, join one and start a civil war to **0%**. These checks apply in both modes. Secret Plots uses Diplomacy's own factions, not Bellum's. Its announcement is a separate setting, not a feature switch. The Claim the Throne demand uses the same creation, joining and rebellion actions already guarded by [DiplomacyRuntimeCompatibilityPatches](Patches/DiplomacyRuntimeCompatibilityPatches.cs).
 
-**Revamp off:** supported native and Diplomacy proposal buttons remain available, and non-overlapping Diplomacy systems can operate. **Revamp on:** Bellum owns overlapping war/peace and pact systems and hides the external action rows behind its own **Diplomatic Action** picker. Keep compatible quality-of-life features. In Diplomacy disable **War Exhaustion** (restart required), **Fief Repatriation**, **Player Diplomacy Control**, and **Kingdom Elimination**. Set its **Minimum War Duration**, **Declare War Cooldown**, and **Non-Aggression Pact Duration** to 0, and **Non-Aggression Pact Tendency** to -100.
+**Revamp off:** supported native and Diplomacy proposal buttons remain available, and non-overlapping Diplomacy systems can operate. **Revamp on:** Bellum owns overlapping war/peace and pact systems and hides the external action rows behind its own **Diplomatic Action** picker. In Diplomacy turn off **Enable War Exhaustion** (restart required), **Enable Fief Repatriation**, **Enable Player Kingdom Diplomacy Control**, and **Delay Fiefless Kingdom Elimination**. Set **Minimum War Duration in Days**, **Declare War Cooldown in Days**, and **Non-Aggression Pact Duration in Days** to 0, and **Non-Aggression Pact Tendency** to -100.
 
-The warning waits until campaign UI is ready and returns on load while conflicts remain. Bellum reports incompatible settings; it does not change another mod's configuration. Reflection-based compatibility is build-sensitive and requires testing against supported external versions.
+[DiplomacyCompatibilityBehavior](Behaviors/DiplomacyCompatibilityBehavior.cs) reads the settings once per campaign load after any startup inquiry closes. Diplomacy's own introduction can switch Secret Plots off before this check. Skip missing properties on older builds. Bellum reports conflicts without writing to Diplomacy's configuration. Verify the reflected settings and action names against each supported release.
 
 ### Mercenary Contracts
 

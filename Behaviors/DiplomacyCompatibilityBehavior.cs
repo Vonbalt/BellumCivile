@@ -15,8 +15,8 @@ namespace BellumCivile.Behaviors
     /// </summary>
     public sealed class DiplomacyCompatibilityBehavior : CampaignBehaviorBase
     {
-        private bool _warningShownThisSession;
-        private List<TextObject> _pendingIssues;
+        private bool _auditedThisSession;
+        private bool _auditPending;
         private int _postLoadTicksRemaining;
 
         public override void RegisterEvents()
@@ -31,28 +31,19 @@ namespace BellumCivile.Behaviors
 
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
-            if (_warningShownThisSession || _pendingIssues != null || !ModIntegrationHelper.IsDiplomacyLoaded)
+            if (_auditedThisSession || _auditPending || !ModIntegrationHelper.IsDiplomacyLoaded)
                 return;
-
-            List<TextObject> issues = CollectUnsafeSettings();
-            if (issues.Count == 0)
-            {
-                BellumCivileLogger.Log("Diplomacy compatibility audit passed; no conflicting MCM settings detected.");
-                return;
-            }
 
             // OnSessionLaunched still runs while Bannerlord is assembling the campaign state.
             // Opening an inquiry synchronously here can prevent both new games and loaded saves
             // from ever leaving the loading screen. Queue it for the first safe campaign UI ticks.
-            _pendingIssues = issues;
+            _auditPending = true;
             _postLoadTicksRemaining = 2;
-            BellumCivileLogger.Log(
-                $"Diplomacy compatibility audit queued {issues.Count} unsafe setting warning(s) for post-load display.");
         }
 
         private void OnTick(float dt)
         {
-            if (_warningShownThisSession || _pendingIssues == null)
+            if (!_auditPending)
                 return;
 
             if (_postLoadTicksRemaining > 0)
@@ -66,13 +57,20 @@ namespace BellumCivile.Behaviors
             if (InformationManager.IsAnyInquiryActive())
                 return;
 
-            List<TextObject> issues = _pendingIssues;
-            _pendingIssues = null;
-            _warningShownThisSession = true;
+            // Diplomacy's first-run inquiry can disable Secret Plots. Read the settings
+            // after it closes so we don't ask the player to turn it off twice.
+            _auditPending = false;
+            _auditedThisSession = true;
+            List<TextObject> issues = CollectUnsafeSettings();
+            if (issues.Count == 0)
+            {
+                BellumCivileLogger.Log("Diplomacy compatibility audit passed; no conflicting MCM settings detected.");
+                return;
+            }
 
             string issueList = string.Join(Environment.NewLine, issues.Select(issue => "- " + issue));
             TextObject body = new TextObject(
-                "{=BC_DiplomacyCompat_Body}Bellum Civile detected Diplomacy settings that can independently alter systems currently controlled by Bellum. Adjust the following options in Diplomacy's MCM before continuing this campaign:{NEW_LINE}{NEW_LINE}{SETTINGS}{NEW_LINE}{NEW_LINE}This warning will return whenever the campaign is loaded until these conflicts are corrected. Bellum does not change another mod's settings automatically.");
+                "{=BC_DiplomacyCompat_Body}To avoid conflicts with Bellum Civile, change these settings in Diplomacy's MCM:{NEW_LINE}{NEW_LINE}{SETTINGS}{NEW_LINE}{NEW_LINE}Bellum checks again when you load a campaign. It won't change these settings for you.");
             body.SetTextVariable("NEW_LINE", Environment.NewLine);
             body.SetTextVariable("SETTINGS", issueList);
 
@@ -97,29 +95,31 @@ namespace BellumCivile.Behaviors
             List<TextObject> issues = new List<TextObject>();
 
             // Bellum's faction, rebellion, and temporary-kingdom framework is always active.
+            AddEnabledBoolIssue(issues, "EnableSecretPlots",
+                "{=BC_DiplomacyCompat_Setting_SecretPlots}Civil Wars: Enable Secret Plots: Off");
             AddPositiveFloatIssue(issues, "DailyChanceToStartRebelFaction",
-                "{=BC_DiplomacyCompat_Setting_StartFaction}Civil Wars: Daily Chance to Start Rebel Faction must be 0");
+                "{=BC_DiplomacyCompat_Setting_StartFaction}Civil Wars: Daily Chance To Start Rebel Faction: 0%");
             AddPositiveFloatIssue(issues, "DailyChanceToJoinRebelFaction",
-                "{=BC_DiplomacyCompat_Setting_JoinFaction}Civil Wars: Daily Chance to Join Rebel Faction must be 0");
+                "{=BC_DiplomacyCompat_Setting_JoinFaction}Civil Wars: Daily Chance To Join Rebel Faction: 0%");
             AddPositiveFloatIssue(issues, "DailyChanceToStartCivilWar",
-                "{=BC_DiplomacyCompat_Setting_StartCivilWar}Civil Wars: Daily Chance to Start Civil War must be 0");
+                "{=BC_DiplomacyCompat_Setting_StartCivilWar}Civil Wars: Daily Chance To Start Civil War: 0%");
 
             if (!WarPeaceRevampBehavior.IsRevampEnabled())
                 return issues;
 
             AddEnabledBoolIssue(issues, "EnableWarExhaustion",
-                "{=BC_DiplomacyCompat_Setting_WarExhaustion}War Exhaustion must be disabled (restart required by Diplomacy)");
+                "{=BC_DiplomacyCompat_Setting_WarExhaustion}Enable War Exhaustion: Off (restart the game)");
             AddHostagePactGuidance(issues);
             AddEnabledBoolIssue(issues, "EnableFiefRepatriation",
-                "{=BC_DiplomacyCompat_Setting_FiefRepatriation}Fief Repatriation must be disabled");
+                "{=BC_DiplomacyCompat_Setting_FiefRepatriation}Enable Fief Repatriation: Off");
             AddEnabledBoolIssue(issues, "PlayerDiplomacyControl",
-                "{=BC_DiplomacyCompat_Setting_PlayerControl}Player Diplomacy Control must be disabled");
+                "{=BC_DiplomacyCompat_Setting_PlayerControl}Enable Player Kingdom Diplomacy Control: Off");
             AddEnabledBoolIssue(issues, "EnableKingdomElimination",
-                "{=BC_DiplomacyCompat_Setting_KingdomElimination}Kingdom Elimination must be disabled");
+                "{=BC_DiplomacyCompat_Setting_KingdomElimination}Delay Fiefless Kingdom Elimination: Off");
             AddPositiveIntIssue(issues, "MinimumWarDurationInDays",
-                "{=BC_DiplomacyCompat_Setting_MinimumWarDuration}Minimum War Duration must be 0");
+                "{=BC_DiplomacyCompat_Setting_MinimumWarDuration}Minimum War Duration in Days: 0");
             AddPositiveIntIssue(issues, "DeclareWarCooldownInDays",
-                "{=BC_DiplomacyCompat_Setting_WarCooldown}Declare War Cooldown must be 0");
+                "{=BC_DiplomacyCompat_Setting_WarCooldown}Declare War Cooldown in Days: 0");
 
             return issues;
         }
