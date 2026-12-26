@@ -683,7 +683,7 @@ namespace BellumCivile.Behaviors
             float politics = dynasticPair ? context.PoliticalValue(house, other) * strategy : 0;
             score += politics;
             if (politics != 0f) reasons.Add($"{house.StringId}: political ties {politics:+0;-0}");
-            if (!outcome.Separate && outcome.Destination == house)
+            if (family && !outcome.Separate && outcome.Destination == house)
                 score += context.IncomingClaimValue(house, spouse, reasons, outcome.HasReproductiveOpportunity);
             float prestige = dynasticPair ? MarriageHealthRules.Prestige(house.Tier, other.Tier) * strategy : 0;
             score += prestige;

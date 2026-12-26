@@ -68,7 +68,9 @@ internal static class MarriageCombinedScoreTests
             _claimCalls = 0;
             float a = (float)score.Invoke(null, new object[] { _first, _second, outcome, context, reasons });
             float b = (float)score.Invoke(null, new object[] { _second, _first, outcome, context, reasons });
-            check(_claimCalls == 1, "Only the receiving house evaluates incoming claim value");
+            check(_claimCalls == (_familyA ? 1 : 0), _familyA
+                ? "Only the receiving house evaluates incoming claim value"
+                : "An employer never scores a retainer couple's personal claims");
             return new[] { a, b };
         }
         try
@@ -119,6 +121,7 @@ internal static class MarriageCombinedScoreTests
                 "Endangered donor protects its line despite the same political opportunity");
             _politicsA = _politicsB = 0;
             _familyA = _familyB = false;
+            _claim = 53;
             var household = Scores(0, 0);
             Near(household[0], 100, "An ordinary retainer pair passes consent through household value, not political fiction");
             Near(household[1], 100, "Both retainer houses independently accept a neutral, suitable same-status match");

@@ -31,6 +31,20 @@ namespace BellumCivile
         public int GenerationDepth => _generationDepth;
         public string CarrierHeroId => _carrierHeroId;
 
+        // The saved ID remains authoritative. Resolve it once per loaded record, not
+        // once per candidate during a political or diplomatic evaluation.
+        private Hero _carrier;
+        internal Hero Carrier
+        {
+            get
+            {
+                if (_carrier == null && !string.IsNullOrEmpty(_carrierHeroId)
+                    && Campaign.Current?.CampaignObjectManager != null)
+                    _carrier = Hero.Find(_carrierHeroId);
+                return _carrier;
+            }
+        }
+
         public FeudalClaimRecord(
             string claimId,
             string claimantClanId,
@@ -70,6 +84,7 @@ namespace BellumCivile
 
         public void ReplaceCarrier(Hero carrier)
         {
+            _carrier = carrier;
             _carrierHeroId = carrier?.StringId ?? string.Empty;
         }
 

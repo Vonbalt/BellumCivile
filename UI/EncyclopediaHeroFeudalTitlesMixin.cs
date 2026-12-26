@@ -162,8 +162,12 @@ namespace BellumCivile.ViewModelMixin
                 HasBellumTitleOrClaimSection = true;
             }
 
-            if (_hero?.Clan == null || _hero.Clan.Leader != _hero)
-                return;
+            if (_hero?.Clan == null) return;
+            foreach (FeudalTitleDisplayHelper.ClaimDisplayEntry entry in FeudalTitleDisplayHelper.GetClaimEntries(_hero))
+                BellumClaims.Add(new HeroTitleLinkVM(entry.Strength, entry.TitleName, entry.Title.TitleId));
+            HasBellumClaims = BellumClaims.Count > 0;
+            HasBellumTitleOrClaimSection = HasBellumTitles || HasBellumClaims || HasBellumInheritance;
+            if (_hero.Clan.Leader != _hero) return;
 
             foreach (FeudalTitleDisplayHelper.HeldTitleDisplayEntry entry in FeudalTitleDisplayHelper.GetHeldTitleEntries(_hero.Clan))
             {
@@ -173,11 +177,7 @@ namespace BellumCivile.ViewModelMixin
 
             AddCouncilOffices();
 
-            foreach (FeudalTitleDisplayHelper.ClaimDisplayEntry entry in FeudalTitleDisplayHelper.GetClaimEntries(_hero.Clan))
-                BellumClaims.Add(new HeroTitleLinkVM(entry.Strength, entry.TitleName, entry.Title.TitleId));
-
             HasBellumTitles = BellumTitles.Count > 0;
-            HasBellumClaims = BellumClaims.Count > 0;
             HasBellumTitleOrClaimSection = HasBellumTitles || HasBellumClaims || HasBellumInheritance;
         }
 

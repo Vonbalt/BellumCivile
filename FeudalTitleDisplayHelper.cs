@@ -54,13 +54,16 @@ namespace BellumCivile
                 .ToList();
         }
 
-        public static List<ClaimDisplayEntry> GetClaimEntries(Clan clan)
+        public static List<ClaimDisplayEntry> GetClaimEntries(Hero hero)
         {
             FeudalTitleBehavior behavior = FeudalTitleBehavior.Instance;
+            Clan clan = hero?.Clan;
             if (behavior == null || clan == null)
                 return new List<ClaimDisplayEntry>();
 
-            return behavior.GetActiveClaimsByClan(clan)
+            var claims = behavior.GetPersonalClaims(hero).AsEnumerable();
+            if (hero == clan.Leader) claims = claims.Concat(behavior.GetActiveClaimsByClan(clan));
+            return claims
                 .Select(claim => new { Claim = claim, Title = behavior.GetTitle(claim.TargetTitleId) })
                 .Where(entry => entry.Claim != null && entry.Title != null && entry.Title.IsActive)
                 .OrderByDescending(entry => entry.Claim.Strength)

@@ -518,7 +518,7 @@ namespace BellumCivile.Behaviors
             }
 
             bool receivingLine = canFoundLine || claimHero?.Children.Any(h => h.Clan == seekerClan
-                && FeudalTitleBehavior.IsEligibleClaimHeir(h)) == true;
+                && FeudalTitleBehavior.IsEligibleClaimHeir(h) && HouseholdMembership.IsFamily(h)) == true;
             if (receivingLine && cache.ClaimsByClan.TryGetValue(claimClan.StringId, out var claims))
                 foreach (var claim in claims)
                 {
@@ -650,7 +650,7 @@ namespace BellumCivile.Behaviors
                         cache.AddHeldTitle(title.DeFactoHolderClanId, title);
                 }
 
-                foreach (FeudalClaimRecord claim in titleBehavior.GetActiveClaims())
+                foreach (FeudalClaimRecord claim in titleBehavior.GetMarriageClaimProspects())
                 {
                     if (claim == null || !claim.IsActive
                         || string.IsNullOrWhiteSpace(claim.ClaimantClanId)
@@ -668,6 +668,9 @@ namespace BellumCivile.Behaviors
                     }
 
                     claims.Add(claim);
+                    // A potential spouse can bring a personal right into the family.
+                    // It is not an existing right of the house employing that spouse.
+                    if (FeudalTitleBehavior.IsPersonalOnly(claim)) continue;
                     if (!cache._existingStrengths.TryGetValue(claim.ClaimantClanId, out var strengths))
                         cache._existingStrengths[claim.ClaimantClanId] = strengths = new Dictionary<string, FeudalClaimStrength>();
                     if (!strengths.TryGetValue(claim.TargetTitleId, out var current) || claim.Strength > current)

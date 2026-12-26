@@ -8142,6 +8142,8 @@
     <string id="BC_Lordship_RecipientDescription" text="Choose a member of your household to receive {LORDSHIP}. Its revenues will belong exclusively to the holder for as long as they hold the grant." />
     <string id="BC_Lordship_Retainer" text="Retainer" />
     <string id="BC_Lordship_Retainers" text="Retainers" />
+    <string id="BC_ClanRoster_Family" text="Family ({COUNT})" />
+    <string id="BC_ClanRoster_Retainers" text="Retainers ({COUNT})  |  {COMPANIONS}" />
     <string id="BC_ClanSupport_Header" text="Vassals &amp; Alliances" />
     <string id="BC_ClanSupport_Influence" text="Influence" />
     <string id="BC_ClanSupport_Ties" text="Support ties" />

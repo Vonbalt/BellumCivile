@@ -92,6 +92,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.RulingClanChanged.AddNonSerializedListener(this, OnRulingClanChanged);
             CampaignEvents.KingdomDestroyedEvent.AddNonSerializedListener(this, OnKingdomDestroyed);
             CampaignEvents.HeroKilledEvent.AddNonSerializedListener(this, OnHeroKilled);
+            CampaignEvents.OnHeroChangedClanEvent.AddNonSerializedListener(this, OnBloodrightCarrierMoved);
             CampaignEvents.BeforeHeroesMarried.AddNonSerializedListener(this, OnBeforeHeroesMarried);
         }
 
@@ -1846,13 +1847,18 @@ namespace BellumCivile.Behaviors
             if (claimantClan == null || targetTitle == null || string.IsNullOrWhiteSpace(claimantClan.StringId) || string.IsNullOrWhiteSpace(targetTitle.TitleId))
                 return null;
 
-            if (targetTitle.DeJureHolderClanId == claimantClan.StringId)
+            var carrier = carrierHero ?? sourceHero;
+            bool personal = IsBloodright(source) && carrier != null && OutsideFamily(carrier, claimantClan.StringId);
+            if (!personal && targetTitle.DeJureHolderClanId == claimantClan.StringId)
                 return null;
 
+            bool SameRight(FeudalClaimRecord claim) => personal
+                ? claim.CarrierHeroId == carrier.StringId && IsPersonalOnly(claim)
+                : !IsPersonalOnly(claim);
             List<FeudalClaimRecord> activePairClaims = _claimsByClanAndTitle
                 .TryGetValue(claimantClan.StringId, out Dictionary<string, List<FeudalClaimRecord>> claimsByTitle)
                 && claimsByTitle.TryGetValue(targetTitle.TitleId, out List<FeudalClaimRecord> pairClaims)
-                    ? pairClaims.Where(IsClaimCurrentlyActive).ToList()
+                    ? pairClaims.Where(c => IsLiveClaim(c) && SameRight(c)).ToList()
                     : new List<FeudalClaimRecord>();
             FeudalClaimRecord strongestExisting = activePairClaims
                 .OrderByDescending(claim => claim.Strength)
@@ -1885,10 +1891,12 @@ namespace BellumCivile.Behaviors
             }
 
             string claimId = BuildClaimId(claimantClan.StringId, targetTitle.TitleId, strength, source);
+            if (IsBloodright(source) && carrier != null)
+                claimId += "_carrier_" + carrier.StringId;
             _claims.RemoveAll(claim => claim != null
                 && claim.ClaimantClanId == claimantClan.StringId
                 && claim.TargetTitleId == targetTitle.TitleId
-                && claim.Strength == strength);
+                && claim.Strength == strength && SameRight(claim));
 
             FeudalClaimRecord record = new FeudalClaimRecord(
                 claimId,
@@ -1901,12 +1909,15 @@ namespace BellumCivile.Behaviors
                 CurrentDay,
                 expiresDay,
                 generationDepth,
-                carrierHero?.StringId ?? sourceHero?.StringId,
+                carrier?.StringId,
                 isActive: true);
 
+            record.ReplaceCarrier(carrier);
             _claims.Add(record);
             RequestClaimIndexRebuild(record);
-            if (_sessionLaunched)
+            // The wedding hook precedes the household move. Keep its delayed review;
+            // the political scheduler checks the family's actual rights when it runs.
+            if (_sessionLaunched && (!personal || source == "marriage_birthright"))
             {
                 Campaign.Current?.GetCampaignBehavior<FeudalPoliticalOptionsBehavior>()?.QueueClanForEvaluation(
                     claimantClan,
@@ -2181,9 +2192,7 @@ namespace BellumCivile.Behaviors
             title.SetDeFactoHolder(heirClan.StringId);
             title.MarkSynced(CurrentDay);
 
-            _claims.RemoveAll(claim => claim != null
-                && claim.ClaimantClanId == heirClan.StringId
-                && claim.TargetTitleId == title.TitleId);
+            RemoveRedundantClaimsForHolder(heirClan, title);
 
             FinishInheritedTitleTransfer(title, "partition title legalized");
             TitleAcquisitionBehavior.Acquired(heirClan, title, oldDeJure, oldDeFacto);
@@ -3703,7 +3712,7 @@ namespace BellumCivile.Behaviors
                 return 0;
             EnsureCollectionsInitialized();
             int moved = 0;
-            foreach (FeudalClaimRecord claim in _claims.Where(IsClaimCurrentlyActive))
+            foreach (FeudalClaimRecord claim in _claims.Where(IsLiveClaim))
                 if (claim.MoveWithCarrier(heir.StringId, previousClan.StringId, receivingClan.StringId))
                     moved++;
             if (moved > 0)
@@ -3790,7 +3799,7 @@ namespace BellumCivile.Behaviors
             {
                 foreach (FeudalClaimRecord claim in _claims.ToList())
                 {
-                    if (claim == null || !IsClaimCurrentlyActive(claim) || !IsClaimCarriedBy(claim, carrier))
+                    if (claim == null || !IsLiveClaim(claim) || !IsClaimCarriedBy(claim, carrier))
                         continue;
 
                     claim.SetActive(false);
@@ -3808,7 +3817,8 @@ namespace BellumCivile.Behaviors
                     foreach (Hero heir in heirs)
                     {
                         Clan heirClan = heir?.Clan;
-                        if (heirClan == null || heirClan.IsEliminated || title.DeFactoHolderClanId == heirClan.StringId)
+                        if (heirClan == null || heirClan.IsEliminated
+                            || (title.DeFactoHolderClanId == heirClan.StringId && !HouseholdMembership.IsRetainer(heir)))
                             continue;
 
                         if (RegisterClaim(
@@ -5323,7 +5333,7 @@ namespace BellumCivile.Behaviors
             }
 
             _claimIndexRebuildPending = true;
-            if (newlyActiveClaim == null || !IsClaimCurrentlyActive(newlyActiveClaim))
+            if (newlyActiveClaim == null || !IsLiveClaim(newlyActiveClaim))
                 return;
 
             if (!string.IsNullOrWhiteSpace(newlyActiveClaim.ClaimId))
@@ -5832,7 +5842,7 @@ namespace BellumCivile.Behaviors
 
             _claims.RemoveAll(claim => claim != null
                 && claim.ClaimantClanId == clan.StringId
-                && claim.TargetTitleId == title.TitleId);
+                && claim.TargetTitleId == title.TitleId && !IsPersonalOnly(claim));
         }
 
         private List<FeudalTitleRecord> GetEligibleFormationChildren(
@@ -7152,7 +7162,10 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private static bool IsClaimCurrentlyActive(FeudalClaimRecord claim)
+        private static bool IsClaimCurrentlyActive(FeudalClaimRecord claim) =>
+            IsLiveClaim(claim) && !IsPersonalOnly(claim);
+
+        private static bool IsLiveClaim(FeudalClaimRecord claim)
         {
             if (claim == null || !claim.IsActive)
                 return false;
@@ -7190,9 +7203,7 @@ namespace BellumCivile.Behaviors
             if (holderClan == null || title == null)
                 return;
 
-            _claims.RemoveAll(claim => claim != null
-                && claim.ClaimantClanId == holderClan.StringId
-                && claim.TargetTitleId == title.TitleId);
+            RemoveClaimsForClanToTitle(holderClan, title);
         }
 
         private void DeactivateClaimsForTitle(Clan claimantClan, FeudalTitleRecord title)
@@ -7205,7 +7216,7 @@ namespace BellumCivile.Behaviors
                 if (claim != null
                     && claim.IsActive
                     && claim.ClaimantClanId == claimantClan.StringId
-                    && claim.TargetTitleId == title.TitleId)
+                    && claim.TargetTitleId == title.TitleId && !IsPersonalOnly(claim))
                 {
                     claim.SetActive(false);
                 }

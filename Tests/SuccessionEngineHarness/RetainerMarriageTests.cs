@@ -13,7 +13,7 @@ using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
-internal static class RetainerMarriageTests
+internal static partial class RetainerMarriageTests
 {
     private sealed class Manager : ICampaignBehaviorManager
     {
@@ -262,8 +262,8 @@ internal static class RetainerMarriageTests
             titles.RegisterMarriageFounderBirthrightClaims(other, _player, retainerChild, "marriage_birthright");
             check(!titles.GetActiveClaims().Any(), "The real wedding birthright hook creates no employer-house claims for a retainer");
             titles.RegisterMarriageFounderBirthrightClaims(other, _player, daughter, "marriage_birthright");
-            check(titles.GetActiveClaims().Single().CarrierHeroId == daughter.StringId,
-                "The real wedding birthright hook still registers a legitimate royal child's claim");
+            check(titles.GetAllClaims().Single().CarrierHeroId == daughter.StringId && !titles.HasActiveClaim(_player, land),
+                "The wedding hook records a royal child's birthright before the household transfer, without granting it early");
             var ancestral = new FeudalTitleRecord("retainer_ancestral", "Ancestral title", FeudalTitleType.Barony,
                 "third_house", "third_house", "", "", "realm", 0, 0);
             var personal = titles.RegisterClaim(other, ancestral, FeudalClaimStrength.Strong, "inherited_blood_claim",
@@ -370,6 +370,20 @@ internal static class RetainerMarriageTests
             check(elevated.Clan == _player && son.Spouse == elevated && elevated.CompanionOf == _player
                 && (bool)AccessTools.Method(household, "IsFamily").Invoke(null, new object[] { elevated }),
                 "The agreed wedding recognizes the incoming companion as married-in family without breaking native companion membership");
+
+            var noble = Person(_player, "marrying_son"); noble.Father = _main;
+            daughter.Clan = _player;
+            noble.Spouse = daughter;
+            Invalidate();
+            check(titles.GetActiveClaims().Single().CarrierHeroId == daughter.StringId && titles.HasActiveClaim(_player, land),
+                "The royal spouse's legitimate birthright is available to the family after the wedding");
+            var hired = Person(_player, "retainer_husband", companion: true);
+            var mother = Person(other, "executed_mother", true);
+            var wife = Person(_player, "retainer_wife", true); wife.Spouse = hired; wife.Mother = mother;
+            var child = Person(_player, "retainer_son"); child.Father = hired; child.Mother = wife; Ages[child] = 4;
+            Invalidate();
+            CheckRetainerRoster(check, h, son, elevated, hired, wife, child);
+            CheckRetainerClaims(check, h, titles, other, mother, wife, child, ancestral);
         }
         finally
         {

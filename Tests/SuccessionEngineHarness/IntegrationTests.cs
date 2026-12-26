@@ -186,6 +186,8 @@ internal static class IntegrationTests
             BellumIntegration.Legitimize(daughter);
             var inherited = new FeudalClaimRecord("blood", "house", "title", FeudalClaimStrength.Strong,
                 "marriage_birthright", son.StringId, "origin", 0, -1, 1, son.StringId);
+            inherited.ReplaceCarrier(son);
+            Set(_house, "_heroesCache", new MBList<Hero> { _speaker, son, grandchild });
             var fabricated = new FeudalClaimRecord("fabricated", "house", "title", FeudalClaimStrength.Weak,
                 "fabricated", son.StringId, "origin", 0, -1, 0, son.StringId);
             bool Claim(FeudalClaimRecord r) => (bool)AccessTools.Method(typeof(FeudalTitleBehavior), "IsClaimCurrentlyActive").Invoke(null, new object[] { r });

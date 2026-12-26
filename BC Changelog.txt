@@ -1002,3 +1002,4 @@ Fixed wars involving client realms incorrectly counting as multiple fronts and a
 Improved threat tooltip of realms to show their current weekly decay.
 Fixed a potential campaign freeze during fief elections caused by circular title hierarchies, including automatic repairs for affected saves.
 Minor heirs can now inherit land and establish cadet branches under regency without waiting until adulthood.
+Fixed retainer spouses and children being incorrectly displayed as family members, and prevented clans from exploiting their retainers' personal inherited claims.

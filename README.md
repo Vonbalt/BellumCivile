@@ -421,7 +421,7 @@ Displays use **(de facto only)** for possession without legal ownership and **(d
 
 Claims arise from fabrication, marriage, inheritance, dynastic succession, dispossession, and other legal transfers. They retain a carrier: strong claims can pass to the next generation as weak claims; weak claims expire with their carrier. Duplicate clan/title claims are normalized rather than stacked.
 
-Marriage birthrights come from blood ties to the spouse's birth house, not employment as a retainer. The claim service preserves legitimate personal ancestry; it does not mint claims to a retainer's employer's titles. Current marriage birthrights and future inheritances are separate matchmaking considerations.
+Marriage birthrights come from blood ties to the spouse's birth house, not employment as a retainer. A retainer's inherited rights follow the carrier and appear on that hero's encyclopedia page. The employer cannot press, renounce or pass them on, even if it has its own claim to the same title. Use the active claim queries for house rights, not the raw records. Kinship is checked against the current household, so a carrier who marries into the ruling family or heads a new house can bring those rights to it. Current marriage birthrights and future inheritances are separate matchmaking considerations.
 
 The unmodified fabrication baseline is **168 days** (24-500). Active plots keep their progress and completed checks; their rate updates on the next daily tick. Targets include lieges, neighbors, held territory, same-realm opportunities, and immediate child titles below a held title. A child captured into another realm can remain eligible.
 
@@ -486,6 +486,8 @@ Realm rank follows the highest de facto title. The **Realm Name Display** select
 The service keeps localized `TextObject` roots and formats intact, caches full/short projections by title display revision, ruler, mode and language, and preserves native names during save collection and serialization. No new campaign save fields are required. The retired MCM boolean migrates to Realm Identity when off and Sovereign Title when on; an existing selector value takes precedence. An optional adapter updates Artem's Better UI Visuals map labels in both naming modes without rebuilding borders or changing its settings. Configuration precedence is documented below.
 
 ### Lordships and Indentured Retainers
+
+The player's Clan > Members roster and the clan encyclopedia use `HouseholdMembership` rather than native occupation to distinguish family and retainers. A hired companion's unrelated spouse and children appear with the retainers. `ClanMemberHouseholdPatch` moves the existing rows only; the separate companion count still reflects native recruitment slots.
 
 A lordship is a **personal, nonhereditary village grant**, not a native settlement transfer or a barony. The holder receives the village income otherwise payable to the parent holding, including its existing de-facto-only reduction; there is no separate lordship service levy. The grant ends on the holder's death, loss of the parent barony, or loss of the qualifying clan/realm relationship. An oath of vassalage can award one spare village from the ruler's lower-income candidates, without reserving a grant or making the player a retainer. That grant can survive a change of monarch if its granting house still controls the barony and shares the player's realm. Eligible landless vassals admitted through asylum can also receive a personal grant.
 
