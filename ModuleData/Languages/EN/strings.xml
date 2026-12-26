@@ -381,8 +381,8 @@
     <string id="BC_MCM_HostageMinimumDuration_Hint" text="Minimum length of new pacts, rounded up to 10-day steps. Each extra 10 days costs 1 War Score. Default: 50 days." />
     <string id="BC_MCM_MinimumPeaceBeforeRenewedWar" text="Minimum Peace Before Renewed War" />
     <string id="BC_MCM_MinimumPeaceBeforeRenewedWar_Hint" text="Days before rulers consider attacking the same realm again. Excludes wars of liberation. 0 removes the wait. Default: 20." />
-    <string id="BC_MCM_DefensivePactThreatDecay" text="Weekly Threat Decay" />
-    <string id="BC_MCM_DefensivePactThreatDecay_Hint" text="Threat lost each week before changes from realm size and council duties. Set to 0 for no base loss. Default: 1." />
+    <string id="BC_MCM_DefensivePactThreatDecay" text="Threat Decay per 7 Days" />
+    <string id="BC_MCM_DefensivePactThreatDecay_Hint" text="Base threat lost over 7 days, before adjustments for realm size and council duties. Set to 0 to disable decay. Default: 1." />
     <string id="BC_MCM_EnableDefensivePacts" text="Enable Defensive Pacts" />
     <string id="BC_MCM_EnableDefensivePacts_Hint" text="Let realms unite against threats. Turning this off stops threat gain and suspends pacts. Requires War &amp; Peace. Default: On." />
     <string id="BC_MCM_TreatyThreatGain" text="Treaty Threat Gain Multiplier (%)" />
@@ -8942,9 +8942,9 @@
     <string id="BC_DefensivePact_ForecastUnavailable" text="Treaty threat forecast unavailable." />
     <string id="BC_DefensivePact_ThreatTitle" text="Threat" />
     <string id="BC_DefensivePact_TooltipCurrent" text="Current threat" />
-    <string id="BC_DefensivePact_TooltipWeeklyDecay" text="Weekly decay" />
+    <string id="BC_DefensivePact_TooltipWeeklyDecay" text="Decay per 7 days" />
     <string id="BC_DefensivePact_TooltipDecayFactors" text="Threat fades more slowly in larger realms. A Chancellor can hasten its decline by reassuring other realms, but a setback slows it." />
-    <string id="BC_DefensivePact_TooltipDecayDisabled" text="Threat does not fade while weekly decay is set to zero." />
+    <string id="BC_DefensivePact_TooltipDecayDisabled" text="Threat decay is disabled." />
     <string id="BC_DefensivePact_TooltipChange" text="Treaty change" />
     <string id="BC_DefensivePact_TooltipProjected" text="After treaty" />
     <string id="BC_DefensivePact_TooltipBands" text="Pact Thresholds" />

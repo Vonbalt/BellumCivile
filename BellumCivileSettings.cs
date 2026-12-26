@@ -120,7 +120,7 @@ namespace BellumCivile
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public int TreatyThreatGainPercent { get; set; } = 100;
 
-        [SettingPropertyFloatingInteger("{=BC_MCM_DefensivePactThreatDecay}Weekly Threat Decay", 0f, 10f, "0.00", Order = 10, RequireRestart = false, HintText = "{=BC_MCM_DefensivePactThreatDecay_Hint}Threat lost each week before changes from realm size and council duties. Set to 0 for no base loss. Default: 1.")]
+        [SettingPropertyFloatingInteger("{=BC_MCM_DefensivePactThreatDecay}Threat Decay per 7 Days", 0f, 10f, "0.00", Order = 10, RequireRestart = false, HintText = "{=BC_MCM_DefensivePactThreatDecay_Hint}Base threat lost over 7 days, before adjustments for realm size and council duties. Set to 0 to disable decay. Default: 1.")]
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public float DefensivePactWeeklyThreatDecay { get; set; } = 1f;
 

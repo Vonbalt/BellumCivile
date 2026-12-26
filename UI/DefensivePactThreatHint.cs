@@ -27,10 +27,10 @@ namespace BellumCivile.UI
             rows.Add(Title(realm ?? new TextObject("{=BC_DefensivePact_ThreatTitle}Threat")));
             rows.Add(Separator());
             Add("{=BC_DefensivePact_TooltipCurrent}Current threat", FormatValue(current));
-            Add("{=BC_DefensivePact_TooltipWeeklyDecay}Weekly decay", weeklyDecay < .01d
+            Add("{=BC_DefensivePact_TooltipWeeklyDecay}Decay per 7 days", weeklyDecay < .01d
                 ? weeklyDecay.ToString("0.####", CultureInfo.CurrentCulture) : FormatValue(weeklyDecay));
             rows.Add(Note(new TextObject(weeklyDecay == 0d
-                ? "{=BC_DefensivePact_TooltipDecayDisabled}Threat does not fade while weekly decay is set to zero."
+                ? "{=BC_DefensivePact_TooltipDecayDisabled}Threat decay is disabled."
                 : "{=BC_DefensivePact_TooltipDecayFactors}Threat fades more slowly in larger realms. A Chancellor can hasten its decline by reassuring other realms, but a setback slows it.")));
             if (afterTreaty.HasValue)
             {

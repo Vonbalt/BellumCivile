@@ -273,14 +273,15 @@ internal static class DiplomacyOverviewTests
             && !firstThreat.Any(row => row.DefinitionLabel == "After treaty"),
             "Each diplomacy tooltip uses the correct realm as its gold header and omits treaty projections");
         int currentIndex = firstThreat.FindIndex(row => row.DefinitionLabel == "Current threat");
-        check(firstThreat[currentIndex + 1].DefinitionLabel == "Weekly decay" && firstThreat[currentIndex + 1].ValueLabel == "1"
-            && firstThreat[currentIndex + 2].ValueLabel.Contains("towns and castles")
+        const string decayLabel = "Decay per 7 days";
+        check(firstThreat[currentIndex + 1].DefinitionLabel == decayLabel && firstThreat[currentIndex + 1].ValueLabel == "1"
+            && firstThreat[currentIndex + 2].ValueLabel.Contains("larger realms")
             && firstThreat[currentIndex + 2].ValueLabel.Contains("Chancellor")
             && firstThreat[currentIndex + 2].ValueLabel.Contains("setback"),
-            "The weekly rate and its explanation follow current threat");
+            "The seven-day rate and its explanation follow current threat");
         var disabled = CurrentThreatRows("First Realm", 10, 0);
-        check(Value(disabled, "Weekly decay") == "0" && disabled[currentIndex + 2].ValueLabel.Contains("does not fade")
-            && Value(CurrentThreatRows("First Realm", 0, .0025), "Weekly decay") == .0025.ToString("0.####"),
+        check(Value(disabled, decayLabel) == "0" && disabled[currentIndex + 2].ValueLabel == "Threat decay is disabled."
+            && Value(CurrentThreatRows("First Realm", 0, .0025), decayLabel) == .0025.ToString("0.####"),
             "A disabled rate is distinct from a small positive rate even when current threat is zero");
         (string Label, string Value, int Style)[] Explanation(IEnumerable<TooltipProperty> rows) => rows
             .SkipWhile(row => row.DefinitionLabel != "Pact Thresholds")
@@ -297,7 +298,7 @@ internal static class DiplomacyOverviewTests
             null, new object[] { new TextObject("First Realm"), 10d, .5d, null }, null);
         var parleyHint = TooltipRows((BasicTooltipViewModel)AccessTools.Field(parleyType, "_hint").GetValue(parleyIndicator));
         check(Explanation(parleyHint).SequenceEqual(explanation) && Value(parleyHint, "After treaty") == "10"
-            && Value(parleyHint, "Weekly decay") == .5.ToString("0.##"),
+            && Value(parleyHint, decayLabel) == .5.ToString("0.##"),
             "Diplomacy and peace parley use the same actual defensive-pact explanation");
         check(new[] { "Current", "WeeklyDecay", "DecayFactors", "DecayDisabled", "Projected", "Bands", "EarlyBand", "Requirements" }
             .All(suffix => localizedIds.Count(id => id == "BC_DefensivePact_Tooltip" + suffix) == 1),
@@ -424,7 +425,7 @@ internal static class DiplomacyOverviewTests
             bool Shows(BasicTooltipViewModel hint, string realm, string value, string weekly)
             {
                 var rows = TooltipRows(hint);
-                return rows[0].DefinitionLabel == realm && Value(rows, "Current threat") == value && Value(rows, "Weekly decay") == weekly;
+                return rows[0].DefinitionLabel == realm && Value(rows, "Current threat") == value && Value(rows, decayLabel) == weekly;
             }
             check(Update(first, 0, leftHint) && Update(second, 0, rightHint)
                 && Shows(leftHint, "first", "10", "1") && Shows(rightHint, "second", "25", "2"),
