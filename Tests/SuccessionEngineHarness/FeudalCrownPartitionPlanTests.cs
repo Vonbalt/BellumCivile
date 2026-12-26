@@ -54,7 +54,9 @@ internal static class FeudalCrownPartitionPlanTests
         check(!Plan(primary, secondary), "Missing ancestor blocks incomplete hierarchy");
         primary.SetParentTitle("secondary");
         check(!Plan(primary, secondary), "Equal-rank parent does not become a legal binding title");
-        primary.SetParentTitle("primary");
+        // Simulate a malformed save, bypassing the live parent guard.
+        typeof(FeudalTitleRecord).GetField("_parentTitleId", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(primary, primary.TitleId);
         check(!Plan(primary), "Self-parent cycle fails closed");
         primary.SetParentTitle("");
         primary.SetDeJureHolder("other");

@@ -1398,7 +1398,7 @@ namespace BellumCivile.Behaviors
                 CurrentDay,
                 CurrentDay);
 
-            _titlesById[titleId] = title;
+            RegisterTitle(title);
 
             bool promotesIndependentShell = ShouldPromoteIndependentRealmShell(clan?.Kingdom, candidate.TargetType, candidate.ChildTitleIds);
             if (promotesIndependentShell)
@@ -3034,7 +3034,7 @@ namespace BellumCivile.Behaviors
             }
 
             string newParentId = newParent.TitleId;
-            if (GetTitleAndDescendants(title).Any(descendant => descendant?.TitleId == newParentId))
+            if (WouldCreateCycleInEitherHierarchy(newParentId, title.TitleId))
             {
                 failureReason = "target parent would create a title hierarchy cycle";
                 return false;
@@ -4432,7 +4432,7 @@ namespace BellumCivile.Behaviors
                 CurrentDay,
                 fallbackCultureRef: configured.CultureRef);
 
-            _titlesById[titleId] = record;
+            RegisterTitle(record);
             _repair?.Invalidate();
             BellumCivileLogger.Log($"Configured feudal title created; title={titleId}; type={configured.Type}; name={name}; reason={reason ?? "unknown"}.");
             return true;
@@ -4579,7 +4579,7 @@ namespace BellumCivile.Behaviors
                     continue;
                 }
 
-                if (childId == parentId || WouldCreateTitleCycle(parentId, childId))
+                if (WouldCreateCycleInEitherHierarchy(parentId, childId))
                 {
                     BellumCivileLogger.Log($"Skipped configured child '{childRef}' for parent {parentId}: cycle detected.");
                     continue;
@@ -4687,7 +4687,7 @@ namespace BellumCivile.Behaviors
                 CurrentDay,
                 CurrentDay);
 
-            _titlesById[titleId] = record;
+            RegisterTitle(record);
             _repair?.Invalidate();
             changed = true;
             BellumCivileLogger.Log($"Feudal crown title created; title={titleId}; kingdom={kingdom.StringId}; rank={record.TitleType}; holder={holderClanId}; reason={reason ?? "unknown"}.");
@@ -4797,11 +4797,22 @@ namespace BellumCivile.Behaviors
                 CurrentDay,
                 CurrentDay);
 
-            _titlesById[titleId] = record;
+            RegisterTitle(record);
             _repair?.Invalidate();
             changed = true;
             BellumCivileLogger.Log($"Feudal barony title created; title={titleId}; settlement={settlement.StringId}; holder={ownerClanId}; parent={parentTitleId}; reason={reason ?? "unknown"}.");
             return record;
+        }
+
+        private void RegisterTitle(FeudalTitleRecord title)
+        {
+            // A new record can complete a previously unresolved chain of parent IDs.
+            title.BindRegistry(_titlesById);
+            if (FeudalTitleRecord.WouldCreateCycle(_titlesById, title.ParentTitleId, title.TitleId, false))
+                title.SetParentTitle(string.Empty);
+            if (FeudalTitleRecord.WouldCreateCycle(_titlesById, title.DeFactoParentTitleId, title.TitleId, true))
+                title.SetDeFactoParentTitle(string.Empty);
+            _titlesById[title.TitleId] = title;
         }
 
         private bool ShouldPreserveDomesticBaronyHierarchy(FeudalTitleRecord title, Clan recipient)
@@ -5108,28 +5119,15 @@ namespace BellumCivile.Behaviors
             return factionManager?.GetFactionByRebelKingdom(kingdom) != null;
         }
 
-        private bool WouldCreateTitleCycle(string parentId, string childId)
+        private bool WouldCreateCycleInEitherHierarchy(string parentId, string childId)
         {
-            return WouldCreateTitleCycle(parentId, childId, FeudalHierarchyMode.DeJure);
+            return WouldCreateTitleCycle(parentId, childId, FeudalHierarchyMode.DeJure)
+                || WouldCreateTitleCycle(parentId, childId, FeudalHierarchyMode.DeFacto);
         }
 
         private bool WouldCreateTitleCycle(string parentId, string childId, FeudalHierarchyMode mode)
         {
-            string current = parentId;
-            int guard = 0;
-            while (!string.IsNullOrWhiteSpace(current) && guard++ < 32)
-            {
-                if (string.Equals(current, childId, StringComparison.OrdinalIgnoreCase))
-                    return true;
-
-                current = _titlesById.TryGetValue(current, out FeudalTitleRecord title)
-                    ? mode == FeudalHierarchyMode.DeFacto
-                        ? title.DeFactoParentTitleId
-                        : title.ParentTitleId
-                    : string.Empty;
-            }
-
-            return false;
+            return FeudalTitleRecord.WouldCreateCycle(_titlesById, parentId, childId, mode == FeudalHierarchyMode.DeFacto);
         }
 
         private void EnsureCollectionsInitialized()
@@ -5155,21 +5153,65 @@ namespace BellumCivile.Behaviors
 
         private void MigrateDeFactoHierarchyIfNeeded()
         {
+            // Repair the legal tree before older saves copy it into the political tree.
+            RepairTitleCycles(FeudalHierarchyMode.DeJure);
             bool legacySchema = _hierarchySchemaVersion < CurrentHierarchySchemaVersion;
             int initialized = 0;
             foreach (FeudalTitleRecord title in _titlesById.Values.Where(title => title != null))
             {
                 string before = title.DeFactoParentTitleId;
                 title.InitializeDeFactoParentFromDeJure(legacySchema);
+                title.BindRegistry(_titlesById);
                 if (legacySchema || before != title.DeFactoParentTitleId)
                     initialized++;
             }
+            RepairTitleCycles(FeudalHierarchyMode.DeFacto);
 
             if (legacySchema)
             {
                 int previousVersion = _hierarchySchemaVersion;
                 _hierarchySchemaVersion = CurrentHierarchySchemaVersion;
                 BellumCivileLogger.Log($"Migrated feudal hierarchy schema {previousVersion}->{CurrentHierarchySchemaVersion}; initialized_de_facto_parents={initialized}.");
+            }
+        }
+
+        private void RepairTitleCycles(FeudalHierarchyMode mode)
+        {
+            var seen = new HashSet<FeudalTitleRecord>();
+            var path = new List<FeudalTitleRecord>();
+            foreach (var title in _titlesById.Values)
+            {
+                if (title == null || seen.Contains(title)) continue;
+                path.Clear();
+                var current = title;
+                while (current != null && seen.Add(current))
+                {
+                    path.Add(current);
+                    current = GetParentTitle(current, mode);
+                }
+
+                // Joining a previously checked chain is normal. Only a repeat on this
+                // path forms a cycle; keep all links leading into it intact.
+                if (current == null) continue;
+                int start = path.IndexOf(current);
+                if (start < 0) continue;
+
+                // The highest title in the loop cannot have a valid superior within it.
+                var root = current;
+                for (int i = start + 1; i < path.Count; i++)
+                {
+                    var candidate = path[i];
+                    if (candidate.TitleType > root.TitleType ||
+                        (candidate.TitleType == root.TitleType && string.CompareOrdinal(candidate.TitleId, root.TitleId) < 0))
+                        root = candidate;
+                }
+
+                var formerParent = GetParentTitle(root, mode);
+                if (mode == FeudalHierarchyMode.DeFacto)
+                    root.SetDeFactoParentTitle(string.Empty);
+                else
+                    root.SetParentTitle(string.Empty);
+                BellumCivileLogger.Log($"Repaired circular title hierarchy; mode={mode}; title={root.TitleId}; removed_parent={formerParent?.TitleId}; cycle_length={path.Count - start}.");
             }
         }
 

@@ -555,6 +555,7 @@ internal static class Program
             }
             else if (args.Contains("--fief-allocation"))
             {
+                TitleCycleTests.Run(Check);
                 FiefAllocationTests.Run(Check);
                 Console.WriteLine($"{_checks} fief allocation checks passed.");
             }

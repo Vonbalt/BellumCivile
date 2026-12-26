@@ -124,7 +124,10 @@ internal static class TitleMaintenancePerformanceTests
             var plot = Add(titles, "active_plot");
             var feud = Add(titles, "active_feud");
             var integration = Add(titles, "active_drift");
-            var self = Add(titles, "self_link", parent: "self_link");
+            // Reproduce a pre-repair record that new title creation now rejects.
+            var self = Add(titles, "self_link");
+            Set(self, "_parentTitleId", self.TitleId);
+            Set(self, "_deFactoParentTitleId", self.TitleId);
             var missingId = Add(titles, string.Empty);
             var child = Add(titles, "attached_barony", FeudalTitleType.Barony, parent: legal.TitleId);
             child.SetDeFactoParentTitle(actual.TitleId);

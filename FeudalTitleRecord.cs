@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using TaleWorlds.SaveSystem;
 
 namespace BellumCivile
@@ -19,6 +21,10 @@ namespace BellumCivile
         [SaveableField(13)] private string _fallbackCultureRef;
         [SaveableField(14)] private bool _isDeliberatelyDissolved;
         [SaveableField(15)] private string _tribunalCustodianClanId;
+
+        // Only live titles have a registry. Detached succession snapshots must not
+        // validate their links against the current campaign.
+        [NonSerialized] private IReadOnlyDictionary<string, FeudalTitleRecord> _registry;
 
         public string TitleId => _titleId;
         public string Name => _name;
@@ -58,7 +64,8 @@ namespace BellumCivile
             _titleType = titleType;
             _deJureHolderClanId = deJureHolderClanId ?? string.Empty;
             _deFactoHolderClanId = deFactoHolderClanId ?? string.Empty;
-            _parentTitleId = parentTitleId ?? string.Empty;
+            _parentTitleId = string.Equals(parentTitleId, _titleId, StringComparison.OrdinalIgnoreCase)
+                ? string.Empty : parentTitleId ?? string.Empty;
             _deFactoParentTitleId = _parentTitleId;
             _capitalSettlementId = capitalSettlementId ?? string.Empty;
             _associatedKingdomId = associatedKingdomId ?? string.Empty;
@@ -91,20 +98,42 @@ namespace BellumCivile
                 _tribunalCustodianClanId = null;
         }
 
+        internal void BindRegistry(IReadOnlyDictionary<string, FeudalTitleRecord> registry)
+        {
+            _registry = registry;
+        }
+
+        internal static bool WouldCreateCycle(IReadOnlyDictionary<string, FeudalTitleRecord> registry,
+            string parentId, string childId, bool deFacto)
+        {
+            // More links than registered titles means the proposed ancestry already loops.
+            int remaining = registry?.Count ?? 0;
+            while (!string.IsNullOrWhiteSpace(parentId))
+            {
+                if (string.Equals(parentId, childId, StringComparison.OrdinalIgnoreCase)) return true;
+                if (registry == null || !registry.TryGetValue(parentId, out var parent) || parent == null) break;
+                if (remaining-- == 0) return true;
+                parentId = deFacto ? parent.DeFactoParentTitleId : parent.ParentTitleId;
+            }
+            return false;
+        }
+
         public void SetParentTitle(string titleId)
         {
+            if (WouldCreateCycle(_registry, titleId, _titleId, false)) return;
             _parentTitleId = titleId ?? string.Empty;
         }
 
         public void SetDeFactoParentTitle(string titleId)
         {
+            if (WouldCreateCycle(_registry, titleId, _titleId, true)) return;
             _deFactoParentTitleId = titleId ?? string.Empty;
         }
 
         public void InitializeDeFactoParentFromDeJure(bool force)
         {
             if (force || _deFactoParentTitleId == null)
-                _deFactoParentTitleId = _parentTitleId ?? string.Empty;
+                SetDeFactoParentTitle(_parentTitleId);
         }
 
         public void SetAssociatedKingdom(string kingdomId)

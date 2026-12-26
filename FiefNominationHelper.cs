@@ -556,9 +556,13 @@ namespace BellumCivile
             FeudalTitleRecord barony,
             FiefLegalClaimScore result)
         {
-            FeudalTitleRecord parent = titleBehavior.GetTitle(barony?.ParentTitleId);
-            while (parent != null)
+            // A legal parent must outrank its child. This bounds the search even on a
+            // damaged save, without allocating a visited set for every nominee.
+            var child = barony;
+            while (child != null)
             {
+                var parent = titleBehavior.GetTitle(child.ParentTitleId);
+                if (parent == null || parent.TitleType <= child.TitleType) break;
                 float parentBase = GetDirectClaimBaseScore(titleBehavior, candidate, parent, result);
                 if (parentBase > 0f)
                 {
@@ -566,7 +570,7 @@ namespace BellumCivile
                     return parentBase * C.FiefClaimParentTitleMultiplier;
                 }
 
-                parent = titleBehavior.GetTitle(parent.ParentTitleId);
+                child = parent;
             }
 
             return 0f;

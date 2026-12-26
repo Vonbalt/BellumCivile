@@ -405,7 +405,7 @@ internal static partial class DomesticEstateTests
                 c(!Root(kingdom), "high-rank kingdom under active empire is ordinary");
                 empire.SetActive(false);
                 c(Root(kingdom), "inactive superior does not establish present subordination");
-                kingdom.SetDeFactoParentTitle(kingdom.TitleId);
+                AccessTools.Field(typeof(FeudalTitleRecord), "_deFactoParentTitleId").SetValue(kingdom, kingdom.TitleId);
                 c(Root(kingdom), "cycle does not bypass existing sovereign executor safeguard");
                 kingdom.SetDeFactoHolder(w.Abroad.StringId);
                 c(!Root(kingdom), "legal-only Crown is ordinary");

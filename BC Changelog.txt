@@ -1000,3 +1000,4 @@ Improved AI war declarations to account for the combined military strength of cl
 Fixed client realms independently forming or joining defensive pacts.
 Fixed wars involving client realms incorrectly counting as multiple fronts and accelerating war exhaustion.
 Improved threat tooltip of realms to show their current weekly decay.
+Fixed a potential campaign freeze during fief elections caused by circular title hierarchies, including automatic repairs for affected saves.
