@@ -63,24 +63,8 @@ namespace BellumCivile.Behaviors
             starter.AddDialogLine("bc_plot_begin_closed", begin, "lord_pretalk", closed, () => !Active(), Clear, 150);
             starter.AddDialogLine("bc_plot_begin", begin, argue,
                 "{=BC_Plot_Hearing}Very well. What would you have me consider?", null, null);
-            for (int i = 0; i < 4; i++)
-            {
-                int slot = i;
-                string variable = "BC_PLOT_ARGUMENT_" + slot;
-                starter.AddPlayerLine("bc_plot_arg_" + i, argue, answer, "{=!}{" + variable + "}",
-                    () =>
-                    {
-                        if (!Active()) return false;
-                        MBTextManager.SetTextVariable(variable, _arguments[slot].Line);
-                        return true;
-                    },
-                    () => _arguments[slot].BlockTheOption(true), 120 - i,
-                    (out TextObject hint) =>
-                    {
-                        hint = new TextObject("{=9ACJsI6S}Blocked");
-                        return Active() && !_arguments[slot].IsBlocked;
-                    }, () => _arguments[slot]);
-            }
+            FactionAppeals.AddArguments(starter, "bc_plot_arg_", "BC_PLOT_ARGUMENT_", argue, answer,
+                Active, slot => _arguments[slot]);
             starter.AddPlayerLine("bc_plot_stop", argue, "lord_pretalk",
                 "{=BC_Plot_Stop}Let us leave the matter there for now.", null, Clear, 50);
 

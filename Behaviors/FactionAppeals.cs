@@ -24,6 +24,33 @@ namespace BellumCivile.Behaviors
         internal static PersuasionArgumentStrength Strength(int interest, bool recruiting, int fit, int circumstance) =>
             Strengths[Math.Max(0, Math.Min(4, (recruiting ? interest : 4 - interest) + Math.Sign(fit) + Math.Sign(circumstance)))];
 
+        internal static void AddArguments(CampaignGameStarter starter, string prefix, string variablePrefix,
+            string argue, string answer, Func<bool> active, Func<int, PersuasionOptionArgs> argument, Action onUse = null)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                int slot = i;
+                string variable = variablePrefix + slot;
+                starter.AddPlayerLine(prefix + i, argue, answer, "{=!}{" + variable + "}",
+                    () =>
+                    {
+                        if (!active()) return false;
+                        MBTextManager.SetTextVariable(variable, argument(slot).Line);
+                        return true;
+                    },
+                    () =>
+                    {
+                        onUse?.Invoke();
+                        argument(slot).BlockTheOption(true);
+                    }, 120 - i,
+                    (out TextObject hint) =>
+                    {
+                        hint = new TextObject("{=9ACJsI6S}Blocked");
+                        return active() && !argument(slot).IsBlocked;
+                    }, () => argument(slot));
+            }
+        }
+
         internal static PersuasionOptionArgs[] Prepare(FactionNegotiation meeting, int interest)
         {
             var faction = meeting.Faction;

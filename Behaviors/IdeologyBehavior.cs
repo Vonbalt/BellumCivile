@@ -72,6 +72,8 @@ namespace BellumCivile.Behaviors
         {
             // Position scores require the title registry's session initialization to finish first.
             CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
+            CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, RegisterCourtAppeals);
+            CampaignEvents.ConversationEnded.AddNonSerializedListener(this, OnCourtConversationEnded);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, OnTick);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
         }
@@ -90,6 +92,7 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_NeutralityDate", ref _nextNeutralityPenaltyDate);
             dataStore.SyncData("BellumCivile_RebelFactionRejoinCooldowns", ref _rebelFactionRejoinCooldowns);
             dataStore.SyncData("BellumCivile_RebellionReviewDates", ref _rebellionReviewDates);
+            dataStore.SyncData("BellumCivile_CourtAppeals", ref _courtAppeals);
 
             EnsureCollectionsInitialized();
             CheckSaveMigration();
@@ -97,6 +100,7 @@ namespace BellumCivile.Behaviors
 
         private void EnsureCollectionsInitialized()
         {
+            if (_courtAppeals == null) _courtAppeals = new List<CourtAppealRecord>();
             if (_rejectedExpulsionRelations == null)      _rejectedExpulsionRelations      = new Dictionary<string, int>();
             if (_expulsionOutcomeLocks == null)          _expulsionOutcomeLocks          = new Dictionary<string, CampaignTime>();
             if (_kingdomPeaceDays == null)                _kingdomPeaceDays                = new Dictionary<string, int>();
@@ -400,6 +404,7 @@ namespace BellumCivile.Behaviors
             var tradition = factions.FirstOrDefault(f => f.Type == FactionType.Tradition);
             if (tradition != null) TraditionCourt.ReviewFaith(tradition);
             ReviewCourtMembership(kingdom, manager, factions, reviewMembers: true);
+            FinishCourtAppeals(kingdom);
             // New factions have just elected a founder. Only returning factions need a leadership review.
             foreach (var faction in incumbents)
             {
@@ -869,11 +874,14 @@ namespace BellumCivile.Behaviors
             }
 
             if (candidates == null || (candidates.Count < MinimumCourtFounders && !factions.Any(f => f.IsIdeology))) return;
+            bool hasAppeals = reviewMembers && _courtAppeals.Count != 0
+                && _courtAppeals.Exists(a => a.Realm == kingdom && a.Favoured != null);
             using (var politicalContext = new CourtPoliticalPositionContext(kingdom, affiliationOnly: true))
             {
                 foreach (var candidate in candidates)
                 {
                     candidate.Scores = CalculateRawIdeologyScores(candidate.House, factions, politicalContext);
+                    if (hasAppeals) ApplyCourtAppeal(candidate.House, candidate.Current, factions, candidate.Scores);
                     candidate.Destination = candidate.Choose();
                 }
             }

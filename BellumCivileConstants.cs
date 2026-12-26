@@ -1056,6 +1056,8 @@ namespace BellumCivile
         // (e.g. lost land, new vassals, or a marriage alliance breaking).
         public const float IdeologySwitchThreshold = 4f;
         public const float IdeologyLeaderSwitchThreshold = 8f;
+        public const int CourtAppealBonus = 8;
+        public const int CourtAppealLimit = 3;
 
         // ------------------------------------------------------------
         // EXPULSION DELIBERATION WINDOW  (ExpulsionDeliberationBehavior)

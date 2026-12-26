@@ -29,6 +29,21 @@ internal static class FactionNegotiationTests
     private static bool _inArmy, _grace, _mercenary;
     private static PersuasionOptionResult _roll;
     private static PoliticalTraits _traits;
+    private static Barterable _gift;
+    private static float _gap;
+    private static int _honor;
+    private static bool Yes(ref bool __result) { __result = true; return false; }
+    private static bool Honor(ref int __result) { __result = _honor; return false; }
+    private static bool Barter(ref BarterManager __result) { __result = Blank<BarterManager>(); return false; }
+    private static bool Offer(object[] __args) { _gift = __args.OfType<Barterable[]>().Single().Single(); return false; }
+    private static bool CourtName(ref TextObject __result) { __result = new TextObject("Commons League"); return false; }
+    private static bool Scores(ref Dictionary<FactionType, float> __result)
+    {
+        __result = new Dictionary<FactionType, float> { [FactionType.Liberty] = 10, [FactionType.Glory] = 10 + _gap };
+        return false;
+    }
+    private static bool NoCandidates(ref TaleWorlds.Library.MBReadOnlyList<Clan> __result)
+    { __result = new TaleWorlds.Library.MBReadOnlyList<Clan>(new List<Clan>()); return false; }
 
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static bool Capture(object[] __args) { Lines.Add((string)__args[0], __args); return false; }
@@ -75,7 +90,8 @@ internal static class FactionNegotiationTests
             Lines.Clear();
             AccessTools.Method(typeof(AppeasementBehavior), "OnSessionLaunched").Invoke(behavior, new object[] { Blank<CampaignGameStarter>() });
         }
-        Delegate Callback(string id, int index) => Lines["bc_plot_" + id][index] as Delegate;
+        string prefix = "bc_plot_";
+        Delegate Callback(string id, int index) => Lines[prefix + id][index] as Delegate;
         bool Available(string id) => (bool)(Callback(id, 4)?.DynamicInvoke() ?? true);
         void Say(string id) => Callback(id, 5)?.DynamicInvoke();
         bool CanTry(string id) => (bool)Callback(id, 7).DynamicInvoke(new object[] { null });
@@ -126,7 +142,7 @@ internal static class FactionNegotiationTests
             Patch(AccessTools.Method(typeof(RebellionIntentCalculator), "Assess"), nameof(Intent));
             Patch(AccessTools.Method(typeof(PoliticalContextBehavior), "For"), nameof(Traits));
             Patch(AccessTools.Method(typeof(Hero), "GetRelation", new[] { typeof(Hero) }));
-            Patch(AccessTools.Method(typeof(Hero), "GetTraitLevel"));
+            Patch(AccessTools.Method(typeof(Hero), "GetTraitLevel"), nameof(Honor));
             Patch(AccessTools.Method(typeof(CivilWarSolidarityHelper), "AreCloseDynasticKin"));
             Patch(AccessTools.Method(typeof(MarriageAllianceHelper), "HasMarriageAlliance"));
             foreach (string trait in new[] { "Honor", "Mercy", "Calculating", "Valor", "Generosity" }) Get(typeof(DefaultTraits), trait);
@@ -243,10 +259,130 @@ internal static class FactionNegotiationTests
             {
                 Set(plot, flag, true); check(!Available("start"), "Protected movement: " + flag); Set(plot, flag, false);
             }
+
+            prefix = "bc_court_appeal_";
+            void RegisterCourt()
+            {
+                Lines.Clear();
+                AccessTools.Method(typeof(IdeologyBehavior), "RegisterCourtAppeals").Invoke(ideology, new object[] { Blank<CampaignGameStarter>() });
+            }
+            void Approach(Clan house)
+            {
+                _speaker = Heads[house];
+                check(Available("start"), "A court member can approach another house");
+                Say("start");
+                check(Available("reply"), "The house will hear the proposal");
+                Say("name");
+                check(Available("consider"), "The lord considers the proposal");
+            }
+            void Charm()
+            {
+                check(CanTry("charm"), "Fresh hearing");
+                Say("charm");
+                check(ConversationManager.GetPersuasionIsActive(), "Court hearing uses native persuasion");
+            }
+            Get(typeof(Hero), "IsAlive", nameof(Yes));
+            Get(typeof(Hero), "IsDisabled");
+            Get(typeof(Kingdom), "Clans", nameof(NoCandidates));
+            Get(typeof(PartyBase), "MainParty");
+            Get(typeof(BarterManager), "Instance", nameof(Barter));
+            Patch(AccessTools.Method(typeof(BarterManager), "StartBarterOffer"), nameof(Offer));
+            Patch(AccessTools.Method(typeof(BarterManager), "IsOfferAcceptable"), nameof(Yes));
+            Patch(AccessTools.Method(typeof(FactionObject), "GetIdeologyDisplayName"), nameof(CourtName));
+            Patch(AccessTools.Method(typeof(IdeologyBehavior), "CalculateRawIdeologyScores"), nameof(Scores));
+            active.Clear();
+            _player = plot.Leader;
+            _traits = default;
+            var ourSide = new FactionObject("Liberty", _realm, New("chief"), FactionType.Liberty);
+            ourSide.AddMember(_player);
+            var theirSide = new FactionObject("Glory", _realm, New("foe"), FactionType.Glory);
+            var third = New("third");
+            var fourth = New("fourth");
+            theirSide.AddMember(supporter);
+            theirSide.AddMember(third);
+            theirSide.AddMember(fourth);
+            active.Add(ourSide); active.Add(theirSide); manager.InvalidateFactionLookupCache(false);
+            RegisterCourt();
+            foreach (var person in new[] { Heads[_ruler], Heads[ourSide.Leader], _relative })
+            {
+                _speaker = person; check(!Available("start"), "No Crown, fellow members or relatives");
+            }
+            _speaker = Heads[supporter];
+            _mercenary = true; check(!Available("start"), "A mercenary cannot lobby at court"); _mercenary = false;
+            _player = _ruler; check(!Available("start"), "The Crown cannot lobby for a court faction"); _player = plot.Leader;
+            _gap = 6;
+            Approach(supporter); Charm(); Say("stop");
+            Approach(supporter); Charm();
+            check(Argument(0).Line.ToString().Contains("humblest lord"), "Liberty has its own argument");
+            Argue(0, PersuasionOptionResult.Success); Say("stop");
+            Approach(supporter);
+            check(!CanTry("charm"), "Walking away consumes a hearing only after an argument");
+            _honor = 2;
+            Say("gift"); check(Available("honour") && !Available("gift") && _gift == null, "Principled refusal before opening barter");
+            _honor = 0;
+            Say("back"); Approach(supporter);
+            Say("gift");
+            check(_gift.Name.ToString().Contains("Commons League") && _gift.GetUnitValueForFaction(supporter) == -13000
+                && _gift.GetUnitValueForFaction(_player) == 13000, "Custom court name and scaled price");
+            var guardGift = AccessTools.Method(typeof(BellumCivile.Patches.InfluenceVotePledgeBarterPatch), "Prefix");
+            bool Submit(Barterable token)
+            {
+                token.SetIsOffered(true);
+                Set(data, "_barterables", new List<Barterable> { token });
+                return (bool)guardGift.Invoke(null, new object[] { Blank<BarterManager>(), Heads[_player], _speaker, data });
+            }
+            var cancelledGift = _gift;
+            check(!Available("paid"), "Cancelling barter grants no appeal");
+            Heads[supporter] = Blank<Hero>();
+            check(!Submit(cancelledGift), "A replacement leader cannot collect a gift intended for a predecessor");
+            Heads[supporter] = _speaker;
+            Say("gift");
+            check(!Submit(cancelledGift) && Submit(_gift) && !Submit(_gift) && Available("paid"),
+                "Only the live gift commits once, including after a failed hearing");
+            Say("paid");
+            Say("start");
+            check(Available("already") && !Available("reply"), "A second payment cannot buy a stronger pull");
+            Say("already");
+            _gap = 13;
+            Approach(theirSide.Leader); Say("gift");
+            check(Available("distance"), "Huge differences bar gifts but not persuasion");
+            Charm();
+            check(ConversationManager.GetPersuasionGoalValue() == 3, "A rival leader requires three points");
+            Argue(0, PersuasionOptionResult.CriticalSuccess);
+            check(!Available("agreed"), "Two points do not sway a leader");
+            Argue(1, PersuasionOptionResult.Success); Say("agreed");
+            _gap = 6;
+            Approach(fourth); Charm(); Argue(1, PersuasionOptionResult.CriticalFailure);
+            check(Available("lost"), "Critical failure ends a court hearing");
+            Say("lost"); Say("back");
+            _traits = PoliticalTraits.Read(new[] { "ambitious", "stubborn" });
+            Approach(third); Charm();
+            check(ConversationManager.GetPersuasionGoalValue() == 2 && Argument(1).ArgumentStrength == PersuasionArgumentStrength.Easy
+                && Argument(3).ArgumentStrength == PersuasionArgumentStrength.Hard, "Personality alters the arguments for an ordinary member");
+            Argue(2, PersuasionOptionResult.CriticalSuccess); Say("agreed");
+            check(theirSide.Members.Count == 4 && ourSide.Members.Count == 2, "No instant switch on commitment");
+            var saved = new CrownPlayerDepartureTests.Store();
+            ideology.SyncData(saved); saved.IsLoading = true;
+            behaviors.Items.Remove(ideology);
+            ideology = new IdeologyBehavior(); ideology.SyncData(saved); behaviors.Items.Add(ideology); RegisterCourt();
+            _speaker = Heads[fourth];
+            check(Available("start"), "The dialogue remains visible after three successes and a reload");
+            Say("start");
+            check(Available("limit") && !Available("reply") && !CanTry("charm"), "Fourth house refuses before payment or persuasion");
+            Say("limit");
+            _speaker = Heads[supporter]; Say("start");
+            check(Available("already"), "Successful appeal survives a reload");
+            Say("already");
+            active.Clear(); manager.InvalidateFactionLookupCache(false);
+            ideology.BeginCourtTerm(_realm);
+            active.Add(ourSide); active.Add(theirSide); manager.InvalidateFactionLookupCache(false);
+            Approach(supporter); check(CanTry("charm"), "An empty membership review also expires the term's promises");
+            Say("back");
         }
         finally
         {
             ConversationManager.EndPersuasion();
+            _gift = null; _honor = 0;
             harmony.UnpatchAll(harmony.Id); ticks.SetValue(null, previous);
             Heads.Clear(); Lines.Clear(); _campaign = null; _realm = null; _speaker = _relative = null; _ruler = _player = _relativeHouse = null;
         }

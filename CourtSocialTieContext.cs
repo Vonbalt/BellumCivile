@@ -53,7 +53,7 @@ namespace BellumCivile
 
         internal CourtSocialTieScore GetScore(Clan clan, FactionObject faction, CourtSocialTieDetails details = null)
         {
-            if (!IsEligible(clan, subject: true) || faction == null || !faction.IsIdeology)
+            if (!IsEligible(clan) || faction == null || !faction.IsIdeology)
                 return default;
             if (!_ties.TryGetValue(clan, out HouseTies ties))
             {
@@ -114,11 +114,8 @@ namespace BellumCivile
             return score;
         }
 
-        // Sandbox can mark the player's sworn house as minor. Include its own
-        // perspective without changing which members attract NPCs at term review.
-        private bool IsEligible(Clan clan, bool subject = false) => (CourtPoliticalPositionBehavior.IsNoble(clan)
-            || (subject && clan != null && clan == Clan.PlayerClan && !clan.IsEliminated && !clan.IsUnderMercenaryService))
-            && clan.Leader != null && !clan.Leader.IsDead
+        // A sworn player house counts on either side of a tie, even if flagged as minor.
+        private bool IsEligible(Clan clan) => NobleClanEligibilityHelper.IsLiveNobleClan(clan)
             && (clan.Kingdom == _realm || CourtPoliticalPositionBehavior.ResolveRealm(clan.Kingdom) == _realm);
 
         private void ReadLieges(Clan clan, FeudalHierarchyMode mode, Dictionary<string, float> lieges)

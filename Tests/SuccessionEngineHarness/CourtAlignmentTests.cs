@@ -29,6 +29,7 @@ internal static partial class PlayerCourtAffiliationTests
     }
 
     private static int _draws, _relation;
+    private static bool PlayerMinor(Clan __instance, ref bool __result) { __result = __instance == _player; return false; }
     private static bool County(Clan __0, bool __1, ref IReadOnlyCollection<FeudalTitleRecord> __result)
     {
         __result = __1 ? new[] { new FeudalTitleRecord("county", "County", FeudalTitleType.County,
@@ -88,6 +89,7 @@ internal static partial class PlayerCourtAffiliationTests
             Patch(AccessTools.Method(typeof(FeudalTitleDisplayHelper), "ResolveDisplayTitle"), nameof(Rank));
             Patch(AccessTools.Method(typeof(Hero), "GetRelation", new[] { typeof(Hero) }), nameof(Friendship));
             Patch(AccessTools.Method(typeof(MarriageAllianceHelper), "HasMarriageAlliance"), nameof(Married));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "IsMinorFaction"), nameof(PlayerMinor));
             current.Invoke(null, new object[] { campaign });
             int before = _draws;
             _relation = 0;
@@ -115,7 +117,7 @@ internal static partial class PlayerCourtAffiliationTests
             check(rows.Last().ValueLabel.Contains("join the Liberty faction")
                 && rows.Any(r => r.DefinitionLabel == "Marriage ties with player" && r.ValueLabel == "+2")
                 && rows.Any(r => r.DefinitionLabel == "Friendship with player" && r.ValueLabel == "+2"),
-                "Named social ties leave exactly the four points needed by a member");
+                "A minor-flagged player vassal attracts other members through marriage and friendship");
             _relation = 61;
             check(Forecast(member).Contains("reluctant to leave"), "A lead of 3.95 does not suffice");
             var preview = manager.Ideology.PreviewAlignment(member, party);
@@ -127,6 +129,20 @@ internal static partial class PlayerCourtAffiliationTests
             }
             check(_draws == before && party.Members.Count == 3 && party.Leader == _peer && rival.Members.Count == 1,
                 "Hovering does not draw random numbers or transfer houses");
+            var appeal = new CourtAppealRecord { Realm = _home, House = member, Speaker = Leaders[member], Favoured = rival };
+            var pending = new List<CourtAppealRecord> { appeal };
+            AccessTools.Field(typeof(IdeologyBehavior), "_courtAppeals").SetValue(manager.Ideology, pending);
+            rows = Rows(member, party);
+            check(rows.Any(r => r.DefinitionLabel.Contains("Your appeal") && r.ValueLabel == "+8")
+                && rows.Last().ValueLabel.Contains("join the Liberty faction")
+                && rows.Any(r => r.DefinitionLabel == "Liberty" && r.ValueLabel == "30")
+                && rows.Any(r => r.DefinitionLabel == "Total Affinity" && r.ValueLabel == preview.Scores[party.Type].ToString("0.##")),
+                "Next term includes the appeal once without rewriting current affinity");
+            appeal.Paid = true;
+            check(Rows(member, party).Any(r => r.DefinitionLabel.Contains("Your gift")), "A gift has its own explanation");
+            appeal.Speaker = Leaders[_peer];
+            check(Forecast(member).Contains("reluctant to leave"), "A new head inherits no personal understanding");
+            pending.Clear();
             party.RemoveMember(member);
             check(Forecast(member).Contains("uncertain"), "A stale portrait never predicts another house's allegiance");
             party.RemoveMember(_player);

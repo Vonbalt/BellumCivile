@@ -60,7 +60,7 @@ internal static partial class PlayerCourtAffiliationTests
     private static bool Scores(Clan clan, ref Dictionary<FactionType, float> __result)
     {
         _scoreReads++;
-        __result = Preferences[clan];
+        __result = new Dictionary<FactionType, float>(Preferences[clan]);
         return false;
     }
     private static bool Power(Clan clan, ref float __result) { __result = clan.StringId == "strong" ? 100 : 10; return false; }
@@ -173,6 +173,28 @@ internal static partial class PlayerCourtAffiliationTests
         Prefer(dissenter, 0, 10, 0);
         Review(true);
         check(Factions.Single() == glory && glory.Members.Count == 3, "An empty faction dissolves after all transfers");
+
+        Start();
+        var incumbent = new FactionObject("Old guard", _home, _peer, FactionType.Nobility);
+        var invited = Clan("invited", _home);
+        var unmoved = Clan("unmoved", _home);
+        incumbent.AddMember(invited);
+        incumbent.AddMember(unmoved);
+        var destination = new FactionObject("War party", _home, _player, FactionType.Glory);
+        Factions.Add(incumbent);
+        Factions.Add(destination);
+        Prefer(_peer, 10, 9, 0);
+        Prefer(invited, 10, 6, 0);
+        Prefer(unmoved, 10, 5, 0);
+        var promises = new List<CourtAppealRecord>();
+        foreach (var house in incumbent.Members)
+            promises.Add(new CourtAppealRecord { Realm = _home, Speaker = Leaders[house], House = house, Favoured = destination });
+        AccessTools.Field(typeof(IdeologyBehavior), "_courtAppeals").SetValue(behavior, promises);
+        Review();
+        check(_scoreReads == 0 && incumbent.Members.Count == 3 && promises.Count == 3, "No early transfer or expiry during daily membership maintenance");
+        Review(true);
+        check(destination.Members.Contains(invited) && incumbent.Members.Contains(_peer) && incumbent.Members.Contains(unmoved),
+            "A hearing helps a member at exactly four points, but neither a member at three nor a leader at seven");
 
         Start();
         Prefer(_peer, 10, 9, 0);
@@ -505,7 +527,10 @@ internal static partial class PlayerCourtAffiliationTests
                 .Any(i => i.Calls(forget)), "Explicit player court departure clears the saved preference through the UI");
             Patch(AccessTools.PropertyGetter(typeof(CourtAgendaBehavior), "Current"), nameof(Court));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Name"), nameof(ClanName));
+            var noble = AccessTools.Method(typeof(NobleClanEligibilityHelper), "IsLiveNobleClan");
+            h.Unpatch(noble, HarmonyPatchType.Prefix, h.Id);
             CheckAlignment(check);
+            Patch(noble, nameof(NotNoble));
             Patch(AccessTools.Method(typeof(IdeologyBehavior), "CalculateRawIdeologyScores"), nameof(Scores));
             CheckPrivateWarAbsence(check);
             CheckNpcFounding(check);

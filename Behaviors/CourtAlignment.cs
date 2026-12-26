@@ -18,6 +18,7 @@ namespace BellumCivile.Behaviors
         internal Dictionary<FactionType, float> Scores;
         internal HashSet<FactionType> Established;
         internal FactionType? Preferred, Alternative;
+        internal CourtAppealRecord Appeal;
         internal bool Isolated;
 
         internal CourtAlignment(FactionType allegiance) => Allegiance = allegiance;
@@ -53,6 +54,7 @@ namespace BellumCivile.Behaviors
 
             // Only consider incumbents: the unaligned tie-breaker rolls campaign RNG.
             // No other house is evaluated, so a new faction is always conditional.
+            result.Appeal = ApplyCourtAppeal(clan, faction, factions, result.Scores);
             var preference = new CourtPreference { House = clan, Current = faction, Scores = result.Scores };
             result.Preferred = preference.Choose();
             if (result.Preferred.HasValue && !result.Established.Contains(result.Preferred.Value))

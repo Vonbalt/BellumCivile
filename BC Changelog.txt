@@ -1010,3 +1010,4 @@ Fixed untranslated title names appearing in relationship memories related to feu
 Improved royal title grants and postwar rewards to favor territorial consolidation, and added confirmation prompts allowing players to accept or refuse rewards.
 Updated Diplomacy compatibility checks for version 1.5.8, including detection of conflicting Secret Plots settings.
 Revamped rebel faction dialogues with immersive persuasion options for recruiting supporters and resolving political disputes peacefully, including Traits of Calradia compatibility.
+Added persuasion and bribery options to influence court faction alignment ahead of the next term.

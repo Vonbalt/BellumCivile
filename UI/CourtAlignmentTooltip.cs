@@ -44,6 +44,14 @@ namespace BellumCivile.UI
             Separator(rows);
             rows.Add(new TooltipProperty(new TextObject("{=BC_Alignment_Total}Total Affinity").ToString(), Number(total), 0));
             Title(rows, new TextObject("{=BC_Alignment_Next}Next Court Term"));
+            if (alignment.Appeal != null)
+            {
+                var appeal = new TextObject(alignment.Appeal.Paid
+                    ? "{=BC_CourtAppeal_GiftBonus}Your gift on behalf of the {FACTION}"
+                    : "{=BC_CourtAppeal_CharmBonus}Your appeal for the {FACTION}")
+                    .SetTextVariable("FACTION", alignment.Appeal.Favoured.GetProseName());
+                rows.Add(new TooltipProperty(appeal.ToString(), "+" + C.CourtAppealBonus, 0));
+            }
             var ranking = alignment.Scores.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key).ToList();
             foreach (var pair in ranking)
             {

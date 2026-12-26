@@ -1640,6 +1640,39 @@
 
     <!-- AppeasementBehavior.cs Strings -->
     <string id="BC_Plot_Closed" text="There is nothing more for us to settle." />
+    <string id="BC_CourtAppeal_Closed" text="I fear matters at court have changed since we last spoke." />
+    <string id="BC_CourtAppeal_Opening" text="I would speak with you about your allegiances at court." />
+    <string id="BC_CourtAppeal_Already" text="I have not forgotten our talk. Give me until the court next convenes to weigh your words." />
+    <string id="BC_CourtAppeal_Limit" text="Word travels quickly at court. You have made quite enough promises this term. Let us see how many you keep before you make another." />
+    <string id="BC_CourtAppeal_Propose" text="I believe the interests of your house would be better served among the {BC_COURT_PROPOSED}." />
+    <string id="BC_CourtAppeal_Charm" text="I believe we have more in common than you might think." />
+    <string id="BC_CourtAppeal_Offer" text="Perhaps a gift might persuade you to give the matter some thought." />
+    <string id="BC_CourtAppeal_Hear" text="Go on, then. Where do you think we see eye to eye?" />
+    <string id="BC_CourtAppeal_Agreed" text="You have given me much to consider. When next the court convenes, I shall give your friends a fair hearing." />
+    <string id="BC_CourtAppeal_Refusal" text="I see your point, but I am not persuaded that our houses should stand together." />
+    <string id="BC_CourtAppeal_Doubt" text="And what else do you suppose binds our interests together?" />
+    <string id="BC_CourtAppeal_Generosity" text="Your generosity does you credit. I shall bear your words in mind when next the court convenes." />
+    <string id="BC_CourtAppeal_Honour" text="My convictions are not for sale. I would have thought you knew me better than that." />
+    <string id="BC_CourtAppeal_Distance" text="Keep your silver. No gift could reconcile my views with those of your friends." />
+    <string id="BC_CourtAppeal_Cancel" text="Then let us put the matter of gifts aside." />
+    <string id="BC_CourtAppeal_Independent" text="I have yet to throw my lot in with anyone. What do you propose?" />
+    <string id="BC_CourtAppeal_Leader" text="I speak for the {FACTION}. What would you have me do?" />
+    <string id="BC_CourtAppeal_Member" text="As you know, my house stands with the {FACTION}. What have you in mind?" />
+    <string id="BC_CourtAppeal_Warm" text="I confess I have found myself in agreement with your friends on more than one occasion." />
+    <string id="BC_CourtAppeal_Wary" text="There is merit in some of their views. But what would my house gain by joining them?" />
+    <string id="BC_CourtAppeal_Cold" text="We differ greatly on how this realm ought to be governed. Still, I shall hear you out." />
+    <string id="BC_CourtAppeal_Retry" text="This house has heard your case. You may try again next court term." />
+    <string id="BC_CourtAppeal_Glory" text="Those who ride to war for the realm ought to have a say in where its banners are carried." />
+    <string id="BC_CourtAppeal_Liberty" text="Even the humblest lord owes service to the Crown. Should we not see that every house has a voice at court?" />
+    <string id="BC_CourtAppeal_Tradition" text="Our forebears held fast to their faith and customs. Surely we owe our children no less." />
+    <string id="BC_CourtAppeal_Nobility" text="Our houses have enjoyed their rights for generations. Who will uphold them if we do not stand together?" />
+    <string id="BC_CourtAppeal_Interest" text="When next you seek an office or a fief, would you not welcome friends to speak on your behalf?" />
+    <string id="BC_CourtAppeal_Kin" text="Our houses are already bound by marriage. Why should we speak with two voices at court?" />
+    <string id="BC_CourtAppeal_Trust" text="Let us stand by one another at court, as we would on the field of battle." />
+    <string id="BC_CourtAppeal_Counsel" text="I ask for no oath. Hear what we have to say, and judge where the interests of your house lie." />
+    <string id="BC_CourtAppeal_Barter" text="Hear the case for the {FACTION}" />
+    <string id="BC_CourtAppeal_GiftBonus" text="Your gift on behalf of the {FACTION}" />
+    <string id="BC_CourtAppeal_CharmBonus" text="Your appeal for the {FACTION}" />
     <string id="BC_Appeasement_RecruitArmy" text="There are too many ears in this camp. Let us speak of this in private another time." />
     <string id="BC_Appeasement_RecruitNotLeader" text="Such matters are for {CLAN_LEADER} to decide. I would not presume to speak for our house." />
     <string id="BC_Plot_MakeCase" text="Hear me out. I believe our interests are much alike." />
