@@ -4,9 +4,8 @@ using TaleWorlds.SaveSystem;
 namespace BellumCivile
 {
     /// <summary>
-    /// Captures the landed state and natural heirs of an NPC clan at the moment
-    /// its leader dies. The actual partition runs on a later daily tick, after
-    /// vanilla has safely installed the new clan leader.
+    /// Captures a house's estate at death. Partition runs on a later tick
+    /// once the successor or regent has taken office.
     /// </summary>
     public class PendingPartitionSuccessionRecord
     {

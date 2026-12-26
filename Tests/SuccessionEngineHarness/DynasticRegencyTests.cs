@@ -89,6 +89,7 @@ internal static partial class ClanSwitchTests
             house.SetLeader(regent);
             Game.Current.PlayerTroop = regent.CharacterObject;
             Field(parent, "_heroState", Hero.CharacterStates.Dead);
+            RunWardPartition(check, house, parent, regent, ward);
             _law = true;
             start();
             check(!pending(), "An adult uncle cannot outrank a lawful child by outranking the regent");

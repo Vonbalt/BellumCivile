@@ -518,7 +518,7 @@ If such an heir inherits a hereditary Crown on another ruler's death, the curren
 
 **Dynastic continuation after death.** In non-Ironman Sandbox, **Succession > Continue Through Cadet Branches** (default on) controls new offers, not saved commitments. When the original house has a successor or regent, let normal heir selection settle it first. `Behaviors/DynasticContinuation.cs` then offers a choice of perspective, not another inheritance. The local successor remains head of the original house. Changing branches transfers no land, businesses, money, inventory, ships or troops.
 
-Wait for that death's active partition, cross-clan estate or cadet founding before freezing the first list, even if the dynasty previously had no branches. Save this wait separately from waiting for a chosen house. Ordinary partition suspended for a minor is not an active transfer. Do not rebuild an existing offer when another house is founded or its leader changes.
+Wait for that death's active partition, cross-clan estate or cadet founding before freezing the first list, even if the dynasty previously had no branches. Save this wait separately from waiting for a chosen house. A regency does not suspend ordinary partition. Do not rebuild an existing offer when another house is founded or its leader changes.
 
 Succession challenges delay a change of perspective during a concession, Crown handover, rebellion preparations or postwar restitution. The rebel kingdom itself blocks transfer during fighting. If its claimant lawfully inherits the disputed Crown on death, `Behaviors/CivilWarDemandContinuation.cs` settles that coalition as a satisfied demand before accession. Use ordinary white-peace restitution and reunification, not a realm union, conquest rewards or a tribunal. A pending war outcome retains ownership of settlement.
 
@@ -656,6 +656,10 @@ Successor realms inherit applicable laws/policies and recorded ongoing foreign e
 The Crown batch captures estate shares, residence/allegiance plans, households, titles, holdings, treasury delivery, and government/court work. Completion verifies the batch before finalizing and announcing separation. Holding two Crowns does not guarantee a split: heirs, bindings, residence, legal control, and delivery must all qualify.
 
 ### Ordinary Estate Partition
+
+Once the successor or the main house's regent is installed, divide the estate on the next eligible tick. The ward is the legal heir; neither the ward nor the acting regent may leave with another heir's household. With new regencies enabled, landed younger children can found separate cadet houses under their own regents. The normal succession order and the main house's reserved holdings still apply.
+
+When a secondary heir needs a regent, save the allocation in `PendingPartitionSuccessionRecord.EstateShares` before moving anyone. `PartitionWardHouseholds.cs` resumes the same household if appointment is delayed. Wait for the appointments before distributing fiefs, claims and gold, and identify the legal heirs in partition events. Do not reassign a lost holding or substitute an unrelated fief on retry. Disabling new regencies does not end existing ones.
 
 The older landed-estate route remains distinct. It can promote a coequal inherited title below kingdom rank, such as a sovereign duchy, when spare inheritable fiefs remain after the primary heir's reserve and the secondary heir receives a qualifying title and holding. Its guard checks whether the parent holds any higher title fully, rather than using the Crown batch's common-ancestor test.
 

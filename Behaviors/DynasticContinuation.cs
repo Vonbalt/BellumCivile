@@ -242,7 +242,7 @@ namespace BellumCivile.Behaviors
 
         private bool DynasticEstatePending() =>
             Campaign.Current.GetCampaignBehavior<PartitionSuccessionBehavior>()
-                ?.IsDividingDynasticEstate(_dynastyHouse, _dynastyPredecessor, _dynastyWard != null) == true
+                ?.IsDividingDynasticEstate(_dynastyHouse, _dynastyPredecessor) == true
             || _accessions.Any(r => !r.Completed && r.Predecessor == _dynastyPredecessor && !r.Emergency
                 && (r.CreatesCadet || (r.Heir?.Clan == _dynastyHouse && r.Heir != _dynastySuccessor && r.Heir != _dynastyWard)));
 

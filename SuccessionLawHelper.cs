@@ -803,7 +803,7 @@ namespace BellumCivile
             text.SetTextVariable("SUCCESSION_LAW", GetSuccessionLawName(laws.SuccessionLaw));
         }
 
-        private static bool IsValidClanSuccessionCandidate(
+        internal static bool IsValidClanSuccessionCandidate(
             Hero hero,
             Clan clan,
             Hero successionRoot,

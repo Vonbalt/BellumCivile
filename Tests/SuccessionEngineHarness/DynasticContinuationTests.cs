@@ -100,11 +100,12 @@ internal static partial class ClanSwitchTests
             var estate = new PendingPartitionSuccessionRecord(deceased.StringId, source.StringId, "realm",
                 "land", heir.StringId, CampaignTime.Now);
             pending.Add(estate);
-            check(!partition.HasActivePartition(source, underRegency: true)
-                && !partition.IsDividingDynasticEstate(source, heir, false),
-                "A suspended division or another death does not delay the new branch list");
+            check(partition.HasActivePartition(source)
+                && partition.IsDividingDynasticEstate(source, deceased)
+                && !partition.IsDividingDynasticEstate(source, heir),
+                "An ordinary division delays the branch list only for the matching death, even under regency");
             estate.CrownRoutingRequested = true;
-            check(partition.HasActivePartition(source, underRegency: true), "A Crown batch remains protected under a regency");
+            check(partition.HasActivePartition(source), "A Crown batch remains protected under a regency");
             estate.CrownRoutingRequested = false;
             Start(); Tick();
             check(Pending() && _confirmation == null && _branches == null,

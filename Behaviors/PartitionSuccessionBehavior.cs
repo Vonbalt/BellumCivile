@@ -62,16 +62,14 @@ namespace BellumCivile.Behaviors
         internal bool HasPendingUpperTitleSettlement(Clan clan) => clan != null
             && _pendingPartitions.Any(r => r != null && r.ParentClanId == clan.StringId);
 
-        // Ordinary partition pauses under a regency. No household is moving until
-        // the ward comes of age, unlike a Crown batch or a mixed estate already in progress.
-        internal bool HasActivePartition(Clan house, bool underRegency, Hero predecessor = null) =>
-            _pendingPartitions.Any(r => r != null && r.ParentClanId == house.StringId
+        internal bool HasActivePartition(Clan house, Hero predecessor = null) =>
+            house != null && _pendingPartitions.Any(r => r != null
+                && (r.ParentClanId == house.StringId || r.EstateShares?.Any(s => s?.CadetPlan?.Cadet == house) == true)
                 && (predecessor == null || r.DeadLeaderId == predecessor.StringId)
-                && (r.MixedEstate != null || HasCrownPromotionJournal(r)
-                    || !underRegency && BellumCivileOptions.EnablePartitionSuccession));
+                && (r.MixedEstate != null || HasCrownPromotionJournal(r) || BellumCivileOptions.EnablePartitionSuccession));
 
-        internal bool IsDividingDynasticEstate(Clan house, Hero predecessor, bool underRegency) =>
-            HasActivePartition(house, underRegency, predecessor)
+        internal bool IsDividingDynasticEstate(Clan house, Hero predecessor) =>
+            HasActivePartition(house, predecessor)
             || _crossClanEstates.Any(r => !r.Completed && r.Source == house && r.Deceased == predecessor);
 
         public override void RegisterEvents()
@@ -242,7 +240,7 @@ namespace BellumCivile.Behaviors
                 if (_pendingPartitions.Any(r => HasCrownPromotionJournal(r) && r.ParentClanId == record.ParentClanId))
                     continue;
 
-                if (IsExpired(record))
+                if (record.EstateShares == null && IsExpired(record))
                 {
                     Clan parentClan = ResolveClan(record.ParentClanId);
                     if (RegencyBehavior.Instance?.TryGetRegency(parentClan, out _) == true)
@@ -270,10 +268,8 @@ namespace BellumCivile.Behaviors
             if (!CanPartitionClan(parentClan) || kingdom == null || parentClan.Kingdom != kingdom)
                 return true;
 
-            if (RegencyBehavior.Instance?.TryGetRegency(parentClan, out _) == true)
-                return false;
-
-            if (parentClan.Leader == null || parentClan.Leader == deadLeader || parentClan.Leader.IsDead)
+            Hero primaryHeir = ResolvePartitionHead(parentClan, deadLeader);
+            if (primaryHeir == null)
                 return false;
 
             List<Town> snapshotFiefs = SplitIds(record.FiefIds)
@@ -287,56 +283,62 @@ namespace BellumCivile.Behaviors
 
             TracePartition($"resolved partition fiefs for {parentClan.StringId}: snapshot={snapshotFiefs.Count}; parent_owned={fiefs.Count}; snapshot_status={FormatFiefStatus(snapshotFiefs)}; current_parent_fiefs={FormatFiefIds(GetPartitionableFiefs(parentClan))}.");
 
-            int reservedFiefs = GetMainHeirReservedFiefs();
-            if (fiefs.Count <= reservedFiefs)
-                return true;
-
-            List<Hero> secondaryHeirs = SplitIds(record.HeirIds)
-                .Select(ResolveHero)
-                .Where(h => IsStillEligibleSecondaryHeir(h, parentClan, deadLeader))
-                .Distinct()
-                .ToList();
-
-            if (secondaryHeirs.Count == 0)
-            {
-                TracePartition($"skipped partition for {parentClan.StringId}: no available landed blood heirs after succession settled; current_leader={parentClan.Leader?.StringId ?? "none"}.");
-                return true;
-            }
-
             List<Clan> createdCadets = new List<Clan>();
-            int spareFiefs = fiefs.Count - reservedFiefs;
             List<Town> partitionEstateFiefs = fiefs.ToList();
             FeudalTitleBehavior titleBehavior = Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>();
             List<FeudalTitleRecord> partitionEstateTitles = ResolvePartitionEstateTitles(titleBehavior, record.TitleIds, parentClan);
             FeudalTitleRecord primarySovereignTitle = titleBehavior?.GetTitle(record.PrimarySovereignTitleId);
-            FeudalInheritancePlan inheritancePlan = FeudalInheritancePlanner.BuildPlan(
-                parentClan,
-                deadLeader,
-                fiefs,
-                secondaryHeirs,
-                partitionEstateTitles,
-                reservedFiefs,
-                primarySovereignTitle?.TitleId ?? string.Empty);
-            List<FeudalInheritancePackage> inheritanceUnits = inheritancePlan.SecondaryPackages;
-            partitionEstateTitles = inheritancePlan.EstateTitles.ToList();
-            int assignments = Math.Min(inheritanceUnits.Count, secondaryHeirs.Count);
-            TracePartition($"applying partition for {parentClan.StringId}: fiefs={fiefs.Count}; reserved_personal_holdings={reservedFiefs}; spare_fiefs={spareFiefs}; estate_titles={FormatTitleIds(partitionEstateTitles)}; primary_chain={FormatTitleIds(inheritancePlan.PrimaryTitleChain)}; reserved_fiefs={FormatFiefIds(inheritancePlan.ReservedPersonalFiefs)}; units={inheritanceUnits.Count}; available_heirs={secondaryHeirs.Count}; planned_assignments={assignments}; heirs={FormatHeroIds(secondaryHeirs)}.");
-
-            if (inheritanceUnits.Count == 0)
+            List<Hero> secondaryHeirs;
+            List<FeudalInheritancePackage> inheritanceUnits;
+            if (record.EstateShares == null)
             {
-                TracePartition($"skipped partition for {parentClan.StringId}: no secondary title packages or spare fiefs after reserving main heir holdings.");
-                return true;
+                int reservedFiefs = GetMainHeirReservedFiefs();
+                if (fiefs.Count <= reservedFiefs) return true;
+                secondaryHeirs = SplitIds(record.HeirIds).Select(ResolveHero)
+                    .Where(h => IsOrdinaryPartitionHeir(h, parentClan, deadLeader, primaryHeir))
+                    .Distinct().ToList();
+                if (secondaryHeirs.Count == 0) return true;
+
+                var plan = FeudalInheritancePlanner.BuildPlan(parentClan, deadLeader, fiefs, secondaryHeirs,
+                    partitionEstateTitles, reservedFiefs, primarySovereignTitle?.TitleId ?? string.Empty);
+                inheritanceUnits = plan.SecondaryPackages;
+                partitionEstateTitles = plan.EstateTitles.ToList();
+                TracePartition($"applying partition for {parentClan.StringId}: fiefs={fiefs.Count}; reserved_personal_holdings={reservedFiefs}; estate_titles={FormatTitleIds(partitionEstateTitles)}; primary_chain={FormatTitleIds(plan.PrimaryTitleChain)}; reserved_fiefs={FormatFiefIds(plan.ReservedPersonalFiefs)}; units={inheritanceUnits.Count}; heirs={FormatHeroIds(secondaryHeirs)}.");
+                if (inheritanceUnits.Count == 0) return true;
+
+                // Moving a ward changes the source clan's succession line. Freeze the
+                // allocation before the first move so retries cannot shift sibling shares.
+                if (secondaryHeirs.Take(inheritanceUnits.Count).Any(IsMinorPartitionHeir))
+                {
+                    if (!PartitionEstateManifest.TryCapture(plan, primaryHeir, secondaryHeirs, out var shares, out var reason))
+                    {
+                        TracePartition($"deferred partition for {parentClan.StringId}: {reason}.");
+                        return false;
+                    }
+                    record.EstateShares = shares;
+                }
+            }
+            else
+            {
+                var saved = record.EstateShares.Where(s => !s.Primary).ToList();
+                secondaryHeirs = saved.Select(s => s.Heir).ToList();
+                inheritanceUnits = saved.Select(s => RestorePartitionPackage(s, fiefs, partitionEstateTitles)).ToList();
+            }
+            int assignments = Math.Min(inheritanceUnits.Count, secondaryHeirs.Count);
+            var reservedHeirs = secondaryHeirs.Take(assignments).Concat(new[] { primaryHeir }).ToList();
+            if (record.EstateShares != null && !PreparePartitionWards(record, parentClan, deadLeader, primaryHeir, inheritanceUnits))
+            {
+                record.ReadyDate = CampaignTime.Now + CampaignTime.Hours(1f);
+                return false;
             }
 
-            List<Tuple<Clan, Hero>> partitionBranches = new List<Tuple<Clan, Hero>>();
-            if (parentClan.Leader != null && !parentClan.Leader.IsDead)
-                partitionBranches.Add(Tuple.Create(parentClan, parentClan.Leader));
-
-            for (int unitIndex = 0; unitIndex < inheritanceUnits.Count && unitIndex < secondaryHeirs.Count; unitIndex++)
+            var partitionBranches = new List<Tuple<Clan, Hero>> { Tuple.Create(parentClan, primaryHeir) };
+            for (int unitIndex = 0; unitIndex < assignments; unitIndex++)
             {
                 FeudalInheritancePackage unit = inheritanceUnits[unitIndex];
                 Town fief = unit.PrimaryFief;
                 Hero heir = secondaryHeirs[unitIndex];
+                if (heir?.IsAlive != true || !FeudalInheritancePlanner.IsHeritableFief(fief, parentClan)) continue;
                 bool createsIndependentRealm = IsEligibleCoequalSovereignPartition(
                     record,
                     parentClan,
@@ -345,20 +347,23 @@ namespace BellumCivile.Behaviors
                     unit,
                     titleBehavior);
 
-                if (!IsStillEligibleSecondaryHeir(heir, parentClan, deadLeader))
+                Clan cadetClan = record.EstateShares?.FirstOrDefault(s => !s.Primary && s.Heir == heir)?.Recipient;
+                if (cadetClan == null && (IsMinorPartitionHeir(heir)
+                    || !IsOrdinaryPartitionHeir(heir, parentClan, deadLeader, primaryHeir)))
                 {
                     TracePartition($"skipped partition heir {heir?.StringId ?? "unknown"} for {parentClan.StringId}: no longer eligible before assignment; current_clan={heir?.Clan?.StringId ?? "none"}.");
                     continue;
                 }
 
-                Clan cadetClan = CreatePartitionCadetBranch(parentClan, kingdom, heir, fief, record.ParentWasRulingClanAtDeath);
+                cadetClan = cadetClan ?? CreatePartitionCadetBranch(parentClan, kingdom, heir, fief,
+                    record.ParentWasRulingClanAtDeath, reservedHeirs);
                 if (cadetClan == null)
                 {
                     TracePartition($"failed to create cadet branch for {parentClan.StringId}; heir={heir?.StringId ?? "unknown"}; fief={fief?.StringId ?? "unknown"}.");
                     continue;
                 }
 
-                List<Town> transferredFiefs = TransferPartitionUnitFiefs(cadetClan, unit);
+                List<Town> transferredFiefs = TransferPartitionUnitFiefs(parentClan, cadetClan, unit);
                 if (transferredFiefs.Count > 0)
                 {
                     foreach (Town transferredFief in transferredFiefs)
@@ -466,7 +471,7 @@ namespace BellumCivile.Behaviors
             return !hasHigherBindingTitle;
         }
 
-        private static List<Town> TransferPartitionUnitFiefs(Clan cadetClan, FeudalInheritancePackage unit)
+        private static List<Town> TransferPartitionUnitFiefs(Clan source, Clan cadetClan, FeudalInheritancePackage unit)
         {
             List<Town> transferredFiefs = new List<Town>();
             if (cadetClan?.Leader == null || unit?.Fiefs == null)
@@ -477,9 +482,9 @@ namespace BellumCivile.Behaviors
                 .OrderBy(f => f == unit.PrimaryFief ? 0 : 1)
                 .ThenByDescending(f => f.Prosperity))
             {
-                if (fief.OwnerClan != cadetClan
-                    && Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>()
-                        ?.TransferInheritedPossession(fief.OwnerClan, cadetClan, fief.Settlement) != true)
+                if (fief.OwnerClan != cadetClan && (!FeudalInheritancePlanner.IsHeritableFief(fief, source)
+                    || Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>()
+                        ?.TransferInheritedPossession(source, cadetClan, fief.Settlement) != true))
                     continue;
 
                 if (fief.OwnerClan == cadetClan)
@@ -556,7 +561,9 @@ namespace BellumCivile.Behaviors
             return totalTransferred;
         }
 
-        internal bool PrepareAbdicationCadet(CrownAccessionRecord record)
+        internal bool PrepareAbdicationCadet(CrownAccessionRecord record) => PrepareCadetHousehold(record, null);
+
+        private bool PrepareCadetHousehold(CrownAccessionRecord record, PendingPartitionSuccessionRecord partition)
         {
             if (record == null) return false;
             if (record.Cadet == null && !string.IsNullOrWhiteSpace(record.CadetId))
@@ -567,11 +574,11 @@ namespace BellumCivile.Behaviors
                 return DeferCadetPreparation(record, "new minor-heir regencies are disabled");
             // A resumed household may already exist even though its estate is still pending.
             PreservePendingCadetHead(record.Cadet, record.Heir);
-            try { return PrepareAbdicationCadetCore(record); }
+            try { return PrepareCadetHouseholdCore(record, partition); }
             finally { PreservePendingCadetHead(record.Cadet, record.Heir); }
         }
 
-        private bool PrepareAbdicationCadetCore(CrownAccessionRecord record)
+        private bool PrepareCadetHouseholdCore(CrownAccessionRecord record, PendingPartitionSuccessionRecord partition)
         {
             Clan parent = record.EndowmentHouse;
             Hero heir = record.Heir;
@@ -661,11 +668,14 @@ namespace BellumCivile.Behaviors
             Campaign.Current.GetCampaignBehavior<CadetHouseholdBehavior>()?.EnsureFoundingMembers(cadet);
             if (!record.CadetAnnounced)
             {
-                Campaign.Current.GetCampaignBehavior<DynasticClaimBehavior>()?.RegisterCadetDynasticTie(
-                    cadet, heir, record.Realm, parent, record.ChallengeConcession ? "succession_concession_cadet"
-                        : record.IsAbdication ? "abdication_cadet" : "crown_accession_cadet");
+                if (partition == null)
+                    Campaign.Current.GetCampaignBehavior<DynasticClaimBehavior>()?.RegisterCadetDynasticTie(
+                        cadet, heir, record.Realm, parent, record.ChallengeConcession ? "succession_concession_cadet"
+                            : record.IsAbdication ? "abdication_cadet" : "crown_accession_cadet");
                 record.CadetAnnounced = true;
                 CampaignEventDispatcher.Instance.OnClanCreated(cadet, isCompanion: false);
+                if (partition != null)
+                    RegisterPartitionFamily(parent, cadet, heir, record.Realm, partition.ParentWasRulingClanAtDeath);
             }
             record.AbdicationFailure = null;
             return true;
@@ -718,12 +728,14 @@ namespace BellumCivile.Behaviors
                 cadet.SetLeader(heir);
         }
 
-        private Clan CreatePartitionCadetBranch(Clan parentClan, Kingdom kingdom, Hero heir, Town fief, bool parentWasRulingClanAtDeath)
+        private Clan CreatePartitionCadetBranch(Clan parentClan, Kingdom kingdom, Hero heir, Town fief,
+            bool parentWasRulingClanAtDeath, List<Hero> reservedHeirs)
         {
             if (parentClan == null || kingdom == null || heir == null || fief?.Settlement == null)
                 return null;
 
-            return CreatePartitionCadetAtResidence(parentClan, kingdom, heir, fief, fief.StringId, parentWasRulingClanAtDeath);
+            return CreatePartitionCadetAtResidence(parentClan, kingdom, heir, fief, fief.StringId, parentWasRulingClanAtDeath,
+                reservedHeirs: reservedHeirs);
         }
 
         // Not called by live succession until Crown allocation and promotion are wired together.
@@ -740,7 +752,8 @@ namespace BellumCivile.Behaviors
         }
 
         private Clan CreatePartitionCadetAtResidence(Clan parentClan, Kingdom kingdom, Hero heir,
-            Town residence, string identitySeed, bool parentWasRulingClanAtDeath, CrownPartitionPromotionRecord promotion = null)
+            Town residence, string identitySeed, bool parentWasRulingClanAtDeath, CrownPartitionPromotionRecord promotion = null,
+            List<Hero> reservedHeirs = null)
         {
             string clanId = promotion?.FounderId ?? BuildUniqueClanIdFromSeed(parentClan, identitySeed, heir);
             if (promotion != null && (!promotion.FounderCreationStarted || promotion.Founder != null
@@ -770,7 +783,7 @@ namespace BellumCivile.Behaviors
 
             var otherEstateHeirs = GetCrownPromotionBatch(promotion)?.MixedEstate?.Shares
                 .Where(s => s.Heir != heir).Select(s => s.Heir).ToList();
-            TransferHouseholdToCadet(parentClan, cadetClan, heir, otherEstateHeirs);
+            TransferHouseholdToCadet(parentClan, cadetClan, heir, reservedHeirs ?? otherEstateHeirs);
             cadetClan.SetLeader(heir);
             RecordCadetDescent(parentClan, cadetClan, heir);
             BetrothalBehavior.Instance?.FollowSuccession(heir, parentClan, cadetClan);
@@ -778,6 +791,14 @@ namespace BellumCivile.Behaviors
             Campaign.Current.GetCampaignBehavior<CadetHouseholdBehavior>()?.EnsureFoundingMembers(cadetClan);
             CampaignEventDispatcher.Instance.OnClanCreated(cadetClan, isCompanion: false);
 
+            RegisterPartitionFamily(parentClan, cadetClan, heir, kingdom, parentWasRulingClanAtDeath);
+            if (promotion != null) promotion.FounderInitializationCompleted = true;
+            return cadetClan;
+        }
+
+        private static void RegisterPartitionFamily(Clan parentClan, Clan cadetClan, Hero heir, Kingdom kingdom,
+            bool parentWasRulingClanAtDeath)
+        {
             DynasticClaimBehavior claimBehavior = Campaign.Current.GetCampaignBehavior<DynasticClaimBehavior>();
             if (parentWasRulingClanAtDeath)
             {
@@ -786,9 +807,6 @@ namespace BellumCivile.Behaviors
             }
 
             ApplyCadetParentRelationBonus(cadetClan, parentClan);
-            if (promotion != null) promotion.FounderInitializationCompleted = true;
-
-            return cadetClan;
         }
 
         private static void ApplyCadetParentRelationBonus(Clan cadetClan, Clan parentClan)
@@ -820,7 +838,7 @@ namespace BellumCivile.Behaviors
                 movers.AddRange(heir.Children
                     .Where(child => child != null && child.Clan == parentClan && child != parentClan.Leader));
 
-            foreach (Hero hero in movers.Distinct().Where(h => reservedHeirs?.Contains(h) != true).ToList())
+            foreach (Hero hero in movers.Distinct().Where(h => h == heir || reservedHeirs?.Contains(h) != true).ToList())
                 TransferHeroToClan(hero, parentClan, cadetClan);
         }
 

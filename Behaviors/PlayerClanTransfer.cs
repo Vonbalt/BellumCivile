@@ -88,7 +88,7 @@ namespace BellumCivile.Behaviors
             var partition = Campaign.Current.GetCampaignBehavior<PartitionSuccessionBehavior>();
             if ((ward == null && RegencyBehavior.Instance?.TryGetRegency(clan, out _) == true)
                 || crowns.BlocksHouseTransfer(realm, leader, ward, dyingPlayer)
-                || partition?.HasActivePartition(clan, ward != null) == true || partition?.HasCrossClanShare(leader) == true)
+                || partition?.HasActivePartition(clan) == true || partition?.HasCrossClanShare(leader) == true)
                 return "Wait for the regency or pending inheritance to end.";
             if (ward != null && partition?.HasCrossClanShare(ward) == true)
                 return "Wait for the ward's inheritance to settle.";
