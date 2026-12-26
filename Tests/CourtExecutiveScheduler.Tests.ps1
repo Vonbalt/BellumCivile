@@ -38,7 +38,10 @@ $scan = [regex]::Match($hub, '(?s)private void ScanDecreeCases\(.*?(?=private vo
 $gate = $scan.IndexOf('if (!BellumCivileOptions.EnableAutomaticTreasonIndictments) return;')
 Assert-Source ($gate -gt $scan.IndexOf('entry.Closed = true;') -and
     $gate -gt $scan.IndexOf('if (!ideology.CanScheduleTreasonDecree(realm, entry.Accused))') -and
-    $gate -lt $scan.IndexOf('foreach (var target in realm.Clans') -and $gate -ge 0) 'The toggle gates new NPC decree detection after existing-case maintenance.'
+    $gate -lt $scan.IndexOf('realm.Clans.Where(c => ideology.CanScheduleTreasonDecree(realm, c))') -and $gate -ge 0) 'The toggle gates new NPC decree detection after existing-case maintenance.'
+Assert-Source ($ideology.Contains('!AwaitingTribunal(realm, target)') -and $ideology.Contains('AwaitingTribunal(kingdom, targetClan)') -and
+    (Read-Source 'Behaviors/CivilWarTribunalReactions.cs').Contains('SetAsideTribunalCharges(') -and
+    (Read-Source 'Behaviors/CivilWarResolutionBehavior.cs').Contains('SetAsideTribunalCharges(HasPendingPostWarJudgment)')) 'Tribunals supersede overlapping treason business on creation and reload and prevent new charges.'
 Assert-Source ($scan.Contains('!TryGetCourtRuler(realm, out Clan house, out Hero ruler) || house == Clan.PlayerClan') -and
     $queue.Contains('TryIssuePlayerTreasonDecree(Clan.PlayerClan.Kingdom, _treasonInductTarget)') -and
     !$hub.Contains('SchedulePlayerDecree')) 'Player decrees target the addressed lord instead of scanning all vassals.'

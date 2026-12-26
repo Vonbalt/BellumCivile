@@ -49,8 +49,58 @@ internal static class ExpulsionRelationTests
     }
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
 
+    private static void TestTribunalPrecedence(Action<bool, string> check)
+    {
+        var resolution = new CivilWarResolutionBehavior();
+        var realm = Blank<Kingdom>(); realm.StringId = "aserai";
+        var other = Blank<Kingdom>(); other.StringId = "vlandia";
+        var accused = Blank<Clan>(); accused.StringId = "qild";
+        var pending = (Func<Kingdom, string, bool>)AccessTools.Method(resolution.GetType(), "HasPendingPostWarJudgment")
+            .CreateDelegate(typeof(Func<Kingdom, string, bool>), resolution);
+        List<string> Queue(string field) => (List<string>)AccessTools.Field(resolution.GetType(), field).GetValue(resolution);
+        Dictionary<string, string> Map(string field) =>
+            (Dictionary<string, string>)AccessTools.Field(resolution.GetType(), field).GetValue(resolution);
+
+        Queue("_pendingSuccessionTribunalGroups").Add("group");
+        Map("_pendingSuccessionTribunalRewardKingdomIds")["group"] = realm.StringId;
+        Map("_pendingSuccessionTribunalLosingClanIds")["group"] = "house,qild,qild_2";
+        check(pending(realm, "qild") && !pending(realm, "qil") && !pending(other, "qild"),
+            "A succession tribunal reserves only its exact houses and realm");
+        Queue("_pendingSuccessionTribunalGroups").Clear();
+        Queue("_pendingTribunalOrder").Add("group|qild");
+        Map("_tribunalRewardKingdomIds")["group"] = realm.StringId;
+        Map("_tribunalLosingClanIds")["group"] = "house,qild";
+        check(pending(realm, "qild") && !pending(realm, "house") && !pending(other, "qild"),
+            "A house already judged is not held up by another pending verdict");
+        Queue("_pendingTribunalOrder").Clear();
+        Queue("_pendingPostWarExecutionOrder").Add("sentence");
+        Map("_postWarExecutionRewardKingdomIds")["sentence"] = realm.StringId;
+        Map("_postWarExecutionLosingClanIds")["sentence"] = accused.StringId;
+        check(pending(realm, "qild") && !pending(realm, "house") && !pending(other, "qild"),
+            "A queued execution protects its own house from a second treason charge");
+
+        var court = new CourtAgendaBehavior();
+        var cases = (List<CourtDecreeCase>)AccessTools.Field(court.GetType(), "_decreeCases").GetValue(court);
+        var agendas = (List<CourtAgendaRecord>)AccessTools.Field(court.GetType(), "_agendas").GetValue(court);
+        cases.Add(new CourtDecreeCase { Realm = realm, Accused = accused, Assigned = true });
+        cases.Add(new CourtDecreeCase { Realm = other, Accused = accused });
+        CourtAgendaRecord Charge(string kind, string target) => new CourtAgendaRecord {
+            Realm = realm, State = CourtAgendaState.Announced, ObjectiveData = new CourtObjectiveRecord { Kind = kind, TargetId = target }
+        };
+        agendas.Add(Charge("treason_decree", "qild"));
+        agendas.Add(Charge("treason", "qild"));
+        agendas.Add(Charge("treason_decree", "house"));
+        agendas.Add(Charge("grant", "qild"));
+        AccessTools.Method(court.GetType(), "SetAsideTribunalCharges").Invoke(court, new object[] { pending });
+        Queue("_pendingPostWarExecutionOrder").Clear();
+        check(!pending(realm, "qild") && cases.Single().Realm == other
+            && agendas.Take(2).All(a => a.State == CourtAgendaState.Cancelled) && agendas.Skip(2).All(a => a.IsUnopened),
+            "The successor does not inherit a superseded summons; other houses and unrelated business are untouched");
+    }
+
     internal static void Run(Action<bool, string> check)
     {
+        TestTribunalPrecedence(check);
         var harmony = new Harmony("bellum.test.expulsion_relations");
         void Patch(MethodBase method, string prefix) => harmony.Patch(method,
             prefix: new HarmonyMethod(typeof(ExpulsionRelationTests), prefix));

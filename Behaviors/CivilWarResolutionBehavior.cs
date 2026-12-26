@@ -90,6 +90,8 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnPlayerCharacterChangedEvent.AddNonSerializedListener(this, OnPlayerCharacterChanged);
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, _ => RecoverCoalitionBallots());
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, _ => RetireOrphanedRestoredRealms());
+            CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, _ =>
+                CourtAgendaBehavior.Current?.SetAsideTribunalCharges(HasPendingPostWarJudgment));
             CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, _ => _landlessRecoveryPending = true);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, _ => ProcessLandlessRealmRecovery());
         }
@@ -635,6 +637,31 @@ namespace BellumCivile.Behaviors
             return _pendingSuccessionTribunalRewardKingdomIds.ContainsValue(id)
                 || _tribunalRewardKingdomIds.ContainsValue(id)
                 || _postWarExecutionRewardKingdomIds.ContainsValue(id);
+        }
+
+        internal bool HasPendingPostWarJudgment(Kingdom realm, string clanId)
+        {
+            if (realm == null || string.IsNullOrEmpty(clanId)) return false;
+            string realmId = realm.StringId;
+            foreach (string id in _pendingPostWarExecutionOrder)
+                if (GetDictionaryValue(_postWarExecutionLosingClanIds, id) == clanId
+                    && (GetDictionaryValue(_postWarExecutionRewardKingdomIds, id) == realmId
+                        || GetDictionaryValue(_postWarExecutionDestinationKingdomIds, id) == realmId))
+                    return true;
+
+            // The group roster retains houses already judged. Only outstanding items still count.
+            foreach (string item in _pendingTribunalOrder)
+                if (TryParseTribunalItemKey(item, out string group, out string accused) && accused == clanId
+                    && (GetDictionaryValue(_tribunalRewardKingdomIds, group) == realmId
+                        || GetDictionaryValue(_tribunalDestinationKingdomIds, group) == realmId))
+                    return true;
+
+            foreach (string id in _pendingSuccessionTribunalGroups)
+                if ((GetDictionaryValue(_pendingSuccessionTribunalRewardKingdomIds, id) == realmId
+                        || GetDictionaryValue(_pendingSuccessionTribunalDestinationKingdomIds, id) == realmId)
+                    && GetDictionaryValue(_pendingSuccessionTribunalLosingClanIds, id).Split(',').Contains(clanId))
+                    return true;
+            return false;
         }
 
         private void ProcessPendingSuccessionTribunals()

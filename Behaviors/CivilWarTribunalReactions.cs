@@ -30,6 +30,9 @@ namespace BellumCivile.Behaviors
                 });
             }
             _tribunalReactions.Add(record);
+            // The tribunal takes precedence even if the verdict is carried out before the next court tick.
+            CourtAgendaBehavior.Current?.SetAsideTribunalCharges((court, clanId) =>
+                court == realm && record.Members.Any(m => m.Clan.StringId == clanId));
             return record;
         }
 

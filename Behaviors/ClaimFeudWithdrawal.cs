@@ -51,10 +51,11 @@ namespace BellumCivile.Behaviors
             var holder = SplitClanIds(record.HolderSupporterIds).Select(ResolveClan).Where(c => c != null).ToList();
             RefreshRecordedSupporters(record, claimant, holder,
                 RebellionPowerHelper.CalculateFactionPower(claimant), RebellionPowerHelper.CalculateFactionPower(holder));
+            string titleName = FeudalTitleDisplayHelper.FormatTitleName(
+                FeudalTitleBehavior.Instance?.GetTitle(record.TargetTitleId), ResolveClan(record.ClaimantClanId));
             foreach (var house in formerSide)
                 RelationMemoryService.ApplyChange(player.Leader, house.Leader, house.StringId == leaderId ? -20 : -10,
-                    false, RelationMemorySources.FeudOathbreaker, 10f, RelationMemoryScope.House,
-                    FeudalTitleBehavior.Instance?.GetTitle(record.TargetTitleId)?.Name);
+                    false, RelationMemorySources.FeudOathbreaker, 10f, RelationMemoryScope.House, titleName);
             BellumCivileLogger.Log($"Feud supporter withdrew; feud={record.RecordId}; clan={player.StringId}; side={(claimantSide ? "claimant" : "holder")}; state={record.State}.");
             return true;
         }

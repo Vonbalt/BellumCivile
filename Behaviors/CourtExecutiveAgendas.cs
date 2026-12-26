@@ -48,6 +48,16 @@ namespace BellumCivile.Behaviors
             return text;
         }
 
+        internal void SetAsideTribunalCharges(Func<Kingdom, string, bool> awaitingJudgment)
+        {
+            // A decree targets the house, so leaving it queued could put the successor on trial.
+            _decreeCases.RemoveAll(c => !c.Closed && awaitingJudgment(c.Realm, c.Accused?.StringId));
+            foreach (var agenda in _agendas.Where(a => (a.IsUnopened || a.IsFiled)
+                && (a.ObjectiveData?.Kind == CourtExecutiveRules.Decree || a.ObjectiveData?.Kind == CourtExecutiveRules.Treason)
+                && awaitingJudgment(a.Realm, a.ObjectiveData.TargetId)).ToList())
+                Cancel(agenda, "superseded_by_post_war_tribunal");
+        }
+
         private void ScanDecreeCases(Kingdom realm, IdeologyBehavior ideology)
         {
             if (ideology == null || !TryGetCourtRuler(realm, out Clan house, out Hero ruler) || house == Clan.PlayerClan) return;

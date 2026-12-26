@@ -2452,6 +2452,7 @@ namespace BellumCivile.Behaviors
                 return;
 
             record.ClearSupportReasons();
+            string titleName = FeudalTitleDisplayHelper.FormatTitleName(title, claimant);
             foreach (Clan candidate in kingdom.Clans.ToList())
             {
                 if (!CanAnswerNpcFeudCall(candidate, claimant, holder, kingdom, record))
@@ -2473,7 +2474,7 @@ namespace BellumCivile.Behaviors
                     (choseClaimant ? claimantSide : holderSide).Add(candidate);
                     record.RecordSupportReason(candidate.StringId, chosen.Reason);
                     RelationMemoryService.ApplyChange(candidate.Leader, chosenLeader.Leader, C.ClaimFeudAiSupportRelationBonus, false,
-                        RelationMemorySources.HonoredCallToArms, 10f, RelationMemoryScope.House, title?.Name?.ToString());
+                        RelationMemorySources.HonoredCallToArms, 10f, RelationMemoryScope.House, titleName);
                     ShowFeudCallOutcome(candidate, chosenLeader, kingdom, accepted: true);
                     QueueFeudCallResponse(record, candidate, chosenLeader, chosenOpponent, chosen.Reason, true, title, choseClaimant);
 
@@ -2481,13 +2482,13 @@ namespace BellumCivile.Behaviors
                     Clan alternativeLeader = choseClaimant ? holder : claimant;
                     if (declinedAlternative != null && alternativeLeader == Clan.PlayerClan)
                     {
-                        ApplyFeudRefusalRelation(candidate, alternativeLeader, declinedAlternative.Reason, title?.Name?.ToString());
+                        ApplyFeudRefusalRelation(candidate, alternativeLeader, declinedAlternative.Reason, titleName);
                         QueueFeudCallResponse(record, candidate, alternativeLeader, chosenLeader, declinedAlternative.Reason, false, title, !choseClaimant);
                     }
                 }
                 else
                 {
-                    ApplyFeudRefusalRelation(candidate, chosenLeader, chosen.Reason, title?.Name?.ToString());
+                    ApplyFeudRefusalRelation(candidate, chosenLeader, chosen.Reason, titleName);
                     ShowFeudCallOutcome(candidate, chosenLeader, kingdom, accepted: false);
                     QueueFeudCallResponse(record, candidate, chosenLeader, chosenOpponent, chosen.Reason, false, title, choseClaimant);
 
@@ -2495,7 +2496,7 @@ namespace BellumCivile.Behaviors
                     Clan alternativeLeader = choseClaimant ? holder : claimant;
                     if (declinedAlternative != null && alternativeLeader == Clan.PlayerClan)
                     {
-                        ApplyFeudRefusalRelation(candidate, alternativeLeader, declinedAlternative.Reason, title?.Name?.ToString());
+                        ApplyFeudRefusalRelation(candidate, alternativeLeader, declinedAlternative.Reason, titleName);
                         QueueFeudCallResponse(record, candidate, alternativeLeader, chosenLeader, declinedAlternative.Reason, false, title, !choseClaimant);
                     }
                 }
@@ -2763,11 +2764,12 @@ namespace BellumCivile.Behaviors
             if (!CanPlayerSupportFeud(record, playerClan, claimant, holder) || invitingClan?.Leader == null)
                 return;
 
+            string titleName = FeudalTitleDisplayHelper.FormatTitleName(title, claimant);
             if (accepted)
             {
                 AddPlayerSupportToRecord(record, supportClaimant, reason);
                 RelationMemoryService.ApplyChange(playerClan.Leader, invitingClan.Leader, C.ClaimFeudPlayerSupportRelationBonus, false,
-                    RelationMemorySources.HonoredCallToArms, 10f, RelationMemoryScope.House, title?.Name?.ToString());
+                    RelationMemorySources.HonoredCallToArms, 10f, RelationMemoryScope.House, titleName);
                 BellumCivileDebug.Trace(
                     "claim feud",
                     $"Player accepted claim feud support summons; feud={record.RecordId}; side={(supportClaimant ? "claimant" : "holder")}; clan={invitingClan.StringId}.",
@@ -2776,7 +2778,7 @@ namespace BellumCivile.Behaviors
             else
             {
                 RelationMemoryService.ApplyChange(playerClan.Leader, invitingClan.Leader, C.ClaimFeudPlayerRefuseRelationPenalty, false,
-                    RelationMemorySources.RefusedCallToArms, 10f, RelationMemoryScope.House, title?.Name?.ToString());
+                    RelationMemorySources.RefusedCallToArms, 10f, RelationMemoryScope.House, titleName);
                 BellumCivileDebug.Trace(
                     "claim feud",
                     $"Player refused claim feud support summons; feud={record.RecordId}; side={(supportClaimant ? "claimant" : "holder")}; clan={invitingClan.StringId}.",

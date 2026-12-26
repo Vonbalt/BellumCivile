@@ -7,6 +7,17 @@ internal static class RelationCauseLabelTests
 {
     internal static void Run(Action<bool, string> check)
     {
+        const string legacyRoot = "{=BC_TitleRoot_Anglicized_county_aleshoriyya}Al-Eshoriyya";
+        foreach (string source in new[] { RelationMemorySources.FeudOathbreaker, RelationMemorySources.HonoredCallToArms,
+            RelationMemorySources.RefusedCallToArms })
+        {
+            string label = RelationMemorySources.GetDisplayText(source, null);
+            check(RelationMemorySources.GetDisplayText(source, legacyRoot) == label + ": Al-Eshoriyya",
+                "Legacy feud memory resolves the title root: " + source);
+            check(RelationMemorySources.GetDisplayText(source, "County of Al-Eshoriyya") == label + ": County of Al-Eshoriyya",
+                "Formatted feud memory keeps its title and rank: " + source);
+        }
+
         var service = typeof(RelationMemoryService);
         var assembly = service.Assembly;
         var resolve = AccessTools.Method(service, "ResolveCapturedDescriptor");

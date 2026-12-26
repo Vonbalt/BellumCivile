@@ -211,7 +211,7 @@ namespace BellumCivile.Behaviors
             }
 
             ExpulsionDeliberationBehavior deliberation = Campaign.Current?.GetCampaignBehavior<ExpulsionDeliberationBehavior>();
-            if (deliberation?.HasPendingExpulsion(kingdom) == true
+            if (AwaitingTribunal(kingdom, targetClan) || deliberation?.HasPendingExpulsion(kingdom) == true
                 || kingdom.UnresolvedDecisions.OfType<ExpelClanFromKingdomDecision>().Any())
             {
                 explanation = new TextObject("{=BC_UI_ExpelDeliberating}A judgment is already being deliberated. Await its conclusion before calling another.");
@@ -2390,9 +2390,13 @@ namespace BellumCivile.Behaviors
             return MBRandom.RandomFloat <= MathF.Clamp(executionChance, 0f, 1f);
         }
 
+        private static bool AwaitingTribunal(Kingdom realm, Clan target) =>
+            Campaign.Current?.GetCampaignBehavior<CivilWarResolutionBehavior>()?.HasPendingPostWarJudgment(realm, target.StringId) == true;
+
         internal bool CanScheduleTreasonDecree(Kingdom realm, Clan target) => realm?.RulingClan?.Leader?.IsAlive == true
             && target != realm.RulingClan && CourtAgendaBehavior.Eligible(target, realm)
-            && target.Leader.IsAlive && target.Leader.GetRelation(realm.RulingClan.Leader) <= C.TreasonDecreeRelationThreshold;
+            && target.Leader.IsAlive && target.Leader.GetRelation(realm.RulingClan.Leader) <= C.TreasonDecreeRelationThreshold
+            && !AwaitingTribunal(realm, target);
 
         internal bool CanIssueTreasonDecree(Kingdom realm, Clan target) => CanScheduleTreasonDecree(realm, target)
             && !HasActiveCrownRebellion(realm, Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>());

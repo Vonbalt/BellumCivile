@@ -459,6 +459,10 @@ namespace BellumCivile
             }
 
             string label = text.ToString();
+            // Older feud memories stored the localized root verbatim, without a title ID or rank.
+            if ((sourceId == FeudOathbreaker || sourceId == HonoredCallToArms || sourceId == RefusedCallToArms)
+                && contextText?.StartsWith("{=", StringComparison.Ordinal) == true)
+                contextText = new TextObject(contextText).ToString();
             return string.IsNullOrWhiteSpace(contextText) ? label : label + ": " + contextText;
         }
     }

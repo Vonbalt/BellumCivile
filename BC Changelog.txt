@@ -1005,3 +1005,5 @@ Minor heirs can now inherit land and establish cadet branches under regency with
 Fixed retainer spouses and children being incorrectly displayed as family members, and prevented clans from exploiting their retainers' personal inherited claims.
 Retainer marriages now respect the player's companion limit, while spouses marrying into the noble family and children remain exempt.
 Councillors and court faction members now retain their positions during private wars, temporarily suspending their duties and political participation while councillors accumulate controversy for neglecting their responsibilities.
+Fixed overlapping treason proceedings against houses awaiting judgment following a civil war.
+Fixed untranslated title names appearing in relationship memories related to feuds and calls to arms.
