@@ -114,7 +114,7 @@ namespace BellumCivile.Behaviors
                 a.Mandate.Decision = d;
                 a.ObjectiveData.Activate();
                 _mandateSettledUntil[a.Realm.StringId] = CampaignTime.Days((float)a.ObjectiveData.DeadlineDay);
-                BellumCivileNotifications.Show(new TextObject("{=BC_MandateDeliberation}The lords of {FACTION} have laid {LAW} before the court of {REALM}. The houses will hear the matter until {DATE}. The present ruler's tenure is not in question.")
+                BellumCivileNotifications.Show(new TextObject("{=BC_MandateDeliberation}The lords of {FACTION} have laid {LAW} before the court of {REALM}. The houses will hear the matter until {DATE}. If adopted, the new law will also apply to the present ruler's term.")
                     .SetTextVariable("FACTION", a.Faction.GetDisplayName()).SetTextVariable("LAW", RealmLawRegistry.Instance.Find(a.Mandate.NewLaw).Name)
                     .SetTextVariable("REALM", a.Realm.Name).SetTextVariable("DATE", a.VoteDate.ToString()), BellumNotificationColors.Politics, primaryKingdom: a.Realm);
             }

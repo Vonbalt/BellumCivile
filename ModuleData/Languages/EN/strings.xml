@@ -5722,7 +5722,7 @@
     <string id="BC_MandateBargainAnswer" text="I am prepared to hear your terms. My word would bind me on this proposal alone." />
     <string id="BC_MandateBarterItem" text="Pledge support in the mandate reform vote" />
     <string id="BC_MandateCategory" text="Elective mandate reforms" />
-    <string id="BC_MandateDeliberation" text="The lords of {FACTION} have laid {LAW} before the court of {REALM}. The houses will hear the matter until {DATE}. The present ruler's tenure is not in question." />
+    <string id="BC_MandateDeliberation" text="The lords of {FACTION} have laid {LAW} before the court of {REALM}. The houses will hear the matter until {DATE}. If adopted, the new law will also apply to the present ruler's term." />
     <string id="BC_MandateDetail" text="At the session, the faction files a proposal for the next adjacent mandate length. Deliberation allows you to discuss motives, persuade or bargain for votes. The Crown retains its normal choice in the ballot. Adoption brings +10 approval; rejection -10. The new law also alters the sitting mandate. Fixed terms retain their original start; replacing a lifetime mandate starts the fixed term upon adoption. An overdue mandate leads to an election after deliberation." />
     <string id="BC_MandateEnacted" text="The court has adopted {LAW}, governing the present mandate as well as future elected rulers." />
     <string id="BC_MandateReformOverdue" text="The new law brings {RULER}'s mandate to an end. The nobles of {REALM} will deliberate until {DATE}, when they shall choose their sovereign. The present ruler remains in office until the succession is settled." />
