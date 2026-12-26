@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
@@ -64,9 +63,21 @@ namespace BellumCivile.Patches
         [HarmonyPriority(Priority.First)]
         private static bool Prefix(BarterManager __instance, Hero offererHero, Hero otherHero, BarterData barterData)
         {
-            foreach (var recruitment in barterData.GetBarterables().OfType<JoinKingdomAsClanBarterable>())
+            bool negotiated = false;
+            foreach (var item in barterData.GetBarterables())
             {
-                if (!recruitment.IsOffered || recruitment.CurrentAmount <= 0
+                var meeting = (item as JoinFactionBarterable)?.Meeting ?? (item as LeaveFactionBarterable)?.Meeting;
+                if (meeting != null)
+                {
+                    if (negotiated || !item.IsOffered || item.CurrentAmount <= 0 || meeting.Player != offererHero
+                        || meeting.Speaker != otherHero || !meeting.CanAgree())
+                    {
+                        __instance.CancelAndFinalizePlayerBarter(offererHero, otherHero, barterData);
+                        return false;
+                    }
+                    negotiated = true;
+                }
+                if (!(item is JoinKingdomAsClanBarterable recruitment) || !recruitment.IsOffered || recruitment.CurrentAmount <= 0
                     || !BlockCivilWarClanRecruitmentPatch.ShouldBlock(recruitment, out Clan clan, out Kingdom target)) continue;
                 // Reject the whole exchange before any gold, goods, or clan transfers apply.
                 __instance.CancelAndFinalizePlayerBarter(offererHero, otherHero, barterData);

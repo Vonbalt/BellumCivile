@@ -1585,7 +1585,7 @@ namespace BellumCivile.Behaviors
                 CampaignTime.Now + CampaignTime.Days(C.RebelFactionRejoinCooldownDays);
         }
 
-        private bool IsRebelFactionRejoinOnCooldown(Clan clan, FactionObject faction)
+        internal bool IsRebelFactionRejoinOnCooldown(Clan clan, FactionObject faction)
         {
             if (clan == null || faction == null)
                 return false;
@@ -2087,7 +2087,7 @@ namespace BellumCivile.Behaviors
             return score >= C.RebelFactionPoliticalAlignmentFloor;
         }
 
-        private static bool IsAvailableConspiracyForRecruitment(FactionObject faction, Kingdom kingdom)
+        internal static bool IsAvailableConspiracyForRecruitment(FactionObject faction, Kingdom kingdom)
         {
             return faction != null
                 && !faction.IsIdeology
@@ -2099,7 +2099,7 @@ namespace BellumCivile.Behaviors
                 && !faction.IsUltimatumPending;
         }
 
-        private static bool HasIndependenceStake(Clan clan, Kingdom kingdom)
+        internal static bool HasIndependenceStake(Clan clan, Kingdom kingdom)
         {
             CultureObject rulerCulture = kingdom?.RulingClan?.Culture ?? kingdom?.Culture;
             if (clan == null || kingdom == null || rulerCulture == null)
@@ -2239,7 +2239,7 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
-        private static float CalculateHierarchicalRebelLeaderPull(Clan supporter, Clan rebelLeader)
+        internal static float CalculateHierarchicalRebelLeaderPull(Clan supporter, Clan rebelLeader)
         {
             FeudalTitleBehavior titleBehavior = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
             if (titleBehavior == null || supporter == null || rebelLeader == null || supporter == rebelLeader)

@@ -559,6 +559,11 @@ internal static class Program
                 FiefAllocationTests.Run(Check);
                 Console.WriteLine($"{_checks} fief allocation checks passed.");
             }
+            else if (args.Contains("--faction-negotiation"))
+            {
+                FactionNegotiationTests.Run(Check);
+                Console.WriteLine($"{_checks} faction negotiation checks passed.");
+            }
             else if (args.Contains("--vote-lobbying"))
             {
                 VoteLobbyingArmyTests.Run(Check);
@@ -1366,6 +1371,7 @@ internal static class Program
         AllocationCustodyTests.Run(Check);
         InternalPeaceTests.Run(Check);
         FeudRecruitmentTests.Run(Check);
+        FactionNegotiationTests.Run(Check);
         CourtMembershipRelationTests.Run(Check);
         PlayerCourtAffiliationTests.Run(Check);
         ClaimRenunciationTests.Run(Check);

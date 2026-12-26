@@ -1639,14 +1639,57 @@
     <string id="BC_UI_Msg_Formed" text="You formed the {FACTION_NAME}!" />
 
     <!-- AppeasementBehavior.cs Strings -->
-    <string id="BC_Appeasement_RecruitStart" text="I am gathering supporters to challenge the crown. What would it take to secure the loyalty of your family?" />
-    <string id="BC_Appeasement_RecruitArmy" text="I will not discuss such matters with so many prying eyes around us. Seek me out when we are both away from the host." />
-    <string id="BC_Appeasement_RecruitLeader" text="Treason is a dangerous game, my friend. But... every risk has its price. Let us hear what you are offering." />
-    <string id="BC_Appeasement_DiscussTerms" text="Let us discuss terms." />
-    <string id="BC_Appeasement_RecruitNotLeader" text="Such matters of state and allegiance are not mine to decide. I speak only for myself, not for the {CLAN_NAME}. If it is politics you wish to discuss, you must seek out {CLAN_LEADER}, the head of our family." />
-    <string id="BC_Appeasement_AppeaseStart" text="Your involvement in this rebellion troubles me. What terms can we reach to bring your family back into the fold?" />
-    <string id="BC_Appeasement_AppeaseLeader" text="Our grievances are many, my liege. But if you are willing to make amends... I am willing to listen." />
-    <string id="BC_Appeasement_AppeaseNotLeader" text="I cannot abandon our cause nor break our oaths on my own authority. The {CLAN_NAME} stands together. You must direct your offers of appeasement to {CLAN_LEADER}." />
+    <string id="BC_Plot_Closed" text="There is nothing more for us to settle." />
+    <string id="BC_Appeasement_RecruitArmy" text="There are too many ears in this camp. Let us speak of this in private another time." />
+    <string id="BC_Appeasement_RecruitNotLeader" text="Such matters are for {CLAN_LEADER} to decide. I would not presume to speak for our house." />
+    <string id="BC_Plot_MakeCase" text="Hear me out. I believe our interests are much alike." />
+    <string id="BC_Plot_Reconcile" text="Surely we can settle our differences without going to such lengths?" />
+    <string id="BC_Appeasement_DiscussTerms" text="Perhaps I could make it worth your while." />
+    <string id="BC_Plot_Terms" text="Perhaps a more generous arrangement would satisfy your house." />
+    <string id="BC_Plot_Back" text="Let us speak of something else." />
+    <string id="BC_Plot_Hearing" text="Very well. What would you have me consider?" />
+    <string id="BC_Plot_Stop" text="Let us leave the matter there for now." />
+    <string id="BC_Plot_Refusal" text="You speak well, but I remain unconvinced." />
+    <string id="BC_Plot_Doubt" text="There is some truth in that. What else have you to say?" />
+    <string id="BC_Plot_AskHouse" text="I have a matter to put before the Crown. Could I count on the support of your house?" />
+    <string id="BC_Plot_AskGrievance" text="I hear your house has grievances against the Crown. Can we come to terms?" />
+    <string id="BC_Appeasement_AppeaseStart" text="Word has reached me that your house has lent its support to {LEADER}'s cause. What would it take for you to reconsider?" />
+    <string id="BC_Plot_SeekIndependence" text="I mean to ask {RULER} to release us from our oaths. Would your house stand with mine?" />
+    <string id="BC_Plot_KeepRealm" text="Word reaches me that you would sooner rule your own lands. Is there nothing I can offer to change your mind?" />
+    <string id="BC_Plot_SeekCrown" text="I mean to press my claim to the throne. May I count on your support?" />
+    <string id="BC_Plot_KeepCrown" text="I hear you have designs upon my crown. Perhaps there is another way to satisfy your ambitions?" />
+    <string id="BC_Plot_SeekTitle" text="I intend to press my claim to {TITLE} before the Crown. Will you speak for me?" />
+    <string id="BC_Plot_KeepTitle" text="I know of your claim to {TITLE}. Perhaps we might come to an understanding?" />
+    <string id="BC_Appeasement_RecruitStart" text="I believe it is time for {RULER} to step down. Would you lend your voice to mine?" />
+    <string id="BC_Plot_KeepRule" text="I hear you have been gathering support for my abdication. Can we settle our differences before matters go any further?" />
+    <string id="BC_Plot_Spokesman" text="I have given my word to those who stand with me, my liege. Yet if we come to terms, I am prepared to call them off." />
+    <string id="BC_Plot_Alone" text="I speak for my own house, my liege. If you are willing to hear our grievances, I shall hear you in turn." />
+    <string id="BC_Appeasement_AppeaseLeader" text="My house has grievances of its own, my liege. See them addressed, and I shall have little reason to lend my support to others." />
+    <string id="BC_Plot_Sympathetic" text="You are not alone in your concerns. Still, I would hear more before I give you my word." />
+    <string id="BC_Appeasement_RecruitLeader" text="I have my own grievances with the Crown, but lending my name to your cause is another matter." />
+    <string id="BC_Plot_Loyal" text="I have little cause to quarrel with my liege. You would need a very good reason to convince me otherwise." />
+    <string id="BC_Plot_Retry" text="This house will not hear another appeal on the matter before {DATE}." />
+    <string id="BC_Plot_Join" text="Very well. When the time comes to speak before the Crown, you may count on my house." />
+    <string id="BC_Plot_Leave" text="You have given me much to consider, my liege. I shall tell {LEADER} that my house no longer supports this cause." />
+    <string id="BC_Plot_Disband" text="Perhaps I let my grievances cloud my judgement. I shall speak to those who rallied behind me and put an end to this." />
+    <string id="BC_Plot_Withdraw" text="You have my word, my liege. I shall take this matter no further." />
+    <string id="BC_Plot_StandByMine" text="Our houses are bound to one another. I ask you to stand by mine now." />
+    <string id="BC_Plot_Grievances" text="How much longer must our houses endure the Crown's injustices?" />
+    <string id="BC_Plot_Advancement" text="Should we prevail, I shall not forget which houses stood with me." />
+    <string id="BC_Plot_Numbers" text="One voice at court is easily ignored. How many of us can the Crown afford to turn away?" />
+    <string id="BC_Plot_Trust" text="Our houses have ties beyond the oath you swore me. Can you not put your trust in me?" />
+    <string id="BC_Plot_Oath" text="You gave me your oath of allegiance. I ask that you remember it now." />
+    <string id="BC_Plot_Followers" text="Others have put their trust in you. Think what it will cost them if we come to blows." />
+    <string id="BC_Plot_Peace" text="Would you see our people suffer for a quarrel between their lords?" />
+    <string id="BC_Plot_Risk" text="Consider well what your house stands to lose should this come to blows." />
+    <string id="BC_Plot_SelfRule" text="Why send the fruits of our labour to court when we could govern our own lands?" />
+    <string id="BC_Plot_CommonDefence" text="When an enemy crosses your borders, would you rather face them alone or with the whole realm at your back?" />
+    <string id="BC_Plot_Rightful" text="You know my claim to the throne. I ask only that you uphold it." />
+    <string id="BC_Plot_Contested" text="A claim may be pressed in good faith. Is it worth dividing the realm over who wears the crown?" />
+    <string id="BC_Plot_Precedent" text="If the Crown can set aside my claim today, what assurance have you that yours will be heard tomorrow?" />
+    <string id="BC_Plot_TitleHearing" text="I will hear the claim on its merits. Must every lord at court take sides over it?" />
+    <string id="BC_Plot_StepDown" text="The realm deserves a better ruler. Stand with me when I ask our liege to step down." />
+    <string id="BC_Plot_Amends" text="If I have done you wrong, tell me how I might put it right. Must I give up my crown for that?" />
     <string id="BC_Appeasement_HeadOfClan" text="the head of our clan" />
 
     <!-- CivilWarResolutionBehavior.cs Strings -->
@@ -2433,11 +2476,14 @@
     <string id="BC_Policy_FuriousOutcome" text="The {FACTION_NAME} are furious over the outcome regarding {POLICY_NAME}." />
 
     <!-- SubModule & Barterables & FactionObject Strings -->
-    <string id="BC_Barter_JoinRebellion" text="Join the Rebellion" />
-    <string id="BC_Barter_LeaveFaction" text="Abandon Faction &amp; Swear Loyalty" />
+    <string id="BC_Barter_JoinRebellion" text="Pledge Support" />
+    <string id="BC_Barter_DisbandFaction" text="Disband Faction" />
+    <string id="BC_Barter_LeaveFaction" text="Withdraw Support" />
     <string id="BC_CivilWar_RecruitBlock" text="You cannot recruit {CLAN_NAME} while they are actively fighting in a civil war. Their loyalty must be decided on the battlefield first." />
-    <string id="BC_Disband_BoughtLeader" text="the leader was bought off by the crown" />
-    <string id="BC_Left_BoughtMember" text="they were bought off by the crown" />
+    <string id="BC_Disband_BoughtLeader" text="its leader reached an agreement with the Crown" />
+    <string id="BC_Disband_PersuadedLeader" text="the Crown persuaded its leader to lay aside the matter" />
+    <string id="BC_Left_BoughtMember" text="the Crown settled their grievances" />
+    <string id="BC_Left_PersuadedMember" text="the Crown persuaded them to withdraw their support" />
     <string id="BC_Diplo_NoIntervene" text="They are in a civil war; we will not intervene yet." />
     <string id="BC_Diplo_FocusWar" text="We must focus on winning our civil war!" />
     <string id="BC_UI_Err_NoKingdom" text="You need to be part of a kingdom to view factions." />

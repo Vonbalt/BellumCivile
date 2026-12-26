@@ -1014,6 +1014,9 @@ namespace BellumCivile
         // A costly bargain to join the player's conspiracy binds the recruited clan long
         // enough for a normally paced rebel faction to prepare and issue its ultimatum.
         public const int RebelFactionBribedJoinCommitmentDays = 100;
+        public const int RebelFactionBribedWithdrawalDays = 60;
+        public const int RebelFactionPersuadedCommitmentDays = 30;
+        public const int RebelFactionPersuasionRetryDays = 30;
         // Stronger personal feud threshold used once a lord is inside a rebel faction.
         // If they hate the leader this much, they leave and will not reconsider that leader soon.
         public const int RebelFactionRejoinCooldownDays = 30;
