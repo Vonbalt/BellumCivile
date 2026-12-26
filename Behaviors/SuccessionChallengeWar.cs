@@ -202,6 +202,10 @@ namespace BellumCivile.Behaviors
         internal bool HasPendingWarOutcome(Kingdom realm) => _records.Any(r => (r.WarRealm == realm || r.OutcomeRealm == realm)
             && r.Phase == SuccessionChallengePhase.ResolvingWar && !r.ResolutionReturned);
 
+        internal bool IsReturningClaimant(Kingdom realm, Hero heir) => _records.Any(r =>
+            r.Phase == SuccessionChallengePhase.ResolvingWar && !r.ResolutionReturned
+            && r.Challenger == heir && r.WarRealm == realm && r.WarOutcome == SuccessionChallengeOutcome.WhitePeace);
+
         internal bool PrepareWarOutcome(FactionObject faction, SuccessionChallengeOutcome outcome, Kingdom destination,
             CivilWarRivalDefeatRecord ownedRivalDefeat = null)
         {

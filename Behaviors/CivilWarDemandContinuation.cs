@@ -6,6 +6,36 @@ namespace BellumCivile.Behaviors
 {
     public partial class CivilWarResolutionBehavior
     {
+        // The claimant cannot inherit through a union with a temporary rebel kingdom.
+        // Return the houses first; the accession journal alone installs the lawful ruler.
+        internal bool TryReuniteInheritingClaimant(CrownAccessionRecord accession)
+        {
+            var heir = accession.Heir;
+            var house = heir?.Clan;
+            var realm = accession.Realm;
+            if (realm == null || house == null || house.Leader != heir || !CrownAccessionBehavior.RequiresRealmUnion(house, realm)
+                || accession.Predecessor?.IsDead != true || accession.IsAbdication || accession.RegentReplacement
+                || accession.ElectiveElection || accession.DepositionElection || accession.MandateExpiry || accession.Emergency
+                || SuccessionRealmRules.Classify(accession.HouseLaw) != RealmSuccessionSystem.Hereditary) return true;
+
+            var shell = house.Kingdom;
+            var faction = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>()?.GetFactionByRebelKingdom(shell);
+            if (faction?.Type != FactionType.InstallRuler || faction.ParentKingdom != realm
+                || faction.Leader != house || !faction.IsTrackedRebelKingdom(shell)) return true;
+
+            if (realm.RulingClan != accession.PreviousHouse || accession.TitleTransferred) return false;
+            var challenge = SuccessionChallengeBehavior.Instance?.GetWarRecord(faction);
+            if (challenge != null && (challenge.Challenger != heir || challenge.Phase != SuccessionChallengePhase.ActiveWar
+                || challenge.WarOutcome != SuccessionChallengeOutcome.None
+                || challenge.WarShell != null && challenge.WarShell != shell)) return false;
+            if (faction.IsChallengeStartupPending || CivilWarConflictBehavior.IsFactionTransferPending(faction)
+                || _pendingMercenarySettlements.Any(r => r.Faction == faction)
+                || !faction.TryValidateActiveRebellion(out var active, out _) || active != shell) return false;
+
+            ResolveWhitePeace(faction, shell, demandSatisfied: true);
+            return house.Kingdom == realm && (challenge == null || challenge.ResolutionReturned);
+        }
+
         internal void ReconcileSatisfiedCivilWarDemands(IEnumerable<FactionObject> factions)
         {
             foreach (var faction in factions.Where(f => !f.IsIdeology && f.HasTrackedRebelKingdom).ToList())

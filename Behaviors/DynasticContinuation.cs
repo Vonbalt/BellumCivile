@@ -18,6 +18,7 @@ namespace BellumCivile.Behaviors
         private Hero _dynastyWard;
         private Clan _dynastyHouse;
         private Clan _waitingBranch;
+        private bool _awaitingDynasticSettlement;
         // The party commander and legal head can be different people. Bind both
         // identities so a replacement on either side cannot inherit the offer.
         private Dictionary<string, string> _branchHeads = new Dictionary<string, string>();
@@ -51,6 +52,7 @@ namespace BellumCivile.Behaviors
             store.SyncData("BC_DynastyHouse", ref _dynastyHouse);
             store.SyncData("BC_DynastyCaretaker", ref _dynastyCaretaker);
             store.SyncData("BC_DynastyWaitingBranch", ref _waitingBranch);
+            store.SyncData("BC_DynastyAwaitingSettlement", ref _awaitingDynasticSettlement);
             store.SyncData("BC_DynastyBranchHeads", ref _branchHeads);
             store.SyncData("BC_DynastyBranchWards", ref _branchWards);
             if (!store.IsLoading) return;
@@ -59,9 +61,10 @@ namespace BellumCivile.Behaviors
             // Persist whom we are waiting for, never consent to a transfer.
             _branchInquiry = null;
             _branchHouses = null;
+            if (_waitingBranch != null || _dynastyCaretaker != null) _awaitingDynasticSettlement = false;
             _retryDynasticChoice = true;
             if (_dynastyHouse == null || _dynastySuccessor == null || !HasDynasticChoice
-                || (_branchHeads.Count == 0 && _dynastyCaretaker == null))
+                || (_branchHeads.Count == 0 && _dynastyCaretaker == null && !_awaitingDynasticSettlement))
                 ClearDynasticChoice();
         }
 
@@ -69,6 +72,7 @@ namespace BellumCivile.Behaviors
         {
             _dynastyPredecessor = _dynastySuccessor = _dynastyWard = _dynastyCaretaker = null;
             _dynastyHouse = _waitingBranch = null;
+            _awaitingDynasticSettlement = false;
             _branchHeads.Clear();
             _branchWards.Clear();
             _branchHouses = null;
@@ -164,6 +168,8 @@ namespace BellumCivile.Behaviors
                 return "Continue Through Cadet Branches is disabled in Succession settings.";
             if (!HasDynasticChoice && RegencyBehavior.Instance?.TryGetRegency(house, out _) == true)
                 return "An existing regency does not open a new dynastic choice.";
+            if (_awaitingDynasticSettlement)
+                return "Waiting for the estate to be divided before offering a choice of households.";
             List<Hero> candidates;
             string summary;
             if (HasDynasticChoice)
@@ -219,13 +225,12 @@ namespace BellumCivile.Behaviors
                     ward = RegencyBehavior.Instance.GetWard(deceased.Clan);
                     if (!MatchesAppointment(deceased, successor, ward)) return;
                 }
-                var heads = DynasticAlternatives(deceased, ward ?? successor);
-                if (heads.Count == 0) return;
                 _dynastyPredecessor = deceased;
                 _dynastySuccessor = successor;
                 _dynastyWard = ward;
                 _dynastyHouse = deceased.Clan;
-                RememberDynasticBranches(heads);
+                _awaitingDynasticSettlement = DynasticEstatePending();
+                if (!_awaitingDynasticSettlement && !CaptureDynasticBranches()) return;
                 _retryDynasticChoice = true;
             }
             catch (Exception ex)
@@ -233,6 +238,24 @@ namespace BellumCivile.Behaviors
                 ClearDynasticChoice();
                 BellumCivileLogger.Log($"Could not prepare dynastic continuation for {deceased.StringId}: {ex}");
             }
+        }
+
+        private bool DynasticEstatePending() =>
+            Campaign.Current.GetCampaignBehavior<PartitionSuccessionBehavior>()
+                ?.IsDividingDynasticEstate(_dynastyHouse, _dynastyPredecessor, _dynastyWard != null) == true
+            || _accessions.Any(r => !r.Completed && r.Predecessor == _dynastyPredecessor && !r.Emergency
+                && (r.CreatesCadet || (r.Heir?.Clan == _dynastyHouse && r.Heir != _dynastySuccessor && r.Heir != _dynastyWard)));
+
+        private bool CaptureDynasticBranches()
+        {
+            var heads = DynasticAlternatives(_dynastyPredecessor, _dynastyWard ?? _dynastySuccessor);
+            if (heads.Count == 0)
+            {
+                ClearDynasticChoice();
+                return false;
+            }
+            RememberDynasticBranches(heads);
+            return true;
         }
 
         private void RememberDynasticBranches(IEnumerable<Hero> heads)
@@ -289,6 +312,18 @@ namespace BellumCivile.Behaviors
                 {
                     ClearDynasticChoice();
                     return;
+                }
+                // A partition can found the very first branch. Freeze the candidates
+                // once after delivery, never when resuming an already presented offer.
+                if (_awaitingDynasticSettlement)
+                {
+                    if (DynasticEstatePending())
+                    {
+                        _retryDynasticChoice = false;
+                        return;
+                    }
+                    _awaitingDynasticSettlement = false;
+                    if (!CaptureDynasticBranches()) return;
                 }
                 if (!CanSwitchHouses()) return;
                 if (_branchInquiry != null)

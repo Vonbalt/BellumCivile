@@ -241,6 +241,9 @@ namespace BellumCivile.Behaviors
                 if (record.Emergency) { EnsureEmergency(record); return; }
                 if (record.IsAbdication && !record.ElectiveElection && !PrepareAbdicationTransfer(record)) return;
                 Hero heir = record.Heir;
+                // During restitution the faction may already be gone while its clans are still moving.
+                // Do not mistake that interval for the loss of the lawful heir.
+                if (heir?.IsAlive == true && SuccessionChallengeBehavior.Instance?.IsReturningClaimant(record.Realm, heir) == true) return;
                 if (heir == null || !heir.IsAlive || heir.IsDisabled || !HereditaryRealmSuccession.CanConsiderClan(heir.Clan, record.Realm)
                     || heir.Clan.IsEliminated)
                 {
@@ -254,6 +257,7 @@ namespace BellumCivile.Behaviors
                     return;
                 }
                 if (WaitForHouseholdChoice(record)) return;
+                if (Campaign.Current.GetCampaignBehavior<CivilWarResolutionBehavior>()?.TryReuniteInheritingClaimant(record) == false) return;
                 if (!PrepareIncomingCrownHouse(record)) return;
                 Clan house = heir.Clan;
                 if (heir.Age < SuccessionLawHelper.GetAgeOfMajority())

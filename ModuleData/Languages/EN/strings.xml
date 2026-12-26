@@ -5030,6 +5030,8 @@
     <string id="BC_Dynasty_ReviewChoice" text="Review Succession" />
     <string id="BC_Dynasty_ReviewHint" text="You await word from {HOUSE}. Reconsider which branch to follow." />
     <string id="BC_Dynasty_WaitDuty" text="First see to the duties the Crown has entrusted to you." />
+    <string id="BC_Dynasty_WaitChallenge" text="The dispute over the succession must first be settled." />
+    <string id="BC_Dynasty_WaitRebellion" text="You cannot take command of this house while it is in rebellion." />
     <string id="BC_Dynasty_WaitLand" text="The voyage must end before you can take command ashore." />
     <string id="BC_Dynasty_WaitSiege" text="The siege must end before you can take command." />
     <string id="BC_Dynasty_WaitPrison" text="You must wait until the prisoner's fate is known." />

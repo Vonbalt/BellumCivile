@@ -62,6 +62,18 @@ namespace BellumCivile.Behaviors
         internal bool HasPendingUpperTitleSettlement(Clan clan) => clan != null
             && _pendingPartitions.Any(r => r != null && r.ParentClanId == clan.StringId);
 
+        // Ordinary partition pauses under a regency. No household is moving until
+        // the ward comes of age, unlike a Crown batch or a mixed estate already in progress.
+        internal bool HasActivePartition(Clan house, bool underRegency, Hero predecessor = null) =>
+            _pendingPartitions.Any(r => r != null && r.ParentClanId == house.StringId
+                && (predecessor == null || r.DeadLeaderId == predecessor.StringId)
+                && (r.MixedEstate != null || HasCrownPromotionJournal(r)
+                    || !underRegency && BellumCivileOptions.EnablePartitionSuccession));
+
+        internal bool IsDividingDynasticEstate(Clan house, Hero predecessor, bool underRegency) =>
+            HasActivePartition(house, underRegency, predecessor)
+            || _crossClanEstates.Any(r => !r.Completed && r.Source == house && r.Deceased == predecessor);
+
         public override void RegisterEvents()
         {
             CampaignEvents.HeroKilledEvent.AddNonSerializedListener(this, OnHeroKilled);

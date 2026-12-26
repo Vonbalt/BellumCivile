@@ -3527,7 +3527,8 @@ namespace BellumCivile.Behaviors
                     .SetTextVariable("LEADER", faction.Leader?.Leader?.Name ?? faction.Leader?.Name)
                 : faction.Type == FactionType.Abdication
                 ? new TextObject("{=BC_Result_DepositionFulfilled}the former ruler removed from the throne")
-                : new TextObject("{=BC_Result_CrownFulfilled}{LEADER} holding the crown").SetTextVariable("LEADER", faction.ParentKingdom.Leader?.Name));
+                : new TextObject("{=BC_Result_CrownFulfilled}{LEADER} holding the crown").SetTextVariable("LEADER",
+                    faction.Type == FactionType.InstallRuler ? faction.Leader?.Leader?.Name : faction.ParentKingdom.Leader?.Name));
             ConflictOutcomeBehavior.Capture(resultNotice, "CAUSE", cause);
             if (SuccessionChallengeBehavior.Instance?.PrepareWarOutcome(faction, SuccessionChallengeOutcome.WhitePeace, faction.ParentKingdom) == false) return;
             Campaign.Current.GetCampaignBehavior<RebellionSummaryBehavior>()?.RecordOutcome(faction, RebellionSummaryOutcome.WhitePeace);

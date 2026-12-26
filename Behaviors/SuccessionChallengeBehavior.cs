@@ -18,6 +18,40 @@ namespace BellumCivile.Behaviors
         private readonly HashSet<SuccessionChallengeRecord> _settling = new HashSet<SuccessionChallengeRecord>();
         public static SuccessionChallengeBehavior Instance => Campaign.Current?.GetCampaignBehavior<SuccessionChallengeBehavior>();
 
+        internal bool BlocksHouseTransfer(Clan house)
+        {
+            if (house == null) return false;
+            foreach (var record in _records)
+            {
+                // An appeal or pledge alone never ties up a house. During the war
+                // the temporary kingdom already protects its members, not the Crown.
+                CrownAccessionRecord estate;
+                switch (record.Phase)
+                {
+                    case SuccessionChallengePhase.LandSettlement:
+                        estate = record.Estate;
+                        break;
+                    case SuccessionChallengePhase.CrownSettlement:
+                        estate = record.CrownEstate;
+                        break;
+                    case SuccessionChallengePhase.WarRequired:
+                    case SuccessionChallengePhase.ResolvingWar:
+                        estate = record.MilitaryEstate;
+                        break;
+                    default:
+                        continue;
+                }
+                // A dead ruler cannot deliver a promised concession. Its saved receipts
+                // must not lock a later succession, but a dispatched war still needs cleanup.
+                if (record.Phase != SuccessionChallengePhase.ResolvingWar && !record.WarDispatchStarted
+                    && !(record.CrownTransferStarted && record.Realm?.RulingClan == record.Challenger?.Clan)
+                    && (record.LoyaltyEnded || record.Sovereign?.IsAlive != true || record.Challenger?.IsAlive != true)) continue;
+                if (house == record.OriginalHouse || house == record.Challenger?.Clan || house == record.Sovereign?.Clan
+                    || house == estate?.Cadet || house == estate?.EndowmentHouse) return true;
+            }
+            return false;
+        }
+
         internal bool IsPressingTitleClaim(Clan clan, FeudalTitleRecord title, FeudalTitleBehavior titles)
             => clan != null && title != null && _records.Any(r => r.IsOpen
                 && (r.Challenger?.Clan ?? r.OriginalHouse) == clan

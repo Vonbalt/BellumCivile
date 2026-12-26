@@ -95,7 +95,50 @@ internal static partial class ClanSwitchTests
             Field(heir, "_originClan", source);
             Start();
             check(!Pending(), "An unrecorded house cannot be selected even with a shared birth clan");
+            var pending = (List<PendingPartitionSuccessionRecord>)AccessTools.Field(typeof(PartitionSuccessionBehavior),
+                "_pendingPartitions").GetValue(partition);
+            var estate = new PendingPartitionSuccessionRecord(deceased.StringId, source.StringId, "realm",
+                "land", heir.StringId, CampaignTime.Now);
+            pending.Add(estate);
+            check(!partition.HasActivePartition(source, underRegency: true)
+                && !partition.IsDividingDynasticEstate(source, heir, false),
+                "A suspended division or another death does not delay the new branch list");
+            estate.CrownRoutingRequested = true;
+            check(partition.HasActivePartition(source, underRegency: true), "A Crown batch remains protected under a regency");
+            estate.CrownRoutingRequested = false;
+            Start(); Tick();
+            check(Pending() && _confirmation == null && _branches == null,
+                "Even a house with no existing cadets waits for the deceased's estate");
+            Reload(); Tick();
+            check(Pending() && _confirmation == null && CheatCommands.DynasticSuccession(new List<string>()).Contains("estate"),
+                "The initial empty branch list survives a save during partition");
             Record(source, branch);
+            pending.Clear();
+            Tick();
+            check(_confirmation == null, "A pending division is not polled every frame");
+            Call("ResumePending"); Tick();
+            check(_confirmation?.Text.Contains(heir.StringId) == true,
+                "The first-ever branch founded in this partition is offered after delivery");
+            Call("ClearDynasticChoice");
+            pending.Add(estate);
+            Start(); Tick();
+            check(_confirmation == null, "A pre-existing branch does not trigger an early partial offer");
+            pending.Clear();
+            _law = true; _rule = HouseSuccessionLaw.Primogeniture; _younger = heir;
+            Call("ResumePending"); Tick();
+            check(!Pending() && _confirmation == null, "Post-partition ranking still respects the local heir's priority");
+            _law = false; _younger = null;
+            var estates = (List<CrossClanEstateRecord>)AccessTools.Field(typeof(PartitionSuccessionBehavior),
+                "_crossClanEstates").GetValue(partition);
+            var shared = new CrossClanEstateRecord { Source = source, Deceased = deceased };
+            estates.Add(shared);
+            Start(); Tick();
+            check(Pending() && _confirmation == null, "An unfinished cross-house division also delays the first offer");
+            shared.Completed = true;
+            Call("ResumePending"); Tick();
+            check(_confirmation?.Text.Contains(heir.StringId) == true, "Completed cross-house receipts do not hold up a choice");
+            Call("ClearDynasticChoice");
+            estates.Remove(shared);
             Field(heir, "_originClan", foreign);
             Start();
             check(!Pending(), "An outsider leading a cadet branch cannot cross the birth dynasty boundary");
@@ -155,6 +198,7 @@ internal static partial class ClanSwitchTests
             Field(deceased, "_heroState", Hero.CharacterStates.Dead);
             Start();
             check(Pending(), "The first lawful dynastic head is offered ahead of the household successor");
+            RunInheritingClaimant(check, behaviors, source, branch, foreign, deceased);
             _cheat = true;
             check(CheatCommands.TestClanSwitch(new List<string>()).Contains("pending dynastic"),
                 "A console switch cannot bypass the pending choice");

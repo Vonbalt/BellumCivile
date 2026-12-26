@@ -72,6 +72,8 @@ namespace BellumCivile.Behaviors
                 || CivilWarConflictBehavior.IsRealmTransferPending(realm)
                 || crowns.IsRealmUnionProtected(realm)))
                 return "This realm is temporary or undergoing a transfer of power.";
+            if (SuccessionChallengeBehavior.Instance?.BlocksHouseTransfer(clan) == true)
+                return "Wait for the succession challenge involving this house to be settled.";
             Hero leader = clan.Leader;
             // Ordinary console switches supply no ward and cannot enter a regency.
             if (incomingWard != null && (clan == Clan.PlayerClan
@@ -86,7 +88,7 @@ namespace BellumCivile.Behaviors
             var partition = Campaign.Current.GetCampaignBehavior<PartitionSuccessionBehavior>();
             if ((ward == null && RegencyBehavior.Instance?.TryGetRegency(clan, out _) == true)
                 || crowns.BlocksHouseTransfer(realm, leader, ward, dyingPlayer)
-                || partition?.HasPendingUpperTitleSettlement(clan) == true || partition?.HasCrossClanShare(leader) == true)
+                || partition?.HasActivePartition(clan, ward != null) == true || partition?.HasCrossClanShare(leader) == true)
                 return "Wait for the regency or pending inheritance to end.";
             if (ward != null && partition?.HasCrossClanShare(ward) == true)
                 return "Wait for the ward's inheritance to settle.";
@@ -155,6 +157,11 @@ namespace BellumCivile.Behaviors
         {
             if (HasCouncilDuties())
                 return new TextObject("{=BC_Dynasty_WaitDuty}First see to the duties the Crown has entrusted to you.");
+            var challenges = SuccessionChallengeBehavior.Instance;
+            if (challenges != null && (challenges.BlocksHouseTransfer(leader.Clan) || challenges.BlocksHouseTransfer(Clan.PlayerClan)))
+                return new TextObject("{=BC_Dynasty_WaitChallenge}The dispute over the succession must first be settled.");
+            if (BellumKingdomVisibilityHelper.IsCivilWarShell(leader.Clan?.Kingdom))
+                return new TextObject("{=BC_Dynasty_WaitRebellion}You cannot take command of this house while it is in rebellion.");
             var party = leader.PartyBelongedTo ?? leader.PartyBelongedToAsPrisoner?.MobileParty;
             if (party?.IsCurrentlyAtSea == true || party?.IsTransitionInProgress == true || party?.IsInNavalAutoTravel == true
                 || MobileParty.MainParty.IsCurrentlyAtSea || MobileParty.MainParty.IsTransitionInProgress)
