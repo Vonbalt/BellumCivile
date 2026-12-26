@@ -37,11 +37,8 @@ namespace BellumCivile.Behaviors
                     starter.AddPlayerLine(id + "_arg" + i, id + "_argue", id + "_answer",
                         slot == 0 ? honor : slot == 1 ? mercy : prudence, AudienceLive,
                         () => _appeals[slot].BlockTheOption(true), 120 - i,
-                        (out TextObject hint) =>
-                        {
-                            hint = new TextObject("{=9ACJsI6S}Blocked");
-                            return AudienceLive() && !_appeals[slot].IsBlocked;
-                        }, () => _appeals[slot]);
+                        (out TextObject hint) => DeliberationDialogueHelper.Clickable(AudienceLive() && !_appeals[slot].IsBlocked, out hint),
+                        () => _appeals[slot]);
                 }
                 starter.AddPlayerLine(id + "_concede", id + "_argue", id + "_answer",
                     "{=BC_TaskConcede}I have nothing more to say on the matter.", AudienceLive,

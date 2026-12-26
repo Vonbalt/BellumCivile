@@ -129,17 +129,18 @@ namespace BellumCivile.Behaviors
             int relation = Hero.MainHero.GetRelation(speaker);
             if (barter)
             {
-                hint = new TextObject("{=BC_ClientLobbyBribeRefused}This lord will not bargain over their vote.");
                 double resistance = ClientMotionResistance(agenda, speaker, approve);
-                return CourtMandateRules.Openness(resistance, relation,
+                bool willing = CourtMandateRules.Openness(resistance, relation,
                     speaker.GetTraitLevel(DefaultTraits.Honor), speaker.GetTraitLevel(DefaultTraits.Mercy),
                     speaker.GetTraitLevel(DefaultTraits.Generosity), speaker.GetTraitLevel(DefaultTraits.Calculating))
                     + PoliticalContextBehavior.VoteChange(speaker, resistance > 0) >= BellumCivileConstants.FiefBribeOpennessThreshold;
+                return DeliberationDialogueHelper.Clickable(willing, out hint,
+                    "{=BC_ClientLobbyBribeRefused}This lord will not bargain over their vote.");
             }
             if (pledge == ClientMotionPersuasionFailed)
             { hint = new TextObject("{=BC_PolicyDelib_PersuasionAlreadyFailed}They have already rejected your argument in this matter."); return false; }
-            hint = new TextObject("{=BC_PolicyDelib_PersuasionLowRelation}They do not trust you enough to be swayed by argument. Relation required: 30.");
-            return relation >= 30;
+            return DeliberationDialogueHelper.Clickable(relation >= 30, out hint,
+                "{=BC_PolicyDelib_PersuasionLowRelation}They do not trust you enough to be swayed by argument. Relation required: 30.");
         }
 
         internal bool CommitClientMotionPledge(CourtAgendaRecord agenda, Hero speaker, bool approve, bool barter, bool failed = false)

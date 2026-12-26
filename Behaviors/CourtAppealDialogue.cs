@@ -131,8 +131,10 @@ namespace BellumCivile.Behaviors
 
         private bool CanMakeCourtArgument(out TextObject hint)
         {
-            hint = new TextObject("{=BC_CourtAppeal_Retry}This house has heard your case. You may try again next court term.");
-            return CanNegotiate(_hearing) && PreviousHearing(_hearing) == null && !ConversationManager.GetPersuasionIsActive();
+            if (!CanNegotiate(_hearing) || ConversationManager.GetPersuasionIsActive())
+                return DeliberationDialogueHelper.Clickable(false, out hint);
+            return DeliberationDialogueHelper.Clickable(PreviousHearing(_hearing) == null, out hint,
+                "{=BC_CourtAppeal_Retry}This house has heard your case. You may try again next court term.");
         }
 
         private void BeginCourtArgument()

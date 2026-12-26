@@ -43,11 +43,8 @@ namespace BellumCivile.Behaviors
                         onUse?.Invoke();
                         argument(slot).BlockTheOption(true);
                     }, 120 - i,
-                    (out TextObject hint) =>
-                    {
-                        hint = new TextObject("{=9ACJsI6S}Blocked");
-                        return active() && !argument(slot).IsBlocked;
-                    }, () => argument(slot));
+                    (out TextObject hint) => DeliberationDialogueHelper.Clickable(active() && !argument(slot).IsBlocked, out hint),
+                    () => argument(slot));
             }
         }
 

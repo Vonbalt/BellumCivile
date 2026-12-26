@@ -94,7 +94,16 @@ internal static class FactionNegotiationTests
         Delegate Callback(string id, int index) => Lines[prefix + id][index] as Delegate;
         bool Available(string id) => (bool)(Callback(id, 4)?.DynamicInvoke() ?? true);
         void Say(string id) => Callback(id, 5)?.DynamicInvoke();
-        bool CanTry(string id) => (bool)Callback(id, 7).DynamicInvoke(new object[] { null });
+        bool CanTry(string id)
+        {
+            var args = new object[] { null };
+            bool enabled = (bool)Callback(id, 7).DynamicInvoke(args);
+            var hint = (TextObject)args[0];
+            check(enabled ? hint == null : hint != null, prefix + id + " explains only disabled choices");
+            if (!enabled && id.StartsWith("arg_"))
+                check(hint.GetID() == "9ACJsI6S", "Spent arguments retain the native Blocked hint");
+            return enabled;
+        }
         PersuasionOptionArgs Argument(int slot) => (PersuasionOptionArgs)Callback("arg_" + slot, 8).DynamicInvoke();
         void Argue(int slot, PersuasionOptionResult outcome)
         {

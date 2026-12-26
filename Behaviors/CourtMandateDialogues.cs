@@ -87,7 +87,7 @@ namespace BellumCivile.Behaviors
                 int slot = i;
                 starter.AddPlayerLine("bc_mandate_argument_" + i, "bc_mandate_arguments", "bc_mandate_result", MandateArgumentTexts[i], null,
                     () => MandateArgument(slot).BlockTheOption(true), 120 - i,
-                    (out TextObject hint) => { hint = new TextObject("{=9ACJsI6S}Blocked"); return MandateConversationLive() && !MandateArgument(slot).IsBlocked; },
+                    (out TextObject hint) => DeliberationDialogueHelper.Clickable(MandateConversationLive() && !MandateArgument(slot).IsBlocked, out hint),
                     () => MandateArgument(slot));
             }
             starter.AddDialogLine("bc_mandate_result_stale", "bc_mandate_result", "lord_pretalk",
@@ -127,8 +127,8 @@ namespace BellumCivile.Behaviors
             if (!MandateConversationLive() || ConversationPledge?.Committed == true) return false;
             if (ConversationPledge?.FailedPersuasion == true)
             { hint = new TextObject("{=BC_PolicyDelib_PersuasionAlreadyFailed}They have already rejected your argument in this matter."); return false; }
-            hint = new TextObject("{=BC_PolicyDelib_PersuasionLowRelation}They do not trust you enough to be swayed by argument. Relation required: 30.");
-            return Hero.MainHero.GetRelation(_mandateSpeaker) >= 30;
+            return DeliberationDialogueHelper.Clickable(Hero.MainHero.GetRelation(_mandateSpeaker) >= 30, out hint,
+                "{=BC_PolicyDelib_PersuasionLowRelation}They do not trust you enough to be swayed by argument. Relation required: 30.");
         }
         internal double MandateResistance(string id, Hero speaker, bool reform)
         {
@@ -147,8 +147,8 @@ namespace BellumCivile.Behaviors
         {
             hint = new TextObject("{=BC_MandateUnavailable}This vote is no longer open to negotiation.");
             if (!MandateConversationLive() || ConversationPledge?.Committed == true) return false;
-            hint = new TextObject("{=BC_PolicyDelib_BribeRefusal}They are not willing to bargain over this vote.");
-            return MandateBribeOpenness(_mandateConversation, _mandateSpeaker, _mandateRequested) >= 35;
+            return DeliberationDialogueHelper.Clickable(MandateBribeOpenness(_mandateConversation, _mandateSpeaker, _mandateRequested) >= 35,
+                out hint, "{=BC_PolicyDelib_BribeRefusal}They are not willing to bargain over this vote.");
         }
         private void StartMandatePersuasion()
         {

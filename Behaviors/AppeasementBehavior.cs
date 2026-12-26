@@ -154,8 +154,12 @@ namespace BellumCivile.Behaviors
 
         private bool CanPersuade(out TextObject hint)
         {
-            hint = new TextObject("{=BC_Plot_Closed}There is nothing more for us to settle.");
-            if (!Live() || ConversationManager.GetPersuasionIsActive()) return false;
+            hint = null;
+            if (!Live() || ConversationManager.GetPersuasionIsActive())
+            {
+                hint = new TextObject("{=BC_Plot_Closed}There is nothing more for us to settle.");
+                return false;
+            }
             if (!_retryDates.TryGetValue(_meeting.RetryKey, out var until) || !until.IsFuture) return true;
             hint = new TextObject("{=BC_Plot_Retry}This house will not hear another appeal on the matter before {DATE}.")
                 .SetTextVariable("DATE", until.ToString());

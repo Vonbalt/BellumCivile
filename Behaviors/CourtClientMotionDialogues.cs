@@ -124,11 +124,8 @@ namespace BellumCivile.Behaviors
                 starter.AddPlayerLine(argue + "_" + i, argue, result,
                     "{=BC_ClientLobbyArgument}{BC_CLIENT_LOBBY_ARGUMENT}",
                     () => SetClientLobbyArgument(slot), () => ClientLobbyArgument(slot).BlockTheOption(true), 120 - i,
-                    (out TextObject hint) =>
-                    {
-                        hint = new TextObject("{=9ACJsI6S}Blocked");
-                        return ClientLobbyLive() && !ClientLobbyArgument(slot).IsBlocked;
-                    }, () => ClientLobbyArgument(slot));
+                    (out TextObject hint) => DeliberationDialogueHelper.Clickable(ClientLobbyLive() && !ClientLobbyArgument(slot).IsBlocked, out hint),
+                    () => ClientLobbyArgument(slot));
             }
             starter.AddPlayerLine(argue + "_leave", argue, "lord_pretalk", ClientLobbyLeave, null, EndClientLobbyPersuasion, 50);
             starter.AddDialogLine(result + "_closed", result, "lord_pretalk", ClientLobbyStale,
