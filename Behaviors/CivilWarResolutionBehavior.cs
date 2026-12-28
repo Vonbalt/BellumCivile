@@ -4013,13 +4013,12 @@ namespace BellumCivile.Behaviors
             var manager = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
             if (manager == null) return;
 
-            FactionObject victoriousIdeology = victoriousClan != null ? manager.GetIdeologicalFaction(victoriousClan) : null;
-
             foreach (FactionObject ideology in manager.GetFactionsInKingdom(kingdom).Where(f => f.IsIdeology))
             {
                 if (ideology.Mood < 0f) ideology.Mood = TaleWorlds.Library.MathF.Min(0f, ideology.Mood + 50f);
 
-                if (victoriousIdeology != null && ideology == victoriousIdeology)
+                // Victory is settled before the rebel houses return to court.
+                if (victoriousClan != kingdom.RulingClan && ideology.HasCourtSeat(victoriousClan))
                 {
                     ideology.Mood = TaleWorlds.Library.MathF.Min(100f, ideology.Mood + 20f);
                 }

@@ -488,7 +488,7 @@
                                                 </ButtonWidget>
                                               </Children>
                                             </Widget>
-                                            <TextWidget WidthSizePolicy="Fixed" SuggestedWidth="160" HeightSizePolicy="Fixed" SuggestedHeight="30" HorizontalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="26" Text="@ClanName" MarginTop="10" />
+                                            <TextWidget WidthSizePolicy="Fixed" SuggestedWidth="160" HeightSizePolicy="Fixed" SuggestedHeight="30" HorizontalAlignment="Center" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="26" Brush.FontColor="@ClanNameColor" Text="@ClanName" MarginTop="10" />
                                           </Children>
                                         </ListPanel>
                                       </Children>
@@ -507,7 +507,7 @@
 
 													<ImageIdentifierWidget Brush.GlobalAlphaFactor="@CourtPortraitAlpha" DataSource="{PortraitVisual}" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="100" SuggestedHeight="74" HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="6" AdditionalArgs="@AdditionalArgs" ImageId="@Id" TextureProviderName="@TextureProviderName" />
 
-													<TextWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="34" VerticalAlignment="Bottom" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="24" Text="@ClanName" />
+													<TextWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="34" VerticalAlignment="Bottom" Brush="Kingdom.PoliciesCollapserTitle.Text" Brush.FontSize="24" Brush.FontColor="@ClanNameColor" Text="@ClanName" />
 												  </Children>
 												</ButtonWidget>
 												<ButtonWidget IsVisible="@ShowRebelliousIntent" DoNotPassEventsToChildren="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Encyclopedia.NoAudioButton" Command.Click="ExecuteOpenClan" Command.HoverBegin="ExecuteBeginScoreHint" Command.HoverEnd="ExecuteEndScoreHint" HoveredCursorState="RightClickLink">

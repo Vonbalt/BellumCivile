@@ -159,8 +159,10 @@ namespace BellumCivile
             Clan rulingClan = projectedSovereign?.Clan ?? parentKingdom?.RulingClan;
             float Power(Clan clan) => projectedSovereign == null ? CalculateClanPower(clan)
                 : System.Math.Max(0f, CalculateClanPower(clan));
+            // Only a court projection requires attendance. Actual rebels fight from a different realm.
+            bool court = rebelFaction?.IsIdeology == true;
             List<Clan> committed = (committedRebels ?? Enumerable.Empty<Clan>())
-                .Where(clan => clan != null && !clan.IsEliminated)
+                .Where(clan => clan != null && !clan.IsEliminated && (!court || clan.Kingdom == parentKingdom))
                 .Distinct()
                 .ToList();
 

@@ -21,7 +21,7 @@ namespace BellumCivile.Behaviors
             foreach (var clan in clans.Where(c => c != null).Distinct())
             {
                 // A temporary rebel sovereign can still belong to the original court.
-                var faction = factions?.FirstOrDefault(f => f.Members.Contains(clan))
+                var faction = factions?.FirstOrDefault(f => f.HasCourtSeat(clan))
                     ?? manager?.GetIdeologicalFaction(clan);
                 record.Members.Add(new CourtTribunalMemberReaction
                 {

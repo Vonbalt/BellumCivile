@@ -934,7 +934,8 @@
     <string id="BC_Alignment_Title" text="Court Alignment" />
     <string id="BC_Alignment_Absent" text="Absent from Court" />
     <string id="BC_Alignment_ActingLeader" text="Acting Leader" />
-    <string id="BC_Alignment_PrivateWar" text="This house is fighting a private war{DISPUTE}. It can lend neither troops nor influence to the faction until the dispute is settled." />
+    <string id="BC_Alignment_PrivateWar" text="This house is away from court fighting a private war{DISPUTE}. It can lend neither troops nor influence to the faction until the dispute is settled." />
+    <string id="BC_Alignment_CivilWar" text="This house has taken up arms against its ruler. While in rebellion, it is absent from court and lends neither troops nor influence to the faction." />
     <string id="BC_PrivateWar_Dispute" text=" over {TITLE}" />
     <string id="BC_Alignment_Unknown" text="The loyalties of this house are uncertain." />
     <string id="BC_Alignment_Total" text="Total Affinity" />

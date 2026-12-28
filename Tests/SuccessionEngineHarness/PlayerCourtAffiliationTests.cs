@@ -9,6 +9,7 @@ using BellumCivile.UI;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -40,6 +41,8 @@ internal static partial class PlayerCourtAffiliationTests
     private static bool Leader(Clan __instance, ref Hero __result) { Leaders.TryGetValue(__instance, out __result); return false; }
     private static bool Clans(Kingdom __instance, ref MBReadOnlyList<Clan> __result)
     { __result = new MBReadOnlyList<Clan>(Realms.Where(x => x.Value == __instance).Select(x => x.Key).ToList()); return false; }
+    private static bool EmptyFiefs(ref MBReadOnlyList<Town> __result)
+    { __result = new MBReadOnlyList<Town>(new List<Town>()); return false; }
     private static bool Alive(ref bool __result) { __result = true; return false; }
     private static bool NotNoble(ref bool __result) { __result = false; return false; }
     private static bool Name(Hero __instance, ref TextObject __result) { __result = new TextObject(__instance.StringId); return false; }
@@ -319,6 +322,58 @@ internal static partial class PlayerCourtAffiliationTests
         check(solo.Members.Contains(_player) && !Pending, "Returning player rejoins the original house, not a recreated faction");
     }
 
+    private static void CheckRebelCourtAbsence(Action<bool, string> check)
+    {
+        var court = Setup("home_rebels_peer");
+        var strong = Clan("strong", _home);
+        court.AddMember(strong);
+        var revolt = new FactionObject("test rebels", _home, _peer, FactionType.Abdication);
+        revolt.AddMember(strong);
+        Factions.Add(revolt);
+        check(court.CalculateFactionPower() == 120 && court.Leader == _peer,
+            "Plotting alone neither removes a house from court nor changes its power");
+        revolt.SetRebelKingdom(_temporary);
+        Move(_peer, _temporary);
+        check(court.Leader == strong && court.HasActingLeader && court.IsAwayAtWar(_peer) && court.HasCourtSeat(_peer)
+            && !court.Members.Contains(_peer) && court.CalculateFactionPower() == 110,
+            "The leader's departure transfers court leadership and power without waiting for a tick");
+        var rows = CourtAlignmentTooltip.Build(_peer, court, null);
+        check(rows.Any(row => row.ValueLabel.Contains("taken up arms against its ruler"))
+            && CourtAlignmentTooltip.NameColor(_peer, court).Equals(Color.ConvertStringToColor("#FF5959FF")),
+            "The red name and absence hint identify open rebellion");
+        Move(strong, _temporary);
+        var projection = court.CalculatePowerProjection();
+        check(court.Leader == _player && projection.CommittedRebels.Single() == _player
+            && projection.PledgedPower == 10 && projection.FactionPower == 10 && projection.LoyalistPower == 10,
+            "Both houses leave the court projection without being counted for the loyalists");
+        check(RebellionPowerHelper.CalculateProjectedConflictPower(_home, revolt.Members, revolt.Leader, revolt, false)
+                .PledgedPower == 110 && revolt.Leader == _peer,
+            "The real rebel army still counts both houses under its own leader");
+        Move(_player, Realm("bc_feud_test_claimant"));
+        Call("SanitizeIdeologyMemberships");
+        check(court.DormantCourt && court.Leader == null && court.AbsentHouses.Count == 3
+            && court.CalculateFactionPower() == 0 && CourtAgendaBehavior.MemberCount(court) == 0,
+            "A mixture of feuds and rebellion can leave every seat absent without dissolving the court");
+        Move(_player, _home); Restore();
+        Move(strong, _home); Move(_peer, _home);
+        check(!court.HasAbsentHouses && !court.HasActingLeader && court.Leader == _peer
+            && court.CalculateFactionPower() == 120 && court.Members.Count == 3,
+            "Returning houses restore the court and its original leadership once");
+
+        court = Setup("scenario_york");
+        revolt = new FactionObject("opening war", _home, _peer, FactionType.InstallRuler);
+        revolt.SetRebelKingdom(_temporary);
+        Factions.Add(revolt);
+        Realms[_peer] = _temporary;
+        check(court.CalculateFactionPower() == 10, "A stale roster cannot pledge a foreign house to the court");
+        Call("SanitizeIdeologyMemberships");
+        check(court.IsAwayAtWar(_peer) && court.Leader == _player && court.Members.Single() == _player,
+            "Loading a legacy roster suspends a leader in a tracked scenario rebellion without an ID prefix");
+        Move(_peer, Realm("home_indep_peer"));
+        check(!court.HasAbsentHouses && !court.HasCourtSeat(_peer) && !court.HasActingLeader && court.Leader == _player,
+            "An independent former rebel cannot retain the old court seat");
+    }
+
     private static void CheckPrivateWarAbsence(Action<bool, string> check)
     {
         var court = Setup("bc_feud_test_holder");
@@ -330,7 +385,8 @@ internal static partial class PlayerCourtAffiliationTests
             "The strongest eligible house acts for the absent leader; only active houses count");
         var hint = CourtAlignmentTooltip.Build(_peer, court, null);
         check(hint.Any(r => r.DefinitionLabel == "Absent from Court")
-            && hint.Any(r => r.ValueLabel.Contains("until the dispute is settled")),
+            && hint.Any(r => r.ValueLabel.Contains("until the dispute is settled"))
+            && CourtAlignmentTooltip.NameColor(_peer, court).Equals(Color.ConvertStringToColor("#FFA13FFF")),
             "Away portraits explain the absence instead of predicting alignment");
         var otherSide = Realm("bc_feud_test_claimant");
         Move(strong, otherSide);
@@ -345,7 +401,7 @@ internal static partial class PlayerCourtAffiliationTests
         var save = new Store(); _manager.SyncData(save); save.IsLoading = true;
         _manager = new FactionManagerBehavior(); _manager.SyncData(save);
         Move(strong, _home);
-        check(court.Leader == strong && court.Members.Single() == strong && court.AwayAtPrivateWar.Count == 2,
+        check(court.Leader == strong && court.Members.Single() == strong && court.AbsentHouses.Count == 2,
             "One returning supporter can resume the court before the leader arrives");
         Move(_peer, _home);
         Move(_player, _home); Restore(); Restore();
@@ -377,6 +433,7 @@ internal static partial class PlayerCourtAffiliationTests
             Patch(AccessTools.PropertyGetter(typeof(Hero), "MainHero"), nameof(PlayerHero));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Kingdom"), nameof(ClanRealm));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Leader"), nameof(Leader));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "Fiefs"), nameof(EmptyFiefs));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "RulingClan"), nameof(Ruler));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Clans"), nameof(Clans));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "IsAlive"), nameof(Alive));
@@ -448,16 +505,14 @@ internal static partial class PlayerCourtAffiliationTests
                 var faction = Setup(shell, type);
                 Move(_player, _temporary);
                 check(Pending, "Player court preference captured before temporary transfer: " + shell + "/" + type);
-                check(faction.Members.Contains(_player) == shell.Contains("_rebels_"),
-                    "Existing civil-war retention and feud detachment are unchanged");
+                check(!faction.Members.Contains(_player) && faction.IsAwayAtWar(_player),
+                    "Both private wars and civil wars reserve a seat outside the active roster");
                 Realms[_peer] = _temporary; Realms[_ruler] = _temporary;
                 Neutrality();
                 check(_penalties == 0, "No neutrality penalty in a temporary conflict realm");
-                // Exercise restoration even when a civil-war cleanup has already removed membership.
-                faction.RemoveMember(_player);
                 var save = new Store(); _manager.SyncData(save); save.IsLoading = true;
                 _manager = new FactionManagerBehavior(); _manager.SyncData(save);
-                check(Pending, "Player affiliation receipt survives campaign behavior save/load");
+                check(Pending && faction.IsAwayAtWar(_player), "Player affiliation and absence survive campaign behavior save/load");
                 Move(_player, _home); Restore(); Restore();
                 check(_manager.GetIdeologicalFaction(_player) == faction && faction.Leader == _peer
                     && faction.Members.Count(c => c == _player) == 1 && !Pending && _registrations == 0,
@@ -533,6 +588,7 @@ internal static partial class PlayerCourtAffiliationTests
             Patch(noble, nameof(NotNoble));
             Patch(AccessTools.Method(typeof(IdeologyBehavior), "CalculateRawIdeologyScores"), nameof(Scores));
             CheckPrivateWarAbsence(check);
+            CheckRebelCourtAbsence(check);
             CheckNpcFounding(check);
         }
         finally

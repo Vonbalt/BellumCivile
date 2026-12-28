@@ -12,6 +12,13 @@ namespace BellumCivile.UI
 {
     internal static class CourtAlignmentTooltip
     {
+        internal static Color NameColor(Clan clan, FactionObject faction)
+        {
+            if (faction?.IsAwayAtWar(clan) != true || clan.Kingdom == faction.ParentKingdom)
+                return Color.ConvertStringToColor("#DDC3A1FF");
+            return Color.ConvertStringToColor(FeudingVassals.IsShell(clan.Kingdom) ? "#FFA13FFF" : "#FF5959FF");
+        }
+
         internal static BasicTooltipViewModel Create(Clan clan, FactionObject faction)
         {
             // Gauntlet can request the properties more than once during one hover.
@@ -28,8 +35,11 @@ namespace BellumCivile.UI
             if (faction?.IsAwayAtWar(clan) == true)
             {
                 Title(rows, new TextObject("{=BC_Alignment_Absent}Absent from Court"));
-                Message(rows, new TextObject("{=BC_Alignment_PrivateWar}This house is fighting a private war{DISPUTE}. It can lend neither troops nor influence to the faction until the dispute is settled.")
-                    .SetTextVariable("DISPUTE", FeudingVassals.Dispute(clan)));
+                if (FeudingVassals.IsShell(clan.Kingdom))
+                    Message(rows, new TextObject("{=BC_Alignment_PrivateWar}This house is away from court fighting a private war{DISPUTE}. It can lend neither troops nor influence to the faction until the dispute is settled.")
+                        .SetTextVariable("DISPUTE", FeudingVassals.Dispute(clan)));
+                else if (clan.Kingdom != faction.ParentKingdom)
+                    Message(rows, new TextObject("{=BC_Alignment_CivilWar}This house has taken up arms against its ruler. While in rebellion, it is absent from court and lends neither troops nor influence to the faction."));
                 return rows;
             }
             if (alignment == null || !alignment.Scores.TryGetValue(alignment.Allegiance, out float total))

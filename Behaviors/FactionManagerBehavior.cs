@@ -54,7 +54,12 @@ namespace BellumCivile.Behaviors
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, RealmLeadershipDiagnostics.OnHourlyTick);
             CampaignEvents.OnNewGameCreatedEvent.AddNonSerializedListener(this, ArmInitialCivilWarGrace);
             CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, ApplyInitialCivilWarGrace);
-            CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, _ => ReconcileTraditions());
+            CampaignEvents.OnAfterSessionLaunchedEvent.AddNonSerializedListener(this, _ =>
+            {
+                // Older campaigns left rebels on the voting roster until well after they took up arms.
+                SanitizeIdeologyMemberships();
+                ReconcileTraditions();
+            });
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, MaintainCivilWarGrace);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ProcessSuccessionOpportunities);
@@ -736,8 +741,7 @@ namespace BellumCivile.Behaviors
             {
                 if (faction.IsAwayAtWar(clan))
                 {
-                    if (!FeudingVassals.IsShell(newKingdom))
-                        ReconcileCourtAbsence(faction, clan);
+                    ReconcileCourtAbsence(faction, clan);
                     continue;
                 }
                 if (!faction.Members.Contains(clan)) continue;
@@ -748,16 +752,14 @@ namespace BellumCivile.Behaviors
 
                 if (faction.IsIdeology)
                 {
-                    // Both shells move their houses before the private war is registered.
-                    if (oldKingdom == faction.ParentKingdom && FeudingVassals.IsShell(newKingdom))
+                    // Houses can move to either side of a feud or to a rebel realm before war is declared.
+                    if (IsCourtRebellion(newKingdom, faction.ParentKingdom)
+                        || oldKingdom == faction.ParentKingdom && FeudingVassals.IsShell(newKingdom))
                     {
                         faction.SuspendCourtHouse(clan);
                         continue;
                     }
-                    if (ShouldKeepIdeologyMembership(faction, oldKingdom, newKingdom))
-                    {
-                        continue;
-                    }
+                    if (newKingdom == faction.ParentKingdom) continue;
 
                     faction.RemoveMember(clan);
                     if (faction.Members.Count == 0 && !faction.HasAbsentHouses)
@@ -977,27 +979,12 @@ namespace BellumCivile.Behaviors
             return _rulerRepairFailureLogKeys.Add(key);
         }
 
-        private static bool IsCivilWarRebelKingdom(Kingdom kingdom, Kingdom parentKingdom)
+        private bool IsCourtRebellion(Kingdom kingdom, Kingdom parentKingdom)
         {
-            return kingdom != null
-                && parentKingdom != null
-                && kingdom.StringId.StartsWith(parentKingdom.StringId + "_rebels");
-        }
-
-        private bool ShouldKeepIdeologyMembership(FactionObject faction, Kingdom oldKingdom, Kingdom newKingdom)
-        {
-            if (!faction.IsIdeology || faction.ParentKingdom == null) return false;
-            if (newKingdom == faction.ParentKingdom) return true;
-
-            bool movingIntoTrackedCivilWar = newKingdom != null
-                && GetFactionByRebelKingdom(newKingdom)?.ParentKingdom == faction.ParentKingdom;
-            bool returningFromTrackedCivilWar = oldKingdom != null
-                && GetFactionByRebelKingdom(oldKingdom)?.ParentKingdom == faction.ParentKingdom
-                && newKingdom == faction.ParentKingdom;
-
-            bool movingIntoActiveCivilWar = IsCivilWarRebelKingdom(newKingdom, faction.ParentKingdom);
-            bool returningFromActiveCivilWar = IsCivilWarRebelKingdom(oldKingdom, faction.ParentKingdom) && newKingdom == faction.ParentKingdom;
-            return movingIntoTrackedCivilWar || returningFromTrackedCivilWar || movingIntoActiveCivilWar || returningFromActiveCivilWar;
+            if (kingdom == null || parentKingdom == null || kingdom == parentKingdom || kingdom.IsEliminated) return false;
+            // Opening civil wars may use a scenario's own kingdom ID instead of Bellum's prefix.
+            return kingdom.StringId?.StartsWith(parentKingdom.StringId + "_rebels_", StringComparison.Ordinal) == true
+                || GetFactionByRebelKingdom(kingdom)?.ParentKingdom == parentKingdom;
         }
 
         private void OnClanDestroyed(Clan clan)
@@ -1128,7 +1115,7 @@ namespace BellumCivile.Behaviors
         {
             if (house != null && !house.IsEliminated && !house.IsUnderMercenaryService)
             {
-                if (FeudingVassals.IsShell(house.Kingdom)) return;
+                if (FeudingVassals.IsShell(house.Kingdom) || IsCourtRebellion(house.Kingdom, faction.ParentKingdom)) return;
                 // The player's existing return receipt also handles a successor realm or a newer choice.
                 if (house == Clan.PlayerClan && AwaitingPlayerReturn(faction) && house.Kingdom == faction.ParentKingdom)
                     return;
@@ -1145,27 +1132,16 @@ namespace BellumCivile.Behaviors
             foreach (FactionObject faction in _activeFactions.Where(f => f.IsIdeology).ToList())
             {
                 if (faction.HasAbsentHouses)
-                    foreach (var house in faction.AwayAtPrivateWar.ToList()) ReconcileCourtAbsence(faction, house);
-                HashSet<Kingdom> validRebelKingdoms = new HashSet<Kingdom>(_activeFactions
-                    .Where(f => !f.IsIdeology && f.ParentKingdom == faction.ParentKingdom && f.IsCivilWarActive())
-                    .Select(f => f.GetRebelKingdom())
-                    .Where(k => k != null));
+                    foreach (var house in faction.AbsentHouses.ToList()) ReconcileCourtAbsence(faction, house);
 
                 foreach (Clan member in faction.Members.ToList())
                 {
-                    bool isValidMember = member != null
-                        && !member.IsEliminated
-                        && (
-                            member.Kingdom == faction.ParentKingdom
-                            || validRebelKingdoms.Contains(member.Kingdom)
-                            || IsCivilWarRebelKingdom(member.Kingdom, faction.ParentKingdom)
-                        );
-
-                    if (isValidMember) continue;
-
-                    if (member?.IsEliminated == false && FeudingVassals.IsShell(member.Kingdom)
-                        && FeudingVassals.Current.Parent(member.Kingdom) == faction.ParentKingdom)
+                    if (member?.IsEliminated == false && member.Kingdom == faction.ParentKingdom) continue;
+                    if (member?.IsEliminated == false && !member.IsUnderMercenaryService
+                        && (IsCourtRebellion(member.Kingdom, faction.ParentKingdom)
+                            || FeudingVassals.IsShell(member.Kingdom) && FeudingVassals.Current.Parent(member.Kingdom) == faction.ParentKingdom))
                     {
+                        TrackPlayerCourtTransfer(member, faction.ParentKingdom, member.Kingdom);
                         faction.SuspendCourtHouse(member);
                         continue;
                     }
@@ -1181,10 +1157,12 @@ namespace BellumCivile.Behaviors
 
         public void DetachForeignIdeologiesFromKingdom(Kingdom kingdom)
         {
-            if (kingdom == null) return;
+            if (kingdom == null || IsTemporaryCourtRealm(kingdom)) return;
 
             foreach (FactionObject faction in _activeFactions.Where(f => f.IsIdeology && f.ParentKingdom != kingdom).ToList())
             {
+                foreach (Clan house in faction.AbsentHouses.Where(c => c?.Kingdom == kingdom).ToList())
+                    faction.EndCourtAbsence(house, restore: false);
                 foreach (Clan member in faction.Members.Where(c => c?.Kingdom == kingdom).ToList())
                 {
                     faction.RemoveMember(member);

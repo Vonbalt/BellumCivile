@@ -398,6 +398,7 @@ namespace BellumCivile.UI
 
         [DataSourceProperty] public bool ShowRebelliousIntent => _showRebelliousIntent;
         [DataSourceProperty] public bool ShowPlainPortrait => !_showRebelliousIntent;
+        [DataSourceProperty] public Color ClanNameColor => CourtAlignmentTooltip.NameColor(_clan, _courtFaction);
 
         public void ExecuteBeginFeudHint()
         {

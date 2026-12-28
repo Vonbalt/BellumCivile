@@ -35,6 +35,12 @@ foreach ($binding in @('@Agenda', '@RivalsText')) {
     if ($line.GetAttribute('Brush.FontColor') -ne '@AgendaColor') { throw 'Agenda outcome color binding missing.' }
 }
 Write-Output 'PASS: Matching Crown header and agenda outcome colors are bound.'
+$names = $prefab.SelectNodes("//TextWidget[@Text='@ClanName' and @Brush.FontColor='@ClanNameColor']")
+if ($names.Count -ne 2 -or
+    !$names[0].ParentNode.SelectSingleNode(".//*[@DataSource='{LeaderPortraitVisual}' and @Brush.GlobalAlphaFactor='@CourtPortraitAlpha']") -or
+    !$names[1].ParentNode.SelectSingleNode("./*[@DataSource='{PortraitVisual}' and @Brush.GlobalAlphaFactor='@CourtPortraitAlpha']")) {
+    throw 'Only the court leader and court members should bind the absence colors beside their portraits.'
+}
 $banners = $prefab.SelectSingleNode("//ListPanel[@DataSource='{FavorBanners}']")
 if ($null -eq $banners.SelectSingleNode(".//ButtonWidget[@Command.Click='ExecuteSelect' and @IsEnabled='@IsEnabled' and @Brush='ButtonBrush1']//TextWidget[@Text='@Name']")) {
     throw 'The faction name needs a guarded crown-style selection button.'

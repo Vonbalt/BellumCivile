@@ -92,6 +92,7 @@ namespace BellumCivile.UI
                 OnPropertyChanged(nameof(ShowPlainPortrait));
                 _leaderClan = faction.DisplayLeader;
                 OnPropertyChanged(nameof(LeaderText));
+                OnPropertyChanged(nameof(ClanNameColor));
                 ClanName = _leaderClan.Name.ToString();
                 BannerVisual = new BannerImageIdentifierVM(_leaderClan.Banner, true);
                 if (_leaderClan.Leader?.CharacterObject != null)
@@ -156,14 +157,14 @@ namespace BellumCivile.UI
                         }
                     }
                 }
-                foreach (var clan in faction.AwayAtPrivateWar)
+                foreach (var clan in faction.AbsentHouses)
                     if (clan != null && !clan.IsEliminated && clan != _leaderClan)
                         Members.Add(new FactionMemberVM(clan, faction));
                 HasMembers = Members.Count > 0;
 
                 RebellionPowerProjection projection = faction.CalculatePowerProjection();
-                FactionStrength = (int)projection.FactionPower;
-                LoyalistStrength = (int)projection.LoyalistPower;
+                FactionStrength = (int)System.Math.Round(projection.FactionPower, MidpointRounding.AwayFromZero);
+                LoyalistStrength = (int)System.Math.Round(projection.LoyalistPower, MidpointRounding.AwayFromZero);
                 TotalStrength = FactionStrength + LoyalistStrength;
                 if (TotalStrength <= 0) TotalStrength = 1;
 
@@ -261,9 +262,19 @@ namespace BellumCivile.UI
         [DataSourceProperty] public string PowerText { get => _powerText; set { if (value != _powerText) { _powerText = value; OnPropertyChangedWithValue(value, "PowerText"); } } }
         [DataSourceProperty] public string DiscontentText { get => _discontentText; set { if (value != _discontentText) { _discontentText = value; OnPropertyChangedWithValue(value, "DiscontentText"); } } }
 
-        [DataSourceProperty] public string LeaderText => BackendFactionModel is FactionObject faction && faction.HasActingLeader
-            ? new TextObject("{=BC_Alignment_ActingLeader}Acting Leader").ToString()
-            : new TextObject("{=BC_UI_Leader}Leader").ToString();
+        [DataSourceProperty] public Color ClanNameColor => CourtAlignmentTooltip.NameColor(_leaderClan, BackendFactionModel as FactionObject);
+        [DataSourceProperty] public string LeaderText
+        {
+            get
+            {
+                if (BackendFactionModel is FactionObject faction)
+                {
+                    if (faction.DormantCourt) return new TextObject("{=BC_Alignment_Absent}Absent from Court").ToString();
+                    if (faction.HasActingLeader) return new TextObject("{=BC_Alignment_ActingLeader}Acting Leader").ToString();
+                }
+                return new TextObject("{=BC_UI_Leader}Leader").ToString();
+            }
+        }
         [DataSourceProperty] public string MembersText => new TextObject("{=BC_UI_Members}Members").ToString();
         [DataSourceProperty] public string BalanceOfPowerLabel => new TextObject("{=BC_UI_BalanceOfPower}Balance of Power: ").ToString();
         [DataSourceProperty]

@@ -23,7 +23,7 @@ namespace BellumCivile
             var manager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
             return manager != null && manager.GetFactionsInKingdom(realm).Contains(target)
                 && !manager.GetFactionsInKingdom(realm).Any(f => f.IsGrandCoalition
-                    && (f.IsCoalitionFrom(target.Type) || f.Members.Any(c => target.Members.Contains(c)))
+                    && (f.IsCoalitionFrom(target.Type) || f.Members.Any(target.HasCourtSeat))
                     && (f.IsUltimatumPending || f.IsCivilWarActive() || f.HasTrackedRebelKingdom));
         }
 

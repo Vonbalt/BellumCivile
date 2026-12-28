@@ -1015,3 +1015,4 @@ Added persuasion and bribery options to influence court faction alignment ahead 
 1.5.11 CHANGELOG
 
 Expanded title grants with a redesigned menu, allowing rulers and vassals to grant individual titles or entire estates, establish new vassal houses and advance family inheritances by founding cadet branches during their lifetime.
+Fixed court factions counting absent houses toward their power and leadership during civil wars, with color-coded clan names and explanatory tooltips for houses away fighting rebellions or private wars.

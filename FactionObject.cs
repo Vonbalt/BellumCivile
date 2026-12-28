@@ -78,6 +78,7 @@ namespace BellumCivile
         [SaveableField(47)] private string _traditionFaith;
         [SaveableField(48)] private string _faithProvider;
         [SaveableField(49)] private int _singleHouseTerms;
+        // Original private-war save slot; both kinds of court absence use the same return rules.
         [SaveableField(50)] private List<Clan> _awayAtPrivateWar;
         [SaveableField(51)] private Clan _absentCourtLeader;
         internal string TraditionFaith => _faithProvider == CalradiaPolitics.FaithApi ? _traditionFaith : null;
@@ -641,12 +642,14 @@ namespace BellumCivile
         internal bool HasSpentThreeTermsAlone => _singleHouseTerms >= 3;
 
         // Keep absent houses out of Members: that list also pledges troops, influence and votes.
-        internal IReadOnlyList<Clan> AwayAtPrivateWar => (IReadOnlyList<Clan>)_awayAtPrivateWar ?? Array.Empty<Clan>();
+        internal IReadOnlyList<Clan> AbsentHouses => (IReadOnlyList<Clan>)_awayAtPrivateWar ?? Array.Empty<Clan>();
         internal bool HasAbsentHouses => _awayAtPrivateWar?.Count > 0;
         internal bool DormantCourt => HasAbsentHouses && Members.Count == 0;
         internal bool HasActingLeader => _absentCourtLeader != null && Leader != null;
         internal Clan DisplayLeader => Leader ?? _absentCourtLeader ?? _awayAtPrivateWar?.FirstOrDefault();
         internal bool IsAwayAtWar(Clan house) => house != null && _awayAtPrivateWar?.Contains(house) == true;
+        // For political ties and reactions only. Use Members for participation and power.
+        internal bool HasCourtSeat(Clan house) => IsIdeology && house != null && (Members.Contains(house) || IsAwayAtWar(house));
 
         internal void SuspendCourtHouse(Clan house)
         {

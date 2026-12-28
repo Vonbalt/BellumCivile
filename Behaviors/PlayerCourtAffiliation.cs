@@ -25,7 +25,9 @@ namespace BellumCivile.Behaviors
 
         internal void ForgetPlayerCourtAffiliation()
         {
-            if (_playerCourtReturnClan != null && !FeudingVassals.IsShell(_playerCourtReturnClan.Kingdom))
+            // Changing playable houses does not forfeit the former house's seat while it is at war.
+            if (_playerCourtReturnClan != null && (_playerCourtReturnClan == Clan.PlayerClan
+                || !IsTemporaryCourtRealm(_playerCourtReturnClan.Kingdom)))
                 foreach (var faction in _activeFactions.Where(f => f.IsAwayAtWar(_playerCourtReturnClan)).ToList())
                     faction.EndCourtAbsence(_playerCourtReturnClan, restore: false);
             _playerCourtReturnClan = null;
