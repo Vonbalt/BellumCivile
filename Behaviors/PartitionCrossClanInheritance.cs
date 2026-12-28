@@ -383,7 +383,9 @@ namespace BellumCivile.Behaviors
                     IncomingSourceHead = record.GoldDonor,
                     GoldRecipient = recipient.Leader,
                     EndowmentGold = record.GoldDonor == recipient.Leader
-                        || share.IsEscheat || record.PolicyVersion > 0 && !share.ReceivesGold ? 0 : record.GoldPerShare
+                        || share.IsEscheat || record.PolicyVersion > 0 && !share.ReceivesGold ? 0
+                        : record.PolicyVersion == 0 ? record.GoldPerShare
+                        : InheritanceAdvances.GoldDue(record.Deceased, share.Heir, record.GoldPerShare)
                 };
             if (!share.GoldPayment.GoldDebited && share.GoldPayment.EndowmentGold > 0
                 && share.GoldPayment.EndowmentDonor?.IsAlive != true)

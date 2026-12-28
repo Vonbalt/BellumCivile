@@ -141,8 +141,6 @@ namespace BellumCivile.Behaviors
                 return new TextObject("{=BC_Handover_Family}This relative cannot inherit leadership of your house.");
             if (_formerPlayerHeads.Contains(heir))
                 return new TextObject("{=BC_Handover_Former}This relative has already stepped aside.");
-            if (HasInheritanceAdvance(player, heir))
-                return new TextObject("{=BC_Handover_Endowed}This heir has already received a share of the estate.");
             if (partition?.HasCrossClanShare(heir) == true)
                 return new TextObject("{=BC_Handover_Inheritance}This heir awaits an inheritance from another house.");
             if (heir.OriginClan != null && heir.OriginClan != player.Clan && partition?.SharesDynasty(heir.OriginClan, player.Clan) != true)

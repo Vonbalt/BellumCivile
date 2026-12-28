@@ -104,6 +104,11 @@ namespace BellumCivile
         [SaveableField(94)] public Hero HouseholdChoiceHeir;
         [SaveableField(95)] public CampaignTime HouseholdChoiceStarted;
         [SaveableField(96)] public bool HouseholdChoiceAnswered;
+        // Rank plus one, so old saves and cash-only advances default to "not recorded".
+        [SaveableField(97)] public int GrantedRank;
+        [SaveableField(98)] public string GrantRootId;
+        [SaveableField(99)] public int GrantAudienceId;
+        [SaveableField(100)] public int GrantRelation;
         public bool IsAbdication => VoluntaryAbdication || ForcedAbdication;
         public Clan EndowmentHouse => IncomingSourceHouse ?? PreviousHouse;
         public Hero EndowmentDonor => IncomingSourceHead ?? Predecessor;

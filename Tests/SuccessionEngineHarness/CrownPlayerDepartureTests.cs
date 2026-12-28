@@ -334,8 +334,8 @@ internal static class CrownPlayerDepartureTests
             var fields = typeof(CrownAccessionRecord).GetFields().Select(field => field.GetCustomAttributesData()
                 .SingleOrDefault(attribute => attribute.AttributeType.Name == "SaveableFieldAttribute"))
                 .Where(attribute => attribute != null).Select(attribute => Convert.ToInt32(attribute.ConstructorArguments[0].Value)).ToArray();
-            check(fields.Length == 96 && fields.Distinct().Count() == 96 && fields.Min() == 1 && fields.Max() == 96,
-                "Household choices append four unique save fields after the 92 original accession and farewell fields");
+            check(fields.OrderBy(i => i).SequenceEqual(Enumerable.Range(1, 100)),
+                "Household grants append four unique save fields after the 96 accession and household choice fields");
 
             var transfer = Behavior.Assembly.GetType("BellumCivile.Behaviors.LivingHouseholdHandover", true);
             Patch(AccessTools.Method(transfer, "Supported"), nameof(Yes));

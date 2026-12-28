@@ -72,7 +72,6 @@ namespace BellumCivile.Behaviors
         private static bool IsEligibleMixedFounder(CrossClanEstateRecord estate, Hero heir) =>
             IsValidNaturalHeirAtDeath(heir, estate.Source, estate.Deceased)
             && heir != estate.Source.Leader
-            && CrownAccessionBehavior.Instance?.HasInheritanceAdvance(estate.Deceased, heir) != true
             && SuccessionLawHelper.IsEligibleUnderSuccessionLaws(heir, estate.Deceased,
                 new SuccessionLawSet(estate.GenderLaw, estate.SuccessionLaw));
 

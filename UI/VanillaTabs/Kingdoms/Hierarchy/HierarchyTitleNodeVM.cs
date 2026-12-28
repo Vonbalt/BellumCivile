@@ -540,43 +540,12 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 LordshipPlayerActions.ShowGrant(LordshipVillage, () => _onHierarchyChanged?.Invoke(LordshipParent.Title.TitleId));
                 return;
             }
-            FeudalGrantPreview preview = FeudalTitlePlayerActionService.GetGrantPreview(Clan.PlayerClan, Title);
-            if (!preview.CanOpen)
-            {
-                RefreshPlayerActions();
-                return;
-            }
-
-            List<InquiryElement> choices = preview.Recipients
-                .Select(recipient => new InquiryElement(
-                    recipient,
-                    recipient.Clan?.Name?.ToString() ?? new TextObject("{=BC_Hierarchy_UnknownClan}Unknown Clan").ToString(),
-                    null,
-                    recipient.CanReceive,
-                    BuildGrantRecipientHint(recipient)))
-                .ToList();
-
-            TextObject description = new TextObject("{=BC_Hierarchy_GrantChooseDesc}Choose which vassal should receive the {TITLE_NAME}. The grant will cost {INFLUENCE_COST} influence.");
-            description.SetTextVariable("TITLE_NAME", new TextObject("{=!}" + FormatTitleName(Title)));
-            description.SetTextVariable("INFLUENCE_COST", (int)Math.Ceiling(preview.InfluenceCost));
-
-            MultiSelectionInquiryData inquiry = new MultiSelectionInquiryData(
-                new TextObject("{=BC_Hierarchy_GrantChooseTitle}Grant Title").ToString(),
-                description.ToString(),
-                choices,
-                true,
-                1,
-                1,
-                new TextObject("{=BC_Hierarchy_ActionGrant}Grant").ToString(),
-                new TextObject("{=BC_UI_Cancel}Cancel").ToString(),
-                selected =>
+            if (FeudalGrantPlan.OpenBlock(Title) != null
+                || !Grants.HouseGrantWindow.Show(Title, null, Title.TitleType, success =>
                 {
-                    FeudalGrantRecipientPreview recipient = selected?.FirstOrDefault()?.Identifier as FeudalGrantRecipientPreview;
-                    if (recipient?.Clan != null)
-                        ShowGrantConfirmation(recipient);
-                },
-                null);
-            MBInformationManager.ShowMultiSelectionInquiry(inquiry, true);
+                    if (success) _onHierarchyChanged?.Invoke(Title.TitleId);
+                    else RefreshPlayerActions();
+                })) RefreshPlayerActions();
         }
 
         [DataSourceProperty] public bool FocusRequested { get; private set; }
@@ -1070,46 +1039,6 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             _onHierarchyChanged?.Invoke(Title?.TitleId);
         }
 
-        private void ShowGrantConfirmation(FeudalGrantRecipientPreview recipient)
-        {
-            if (recipient?.Clan == null)
-                return;
-
-            TextObject description = recipient.CreatesIndependentRealm
-                ? new TextObject("{=BC_Hierarchy_GrantConfirmIndependentDesc}Grant the {TITLE_NAME} to the {RECIPIENT_CLAN} for {INFLUENCE_COST} influence? Because this title equals your own sovereign rank, they will become an independent peer. Expected relation gain: +{RELATION_GAIN}.")
-                : new TextObject("{=BC_Hierarchy_GrantConfirmDesc}Grant the {TITLE_NAME} to the {RECIPIENT_CLAN} for {INFLUENCE_COST} influence? Expected relation gain: +{RELATION_GAIN}.");
-            description.SetTextVariable("TITLE_NAME", new TextObject("{=!}" + FormatTitleName(Title, recipient.Clan)));
-            description.SetTextVariable("RECIPIENT_CLAN", recipient.Clan.Name ?? new TextObject("?"));
-            description.SetTextVariable("INFLUENCE_COST", (int)Math.Ceiling(FeudalTitlePlayerActionService.GrantInfluenceCost));
-            description.SetTextVariable("RELATION_GAIN", recipient.RelationGain);
-
-            InformationManager.ShowInquiry(new InquiryData(
-                new TextObject("{=BC_Hierarchy_GrantConfirmTitle}Grant Title").ToString(),
-                description.ToString(),
-                true,
-                true,
-                new TextObject("{=BC_Hierarchy_ActionGrant}Grant").ToString(),
-                new TextObject("{=BC_UI_Cancel}Cancel").ToString(),
-                () => CompletePlayerGrant(recipient.Clan),
-                null), true);
-        }
-
-        private void CompletePlayerGrant(Clan recipientClan)
-        {
-            if (!FeudalTitlePlayerActionService.TryExecuteGrant(Clan.PlayerClan, Title, recipientClan, out FeudalGrantResult result, out string reason))
-            {
-                ShowActionFailure(reason);
-                RefreshPlayerActions();
-                return;
-            }
-
-            TextObject message = new TextObject("{=BC_Hierarchy_GrantCompleted}The {TITLE_NAME} has been granted to the {RECIPIENT_CLAN}.");
-            message.SetTextVariable("TITLE_NAME", new TextObject("{=!}" + FormatTitleName(Title, recipientClan)));
-            message.SetTextVariable("RECIPIENT_CLAN", recipientClan?.Name ?? new TextObject("?"));
-            InformationManager.DisplayMessage(new InformationMessage(message.ToString()));
-            _onHierarchyChanged?.Invoke(result?.Title?.TitleId ?? Title?.TitleId);
-        }
-
         private void RefreshPlayerActions()
         {
             if (!IsTitleNode)
@@ -1162,7 +1091,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             FeudalFormationPreview formation = FeudalTitlePlayerActionService.GetFormationPreview(Clan.PlayerClan, Title);
             FeudalRevocationPreview revocation = FeudalTitlePlayerActionService.GetRevocationPreview(Clan.PlayerClan, Title);
             FeudalServicePreview service = FeudalTitlePlayerActionService.GetServicePreview(Clan.PlayerClan, Title);
-            FeudalGrantPreview grant = FeudalTitlePlayerActionService.GetGrantPreview(Clan.PlayerClan, Title);
+            var grantBlockReason = FeudalGrantPlan.OpenBlock(Title);
             FeudalRenamePreview rename = FeudalTitlePlayerActionService.GetRenamePreview(Clan.PlayerClan, Title);
             FeudalDissolutionPreview dissolution = FeudalTitlePlayerActionService.GetDissolutionPreview(Clan.PlayerClan, Title);
 
@@ -1172,7 +1101,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             IsFormationVisible = formation.IsVisible;
             IsFormationEnabled = formation.CanForm;
             IsServiceEnabled = service.CanChange;
-            IsGrantEnabled = grant.CanOpen;
+            IsGrantEnabled = grantBlockReason == null;
             IsRenameEnabled = rename.CanRename;
             IsDissolutionEnabled = dissolution.CanDissolve;
             ClaimHint = new HintViewModel(BuildClaimHint(fabrication));
@@ -1180,7 +1109,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             RevocationHint = new HintViewModel(BuildRevocationHint(revocation));
             FormationHint = new HintViewModel(BuildFormationHint(formation));
             ServiceHint = new HintViewModel(BuildServiceHint(service));
-            GrantHint = new HintViewModel(BuildGrantHint(grant));
+            GrantHint = new HintViewModel(grantBlockReason ?? new TextObject("{=BC_Grant_Open}Choose a vassal, relative or retainer to receive this title."));
             RenameHint = new HintViewModel(BuildRenameHint(rename));
             DissolutionHint = new HintViewModel(BuildDissolutionHint(dissolution));
         }
@@ -1593,17 +1522,6 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             return hint.ToString();
         }
 
-        private TextObject BuildGrantHint(FeudalGrantPreview preview)
-        {
-            TextObject text = preview != null && preview.CanOpen
-                ? new TextObject("{=BC_Hierarchy_GrantHintTenure}Grant the {TITLE_NAME} to a settled vassal. Cost: {INFLUENCE_COST} influence.\n\nOnly the rights your house holds transfer. A barony's settlement changes hands only if your house holds it de facto. Higher titles require the recipient to hold an immediate subordinate title.")
-                : new TextObject("{=BC_Hierarchy_GrantHintDisabled}You cannot grant the {TITLE_NAME}: {REASON}\n\nOnly titles held directly by your ruling clan can be granted to settled vassals.");
-            text.SetTextVariable("TITLE_NAME", new TextObject("{=!}" + FormatTitleName(Title)));
-            text.SetTextVariable("INFLUENCE_COST", (int)Math.Ceiling(preview?.InfluenceCost ?? FeudalTitlePlayerActionService.GrantInfluenceCost));
-            text.SetTextVariable("REASON", preview?.RestrictionReason ?? GetActionReason(preview?.Reason));
-            return text;
-        }
-
         private TextObject BuildDissolutionHint(FeudalDissolutionPreview preview)
         {
             TextObject text = preview != null && preview.CanDissolve
@@ -1642,40 +1560,6 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             text.SetTextVariable("TITLE_NAME", new TextObject("{=!}" + FormatTitleName(Title)));
             text.SetTextVariable("REASON", GetActionReason(preview?.Reason));
             return text;
-        }
-
-        private string BuildGrantRecipientHint(FeudalGrantRecipientPreview recipient)
-        {
-            if (recipient == null)
-                return string.Empty;
-
-            TextObject hint = recipient.CanReceive
-                ? new TextObject("{=BC_Hierarchy_GrantRecipientHintEnabled}Grant to the {RECIPIENT_CLAN}.\nRelation gain: +{RELATION_GAIN}\nTransfers: {TRANSFER_SCOPE}{CLAIM_BONUS}{INDEPENDENCE}")
-                : new TextObject("{=BC_Hierarchy_GrantRecipientHintDisabled}The {RECIPIENT_CLAN} cannot receive this title: {REASON}");
-            hint.SetTextVariable("RECIPIENT_CLAN", recipient.Clan?.Name ?? new TextObject("?"));
-            hint.SetTextVariable("RELATION_GAIN", recipient.RelationGain);
-            hint.SetTextVariable("REASON", GetActionReason(recipient.Reason));
-            hint.SetTextVariable("TRANSFER_SCOPE", BuildGrantTransferScope(recipient));
-            hint.SetTextVariable("CLAIM_BONUS", recipient.HadClaim
-                ? new TextObject("{=BC_Hierarchy_GrantClaimBonus}\nClaim recognized: +5 relation")
-                : new TextObject(""));
-            hint.SetTextVariable("INDEPENDENCE", recipient.CreatesIndependentRealm
-                ? new TextObject("{=BC_Hierarchy_GrantIndependentHint}\nCreates an independent peer realm; relation gains are doubled.")
-                : new TextObject(""));
-            return hint.ToString();
-        }
-
-        private static TextObject BuildGrantTransferScope(FeudalGrantRecipientPreview recipient)
-        {
-            if (recipient == null)
-                return new TextObject("{=BC_Hierarchy_GrantTransferNone}none");
-            if (recipient.TransfersDeJure && recipient.TransfersDeFacto)
-                return new TextObject("{=BC_Hierarchy_GrantTransferFull}de jure and de facto");
-            if (recipient.TransfersDeJure)
-                return new TextObject("{=BC_Hierarchy_GrantTransferDeJure}de jure only");
-            if (recipient.TransfersDeFacto)
-                return new TextObject("{=BC_Hierarchy_GrantTransferDeFacto}de facto only");
-            return new TextObject("{=BC_Hierarchy_GrantTransferNone}none");
         }
 
         private static TextObject GetActionReason(string reason)

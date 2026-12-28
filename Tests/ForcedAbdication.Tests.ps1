@@ -24,7 +24,7 @@ Check ($forced.Contains('HasCommittedHouseholdSettlement(record) || record.Incom
 Check ($faction -match 'AbdicationLaws' -and $war -match 'faction.AbdicationLaws, faction.AbdicationCauseId, abdicationHeir') 'Collapsed settlement carries the original law, cause and heir context.'
 Check ($war -match 'CrownAccessionBehavior.Instance\?\.IsPending\(rewardKingdom\) == true') 'Tribunals wait for Crown settlement, not merely absence of a ballot.'
 Check ($forced -match 'ResolveWhitePeace\(faction, rebel, demandSatisfied: true\)' -and $crown -match 'SettleSatisfiedAbdicationFactions\(\)') 'Completed lawful succession closes remaining target-specific rebellions as a satisfied demand.'
-Check ($law -match 'HasInheritanceAdvance' -and $partition -match 'HasInheritanceAdvance' -and $inheritance -match 'HasInheritanceAdvance') 'Law ordering, estate planning and delayed partition consult inheritance advances.'
+Check ($law -match 'applyInheritanceAdvances = false' -and $partition -match 'UnsettledHeirs' -and $inheritance -match 'InheritanceAdvances.Rank') 'Advances reduce the ranked property share, not eligibility under succession law.'
 Check ($voluntary -match 'first.EndowmentGold == second.EndowmentGold' -and $voluntary -match 'Gold: \{GOLD\}') 'Voluntary preview displays and revalidates the gold share.'
 Check ($forced.IndexOf('record.GoldCredited = true') -lt $forced.IndexOf('OnHeroOrPartyTradedGold')) 'Gold receipt precedes external trade callbacks.'
 Check ($forced -notmatch 'ChangePlayerCharacterAction|ApplyHeirSelectionAction|QueueDeferredSuccessionVote') 'Forced inheritance does not replace player control or queue an ordinary election.'

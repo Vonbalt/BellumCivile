@@ -30,7 +30,7 @@ internal static partial class DomesticEstateTests
     private static bool RealmClans(Kingdom __instance, ref MBReadOnlyList<Clan> __result)
     { __result = new MBReadOnlyList<Clan>(_world.Houses.Where(c => c.Kingdom == __instance).ToList()); return false; }
     private static bool Lord(ref bool __result) { __result = true; return false; }
-    private static bool NoMainHero(ref Hero __result) { __result = null; return false; }
+    private static bool MainHero(ref Hero __result) { __result = _world?.Main; return false; }
     private static bool Child(Hero __instance, ref bool __result) { __result = __instance.Age < 18; return false; }
     private static bool FindHero(string __0, ref Hero __result)
     { __result = _world.Ages.Keys.FirstOrDefault(h => h.StringId == __0); return false; }
@@ -84,7 +84,7 @@ internal static partial class DomesticEstateTests
         getter(typeof(Clan), "Settlements", nameof(Settlements)); getter(typeof(Kingdom), "Clans", nameof(RealmClans));
         getter(typeof(Hero), "IsLord", nameof(Lord)); getter(typeof(Hero), "IsChild", nameof(Child));
         getter(typeof(Hero), "Gold", nameof(MixedGold));
-        getter(typeof(Hero), "MainHero", nameof(NoMainHero));
+        getter(typeof(Hero), "MainHero", nameof(MainHero));
         patch(AccessTools.Method(typeof(PartitionSuccessionBehavior), "ResolveHero"), nameof(FindHero));
         patch(AccessTools.Method(typeof(PartitionSuccessionBehavior), "CanPrepareCrownPartitionDiplomacy"), nameof(Diplomacy));
         patch(AccessTools.Method(typeof(FeudalTitleBehavior), "ResolveCrownPartitionResidence"), nameof(Residence));

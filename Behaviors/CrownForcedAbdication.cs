@@ -81,6 +81,7 @@ namespace BellumCivile.Behaviors
 
         public bool HasInheritanceAdvance(Hero predecessor, Hero heir) => predecessor != null && heir != null
             && (SuccessionChallengeBehavior.Instance?.HasInheritanceAdvance(predecessor, heir) == true
+                || InheritanceAdvances.ProvidedFor(predecessor, heir)
                 || _accessions.Any(r => (r.IncomingHousePrepared
                     ? r.HasLivingEndowment && (r.DeliveredGold > 0 || r.DeliveredFiefs.Count > 0 || r.DeliveredTitles.Count > 0)
                     : r.IsAbdication)

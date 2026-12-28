@@ -60,7 +60,8 @@ namespace BellumCivile.Behaviors
                 && r.DeadLeaderId == predecessor.StringId);
 
         internal bool HasPendingUpperTitleSettlement(Clan clan) => clan != null
-            && _pendingPartitions.Any(r => r != null && r.ParentClanId == clan.StringId);
+            && (_pendingGrant?.EndowmentHouse == clan || _pendingGrant?.Cadet == clan
+                || _pendingPartitions.Any(r => r != null && r.ParentClanId == clan.StringId));
 
         internal bool HasActivePartition(Clan house, Hero predecessor = null) =>
             house != null && _pendingPartitions.Any(r => r != null
@@ -87,6 +88,9 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BC_CrossClanDeathEstates", ref _crossClanEstates);
             dataStore.SyncData("BC_CadetClanNames", ref _cadetNames);
             dataStore.SyncData("BC_CadetDynasties", ref _cadetDynasties);
+            dataStore.SyncData("BC_FamilyGrants", ref _familyGrants);
+            dataStore.SyncData("BC_PendingHouseGrant", ref _pendingGrant);
+            _familyGrants = _familyGrants ?? new List<CrownAccessionRecord>();
             _cadetDynasties = _cadetDynasties ?? new Dictionary<string, string>();
             _cadetNames = _cadetNames ?? new Dictionary<string, CadetNameRecord>();
             _crossClanEstates = _crossClanEstates ?? new List<CrossClanEstateRecord>();
@@ -166,6 +170,7 @@ namespace BellumCivile.Behaviors
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
             EnsureCollectionsInitialized();
+            RegisterFamilyGrants(starter);
             RestorePendingEstateHeads();
             RepairPartitionCadetParties();
             RefreshKnownClanLeaders();
@@ -186,6 +191,7 @@ namespace BellumCivile.Behaviors
 
         private void OnHourlyTick()
         {
+            if (_pendingGrant != null) ResumeHouseGrant();
             ProcessCrossClanEstates();
             if (!BellumCivileOptions.EnablePartitionSuccession)
                 return;
@@ -302,6 +308,7 @@ namespace BellumCivile.Behaviors
                 var plan = FeudalInheritancePlanner.BuildPlan(parentClan, deadLeader, fiefs, secondaryHeirs,
                     partitionEstateTitles, reservedFiefs, primarySovereignTitle?.TitleId ?? string.Empty);
                 inheritanceUnits = plan.SecondaryPackages;
+                secondaryHeirs = FeudalInheritancePlanner.UnsettledHeirs(plan, secondaryHeirs);
                 partitionEstateTitles = plan.EstateTitles.ToList();
                 TracePartition($"applying partition for {parentClan.StringId}: fiefs={fiefs.Count}; reserved_personal_holdings={reservedFiefs}; estate_titles={FormatTitleIds(partitionEstateTitles)}; primary_chain={FormatTitleIds(plan.PrimaryTitleChain)}; reserved_fiefs={FormatFiefIds(plan.ReservedPersonalFiefs)}; units={inheritanceUnits.Count}; heirs={FormatHeroIds(secondaryHeirs)}.");
                 if (inheritanceUnits.Count == 0) return true;
@@ -414,7 +421,7 @@ namespace BellumCivile.Behaviors
             if (createdCadets.Count > 0)
             {
                 titleBehavior?.RegisterPartitionHouseClaims(parentClan, deadLeader, partitionBranches, partitionEstateFiefs, partitionEstateTitles);
-                int transferredGold = DistributePartitionGold(parentClan, createdCadets);
+                int transferredGold = DistributePartitionGold(parentClan, createdCadets, deadLeader, partitionBranches);
                 Campaign.Current.GetCampaignBehavior<SuccessionYearlySummaryBehavior>()?.RecordPartitionGoldTransfer(transferredGold);
                 Campaign.Current.GetCampaignBehavior<IdeologyBehavior>()?.RefreshKingdomIdeologies(kingdom);
                 if (!record.IntegrationPublished && BellumIntegrationBehavior.Current != null)
@@ -533,7 +540,8 @@ namespace BellumCivile.Behaviors
                 && unitFiefsUnderTitle.All(fief => transferredSettlementIds.Contains(fief.Settlement.StringId));
         }
 
-        private static int DistributePartitionGold(Clan parentClan, IReadOnlyCollection<Clan> cadetClans)
+        private static int DistributePartitionGold(Clan parentClan, IReadOnlyCollection<Clan> cadetClans,
+            Hero donor, List<Tuple<Clan, Hero>> branches)
         {
             if (parentClan?.Leader == null || cadetClans == null || cadetClans.Count == 0)
                 return 0;
@@ -549,9 +557,10 @@ namespace BellumCivile.Behaviors
                 if (cadetClan?.Leader == null || cadetClan.Leader == parentClan.Leader)
                     continue;
 
-                int amount = Math.Min(share, parentClan.Leader.Gold);
+                int amount = Math.Min(InheritanceAdvances.GoldDue(donor,
+                    branches.First(b => b.Item1 == cadetClan).Item2, share), parentClan.Leader.Gold);
                 if (amount <= 0)
-                    break;
+                    continue;
 
                 GiveGoldAction.ApplyBetweenCharacters(parentClan.Leader, cadetClan.Leader, amount, false);
                 totalTransferred += amount;
@@ -670,7 +679,8 @@ namespace BellumCivile.Behaviors
             {
                 if (partition == null)
                     Campaign.Current.GetCampaignBehavior<DynasticClaimBehavior>()?.RegisterCadetDynasticTie(
-                        cadet, heir, record.Realm, parent, record.ChallengeConcession ? "succession_concession_cadet"
+                        cadet, heir, record.Realm, parent, record.GrantRootId != null ? "family_grant_cadet"
+                            : record.ChallengeConcession ? "succession_concession_cadet"
                             : record.IsAbdication ? "abdication_cadet" : "crown_accession_cadet");
                 record.CadetAnnounced = true;
                 CampaignEventDispatcher.Instance.OnClanCreated(cadet, isCompanion: false);
@@ -987,8 +997,7 @@ namespace BellumCivile.Behaviors
 
         private static bool IsStillEligibleSecondaryHeir(Hero hero, Clan parentClan, Hero deadLeader)
         {
-            return CrownAccessionBehavior.Instance?.HasInheritanceAdvance(deadLeader, hero) != true
-                && IsValidNaturalHeirAtDeath(hero, parentClan, deadLeader)
+            return IsValidNaturalHeirAtDeath(hero, parentClan, deadLeader)
                 && SuccessionLawHelper.IsEligibleUnderSuccessionLaws(
                     hero,
                     deadLeader,

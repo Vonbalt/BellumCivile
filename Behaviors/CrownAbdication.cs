@@ -87,8 +87,9 @@ namespace BellumCivile.Behaviors
             var share = FeudalInheritancePlanner.GetPrimaryHeirShare(plan, record.Heir, BellumCivileOptions.EnablePartitionSuccession);
             record.CadetNamingSettlementId = share.PrimaryFief?.Settlement?.StringId;
             int otherBeneficiaries = BellumCivileOptions.EnablePartitionSuccession
-                ? Math.Min(plan.SecondaryPackages.Count, plan.NaturalHeirs.Count(h => h != record.Heir)) : 0;
-            record.EndowmentGold = CalculateAbdicationGold(record.Predecessor.Gold, otherBeneficiaries);
+                ? FeudalInheritancePlanner.SecondaryRecipients(plan, record.Heir).Count : 0;
+            record.EndowmentGold = InheritanceAdvances.GoldDue(record.Predecessor, record.Heir,
+                CalculateAbdicationGold(record.Predecessor.Gold, otherBeneficiaries));
             record.EndowmentFiefs = share.Fiefs
                 .Select(fief => fief.Settlement.StringId).OrderBy(id => id, StringComparer.Ordinal).ToList();
             var titleBehavior = Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>();
@@ -102,7 +103,7 @@ namespace BellumCivile.Behaviors
             if (preview.Emergency)
                 return new TextObject("{=BC_AbdicationEmergencyPreview}You have no lawful heir. The nobles will elect a new ruling house. You will not be a candidate, and you will retain your character, clan, estates and treasury. Continue?");
             var text = new TextObject(preview.CreatesCadet
-                ? "{=BC_AbdicationCadetPreview}The Crown of {REALM} will pass to {HEIR}. {HEIR} will found the ruling house of {HOUSE}. An eligible spouse may accompany them; existing children will remain in their current clan.\n\nInheritance granted now:\n{FIEFS}\nLegal titles: {TITLES}\nGold: {GOLD}\n\n{REGENCY}\nYou will continue as {RULER}, leading your original clan. The rest of your treasury remains yours. This inheritance is granted now, not again upon your death. Continue?"
+                ? "{=BC_AbdicationCadetPreview}The Crown of {REALM} will pass to {HEIR}. {HEIR} will found the ruling house of {HOUSE}. An eligible spouse may accompany them; existing children will remain in their current clan.\n\nInheritance granted now:\n{FIEFS}\nLegal titles: {TITLES}\nGold: {GOLD}\n\n{REGENCY}\nYou will continue as {RULER}, leading your original clan. The rest of your treasury remains yours. These lands and gold will count towards {HEIR}'s inheritance. Continue?"
                 : "{=BC_AbdicationExternalPreview}The Crown of {REALM} will pass to {HEIR} of {HOUSE}.\n\n{REGENCY}\nYou will retain your character, original clan, estates and treasury. Continue?");
             text.SetTextVariable("GOLD", preview.EndowmentGold);
             text.SetTextVariable("REALM", preview.Realm.Name);

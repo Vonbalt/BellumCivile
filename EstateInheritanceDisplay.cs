@@ -35,6 +35,26 @@ namespace BellumCivile
             if (hero == null || Campaign.Current == null)
                 return entries;
 
+            var titles = Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>();
+            foreach (var receipt in InheritanceAdvances.ReceivedBy(hero))
+            {
+                var text = FromPerson(receipt.EndowmentDonor, receipt.EndowmentHouse,
+                    "{=BC_Grant_ReceivedFrom}Received in advance from {PERSON} of {HOUSE}");
+                var delivered = new HashSet<string>(receipt.DeliveredTitles);
+                foreach (string id in receipt.DeliveredFiefs)
+                {
+                    var land = Settlement.Find(id);
+                    if (land != null && titles?.TryGetBarony(land, out var barony) == true)
+                        delivered.Add(barony.TitleId);
+                }
+                foreach (var title in delivered.Select(id => titles?.GetTitle(id)).Where(t => t?.IsActive == true)
+                    .OrderByDescending(t => t.TitleType).ThenBy(t => t.TitleId))
+                {
+                    string label = new TextObject("{=BC_Grant_Received}Received: {TITLE}")
+                        .SetTextVariable("TITLE", FeudalTitleDisplayHelper.FormatTitleName(title, receipt.EndowmentHouse)).ToString();
+                    entries.Add(new HeroTitleLinkVM(label, string.Empty, title.TitleId, context: text));
+                }
+            }
             List<CrossClanEstateRecord> pending = GetPendingEstates();
             var pendingSources = new HashSet<Clan>(pending.Select(record => record.Source));
             foreach (CrossClanEstateRecord record in pending)

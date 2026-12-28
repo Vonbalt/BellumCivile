@@ -184,7 +184,7 @@ namespace BellumCivile.Behaviors
                 values.Add(hero.Spouse); values.Add(hero.IsFemale); values.Add(Math.Floor(hero.Age));
                 values.Add(hero.GetSkillValue(DefaultSkills.Leadership)); values.Add(hero.GetSkillValue(DefaultSkills.Charm));
                 values.Add(hero.GetSkillValue(DefaultSkills.Steward)); values.Add(hero.GetSkillValue(DefaultSkills.Tactics));
-                values.Add(CrownAccessionBehavior.Instance?.HasInheritanceAdvance(sovereign, hero) == true);
+                values.Add(InheritanceAdvances.ProvidedFor(sovereign, hero));
             }
             foreach (var fief in clan.Fiefs) { values.Add(fief); values.Add(fief.OwnerClan); values.Add(fief.Prosperity); }
             if (titles != null)
@@ -216,7 +216,7 @@ namespace BellumCivile.Behaviors
             var cache = Cache(realm);
             double majority = SuccessionLawHelper.GetAgeOfMajority();
             bool dependent = hero.Age >= majority && hero.Clan == realm.RulingClan && hero != hero.Clan.Leader
-                && hero != Sovereign(realm) && CrownAccessionBehavior.Instance?.HasInheritanceAdvance(memory.Sovereign, hero) != true;
+                && hero != Sovereign(realm) && !InheritanceAdvances.ProvidedFor(memory.Sovereign, hero);
             bool share = false;
             if (dependent)
             {

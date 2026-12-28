@@ -12,8 +12,8 @@ function Check($condition, $message) {
 Check ($behavior.Contains('store.SyncData("BC_HereditaryLoyalty", ref _memories)') -and
     $behavior.Contains('_cache.Clear(); _population = null; _populationDay = -1;')) 'Saved event memories and disposable derived caches are separate.'
 Check ($behavior.Contains('if (memory?.Sovereign == sovereign) return;') -and
-    $crown.Contains('if (!record.RegentReplacement) HereditaryLoyaltyBehavior.Instance?.Observe(record.Realm, false);')) 'Same sovereign and regent replacement cannot replay shock.'
-Check ($behavior.Contains('IsPending(realm) != true') -and $behavior.Contains('memory.ShockSubjects = subjects;')) 'Observation waits for completed Crown transitions and captures shock recipients.'
+    $crown.Contains('if (!record.RegentReplacement) HereditaryLoyaltyBehavior.Instance?.Observe(record.Realm, false, record);')) 'Same sovereign and regent replacement cannot replay shock.'
+Check ($behavior.Contains('IsPending(realm) != true') -and $behavior.Contains('memory.ShockSubjects = shock ? GetLine(realm).ToList() : new List<Hero>();')) 'Observation waits for completed Crown transitions and captures shock recipients.'
 Check ($behavior -notmatch 'DailyTickEvent|DailyTickHeroEvent|HourlyTickEvent' -and
     $court.Contains('HereditaryLoyaltyBehavior.Instance?.Maintain(realm)')) 'No independent loyalty scheduler.'
 Check ($behavior.Contains('cache.LineInputs.SequenceEqual(input)') -and
@@ -21,13 +21,13 @@ Check ($behavior.Contains('cache.LineInputs.SequenceEqual(input)') -and
     $behavior.Contains('previous.Item1.SequenceEqual(input)')) 'Line, estate settings and score inputs each guard cached results.'
 Check ($behavior.Contains('FeudalInheritancePlanner.BuildPlan(') -and
     $behavior.Contains('FeudalInheritancePlanner.GetLivingAccessionShare(') -and
-    $behavior.Contains('HasInheritanceAdvance(memory.Sovereign, hero)')) 'Inheritance status uses existing packages and excludes recorded advances.'
+    $behavior.Contains('InheritanceAdvances.ProvidedFor(memory.Sovereign, hero)')) 'Inheritance anxiety considers provisions of land but not cash alone.'
 $read = $behavior.Substring($behavior.IndexOf('public HereditaryLoyaltyAssessment Get('))
 Check ($read -notmatch 'Observe\(|_memories.Add|ShockSubjects\s*=' -and
     $vm -notmatch 'HereditaryLoyaltyBehavior.Instance\?\.Observe') 'Assessment and UI reads cannot create accession memories.'
 Check ($behavior -notmatch 'DeclareWarAction|ChangeKingdomAction|new FactionObject|MBRandom|ShowInquiry') 'Meter cannot start a challenge, move a house or roll a war.'
 Check ($vm.Contains('AddLoyaltyRow(rows,') -and $vm.Contains('BC_Loyalty_Sovereign') -and
-    $vm.Contains('BC_Loyalty_Disloyal')) 'Portrait tooltip explains components, lawful sovereign and disposition.'
+    $vm.Contains('SuccessionDisposition.Value(loyalty.Total)')) 'Portrait tooltip explains components, lawful sovereign and disposition.'
 Check ($behavior.Contains('CharacterRelationManager.GetHeroRelation(hero, memory.Sovereign)') -and
     $behavior.Contains('realm.RulingClan.Fiefs.Count, relation, concession, testTarget, submission };')) 'Visible relation, concession, submission and testing override participate in cache freshness.'
 Check ($behavior.Contains('GetTotalControversy(realm)') -and $intent.Contains('GetTotalControversy(clan.Kingdom)') -and

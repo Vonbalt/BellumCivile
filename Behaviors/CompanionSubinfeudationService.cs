@@ -147,6 +147,14 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
+            // The legacy conversation explains the price separately, but must not
+            // bypass the hierarchy's succession, pending vote or last-holding checks.
+            var plan = new FeudalGrantPlan(barony, companion, GrantAudience.Retainers, false, checkPrice: false);
+            if (plan.Block != null)
+            {
+                failure = plan.Block;
+                return false;
+            }
             bool transfersDeJure = string.Equals(barony.DeJureHolderClanId, playerClan.StringId, StringComparison.Ordinal);
             preview = new CompanionSubinfeudationPreview
             {
@@ -223,50 +231,12 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
-            MobileParty formerParty = companion.PartyBelongedTo;
-            RemoveCompanionAction.ApplyByByTurningToLord(playerClan, companion);
-            companion.SetNewOccupation(Occupation.Lord);
-
-            TextObject formattedClanName = GameTexts.FindText("str_generic_clan_name");
-            formattedClanName.SetTextVariable("CLAN_NAME", new TextObject(clanName));
-            int bannerIconId = GetRandomBannerIconId(current.Settlement);
-
-            using (titleBehavior.BeginSubinfeudationGrant(
-                current.BaronyTitle,
-                current.LiegeTitle,
-                playerClan,
-                current.TransfersDeJure))
-            {
-                newClan = Clan.CreateCompanionToLordClan(
-                    companion,
-                    current.Settlement,
-                    formattedClanName,
-                    bannerIconId);
-            }
-
+            newClan = FoundRetainerHouse(companion, current, clanName);
             if (newClan == null)
             {
                 failure = new TextObject("{=BC_Subinfeudation_ClanCreationFailed}The new house could not be created.");
                 return false;
             }
-
-            Clan createdClan = newClan;
-            RunPostCreationStep(
-                "party setup",
-                companion,
-                createdClan,
-                () => ConfigureNewClanParty(companion, createdClan, current.Settlement, formerParty));
-            RunPostCreationStep(
-                "equipment adjustment",
-                companion,
-                createdClan,
-                () => AdjustCompanionEquipment(companion));
-            RunPostCreationStep(
-                "house-member generation",
-                companion,
-                createdClan,
-                () => SpawnNewHouseMembers(companion, createdClan, current.Settlement));
-
             GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, companion, C.SubinfeudationGoldCost);
             GainKingdomInfluenceAction.ApplyForDefault(Hero.MainHero, -C.SubinfeudationInfluenceCost);
             RelationMemoryService.ApplyChange(
@@ -296,6 +266,54 @@ namespace BellumCivile.Behaviors
             return newClan != null;
         }
 
+        internal static Clan FoundRetainerHouse(Hero companion, CompanionSubinfeudationPreview current, string clanName)
+        {
+            var playerClan = Clan.PlayerClan;
+            var titleBehavior = Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>();
+            Clan newClan;
+            MobileParty formerParty = companion.PartyBelongedTo;
+            if (companion.GovernorOf != null) ChangeGovernorAction.RemoveGovernorOf(companion);
+            if (companion.IsPlayerCompanion) RemoveCompanionAction.ApplyByByTurningToLord(playerClan, companion);
+            companion.SetNewOccupation(Occupation.Lord);
+
+            TextObject formattedClanName = GameTexts.FindText("str_generic_clan_name");
+            formattedClanName.SetTextVariable("CLAN_NAME", new TextObject(clanName));
+            int bannerIconId = GetRandomBannerIconId(current.Settlement);
+
+            using (titleBehavior.BeginSubinfeudationGrant(
+                current.BaronyTitle,
+                current.LiegeTitle,
+                playerClan,
+                current.TransfersDeJure))
+            {
+                newClan = Clan.CreateCompanionToLordClan(
+                    companion,
+                    current.Settlement,
+                    formattedClanName,
+                    bannerIconId);
+            }
+
+            if (newClan == null) return null;
+
+            Clan createdClan = newClan;
+            RunPostCreationStep(
+                "party setup",
+                companion,
+                createdClan,
+                () => ConfigureNewClanParty(companion, createdClan, current.Settlement, formerParty));
+            RunPostCreationStep(
+                "equipment adjustment",
+                companion,
+                createdClan,
+                () => AdjustCompanionEquipment(companion));
+            RunPostCreationStep(
+                "house-member generation",
+                companion,
+                createdClan,
+                () => SpawnNewHouseMembers(companion, createdClan, current.Settlement));
+            return newClan;
+        }
+
         private static void RunPostCreationStep(string step, Hero companion, Clan clan, Action action)
         {
             try
@@ -309,7 +327,7 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private static bool HasPendingOwnershipDecision(Kingdom kingdom, Settlement settlement)
+        internal static bool HasPendingOwnershipDecision(Kingdom kingdom, Settlement settlement)
         {
             return kingdom?.UnresolvedDecisions?.Any(decision =>
                 (decision is SettlementClaimantDecision claimant && claimant.Settlement == settlement)

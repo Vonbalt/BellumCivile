@@ -367,7 +367,7 @@ namespace BellumCivile
             Hero successionRoot,
             SuccessionLawSet laws,
             bool includeUnderage = false,
-            bool applyInheritanceAdvances = true)
+            bool applyInheritanceAdvances = false)
         {
             List<Hero> eligible = candidates?
                 .Where(hero => IsBasicSuccessionCandidate(hero, successionRoot, includeUnderage)

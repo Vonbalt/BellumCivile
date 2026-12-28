@@ -161,14 +161,48 @@ namespace BellumCivile.Behaviors
             return string.IsNullOrEmpty(legal) ? actual : legal;
         }
 
-        private bool HasIndependentUpperTitleAuthority(FeudalTitleRecord child, string holderId, FeudalTitleRecord upper)
+        internal bool IsCrownProtectedForGrant(FeudalTitleRecord title) =>
+            IsUpperTitleSuccessionProtected(title) || title.IsInTribunalCustody(Clan.PlayerClan.StringId);
+
+        internal bool IsGrantBelowRetainedTitle(FeudalTitleRecord title, Clan source, HashSet<string> outgoing)
+        {
+            for (var parent = GetParentTitle(title, FeudalHierarchyMode.DeFacto);
+                parent?.IsActive == true && parent.TitleType > title.TitleType;
+                parent = GetParentTitle(title, FeudalHierarchyMode.DeFacto))
+            {
+                if (parent.DeFactoHolderClanId == source.StringId && !outgoing.Contains(parent.TitleId)) return true;
+                title = parent;
+            }
+            return false;
+        }
+
+        internal bool WouldLoseGrantFooting(Clan source, IEnumerable<FeudalTitleRecord> grant)
+        {
+            var outgoing = new HashSet<string>(grant.Where(t => t.DeFactoHolderClanId == source.StringId)
+                .Select(t => t.TitleId));
+            if (outgoing.Count == 0) return false;
+            foreach (var title in GetTitlesHeldByClan(source, false))
+            {
+                if (!IsOrdinaryUpperRank(title) || outgoing.Contains(title.TitleId)
+                    || IsSovereignTitle(title, source.Kingdom) || GetChildTitles(title).Count == 0) continue;
+                var children = GetDescendantBaronyTitles(title, FeudalHierarchyMode.DeJure)
+                    .Concat(GetDescendantBaronyTitles(title, FeudalHierarchyMode.DeFacto));
+                if (children.Any(b => HasIndependentUpperTitleAuthority(b, source.StringId, title))
+                    && !children.Any(b => HasIndependentUpperTitleAuthority(b, source.StringId, title, outgoing)))
+                    return true;
+            }
+            return false;
+        }
+
+        private bool HasIndependentUpperTitleAuthority(FeudalTitleRecord child, string holderId, FeudalTitleRecord upper,
+            HashSet<string> outgoing = null)
         {
             // Do not count authority that exists only because the house holds the title being tested.
             var seen = new HashSet<string>();
             for (var current = child; current?.IsActive == true && current.TitleType < upper.TitleType && seen.Add(current.TitleId);
                 current = GetParentTitle(current, FeudalHierarchyMode.DeFacto))
             {
-                if (current.DeFactoHolderClanId == holderId)
+                if (current.DeFactoHolderClanId == holderId && outgoing?.Contains(current.TitleId) != true)
                     return true;
             }
             return false;

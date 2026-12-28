@@ -6,6 +6,10 @@ namespace BellumCivile
 {
     internal static class MixedEstateBatch
     {
+        internal static int GoldDue(CrossClanEstateRecord estate, CrossClanEstateShare share)
+            => !share.ReceivesGold || share.IsEscheat || share.Recipient.Leader == estate.GoldDonor ? 0
+                : Behaviors.InheritanceAdvances.GoldDue(estate.Deceased, share.Heir, estate.GoldPerShare);
+
         internal static CrownPartitionPromotionRecord Promotion(PendingPartitionSuccessionRecord pending, CrossClanEstateShare share)
             => pending.CrownPromotions?.SingleOrDefault(p => p.CrownId == share.RootTitleId && share.Titles.Contains(p.CrownId));
 
@@ -37,7 +41,7 @@ namespace BellumCivile
             foreach (var share in estate.Shares)
             {
                 var payment = share.GoldPayment;
-                int amount = !share.ReceivesGold || share.IsEscheat || share.Recipient.Leader == estate.GoldDonor ? 0 : estate.GoldPerShare;
+                int amount = GoldDue(estate, share);
                 if (payment.EndowmentDonor != estate.GoldDonor || payment.GoldRecipient != share.Recipient.Leader
                     || payment.EndowmentGold != amount || payment.DeliveredGold < 0 || payment.DeliveredGold > amount) return false;
             }

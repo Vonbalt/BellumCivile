@@ -106,8 +106,7 @@ namespace BellumCivile
             if (roots.Count > 0)
             {
                 var heirs = unrestricted;
-                // Political succession does not restore a property share already advanced,
-                // or override the deceased house's own estate laws.
+                // Foreign heirs can receive the Crown's footprint, not detached domestic land.
                 var plan = FeudalInheritancePlanner.BuildPlan(source, predecessor, fiefs, heirs,
                     estateTitles, reserve, primary?.TitleId ?? string.Empty);
                 if (partition && hereditary && roots.Count > 1

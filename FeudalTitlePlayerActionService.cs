@@ -12,6 +12,11 @@ namespace BellumCivile
     {
         public const float GrantInfluenceCost = 100f;
 
+        internal static (string Source, float Years, RelationMemoryScope Scope) GrantMemory(bool retainer) =>
+            retainer
+                ? (RelationMemorySources.EnfeoffedMyHouse, BellumCivileConstants.SubinfeudationRelationMemoryYears, RelationMemoryScope.House)
+                : (RelationMemorySources.CourtTitleGrant, 10f, RelationMemoryScope.Personal);
+
         public static TextObject GetRenunciationBlock(FeudalTitleRecord selectedTitle, out bool visible)
         {
             var titles = Campaign.Current?.GetCampaignBehavior<FeudalTitleBehavior>();
@@ -592,9 +597,12 @@ namespace BellumCivile
             }
 
             if (grantorClan.Leader != null && recipientClan.Leader != null && recipientPreview.RelationGain > 0)
+            {
+                var memory = GrantMemory(false);
                 RelationMemoryService.ApplyChange(grantorClan.Leader, recipientClan.Leader, recipientPreview.RelationGain, true,
-                    RelationMemorySources.CourtTitleGrant, 10f, RelationMemoryScope.Personal,
+                    memory.Source, memory.Years, memory.Scope,
                     FeudalTitleDisplayHelper.FormatTitleName(title, recipientClan));
+            }
 
             ApplyGrantMoodFallout(oldKingdom, recipientClan, recipientPreview.RelationGain);
             NotificationHelper.ShowFeudalTitleGranted(grantorClan, recipientClan, title, recipientPreview.CreatesIndependentRealm, recipientPreview.RelationGain);
@@ -885,7 +893,7 @@ namespace BellumCivile
                 .Any(child => child.DeFactoHolderClanId == recipientClan.StringId || child.DeJureHolderClanId == recipientClan.StringId);
         }
 
-        private static int CalculateGrantRelationGain(FeudalTitleType type, bool recipientHadClaim, bool fullLegalTransfer, bool createsIndependentRealm)
+        internal static int CalculateGrantRelationGain(FeudalTitleType type, bool recipientHadClaim, bool fullLegalTransfer, bool createsIndependentRealm)
         {
             int gain;
             switch (type)
@@ -916,7 +924,7 @@ namespace BellumCivile
             return gain;
         }
 
-        private static void ApplyGrantMoodFallout(Kingdom kingdom, Clan recipientClan, int relationGain)
+        internal static void ApplyGrantMoodFallout(Kingdom kingdom, Clan recipientClan, int relationGain)
         {
             FactionManagerBehavior factionManager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
             if (factionManager == null || kingdom == null || recipientClan == null)

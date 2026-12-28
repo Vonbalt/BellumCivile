@@ -29,13 +29,13 @@ namespace BellumCivile
             public string Strength;
         }
 
-        public static List<HeldTitleDisplayEntry> GetHeldTitleEntries(Clan clan)
+        internal static List<FeudalTitleRecord> GetOrderedHeldTitles(Clan clan)
         {
             FeudalTitleBehavior behavior = FeudalTitleBehavior.Instance;
             if (behavior == null || clan == null)
-                return new List<HeldTitleDisplayEntry>();
+                return new List<FeudalTitleRecord>();
 
-            List<FeudalTitleRecord> titles = behavior.GetTitlesHeldByClan(clan, deJure: true)
+            return behavior.GetTitlesHeldByClan(clan, deJure: true)
                 .Concat(behavior.GetTitlesHeldByClan(clan, deJure: false))
                 .Where(title => title != null && title.IsActive)
                 .GroupBy(title => title.TitleId)
@@ -43,8 +43,11 @@ namespace BellumCivile
                 .OrderByDescending(title => title.TitleType)
                 .ThenBy(title => title.Name ?? string.Empty)
                 .ToList();
+        }
 
-            return titles
+        public static List<HeldTitleDisplayEntry> GetHeldTitleEntries(Clan clan)
+        {
+            return GetOrderedHeldTitles(clan)
                 .Select(title => new HeldTitleDisplayEntry
                 {
                     Title = title,
@@ -346,7 +349,7 @@ namespace BellumCivile
             return string.IsNullOrWhiteSpace(format) ? style?.HeldTitleFormat : format;
         }
 
-        private static string GetHeldTitleStatus(Clan clan, FeudalTitleRecord title)
+        internal static string GetHeldTitleStatus(Clan clan, FeudalTitleRecord title)
         {
             if (clan == null || title == null)
                 return string.Empty;

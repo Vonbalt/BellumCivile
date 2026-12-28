@@ -145,6 +145,7 @@
     <Content Include="GUI\Prefabs\KingdomManagement\Factions\BellumFactionsPanel.xml" />
     <Content Include="GUI\Prefabs\KingdomManagement\Hierarchy\BellumHierarchyPanel.xml" />
     <Content Include="GUI\Prefabs\KingdomManagement\Hierarchy\BellumHierarchyTitleTreeNode.xml" />
+    <Content Include="GUI\Prefabs\KingdomManagement\Hierarchy\BellumHouseGrant.xml" />
     <Content Include="GUI\Prefabs\KingdomManagement\Succession\BellumSuccessionPolicyPanel.xml" />
     <Content Include="GUI\Prefabs\Map\BellumWarScoreMapWidget.xml" />
     <Content Include="GUI\Prefabs\KingdomManagement\Diplomacy\*.xml" />

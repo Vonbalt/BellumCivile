@@ -253,12 +253,14 @@ namespace BellumCivile
         {
             base.OnApplicationTick(dt);
             HierarchyNavigation.Tick();
+            UI.Grants.HouseGrantWindow.Tick();
             if (Behaviors.LordshipBehavior.Instance?.Ready == true)
                 Patches.LordshipMapBannerPatch.Initialize();
         }
 
         public override void OnGameEnd(Game game)
         {
+            UI.Grants.HouseGrantWindow.Reset();
             PoliticalContextBehavior.Clear();
             base.OnGameEnd(game);
         }

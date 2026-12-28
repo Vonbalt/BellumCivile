@@ -21,8 +21,7 @@ namespace BellumCivile.Behaviors
                 { reason = "mixed beneficiary changed before reward settlement"; return false; }
                 if (share.GoldPayment == null)
                     share.GoldPayment = new CrownAccessionRecord { IncomingSourceHead = estate.GoldDonor,
-                        GoldRecipient = recipient.Leader, EndowmentGold = !share.ReceivesGold || share.IsEscheat
-                            || recipient.Leader == estate.GoldDonor ? 0 : estate.GoldPerShare };
+                        GoldRecipient = recipient.Leader, EndowmentGold = MixedEstateBatch.GoldDue(estate, share) };
                 if (!share.GoldPayment.GoldDebited && share.GoldPayment.EndowmentDonor?.IsAlive != true)
                 { reason = "mixed estate treasury donor died before debit"; return false; }
                 if (!share.GoldPayment.GoldCredited && share.GoldPayment.GoldRecipient != recipient.Leader)

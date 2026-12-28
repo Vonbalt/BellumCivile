@@ -23,7 +23,7 @@ namespace BellumCivile.Behaviors
         internal static bool IsOrdinaryPartitionHeir(Hero heir, Clan source, Hero deceased, Hero primary)
         {
             if (heir == null || source == null || deceased == null || heir == primary || heir == source.Leader
-                || heir == Hero.MainHero || CrownAccessionBehavior.Instance?.HasInheritanceAdvance(deceased, heir) == true)
+                || heir == Hero.MainHero)
                 return false;
             return SuccessionLawHelper.IsValidClanSuccessionCandidate(heir, source, deceased,
                     includeUnderage: BellumCivileOptions.AllowNewRegencies)

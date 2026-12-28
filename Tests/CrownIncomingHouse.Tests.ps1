@@ -16,7 +16,7 @@ Check ($crown -match 'PrepareIncomingCrownHouse\(record\)') 'Death and abdicatio
 Check ($incoming -match 'if \(record.IncomingHousePrepared\) return SettleCrownCadet\(record\)') 'Partial cadet delivery resumes before checking current leadership.'
 Check ($incoming -match 'partition.HasPendingInheritance\(source, record.Predecessor\)') 'Death-house partition finishes before a new Crown split is attempted.'
 Check ($incoming -match 'h != Hero.MainHero' -and $incoming -match 'h != source.Leader && h != legalHead') 'Cadet membership excludes the player and both acting and lawful source-house heads.'
-Check ($incoming -match '!HasInheritanceAdvance\(source.Leader, heir\)' -and $incoming -match 'GetLivingAccessionShare') 'Only an unpaid lawful living-house share is considered.'
+Check ($incoming -match 'InheritanceAdvances.GoldDue' -and $incoming -match 'GetLivingAccessionShare') 'Living-house land and treasury advances are settled separately.'
 Check ($estate -match 'Clan source = record.EndowmentHouse' -and $cadet -match 'Clan parent = record.EndowmentHouse' -and $gold -match 'Hero donor = record.EndowmentDonor') 'Estate checks, cadet formation and cash use the source household, not the outgoing Crown.'
 Check ($incoming.IndexOf('record.IncomingHousePrepared = true') -gt $incoming.IndexOf('record.CadetName =')) 'The frozen incoming plan is fully populated before it is marked prepared.'
 Check ($incoming -notmatch 'AddNonSerializedListener|ChangePlayerCharacterAction|ApplyHeirSelectionAction') 'No additional scheduler or player-character replacement was introduced.'

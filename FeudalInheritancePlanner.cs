@@ -23,6 +23,7 @@ namespace BellumCivile
         public List<FeudalTitleRecord> PrimaryTitleChain { get; } = new List<FeudalTitleRecord>();
         public List<Town> ReservedPersonalFiefs { get; } = new List<Town>();
         public List<FeudalInheritancePackage> SecondaryPackages { get; } = new List<FeudalInheritancePackage>();
+        internal Dictionary<Hero, int> Advances;
         public string FailureReason { get; set; }
 
         public bool IsValid => ParentClan != null && DeadLeader != null && string.IsNullOrWhiteSpace(FailureReason);
@@ -35,17 +36,48 @@ namespace BellumCivile
         public List<Town> Fiefs { get; } = new List<Town>();
         public List<FeudalTitleRecord> Titles { get; } = new List<FeudalTitleRecord>();
         public string DebugName { get; set; }
+        internal bool SeparatingCrown;
     }
 
     internal static class FeudalInheritancePlanner
     {
+        // A satisfied heir leaves the next real package available to their siblings.
+        // The primary heir keeps the remainder. Never put delivered land back in the estate.
+        internal static List<Hero> UnsettledHeirs(FeudalInheritancePlan plan, IEnumerable<Hero> ordered)
+        {
+            if (plan.Advances == null)
+            {
+                plan.Advances = new Dictionary<Hero, int>();
+                foreach (var receipt in InheritanceAdvances.For(plan.DeadLeader))
+                {
+                    int rank = InheritanceAdvances.Rank(receipt);
+                    if (rank >= 0 && (!plan.Advances.TryGetValue(receipt.Heir, out var prior) || rank > prior))
+                        plan.Advances[receipt.Heir] = rank;
+                }
+            }
+            var result = new List<Hero>();
+            foreach (var heir in ordered)
+            {
+                if (result.Count >= plan.SecondaryPackages.Count) break;
+                var package = plan.SecondaryPackages[result.Count];
+                if (plan.Advances.TryGetValue(heir, out int paid)
+                    && paid >= (int)(package.RootTitle?.TitleType ?? FeudalTitleType.Barony)
+                    && !package.SeparatingCrown) continue;
+                result.Add(heir);
+            }
+            return result;
+        }
+
+        internal static List<Hero> SecondaryRecipients(FeudalInheritancePlan plan, Hero primary) =>
+            UnsettledHeirs(plan, plan.NaturalHeirs.Where(h => h != primary));
+
         internal static FeudalInheritancePackage GetLivingAccessionShare(
             FeudalInheritancePlan plan, Hero primary, Hero heir, bool partitionEnabled)
         {
             if (heir == null || primary == null) return null;
             if (heir == primary) return GetPrimaryHeirShare(plan, heir, partitionEnabled);
             if (!partitionEnabled) return null;
-            int index = plan.NaturalHeirs.Where(h => h != primary).ToList().IndexOf(heir);
+            int index = SecondaryRecipients(plan, primary).IndexOf(heir);
             return index >= 0 && index < plan.SecondaryPackages.Count ? plan.SecondaryPackages[index] : null;
         }
 
@@ -53,7 +85,7 @@ namespace BellumCivile
         {
             // Only packages assignable to other heirs leave the primary heir's share.
             int assignments = partitionEnabled
-                ? Math.Min(plan.SecondaryPackages.Count, plan.NaturalHeirs.Count(candidate => candidate != heir)) : 0;
+                ? SecondaryRecipients(plan, heir).Count : 0;
             var assigned = plan.SecondaryPackages.Take(assignments).ToList();
             var otherFiefs = new HashSet<Town>(assigned.SelectMany(package => package.Fiefs));
             var otherTitles = new HashSet<string>(assigned.SelectMany(package => package.Titles).Select(title => title.TitleId));
@@ -158,7 +190,6 @@ namespace BellumCivile
                 laws).FirstOrDefault();
             plan.NaturalHeirs.AddRange((naturalHeirs ?? GetOrderedNaturalHeirs(parentClan, deadLeader))
                 .Where(hero => hero != null
-                    && CrownAccessionBehavior.Instance?.HasInheritanceAdvance(deadLeader, hero) != true
                     && SuccessionLawHelper.IsEligibleUnderSuccessionLaws(hero, deadLeader, laws))
                 .Distinct()
                 .ToList());
@@ -249,7 +280,7 @@ namespace BellumCivile
                     .Select(t => t.CapitalSettlementId), StringComparer.Ordinal);
                 var package = new FeudalInheritancePackage
                 {
-                    RootTitle = byId[crown.CrownId], DebugName = "crown:" + crown.CrownId
+                    RootTitle = byId[crown.CrownId], DebugName = "crown:" + crown.CrownId, SeparatingCrown = true
                 };
                 package.Titles.AddRange(plan.EstateTitles.Where(t => ids.Contains(t.TitleId))
                     .OrderByDescending(t => t.TitleType).ThenBy(t => t.TitleId, StringComparer.Ordinal));
@@ -311,10 +342,7 @@ namespace BellumCivile
             if (!plan.IsValid || plan.SecondaryPackages.Count == 0)
                 return beneficiaries;
 
-            int secondaryAssignments = plan.SecondaryPackages.Count;
-            foreach (Hero secondaryHeir in plan.NaturalHeirs
-                .Where(hero => hero != null && hero != legalHeir && hero != currentLeader)
-                .Take(secondaryAssignments))
+            foreach (Hero secondaryHeir in SecondaryRecipients(plan, legalHeir))
             {
                 beneficiaries.Add(secondaryHeir);
             }
@@ -454,12 +482,16 @@ namespace BellumCivile
             if (titleBehavior != null && plan.EstateTitles.Count > 0)
             {
                 List<FeudalTitleRecord> selectedPackageRoots = new List<FeudalTitleRecord>();
+                var core = plan.PrimaryTitleChain.FirstOrDefault(t => t.TitleType == FeudalTitleType.Duchy);
+                var coreTitles = core == null ? null : new HashSet<string>(
+                    titleBehavior.GetTitleAndDescendants(core).Select(t => t.TitleId));
                 foreach (FeudalTitleRecord title in plan.EstateTitles
                     .Where(title => title != null
                         && title.IsActive
                         && title.TitleType > FeudalTitleType.Barony
                         && !primaryChainTitleIds.Contains(title.TitleId))
                     .OrderByDescending(title => title.TitleType)
+                    .ThenBy(title => coreTitles?.Contains(title.TitleId) == true)
                     .ThenByDescending(title => SumOwnedFiefProsperity(titleBehavior, title, plan.ParentClan, plan.EstateFiefs)))
                 {
                     if (selectedPackageRoots.Any(root => TitleContainsTitle(titleBehavior, root, title)))

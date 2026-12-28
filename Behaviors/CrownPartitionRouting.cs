@@ -70,6 +70,7 @@ namespace BellumCivile.Behaviors
                 var allTitles = titles.GetAllTitles().ToList();
                 if (!plan.IsValid || !FeudalInheritancePlanner.TryBuildCrownFirstTitlePackages(plan, titles, allTitles,
                     GetMainHeirReservedFiefs(), pending.PrimarySovereignTitleId, out reason)) return false;
+                heirs = FeudalInheritancePlanner.UnsettledHeirs(plan, heirs);
                 var assignedCrowns = plan.SecondaryPackages.Take(heirs.Count).Select((p, i) => new { Package = p, Heir = heirs[i] })
                     .Where(p => p.Package.RootTitle?.TitleType >= FeudalTitleType.Kingdom).ToList();
                 if (assignedCrowns.Count == 0)

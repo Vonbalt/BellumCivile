@@ -1011,3 +1011,7 @@ Improved royal title grants and postwar rewards to favor territorial consolidati
 Updated Diplomacy compatibility checks for version 1.5.8, including detection of conflicting Secret Plots settings.
 Revamped rebel faction dialogues with immersive persuasion options for recruiting supporters and resolving political disputes peacefully, including Traits of Calradia compatibility.
 Added persuasion and bribery options to influence court faction alignment ahead of the next term.
+
+1.5.11 CHANGELOG
+
+Expanded title grants with a redesigned menu, allowing rulers and vassals to grant individual titles or entire estates, establish new vassal houses and advance family inheritances by founding cadet branches during their lifetime.

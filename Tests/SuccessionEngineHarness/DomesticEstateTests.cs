@@ -10,6 +10,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
@@ -59,7 +60,7 @@ internal static partial class DomesticEstateTests
         internal SuccessionLawSet Law = new SuccessionLawSet(GenderSuccessionLaw.Equal, HouseSuccessionLaw.Primogeniture);
         internal Kingdom Realm, Foreign;
         internal Clan Source, Domestic, Abroad, Crown, Player;
-        internal Hero Donor, Monarch;
+        internal Hero Donor, Monarch, Main;
         internal bool PartitionEnabled = true;
         internal int PersonalReserve = 1;
 
@@ -229,6 +230,8 @@ internal static partial class DomesticEstateTests
     { __result = _world.Feuds.TryGetValue(__0, out var parent) && parent == __1; return false; }
     private static bool CountPreparation() { _preparations++; return true; }
     private static bool Name(ref TextObject __result) { __result = new TextObject("Estate fixture"); return false; }
+    private static bool GrantRelation(ref int __result) { __result = 24; return false; }
+    private static bool GrantTitleName(FeudalTitleRecord __0, ref string __result) { __result = __0.TitleId; return false; }
     private static bool Legalize(Clan __0, FeudalTitleRecord __1, bool __3)
     { __1.SetDeJureHolder(__0.StringId); if (!__3) __1.SetDeFactoHolder(__0.StringId); return false; }
     private static bool EmptyGold(CrownAccessionRecord __0, ref bool __result)
@@ -311,6 +314,75 @@ internal static partial class DomesticEstateTests
             foreach (var method in Mod.GetType("BellumCivile.BellumCivileNotifications").GetMethods()
                 .Where(m => m.Name == "Show")) Patch(method, nameof(Skip));
             ConfigureMixedFixture(Patch, Getter);
+
+            Case("living grants and vassal rank", c =>
+            {
+                var plan = Mod.GetType("BellumCivile.Behaviors.FeudalGrantPlan", true);
+                bool Elevate(int held, int target, bool package, bool supported) =>
+                    (bool)Call(plan, "CanElevate", null, held, target, package, supported);
+                c(Elevate(-1, 0, false, false), "a landless retainer may take one barony");
+                c(!Elevate(-1, 1, false, true) && Elevate(-1, 1, true, true), "a first county requires a landed package");
+                c(!Elevate(0, 1, false, false) && Elevate(0, 1, false, true), "a baron needs a holding beneath the county");
+                c(!Elevate(0, 2, true, false) && Elevate(0, 2, true, true), "a package cannot skip missing territorial support");
+                bool CountGrant(bool heir, FeudalTitleType target = FeudalTitleType.County) =>
+                    (bool)Call(plan, "MayGrantRank", null, target, FeudalTitleType.County, FeudalTitleType.Kingdom, false, heir);
+                c(CountGrant(false, FeudalTitleType.Barony) && !CountGrant(false) && CountGrant(true),
+                    "a count can make a baron but only endow an heir as a peer");
+                c(!CountGrant(true, FeudalTitleType.Duchy), "even a peer grant cannot exceed the donor's rank");
+                var audience = Mod.GetType("BellumCivile.Behaviors.GrantAudience", true);
+                bool Price(string group, FeudalTitleType rank, int influence, int gold)
+                {
+                    object[] args = { Enum.Parse(audience, group), rank, 0 };
+                    return (int)Call(plan, "Cost", null, args) == influence && (int)args[2] == gold;
+                }
+                c(Price("Retainers", FeudalTitleType.Barony, 500, 20000)
+                    && Price("Retainers", FeudalTitleType.County, 600, 30000)
+                    && Price("Retainers", FeudalTitleType.Duchy, 750, 50000)
+                    && Price("Retainers", FeudalTitleType.Kingdom, 1000, 100000), "new retainer house prices scale with rank");
+                c(Price("Family", FeudalTitleType.County, 50, 0) && Price("Vassals", FeudalTitleType.County, 100, 0),
+                    "family and existing houses do not pay foundation gold");
+            });
+
+            Case("living grant territorial support", c =>
+            {
+                var w = _world;
+                w.Land("quyaz"); w.Land("tubilis");
+                var county = w.Title("tamar", FeudalTitleType.County);
+                var first = w.Title("b1", FeudalTitleType.Barony, county.TitleId, "quyaz");
+                var second = w.Title("b2", FeudalTitleType.Barony, county.TitleId, "tubilis");
+                bool Below(params string[] outgoing) => (bool)Call(typeof(FeudalTitleBehavior), "IsGrantBelowRetainedTitle",
+                    w.Titles, first, w.Source, new HashSet<string>(outgoing));
+                bool Stripped(params FeudalTitleRecord[] outgoing) => (bool)Call(typeof(FeudalTitleBehavior), "WouldLoseGrantFooting",
+                    w.Titles, w.Source, outgoing);
+                c(Below(first.TitleId) && !Below(first.TitleId, county.TitleId), "a grant cannot supply its own superior title");
+                c(!Stripped(first) && Stripped(first, second), "only giving away the final supporting barony strips a retained county");
+                c(!Stripped(county, first, second), "a full county package leaves no unsupported title");
+            });
+
+            Case("settled family grant receipts", c =>
+            {
+                var w = _world;
+                var child = w.Person("grantee", w.Domestic, 27, w.Donor);
+                var journal = (List<CrownAccessionRecord>)AccessTools.Field(typeof(PartitionSuccessionBehavior), "_familyGrants").GetValue(w.Partition);
+                var record = new CrownAccessionRecord { IncomingSourceHead = w.Donor, Heir = child, GrantedRank = 2 };
+                journal.Add(record);
+                var advances = Mod.GetType("BellumCivile.Behaviors.InheritanceAdvances", true);
+                bool Provided(Hero donor) => (bool)Call(advances, "ProvidedFor", null, donor, child);
+                c(!Provided(w.Donor), "a promised grant does not count");
+                record.EndowmentSettled = true;
+                c(Provided(w.Donor) && !Provided(w.Monarch), "only the original donor gets credit");
+                c((int)Call(advances, "Rank", null, record) == (int)FeudalTitleType.County, "the grant keeps its original rank");
+                c((int)Call(advances, "GoldDue", null, w.Donor, child, 44) == 44, "a landed grant never offsets gold");
+                var estate = new CrossClanEstateRecord { Deceased = w.Donor, GoldDonor = w.Donor, GoldPerShare = 44 };
+                var share = new CrossClanEstateShare { ReceivesGold = true, Recipient = w.Domestic, Heir = child };
+                w.Advance(child);
+                c((int)Call(Mixed, "GoldDue", null, estate, share) == 19, "a mixed Crown settlement subtracts only prior cash");
+                w.Advance(child);
+                c((int)Call(Mixed, "GoldDue", null, estate, share) == 0, "two payments cannot reduce a share below zero");
+                share.Heir = w.Person("sibling", w.Abroad, 22, w.Donor);
+                share.Recipient = w.Abroad;
+                c((int)Call(Mixed, "GoldDue", null, estate, share) == 44, "the next sibling retains their own share");
+            });
 
             Case("domestic blood, foreign exclusion and minors", c =>
             {
@@ -737,20 +809,19 @@ internal static partial class DomesticEstateTests
                         w.Realm, w.Donor, null);
                     c(line.First() == advanced, "ordinary advance does not disinherit the hereditary Crown");
                     var estate = w.Project();
-                    c(estate.Shares.All(s => s.Heir == local) && !estate.DomesticHeirs.Contains(advanced),
-                        "advanced political Crown heir is never reinstated into any personal estate package");
-                    c(estate.Shares.Single(s => s.Fiefs.Contains("royal")).Heir == local
+                    c(!estate.DomesticHeirs.Contains(advanced), "foreign heir remains excluded from detached land");
+                    c(estate.Shares.Single(s => s.Fiefs.Contains("royal")).Heir == advanced
                         && estate.Shares.Single(s => s.Fiefs.Contains("ordinary")).Heir == local
-                        && estate.Shares.Count(s => s.ReceivesGold) == 1,
-                        "eligible domestic fallback receives all property and one gold entitlement");
+                        && estate.Shares.Count(s => s.ReceivesGold) == 2,
+                        "cash advance preserves the royal footprint and leaves detached property at home");
                     c(estate.Shares.SelectMany(s => s.Fiefs).Count() == 2
                         && estate.Shares.SelectMany(s => s.Fiefs).Distinct().Count() == 2
                         && receipt.DeliveredGold == 25 && receipt.EndowmentSettled,
                         "planner filtering does not duplicate assets or mutate previous endowment receipts");
                     w.Partition.CaptureCrossClanEstate(w.Donor);
                     w.Partition.CaptureCrossClanEstate(w.Donor);
-                    c(w.Captured.Count == (fallbackInSource ? 0 : 1)
-                        && w.Captured.All(r => r.PolicyVersion == 1 && r.Shares.All(s => s.Heir == local)),
+                    c(w.Captured.Count == 1
+                        && w.Captured.All(r => r.PolicyVersion == 1 && r.Shares.Single(s => s.Fiefs.Contains("ordinary")).Heir == local),
                         "capture follows actual property recipients, not the separately selected Crown heir");
                     c(((List<Hero>)Call(Mod.GetType("BellumCivile.HereditaryRealmSuccession"), "GetLine", null,
                         w.Realm, w.Donor, null)).First() == advanced, "property projection leaves political Crown succession unchanged");
@@ -765,15 +836,46 @@ internal static partial class DomesticEstateTests
                 w.Title("royal_barony", FeudalTitleType.Barony, crown.TitleId, "royal");
                 w.Title("ordinary_barony", FeudalTitleType.Barony, land: "ordinary");
                 var estate = w.Project();
-                c(estate.DomesticHeirs.Count == 0 && estate.Shares.All(s => s.IsEscheat && s.Heir != heir && !s.ReceivesGold),
-                    "sole advanced political heir receives no new property or gold allocation");
+                c(estate.DomesticHeirs.Count == 0 && estate.Shares.Single(s => s.Fiefs.Contains("ordinary")).IsEscheat
+                    && estate.Shares.Single(s => s.Fiefs.Contains("royal")).Heir == heir,
+                    "only detached property reverts without domestic kin");
                 c(estate.Shares.SelectMany(s => s.Fiefs).Count() == 2 && estate.Shares.SelectMany(s => s.Fiefs).Distinct().Count() == 2
-                    && !estate.Shares.SelectMany(s => s.Titles).Contains(crown.TitleId),
-                    "entire personal estate reverts while the active political Crown stays separate");
+                    && estate.Shares.Single(s => s.Titles.Contains(crown.TitleId)).Heir == heir,
+                    "each settlement allocated exactly once, royal footprint follows the Crown");
                 c(((List<Hero>)Call(Mod.GetType("BellumCivile.HereditaryRealmSuccession"), "GetLine", null,
                     w.Realm, w.Donor, null)).First() == heir, "advance does not remove sole heir from the political Crown line");
             });
 
+            Case("ranked advances, sibling order and estate growth", c =>
+            {
+                var w = _world; w.PartitionEnabled = true;
+                var first = w.Person("first", w.Source, 35, w.Donor);
+                var second = w.Person("second", w.Domestic, 30, w.Donor);
+                var receipt = w.Advance(second);
+                receipt.GrantedRank = 1 + (int)FeudalTitleType.County;
+                receipt.DeliveredTitles.Add("previous_county");
+                w.Land("seat", 500); w.Land("inside", 200); w.Land("outside", 100);
+                w.Title("duchy", FeudalTitleType.Duchy, land: "seat");
+                w.Title("home", FeudalTitleType.County, "duchy", "seat");
+                w.Title("rich", FeudalTitleType.County, "duchy", "inside");
+                w.Title("spare", FeudalTitleType.County, land: "outside");
+                w.Title("a", FeudalTitleType.Barony, "home", "seat");
+                w.Title("b", FeudalTitleType.Barony, "rich", "inside");
+                w.Title("c", FeudalTitleType.Barony, "spare", "outside");
+                c(w.Project().Shares.Single().Heir == first, "one county satisfies another county");
+                var third = w.Person("third", w.Source, 24, w.Donor);
+                c(w.Project().Shares.Single(s => s.Heir == third).Titles.Contains("spare"),
+                    "next sibling receives outlying county before richer core county");
+                w.Land("new", 50);
+                w.Title("extra", FeudalTitleType.Duchy, land: "new");
+                w.Title("d", FeudalTitleType.Barony, "extra", "new");
+                var estate = w.Project();
+                c(estate.Shares.Single(s => s.Heir == second).Titles.Contains("extra")
+                    && estate.Shares.Single(s => s.Heir == third).Titles.Contains("spare"),
+                    "larger estate restores a higher share without displacing the next sibling");
+                c((int)Call(Mod.GetType("BellumCivile.Behaviors.InheritanceAdvances"), "GoldDue", null,
+                    w.Donor, second, 100) == 75, "only actual cash counts against a later treasury share");
+            });
             Case("domestic advances distinguish delivery from preparation", c =>
             {
                 var w = _world;
@@ -781,7 +883,7 @@ internal static partial class DomesticEstateTests
                 var younger = w.Person("younger_local", w.Source, 20, w.Donor);
                 var receipt = w.Advance(advanced);
                 w.Land("ordinary"); w.Title("ordinary_barony", FeudalTitleType.Barony, land: "ordinary");
-                c(w.Project().Shares.Single().Heir == younger, "settled living advance excludes even a domestic eldest from ordinary inheritance");
+                c(w.Project().Shares.Single().Heir == advanced, "a cash advance cannot disinherit the domestic eldest");
                 receipt.EndowmentSettled = false;
                 c(w.Project().Shares.Single().Heir == advanced, "unsettled advance does not erase ordinary entitlement");
                 receipt.EndowmentSettled = true; receipt.DeliveredGold = 0;
@@ -990,6 +1092,105 @@ internal static partial class DomesticEstateTests
                 share.Titles.Add(political.TitleId); c(!Complete(), "political Crown exemption does not allow duplicate allocation");
             });
             RunMixedCases(Case);
+            Case("grant preview for a count with two sons", c =>
+            {
+                var w = _world; w.Player = w.Source;
+                w.Main = w.Donor;
+                var elder = w.Person("elder", w.Source, 30, w.Donor);
+                var younger = w.Person("younger", w.Source, 23, w.Donor);
+                w.Land("home", 900); w.Land("spare", 200);
+                var home = w.Title("home_county", FeudalTitleType.County, land: "home");
+                var spare = w.Title("spare_county", FeudalTitleType.County, land: "spare");
+                w.Title("home_barony", FeudalTitleType.Barony, home.TitleId, "home");
+                w.Title("spare_barony", FeudalTitleType.Barony, spare.TitleId, "spare");
+                var plan = Mod.GetType("BellumCivile.Behaviors.FeudalGrantPlan", true);
+                var family = Enum.Parse(Mod.GetType("BellumCivile.Behaviors.GrantAudience", true), "Family");
+                object Preview(FeudalTitleRecord root, Hero hero, bool include) =>
+                    plan.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single()
+                        .Invoke(new object[] { root, hero, family, include, false });
+                object Read(object preview, string key) => AccessTools.Field(plan, key).GetValue(preview);
+                var offer = Preview(spare, younger, true);
+                c(Read(offer, "Block") == null && (bool)Read(offer, "Peer") && (bool)Read(offer, "IsHeir"),
+                    "the younger son can take a spare county as a peer: " + Read(offer, "Block"));
+                c(((List<Settlement>)Read(offer, "Fiefs")).Single().StringId == "spare", "only the spare holding travels");
+                c(Read(Preview(home, younger, true), "Block") != null, "the seat cannot be advanced");
+                var blocked = Preview(spare, elder, true);
+                c(Read(blocked, "Block") != null, "the primary heir remains at home");
+                c((int)Read(offer, "Relation") == 20 && (int)Read(blocked, "Relation") == 20,
+                    "a full county previews the same gain even when the recipient is ineligible");
+                c(Read(Preview(spare, younger, false), "Block") != null, "a landless heir cannot take an empty county");
+            });
+            Case("grant relation preview", c =>
+            {
+                var view = Mod.GetType("BellumCivile.UI.Grants.HouseGrantVM", true);
+                string Preview(int gain, bool retainer, bool tracked, float scale) =>
+                    (string)Call(view, "FormatRelation", null, new TextObject("Diocosos"), gain, retainer, tracked, scale);
+                c(Preview(20, false, true, 1f) == "Diocosos would gain <a style=\"IncreaseStyle\">+20</a> relation with you for 10 years (Granted me a title).",
+                    "an ordinary grant names the recipient and memory, coloring only the gain");
+                c(Preview(50, true, true, 0.5f).Contains("10 years (Founded and enfeoffed my house)"),
+                    "retainer grants use the house memory and configured duration");
+                c(Preview(20, false, false, 1f).EndsWith("relation with you."),
+                    "untracked relations do not promise a timed memory");
+            });
+            Case("recipient portrait information", c =>
+            {
+                var w = _world; w.Main = w.Monarch; w.Player = w.Crown;
+                var child = w.Person("unlanded", w.Source, 12, w.Donor);
+                w.Title("county", FeudalTitleType.County);
+                for (int i = 0; i < 6; ++i)
+                    w.Title("barony" + i, FeudalTitleType.Barony, "county", "land" + i);
+                var type = Mod.GetType("BellumCivile.UI.Grants.GrantChoiceVM", true);
+                var formatter = Mod.GetType("BellumCivile.FeudalTitleDisplayHelper", true);
+                Patch(AccessTools.Method(typeof(Hero), "GetRelation", new[] { typeof(Hero) }), nameof(GrantRelation));
+                Patch(AccessTools.Method(formatter, "FormatTitleName", new[] { typeof(FeudalTitleRecord), typeof(Clan) }), nameof(GrantTitleName));
+                var old = FeudalTitleBehavior.Instance;
+                var setTitles = AccessTools.PropertySetter(typeof(FeudalTitleBehavior), "Instance");
+                try
+                {
+                    setTitles.Invoke(null, new object[] { w.Titles });
+                    List<TooltipProperty> Hint(Hero h) => (List<TooltipProperty>)Call(type, "RecipientHint", null, h);
+                    var landless = Hint(child);
+                    c(landless[0].DefinitionLabel == "Estate fixture" && landless[1].ValueLabel == "12"
+                        && landless[2].ValueLabel == "Estate fixture" && landless[3].ValueLabel == "+24",
+                        "a child's tooltip reports name, age, house and signed relation");
+                    c(landless.Last().ValueLabel == "None", "a relative does not display the family head's titles");
+                    var held = Hint(w.Donor);
+                    c(held[6].ValueLabel == "county" && held.Count(t => t.ValueLabel?.StartsWith("barony") == true) == 4
+                        && held.Last().ValueLabel == "And 2 more", "titles appear once in rank order with a compact overflow count");
+                }
+                finally { setTitles.Invoke(null, new object[] { old }); }
+            });
+            Case("resume a family grant after native transfer of possession", c =>
+            {
+                var w = _world; w.Main = w.Donor; w.Player = w.Source;
+                var child = w.Person("younger", w.Domestic, 25, w.Donor);
+                var land = w.Land("spare");
+                Set(land, "_ownerClan", w.Domestic);
+                var county = w.Title("county", FeudalTitleType.County, land: "spare");
+                var barony = w.Title("barony", FeudalTitleType.Barony, county.TitleId, "spare");
+                barony.SetDeFactoHolder(w.Domestic.StringId);
+                w.IndexTitles();
+                var receipt = new CrownAccessionRecord
+                {
+                    Realm = w.Realm, PreviousHouse = w.Source, Predecessor = w.Donor, Heir = child, Cadet = w.Domestic,
+                    GrantRootId = county.TitleId, GrantedRank = 2, GrantAudienceId = 1, HasLivingEndowment = true,
+                    EndowmentFiefs = new List<string> { "spare" }, EndowmentTitles = new List<string> { barony.TitleId, county.TitleId }
+                };
+                Set(w.Partition, "_pendingGrant", receipt);
+                Patch(AccessTools.Method(typeof(FeudalTitleBehavior), "ReconcileHouseGrant"), nameof(Skip));
+                Patch(AccessTools.Method(Mod.GetType("BellumCivile.RelationMemoryService", true), "ApplyChange"), nameof(Skip));
+                Patch(AccessTools.Method(Mod.GetType("BellumCivile.NotificationHelper", true), "ShowFeudalTitleGranted"), nameof(Skip));
+                void Resume() => Call(typeof(PartitionSuccessionBehavior), "ResumeHouseGrant", w.Partition);
+                Resume();
+                c(receipt.EndowmentSettled && receipt.DeliveredFiefs.SequenceEqual(receipt.EndowmentFiefs)
+                    && receipt.DeliveredTitles.SequenceEqual(receipt.EndowmentTitles), "the interrupted grant finishes all receipts");
+                c(w.Records.All(t => t.DeJureHolderClanId == w.Domestic.StringId && t.DeFactoHolderClanId == w.Domestic.StringId),
+                    "both the county and its barony pass in law and possession");
+                Resume();
+                var journal = (List<CrownAccessionRecord>)AccessTools.Field(typeof(PartitionSuccessionBehavior), "_familyGrants").GetValue(w.Partition);
+                c(journal.Single() == receipt && AccessTools.Field(typeof(PartitionSuccessionBehavior), "_pendingGrant").GetValue(w.Partition) == null,
+                    "another hourly pass cannot issue a second receipt");
+            });
         }
         finally
         {

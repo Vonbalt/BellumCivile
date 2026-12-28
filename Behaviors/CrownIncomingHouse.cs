@@ -54,7 +54,7 @@ namespace BellumCivile.Behaviors
             // An external accession can instead advance an entitled living-house share.
             if (!(source == record.PreviousHouse && record.Predecessor.IsDead)
                 && !partition.HasCrossClanShare(heir)
-                && legalHead == source.Leader && !HasInheritanceAdvance(source.Leader, heir))
+                && legalHead == source.Leader)
                 FillIncomingHouseEndowment(draft);
             draft.CadetName = partition.PreviewAbdicationCadetName(draft);
             record.IncomingSourceHouse = source;
@@ -90,8 +90,8 @@ namespace BellumCivile.Behaviors
             record.CadetNamingSettlementId = share.PrimaryFief?.Settlement?.StringId;
             record.HasLivingEndowment = true;
             int others = BellumCivileOptions.EnablePartitionSuccession
-                ? Math.Min(plan.SecondaryPackages.Count, plan.NaturalHeirs.Count(h => h != primary)) : 0;
-            record.EndowmentGold = CalculateAbdicationGold(donor.Gold, others);
+                ? FeudalInheritancePlanner.SecondaryRecipients(plan, primary).Count : 0;
+            record.EndowmentGold = InheritanceAdvances.GoldDue(donor, record.Heir, CalculateAbdicationGold(donor.Gold, others));
             record.EndowmentFiefs = share.Fiefs.Select(f => f.Settlement.StringId)
                 .OrderBy(id => id, StringComparer.Ordinal).ToList();
             var titles = Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>();

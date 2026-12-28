@@ -255,8 +255,6 @@ namespace BellumCivile.Behaviors
         {
             Clan source = record.OriginalHouse;
             if (source != record.Realm.RulingClan || source.Leader != record.Sovereign) return null;
-            bool advanced = HasInheritanceAdvance(record.Sovereign, record.Challenger)
-                || CrownAccessionBehavior.Instance?.HasInheritanceAdvance(record.Sovereign, record.Challenger) == true;
             bool establishment = hostile || !lawfulOnly;
             bool granted = HasHouseholdGrant(record.Sovereign, record.Challenger);
             if (granted && !lawfulOnly) return null;
@@ -265,8 +263,7 @@ namespace BellumCivile.Behaviors
             var plan = FeudalInheritancePlanner.BuildPlan(source, record.Sovereign, BellumCivileOptions.PartitionSuccessionMainHeirReservedFiefs);
             if (!plan.IsValid) return null;
             Hero primary = SuccessionLawHelper.GetLegalSuccessionLine(source, record.Sovereign, SuccessionLawHelper.GetLawsForClan(source)).FirstOrDefault();
-            var share = advanced ? new FeudalInheritancePackage()
-                : FeudalInheritancePlanner.GetLivingAccessionShare(plan, primary, record.Challenger, BellumCivileOptions.EnablePartitionSuccession);
+            var share = FeudalInheritancePlanner.GetLivingAccessionShare(plan, primary, record.Challenger, BellumCivileOptions.EnablePartitionSuccession);
             bool fallback = !lawfulOnly && (share == null || share.Fiefs.Count == 0);
             if (establishment)
                 share = granted ? new FeudalInheritancePackage()
@@ -295,8 +292,9 @@ namespace BellumCivile.Behaviors
                 Household = new[] { record.Challenger, record.Challenger.Spouse }
                     .Where(h => h?.IsAlive == true && h.Clan == source && h != source.Leader && h != Hero.MainHero)
                     .Distinct().Select(h => h.StringId).ToList(),
-                EndowmentGold = establishment || advanced ? 0 : CrownAccessionBehavior.CalculateAbdicationGold(record.Sovereign.Gold,
-                    BellumCivileOptions.EnablePartitionSuccession ? Math.Min(plan.SecondaryPackages.Count, plan.NaturalHeirs.Count(h => h != primary)) : 0)
+                EndowmentGold = establishment ? 0 : InheritanceAdvances.GoldDue(record.Sovereign, record.Challenger,
+                    CrownAccessionBehavior.CalculateAbdicationGold(record.Sovereign.Gold, BellumCivileOptions.EnablePartitionSuccession
+                        ? FeudalInheritancePlanner.SecondaryRecipients(plan, primary).Count : 0))
             };
             var partition = Campaign.Current.GetCampaignBehavior<PartitionSuccessionBehavior>();
             if (partition == null) return null;
@@ -351,7 +349,8 @@ namespace BellumCivile.Behaviors
             && _records.Any(r => r.Sovereign == donor && r.Challenger == heir && r.HasAdvance);
 
         internal bool HasHouseholdGrant(Hero donor, Hero heir) => donor != null && heir != null
-            && _records.Any(r => r.Sovereign == donor && r.Challenger == heir && r.HasHouseholdGrant);
+            && (_records.Any(r => r.Sovereign == donor && r.Challenger == heir && r.HasHouseholdGrant)
+                || InheritanceAdvances.ProvidedFor(donor, heir));
 
         internal double LoyaltyBonus(Kingdom realm, Hero heir, Hero ruler) => _records
             .Where(r => (r.Realm == realm || r.OutcomeRealm == realm) && r.Challenger == heir).Select(r => r.LoyaltyAt(ruler, Day)).DefaultIfEmpty(0).Max();

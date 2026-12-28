@@ -170,8 +170,7 @@ namespace BellumCivile.Behaviors
                 result = new List<Hero>();
                 foreach (Hero parent in new[] { member.Father, member.Mother }.Where(h => h != null).Distinct())
                 {
-                    if (!parent.IsAlive || parent.Clan?.Leader != parent
-                        || CrownAccessionBehavior.Instance?.HasInheritanceAdvance(parent, member) == true) continue;
+                    if (!parent.IsAlive || parent.Clan?.Leader != parent) continue;
                     if (!_parentHeirs.TryGetValue(parent, out var heirs))
                         _parentHeirs[parent] = heirs = PartitionSuccessionBehavior.OrderEstateHeirs(
                             parent.Clan.Heroes, parent, SuccessionLawHelper.GetLawsForClan(parent.Clan));
