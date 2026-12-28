@@ -8285,7 +8285,8 @@
     <string id="BC_Lordship_Retainer" text="Retainer" />
     <string id="BC_Lordship_Retainers" text="Retainers" />
     <string id="BC_ClanRoster_Family" text="Family ({COUNT})" />
-    <string id="BC_ClanRoster_Retainers" text="Retainers ({COUNT})  |  {COMPANIONS}" />
+    <string id="BC_ClanRoster_RetainerHeading" text="Retainers ({COUNT})" />
+    <string id="BC_ClanRoster_CompanionLimit" text="Companion Limit: {USED}/{LIMIT}{newline}Children born to your retainers do not count towards your companion limit." />
     <string id="BC_ClanSupport_Header" text="Vassals &amp; Alliances" />
     <string id="BC_ClanSupport_Influence" text="Influence" />
     <string id="BC_ClanSupport_Ties" text="Support ties" />

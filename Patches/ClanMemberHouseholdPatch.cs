@@ -36,9 +36,8 @@ namespace BellumCivile.Patches
 
             __instance.FamilyText = new TextObject("{=BC_ClanRoster_Family}Family ({COUNT})")
                 .SetTextVariable("COUNT", family.Count).ToString();
-            __instance.CompanionsText = new TextObject("{=BC_ClanRoster_Retainers}Retainers ({COUNT})  |  {COMPANIONS}")
-                .SetTextVariable("COUNT", retainers.Count)
-                .SetTextVariable("COMPANIONS", __instance.CompanionsText).ToString();
+            __instance.CompanionsText = new TextObject("{=BC_ClanRoster_RetainerHeading}Retainers ({COUNT})")
+                .SetTextVariable("COUNT", retainers.Count).ToString();
         }
     }
 }
