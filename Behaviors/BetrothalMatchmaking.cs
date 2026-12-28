@@ -51,6 +51,7 @@ namespace BellumCivile.Behaviors
     {
         internal sealed class BetrothalMatch
         {
+            internal TaleWorlds.CampaignSystem.Settlements.Settlement Estate;
             internal Hero First, Second;
             internal Clan OtherHouse;
             internal Clan Destination;
@@ -138,10 +139,19 @@ namespace BellumCivile.Behaviors
                         score, dowry, deposit, deposit: true);
                     continue;
                 }
+                TaleWorlds.CampaignSystem.Settlements.Settlement estate = null;
                 float rank = score;
                 if (routine)
                 {
                     if (stats != null) stats.BetrothalLegalPairs++;
+                    if (!playerResponds && score < threshold)
+                    {
+                        estate = context.Sweeten(first, second, possible, context.Households.Separate(first, second),
+                            possible == house ? firstScore : secondScore, possible == house ? secondScore : firstScore,
+                            threshold, dowry, out int bonus);
+                        if (estate != null) rank = score = Math.Min(firstScore + (possible == house ? 0 : bonus),
+                            secondScore + (possible == house ? bonus : 0));
+                    }
                     if (score < threshold) continue;
                     if (playerResponds)
                     {
@@ -150,13 +160,19 @@ namespace BellumCivile.Behaviors
                         if (!context.TryRankPlayerOffer(second, first, possible, playerScore, firstScore, threshold,
                             (first.IsFemale ? first : second).Age <= 45f, out rank))
                         {
-                            if (stats != null) stats.PlayerOffersFiltered++;
-                            continue;
+                            estate = context.Sweeten(first, second, possible, context.Households.Separate(first, second),
+                                firstScore, playerScore, threshold, dowry, out int bonus);
+                            if (estate == null || !context.TryRankPlayerOffer(second, first, possible, playerScore + bonus,
+                                firstScore, threshold, (first.IsFemale ? first : second).Age <= 45f, out rank))
+                            {
+                                if (stats != null) stats.PlayerOffersFiltered++;
+                                continue;
+                            }
                         }
                     }
                 }
                 if (best != null && score <= best.Score) continue;
-                best = new BetrothalMatch { First = first, Second = second, OtherHouse = other,
+                best = new BetrothalMatch { First = first, Second = second, OtherHouse = other, Estate = estate,
                     Destination = possible, Score = score, Rank = rank, BothMinors = minors, MatrilinealReason = reason };
                 if (routine) return best;
             }

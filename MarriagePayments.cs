@@ -83,6 +83,13 @@ namespace BellumCivile
             private readonly Clan _sendingHouse;
             private readonly int _balance, _held;
             private bool _closed;
+            private TaleWorlds.CampaignSystem.Settlements.Settlement _estate;
+            private Hero _holder;
+            internal void PromiseEstate(TaleWorlds.CampaignSystem.Settlements.Settlement estate, Hero holder)
+            {
+                _estate = estate;
+                _holder = holder;
+            }
             internal bool Settled { get; private set; }
 
             internal Reservation(Hero first, Hero second, Clan destination, Clan sendingHouse, int balance, int held)
@@ -102,6 +109,8 @@ namespace BellumCivile
                 var recipient = Settled ? _payee : _payer;
                 int before = trace ? (recipient?.Gold ?? 0) : 0;
                 Move(null, recipient, Settled ? _balance + _held : _balance);
+                if (Settled && _estate != null && Behaviors.LordshipBehavior.Instance?.SettleMarriage(_destination, _estate, _holder) != true)
+                    BellumCivileLogger.Log($"Marriage settlement unavailable after wedding; village={_estate.StringId}; holder={_holder?.StringId}.");
                 if (!trace) return;
                 int credited = (recipient?.Gold ?? 0) - before;
                 BellumCivileDebug.Trace("marriage",

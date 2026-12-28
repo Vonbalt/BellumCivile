@@ -75,11 +75,14 @@ internal static partial class MarriageHouseholdTests
                 "The betrothal presentation survives a native refresh with no active vanilla marriage offer");
             var terms = popup.ConsequencesList.Select(item => item.Item).ToList();
             var promise = (BetrothalRecord)pledge;
-            check(terms.Count == 6 && terms[0].Contains("Matrilineal") && terms[1].Contains("At the wedding,")
+            int depositLine = promise.Estate == null ? 4 : 5;
+            check(terms.Count == depositLine + 2 && terms[0].Contains("Matrilineal") && terms[1].Contains("At the wedding,")
                 && terms[2].Contains("Future children") && terms[3].Contains("Winter 2, 1085")
-                && terms[4].Contains($"{promise.Deposit} denars as security")
-                && terms[4].Contains($"full dowry of {promise.Dowry} denars at the wedding")
-                && terms[5].Contains("No marriage or claim transfer"),
+                && (promise.Estate == null || terms[4].Contains(promise.Estate.Name.ToString()) && terms[4].Contains("for life")
+                    && terms[4].Contains($"{promise.EstateIncome} denars a day"))
+                && terms[depositLine].Contains($"{promise.Deposit} denars as security")
+                && terms[depositLine].Contains($"full dowry of {promise.Dowry} denars at the wedding")
+                && terms[depositLine + 1].Contains("No marriage or claim transfer"),
                 "The native consequences panel previews household, descendants, date and deferred effects");
             check((bool)AccessTools.Method(type, "Accept").Invoke(null, new object[] { Blank<MarriageOfferPopupVM>(), null }) && closes == 0,
                 "An unmarked marriage popup always keeps its original accept path");

@@ -19,23 +19,9 @@ namespace BellumCivile
         {
             var behavior = LordshipBehavior.Instance;
             if (behavior == null) return;
-            var choices = HouseholdMembership.Members(Clan.PlayerClan)
-                .Where(h => h.IsAlive && !h.IsDisabled && !h.IsChild && h != Clan.PlayerClan.Leader && !h.IsNotable)
-                .Concat(behavior.LandlessVassalRecipients(Clan.PlayerClan)).Distinct()
-                .OrderBy(h => HouseholdMembership.IsFamily(h) ? 1 : 0).ThenByDescending(h => h.Age)
-                .Select(hero => new InquiryElement(hero, hero.Clan == Clan.PlayerClan ? hero.Name.ToString()
-                    : hero.Name + " (" + hero.Clan.Name + ")", null,
-                    behavior.CanGrantFromPlayerHouse(village, hero, out var reason), reason?.ToString() ?? string.Empty)).ToList();
-            var description = LordshipBehavior.EstateText("BC_Lordship_RecipientDescriptionExtended", "Choose a member of your household or the head of a landless vassal house to receive {LORDSHIP}. Its revenues will support the holder or their house for as long as the personal grant remains in force.", village);
-            MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
-                T("BC_Lordship_GrantTitle", "Grant {LORDSHIP_TYPE}", village), description.ToString(), choices, true, 1, 1,
-                T("BC_Hierarchy_ActionGrant", "Grant"), T("BC_UI_Cancel", "Cancel"), selected =>
-                {
-                    Hero hero = selected?.FirstOrDefault()?.Identifier as Hero;
-                    if (hero == null) return;
-                    if (!behavior.TryGrantFromPlayerHouse(village, hero, out var reason)) Failure(reason);
-                    else changed?.Invoke();
-                }, null), true);
+            if (!UI.Grants.HouseGrantWindow.Show(null, null, FeudalTitleType.Barony,
+                success => { if (success) changed?.Invoke(); }, village))
+                Failure(LordshipBehavior.Text("BC_Lordship_ActionUnavailable", "Village grants are not available at this time."));
         }
 
         internal static void ShowVillageChoice(Hero hero, Action changed = null)
@@ -65,6 +51,7 @@ namespace BellumCivile
         {
             var grant = LordshipBehavior.Instance?.GetGrant(village);
             if (grant == null) return;
+            if (grant.IsMarriageSettlement) { Failure(MarriageEstate.Protected(grant)); return; }
             var body = LordshipBehavior.EstateText("BC_Lordship_RevokeConfirm", "Revoke {LORDSHIP} from {HERO}? Relations will decrease by 15. A retainer without another lordship or active indenture will also be relieved of party command or governorship when it is safe.", village)
                 .SetTextVariable("HERO", grant.Holder.Name);
             InformationManager.ShowInquiry(new InquiryData(T("BC_Lordship_RevokeTitle", "Revoke {LORDSHIP_TYPE}", village), body.ToString(),

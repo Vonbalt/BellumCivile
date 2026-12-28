@@ -38,12 +38,13 @@ namespace BellumCivile.Behaviors
 
         private void ValidateVassalRealms()
         {
-            foreach (var grant in _grants.Where(g => g?.IsVassalGrant == true && !g.IsValid).ToList())
+            foreach (var grant in _grants.Where(g => g != null && (g.IsVassalGrant || g.IsMarriageSettlement) && !g.IsValid).ToList())
             {
+                var beneficiary = grant.IsMarriageSettlement ? grant.Holder?.Clan : grant.BeneficiaryClan;
                 if (grant.HasValidEstate && (CivilWarConflictBehavior.IsRealmTransferPending(grant.GrantingClan.Kingdom)
-                    || CivilWarConflictBehavior.IsRealmTransferPending(grant.BeneficiaryClan.Kingdom)
+                    || CivilWarConflictBehavior.IsRealmTransferPending(beneficiary?.Kingdom)
                     || CrownAccessionBehavior.Instance?.IsRealmUnionProtected(grant.GrantingClan.Kingdom) == true
-                    || CrownAccessionBehavior.Instance?.IsRealmUnionProtected(grant.BeneficiaryClan.Kingdom) == true))
+                    || CrownAccessionBehavior.Instance?.IsRealmUnionProtected(beneficiary?.Kingdom) == true))
                 { _realmCheckPending = true; continue; }
                 Remove(grant);
             }
@@ -86,33 +87,46 @@ namespace BellumCivile.Behaviors
 
         private bool CanGrantVassalEstate(Clan source, Settlement village, Hero recipient)
             => Ready && recipient?.Clan != null && HouseholdMembership.Supports(source) && source != recipient.Clan
-                && (recipient.Clan == Clan.PlayerClan || source == Clan.PlayerClan
-                    && recipient.Clan.IsNoble && !recipient.Clan.IsMinorFaction && !recipient.Clan.IsEliminated
-                    && ExiledClanRecoveryBehavior.IsLandlessForExile(recipient.Clan))
+                && (recipient.Clan == Clan.PlayerClan ? source.Kingdom?.RulingClan == source
+                    : IsPlayerVassal(source, recipient.Clan))
                 && recipient == recipient.Clan.Leader
                 && recipient.IsAlive && !recipient.IsChild && !recipient.IsDisabled && !recipient.IsPrisoner
-                && !recipient.Clan.IsUnderMercenaryService && source.Kingdom?.RulingClan == source
+                && !recipient.Clan.IsUnderMercenaryService
                 && village?.Village?.Bound?.OwnerClan == source
                 && FeudalTitleBehavior.Instance?.IsHeldForAllocation(village.Village.Bound, source) != true
-                && GetGrant(village) == null && GetGrant(recipient) == null;
+                && GetGrant(village) == null && !MarriageEstate.Reserved(village) && GetGrant(recipient) == null;
 
         internal bool CanOfferAsylumGrant(Clan source, Settlement village, Hero recipient)
-            => source == Clan.PlayerClan && recipient?.Clan?.Kingdom == null
+            => source == Clan.PlayerClan && recipient?.Clan != null && recipient.Clan.Kingdom == null
                 && CanGrantVassalEstate(source, village, recipient);
 
-        internal IEnumerable<Hero> LandlessVassalRecipients(Clan source)
-            => source != null && source.Kingdom?.RulingClan == source && source == Clan.PlayerClan
-                ? source.Kingdom.Clans.Where(c => c != null && c != source && !c.IsEliminated
-                    && c.IsNoble && !c.IsMinorFaction && !c.IsUnderMercenaryService
-                    && ExiledClanRecoveryBehavior.IsLandlessForExile(c)).Select(c => c.Leader)
-                    .Where(h => h?.IsAlive == true && !h.IsDisabled && !h.IsChild)
-                : Enumerable.Empty<Hero>();
+        private static bool IsPlayerVassal(Clan source, Clan house)
+        {
+            if (source == null || source != Clan.PlayerClan || source.Kingdom == null || source.IsUnderMercenaryService
+                || house == null || house == source || !house.IsNoble || house.IsEliminated
+                || house.IsMinorFaction || house.IsUnderMercenaryService) return false;
+            if (house.Kingdom == null)
+                return source.Kingdom.RulingClan == source && ExiledClanRecoveryBehavior.IsLandlessForExile(house);
+            return house.Kingdom == source.Kingdom && (source.Kingdom.RulingClan == source
+                || FeudalTitleBehavior.Instance?.IsClanWithinDeFactoAuthority(house, source) == true);
+        }
+
+        internal static IEnumerable<Hero> VillageRecipients(GrantAudience audience)
+        {
+            var source = Clan.PlayerClan;
+            IEnumerable<Hero> people = audience == GrantAudience.Vassals
+                ? source?.Kingdom?.Clans.Where(c => IsPlayerVassal(source, c)).Select(c => c.Leader) ?? Enumerable.Empty<Hero>()
+                : HouseholdMembership.Members(source).Where(h => audience == GrantAudience.Family
+                    ? HouseholdMembership.IsFamily(h) : HouseholdMembership.IsRetainer(h));
+            return people.Where(h => h?.IsAlive == true && !h.IsDisabled && !h.IsChild && !h.IsNotable
+                && h != source.Leader && !h.IsSpecial && !h.IsTemplate).Distinct();
+        }
 
         internal bool CanGrantFromPlayerHouse(Settlement village, Hero recipient, out TextObject reason)
         {
             if (recipient?.Clan == Clan.PlayerClan) return CanGrant(Clan.PlayerClan, village, recipient, out reason);
             reason = CanGrantVassal(Clan.PlayerClan, village, recipient) ? null
-                : Text("BC_Lordship_InvalidVassal", "Choose the adult head of a landless vassal house, without an existing personal estate. This village must be vacant and controlled by your house, not awaiting allocation.");
+                : Text("BC_Lordship_InvalidVassal", "Choose an adult vassal who heads a house under your authority, is not a prisoner and holds no other lordship. The village must be yours to grant.");
             return reason == null;
         }
 
@@ -149,7 +163,7 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
-        private static int EffectiveVillageIncome(Clan clan, Settlement village, ClanFinanceModel model, LordshipHapIncome.Collection hapIncome = null)
+        internal static int EffectiveVillageIncome(Clan clan, Settlement village, ClanFinanceModel model, LordshipHapIncome.Collection hapIncome = null)
             => hapIncome != null ? hapIncome.Net(village.Village, FeudalTitlePenaltyHelper.IsBoundToContestedLegalTitle(village.Village, out _))
                 : LordshipIncome.Net(model.CalculateVillageIncome(clan, village.Village, false),
                     FeudalTitlePenaltyHelper.IsBoundToContestedLegalTitle(village.Village, out _));

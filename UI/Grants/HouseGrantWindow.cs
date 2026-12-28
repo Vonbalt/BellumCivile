@@ -4,6 +4,7 @@ using System.Linq;
 using BellumCivile.Behaviors;
 using Helpers;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Core.ViewModelCollection.ImageIdentifiers;
 using TaleWorlds.Core.ViewModelCollection.Information;
@@ -28,7 +29,7 @@ namespace BellumCivile.UI.Grants
         private Action<bool> _done;
         private CampaignTimeControlMode _speed;
 
-        internal static bool Show(FeudalTitleRecord title, Hero relative, FeudalTitleType rank, Action<bool> done)
+        internal static bool Show(FeudalTitleRecord title, Hero relative, FeudalTitleType rank, Action<bool> done, Settlement village = null)
         {
             if (_open != null || ScreenManager.TopScreen == null || Campaign.Current == null) return false;
             var window = new HouseGrantWindow { _screen = ScreenManager.TopScreen, _done = done,
@@ -36,7 +37,7 @@ namespace BellumCivile.UI.Grants
             _open = window;
             try
             {
-                window._view = new HouseGrantVM(title, relative, rank, window.Close);
+                window._view = new HouseGrantVM(title, relative, rank, window.Close, village);
                 window._layer = new GauntletLayer("BellumGrantLayer", 240);
                 window._layer.InputRestrictions.SetInputRestrictions();
                 window._layer.Input.RegisterHotKeyCategory(HotKeyManager.GetCategory("GenericCampaignPanelsGameKeyCategory"));
@@ -76,10 +77,20 @@ namespace BellumCivile.UI.Grants
             if (Campaign.Current != null) Campaign.Current.TimeControlMode = _speed;
         }
 
-        private void Close(FeudalGrantPlan plan)
+        private void Close(FeudalGrantPlan plan, Hero holder = null)
         {
             if (_open != this) return;
             Dispose();
+            if (holder != null)
+            {
+                var service = LordshipBehavior.Instance;
+                TextObject reason = null;
+                bool granted = service?.Ready == true && service.TryGrantFromPlayerHouse(_view.Village, holder, out reason);
+                if (!granted) BellumCivileNotifications.ShowPersonal(reason ?? LordshipBehavior.Text(
+                    "BC_Lordship_Changed", "This grant is no longer available."), BellumNotificationColors.Warning);
+                _done(granted);
+                return;
+            }
             if (plan == null) { _done(false); return; }
             void Deliver(string name)
             {
@@ -195,25 +206,37 @@ namespace BellumCivile.UI.Grants
         private readonly FeudalTitleRecord _title;
         private readonly Hero _relative;
         private readonly FeudalTitleType _rank;
-        private readonly Action<FeudalGrantPlan> _close;
+        private readonly Action<FeudalGrantPlan, Hero> _close;
+        internal readonly Settlement Village;
+        private readonly int _income;
+        private TextObject _villageBlock;
         private GrantAudience _audience;
         private GrantChoiceVM _choice;
         private FeudalGrantPlan _plan;
         private bool _include;
 
-        internal HouseGrantVM(FeudalTitleRecord title, Hero relative, FeudalTitleType rank, Action<FeudalGrantPlan> close)
+        internal HouseGrantVM(FeudalTitleRecord title, Hero relative, FeudalTitleType rank,
+            Action<FeudalGrantPlan, Hero> close, Settlement village)
         {
             _title = title;
             _relative = relative;
             _rank = rank;
             _close = close;
-            SelectTab(relative != null || !FeudalGrantPlan.Candidates(GrantAudience.Vassals).Any()
-                ? GrantAudience.Family : GrantAudience.Vassals);
+            Village = village;
+            if (village != null)
+                _income = LordshipBehavior.EffectiveVillageIncome(Clan.PlayerClan, village, Campaign.Current.Models.ClanFinanceModel,
+                    LordshipHapIncome.Preview(Clan.PlayerClan));
+            SelectTab(relative == null && Candidates(GrantAudience.Vassals).Any() ? GrantAudience.Vassals
+                : village != null && !Candidates(GrantAudience.Family).Any() ? GrantAudience.Retainers : GrantAudience.Family);
         }
 
-        [DataSourceProperty] public string Heading => _title != null
+        private IEnumerable<Hero> Candidates(GrantAudience audience) => Village != null
+            ? LordshipBehavior.VillageRecipients(audience) : FeudalGrantPlan.Candidates(audience);
+
+        [DataSourceProperty] public string Heading => _title != null || Village != null
             ? new TextObject("{=BC_Grant_Heading}Grant the {TITLE}{NEWLINE}to")
-                .SetTextVariable("TITLE", FeudalGrantPlan.Name(_title)).SetTextVariable("NEWLINE", "\n").ToString()
+                .SetTextVariable("TITLE", Village != null ? LordshipBehavior.Name(Village).ToString() : FeudalGrantPlan.Name(_title))
+                .SetTextVariable("NEWLINE", "\n").ToString()
             : new TextObject("{=BC_Grant_ToRelative}Grant a title to {HERO}").SetTextVariable("HERO", _relative.Name).ToString();
         [DataSourceProperty] public int PickerWidth => ShowTabs ? 166 : 282;
         [DataSourceProperty] public int BodyTop => ShowTabs ? 132 : 88;
@@ -227,18 +250,18 @@ namespace BellumCivile.UI.Grants
         [DataSourceProperty] public bool Vassals => _audience == GrantAudience.Vassals;
         [DataSourceProperty] public bool Family => _audience == GrantAudience.Family;
         [DataSourceProperty] public bool Retainers => _audience == GrantAudience.Retainers;
-        [DataSourceProperty] public bool CanBundle => (_title?.TitleType ?? _rank) > FeudalTitleType.Barony;
+        [DataSourceProperty] public bool CanBundle => Village == null && (_title?.TitleType ?? _rank) > FeudalTitleType.Barony;
         [DataSourceProperty] public MBBindingList<GrantChoiceVM> Choices { get; } = new MBBindingList<GrantChoiceVM>();
         [DataSourceProperty] public bool Include => _include;
-        [DataSourceProperty] public bool Disabled => _plan == null || _plan.Block != null;
-        [DataSourceProperty] public string Reason => _plan?.Block?.ToString() ?? (_choice == null
+        [DataSourceProperty] public bool Disabled => Village != null ? _choice == null || _villageBlock != null : _plan == null || _plan.Block != null;
+        [DataSourceProperty] public string Reason => (_villageBlock ?? _plan?.Block)?.ToString() ?? (_choice == null
             ? new TextObject("{=BC_Grant_Empty}There is no one here to receive this grant.").ToString() : string.Empty);
         [DataSourceProperty] public string Influence => _plan?.Influence.ToString() ?? string.Empty;
         [DataSourceProperty] public bool HasCost => _plan != null;
         [DataSourceProperty] public string Gold => _plan?.Gold.ToString("N0") ?? string.Empty;
 
-        public void ExecuteCancel() => _close(null);
-        public void ExecuteConfirm() { if (!Disabled) _close(_plan); }
+        public void ExecuteCancel() => _close(null, null);
+        public void ExecuteConfirm() { if (!Disabled) _close(_plan, Village == null ? null : _choice.Hero); }
         public void ExecuteVassals() { if (!Vassals) SelectTab(GrantAudience.Vassals); }
         public void ExecuteFamily() { if (!Family) SelectTab(GrantAudience.Family); }
         public void ExecuteRetainers() { if (!Retainers) SelectTab(GrantAudience.Retainers); }
@@ -257,7 +280,7 @@ namespace BellumCivile.UI.Grants
             Choices.Clear();
             if (ShowTabs)
             {
-                foreach (var h in FeudalGrantPlan.Candidates(audience).OrderBy(h => h.Name.ToString()))
+                foreach (var h in Candidates(audience).OrderBy(h => h.Name.ToString()))
                     Choices.Add(new GrantChoiceVM(h, _title, null, Choose));
             }
             else
@@ -278,7 +301,10 @@ namespace BellumCivile.UI.Grants
 
         private void RefreshTerms()
         {
-            _plan = _choice == null ? null : new FeudalGrantPlan(_choice.Title, _choice.Hero, _audience, _include);
+            _villageBlock = null;
+            if (Village != null && _choice != null)
+                LordshipBehavior.Instance.CanGrantFromPlayerHouse(Village, _choice.Hero, out _villageBlock);
+            _plan = _choice == null || Village != null ? null : new FeudalGrantPlan(_choice.Title, _choice.Hero, _audience, _include);
             OnPropertyChanged(nameof(Include));
             OnPropertyChanged(nameof(Disabled));
             OnPropertyChanged(nameof(Reason));
@@ -294,17 +320,25 @@ namespace BellumCivile.UI.Grants
         {
             get
             {
-                if (_plan == null || _plan.Relation <= 0) return string.Empty;
-                var beneficiary = _plan.RoyalGrant ? _plan.Destination?.Leader : _plan.Recipient;
+                if (Village == null && (_plan == null || _plan.Relation <= 0)) return string.Empty;
+                var beneficiary = Village != null ? _choice?.Hero : _plan.RoyalGrant ? _plan.Destination?.Leader : _plan.Recipient;
                 if (beneficiary == null) return string.Empty;
                 bool tracked = Campaign.Current.GetCampaignBehavior<DynamicRelationBehavior>()
-                    ?.ManagesPair(_plan.Donor, beneficiary) == true;
+                    ?.ManagesPair(Village == null ? _plan.Donor : Clan.PlayerClan.Leader, beneficiary) == true;
+                if (Village != null) return RelationPreview(beneficiary.Name, 10, tracked,
+                    BellumCivileOptions.RelationMemoryDurationMultiplier, "lordship_granted", 5f);
                 return FormatRelation(beneficiary.Name, _plan.Relation, Retainers, tracked,
                     BellumCivileOptions.RelationMemoryDurationMultiplier);
             }
         }
 
         internal static string FormatRelation(TextObject hero, int gain, bool retainer, bool tracked, float durationScale)
+        {
+            var memory = FeudalTitlePlayerActionService.GrantMemory(retainer);
+            return RelationPreview(hero, gain, tracked, durationScale, memory.Source, memory.Years);
+        }
+
+        private static string RelationPreview(TextObject hero, int gain, bool tracked, float durationScale, string source, float years)
         {
             var text = tracked
                 ? new TextObject("{=BC_Grant_RelationMemory}{HERO} would gain {GAIN} relation with you for {YEARS} years ({MEMORY}).")
@@ -313,9 +347,8 @@ namespace BellumCivile.UI.Grants
             text.SetTextVariable("GAIN", $"<a style=\"IncreaseStyle\">+{gain}</a>");
             if (tracked)
             {
-                var memory = FeudalTitlePlayerActionService.GrantMemory(retainer);
-                text.SetTextVariable("YEARS", (memory.Years * durationScale).ToString("0.##"));
-                text.SetTextVariable("MEMORY", RelationMemorySources.GetDisplayText(memory.Source, null));
+                text.SetTextVariable("YEARS", (years * durationScale).ToString("0.##"));
+                text.SetTextVariable("MEMORY", RelationMemorySources.GetDisplayText(source, null));
             }
             return text.ToString();
         }
@@ -338,10 +371,34 @@ namespace BellumCivile.UI.Grants
         {
             get
             {
+                if (Village != null && _choice != null)
+                {
+                    var provision = Vassals
+                        ? new TextObject("{=BC_Estate_Vassal}The revenues of {VILLAGE}, now some {INCOME} denars a day, will support the holder's house.")
+                        : new TextObject("{=BC_Estate_Household}The holder will collect the revenues of {VILLAGE}, now some {INCOME} denars a day.");
+                    var linesOfGrant = new List<string>
+                    {
+                        new TextObject("{=BC_Grant_Preview}You will grant the {TITLE} to {HERO}.")
+                            .SetTextVariable("TITLE", LordshipBehavior.Name(Village)).SetTextVariable("HERO", RecipientName(_choice.Hero)).ToString(),
+                        provision.SetTextVariable("VILLAGE", Village.Name).SetTextVariable("INCOME", _income).ToString(),
+                        new TextObject("{=BC_Estate_Tenure}This grant is not hereditary. You may revoke it at will, at a cost of 15 relation with the holder.").ToString()
+                    };
+                    if (Family) linesOfGrant.Add(new TextObject("{=BC_Estate_Kin}This grant will not count against any future inheritance.").ToString());
+                    if (Retainers) linesOfGrant.Add(new TextObject("{=BC_Estate_Service}Your retainer may now command a party or govern a settlement in your name.").ToString());
+                    return string.Join("\n\n", linesOfGrant);
+                }
                 if (_plan == null) return string.Empty;
                 var p = _plan;
                 var lines = new List<string> { new TextObject("{=BC_Grant_Preview}You will grant the {TITLE} to {HERO}.")
                     .SetTextVariable("TITLE", FeudalGrantPlan.Name(p.Root)).SetTextVariable("HERO", RecipientName(p.Recipient)).ToString() };
+                foreach (var fief in p.Fiefs)
+                    foreach (var village in fief.BoundVillages)
+                    {
+                        var grant = LordshipBehavior.Instance?.GetGrant(village.Settlement);
+                        if (grant?.IsMarriageSettlement == true)
+                            lines.Add(new TextObject("{=BC_Estate_Follows}The revenues of {VILLAGE} will remain with {HERO} for life.")
+                                .SetTextVariable("VILLAGE", village.Name).SetTextVariable("HERO", grant.Holder.Name).ToString());
+                    }
                 if (p.Titles.Count > 1)
                 {
                     lines.Add(new TextObject("{=BC_Grant_Included}These lands and titles will go with it:").ToString());

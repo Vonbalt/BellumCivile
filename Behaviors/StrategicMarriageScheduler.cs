@@ -111,7 +111,7 @@ namespace BellumCivile.Behaviors
             bool toPlayer = match.Second.Clan == Clan.PlayerClan;
             if (toPlayer && !CanSendPlayerOffer() || !BetrothalBehavior.CanArrange) return false;
             match = BellumMarriageStrategyHelper.ReevaluateRoutineBetrothal(match);
-            if (match == null || BetrothalBehavior.Instance?.Create(match.First, match.Second, match.Destination, toPlayer) != true) return false;
+            if (match == null || BetrothalBehavior.Instance?.CreateMatch(match, toPlayer) != true) return false;
             if (toPlayer)
             {
                 _lastPlayerOfferDay = CurrentDay;

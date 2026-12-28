@@ -107,11 +107,12 @@ internal static class MarriageProposalDialogueTests
             var ownHand = Lines["bc_specific_marriage_choose_player_self"];
             check(!Lines.ContainsKey("bc_betrothal_propose") && Lines.Count(pair => pair.Value.Input == "lord_talk_speak_diplomacy_2") == 1,
                 "Both ages start from a single proposal entry");
-            check(Lines.Count(pair => pair.Key.EndsWith("_cancel") && pair.Value.Output == "lord_pretalk") == 6,
+            check(Lines.ContainsKey("bc_marriage_estates_cancel")
+                && Lines.Count(pair => pair.Key.EndsWith("_cancel") && pair.Value.Output == "lord_pretalk") == 7,
                 "Every choice screen has a way to leave without committing");
             check(playerLine.Clickable != null && npcLine.Clickable != null,
                 "Both repeatable candidate lists register native disabled-option tooltips");
-            check(new[] { playerLine, npcLine }.All(line =>
+            check(new[] { playerLine, npcLine, Lines["bc_marriage_estates_village"] }.All(line =>
                 Lines.TryGetValue(line.ContinueOutput, out Line reply) && reply.Input == line.ContinueOutput
                     && reply.Output == line.Input && reply.Consequence == null),
                 "Native next-page links return to the selected lists without rebuilding the pages or auto-selecting a candidate");

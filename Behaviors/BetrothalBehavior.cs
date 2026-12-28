@@ -5,6 +5,7 @@ using System.Threading;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.Settlements;
 
 namespace BellumCivile.Behaviors
 {
@@ -13,6 +14,12 @@ namespace BellumCivile.Behaviors
         private List<BetrothalRecord> _pledges = new List<BetrothalRecord>();
         private readonly Dictionary<Hero, BetrothalRecord> _byHero = new Dictionary<Hero, BetrothalRecord>();
         private readonly HashSet<(Clan, Clan)> _pledgedHouses = new HashSet<(Clan, Clan)>();
+        private readonly Dictionary<(Settlement, Clan), BetrothalRecord> _promises =
+            new Dictionary<(Settlement, Clan), BetrothalRecord>();
+
+        internal BetrothalRecord PromiseFor(Settlement village) =>
+            _promises.Count != 0 && village != null && _promises.TryGetValue((village, village.Village?.Bound?.OwnerClan), out var promise)
+                ? promise : null;
         private BetrothalRecord _incomingOffer;
         private volatile int _campaignThread = Thread.CurrentThread.ManagedThreadId;
         [ThreadStatic] private static BetrothalRecord _wedding;
@@ -50,6 +57,7 @@ namespace BellumCivile.Behaviors
         {
             _byHero.Clear();
             _pledgedHouses.Clear();
+            _promises.Clear();
             _incomingOffer = null;
             for (int i = 0; i < _pledges.Count; i++)
             {
@@ -63,6 +71,7 @@ namespace BellumCivile.Behaviors
                 }
                 _byHero.Add(p.First, p);
                 _byHero.Add(p.Second, p);
+                if (p.Estate != null) _promises[(p.Estate, p.Destination)] = p;
                 if (!p.Accepted) { if (p.IsPlayerPledge) _incomingOffer = p; continue; }
                 // A retainer's pledge does not bind the two ruling families.
                 if (!p.RetainerElevation)
@@ -171,7 +180,33 @@ namespace BellumCivile.Behaviors
         {
             var policy = new MarriageHouseholdPolicy();
             return CanSetDestination(terms.First, terms.Second, terms.Destination, policy)
+                && EstateValid(terms)
                 && terms.Separate == policy.Separate(terms.First, terms.Second);
+        }
+
+        private static bool EstateValid(BetrothalRecord p) => MarriageEstate.Valid(p.Estate, p.Destination,
+            p.Departing, p.PartnerOf(p.Departing), p.Separate);
+
+        private static (Settlement Village, int Income) Replacement(BetrothalRecord p) =>
+            MarriageEstate.Options(p.Destination, p.Departing, p.PartnerOf(p.Departing), p.Separate)
+                .Where(x => x.Income >= p.EstateIncome).OrderBy(x => x.Income).FirstOrDefault();
+
+        private void AmendEstate(BetrothalRecord p, (Settlement Village, int Income) replacement)
+        {
+            if (!_pledges.Contains(p) || !p.Accepted || !IdentityValid(p) || EstateValid(p)
+                || !MarriageEstate.Valid(replacement.Village, p.Destination, p.Departing,
+                    p.PartnerOf(p.Departing), p.Separate)) return;
+            p.Estate = replacement.Village;
+            p.EstateIncome = replacement.Income;
+            p.PlayerConsentedToWedding = false;
+            Changed(p, "settlement_revised");
+        }
+
+        internal bool CreateMatch(BellumMarriageStrategyHelper.BetrothalMatch match, bool toPlayer)
+        {
+            int age = MinimumAgeForMatch(match.First.Clan, match.Second.Clan);
+            return MeetsMinimumAge(match.First, age) && MeetsMinimumAge(match.Second, age)
+                && CreateWithTerms(match.First, match.Second, match.Destination, toPlayer, estate: match.Estate);
         }
 
         internal bool Create(Hero first, Hero second, Clan destination, bool offerToPlayer)
@@ -189,7 +224,8 @@ namespace BellumCivile.Behaviors
         }
 
         private bool CreateWithTerms(Hero first, Hero second, Clan destination, bool offerToPlayer, int? dowry = null,
-            bool retainerElevation = false, Func<BetrothalRecord, bool> fundDirect = null)
+            bool retainerElevation = false, Func<BetrothalRecord, bool> fundDirect = null,
+            TaleWorlds.CampaignSystem.Settlements.Settlement estate = null)
         {
             var policy = new MarriageHouseholdPolicy();
             if (!CanArrange || !Potential(first) || !CanPledgeParticipant(second, retainerElevation) || !CompatiblePair(first, second)
@@ -201,6 +237,9 @@ namespace BellumCivile.Behaviors
                 Separate = !retainerElevation && policy.Separate(first, second),
                 Destination = destination, Dowry = dowry ?? BetrothalDowry(first, second, destination, policy),
                 OfferExpiresDay = Day + 7, NextReviewDay = Day, RetainerElevation = retainerElevation };
+            p.Estate = estate;
+            if (!EstateValid(p)) return false;
+            if (estate != null) p.EstateIncome = MarriageEstate.Income(destination, estate);
             if (offerToPlayer && (!p.IsPlayerPledge || HasIncomingOffer)) return false;
             if (offerToPlayer ? !CanFundDeposit(p) : !(fundDirect?.Invoke(p) ?? FundPledge(p))) return false;
             _pledges.Add(p);
@@ -381,6 +420,12 @@ namespace BellumCivile.Behaviors
             if (TemporaryBlocker(p)) { DelayWedding(p); return; }
             if (!WeddingHousehold(p))
             { End(p, "household_terms_no_longer_possible"); return; }
+            if (!EstateValid(p))
+            {
+                // The estate was an inducement, not a condition that voids the pledge.
+                if (p.IsPlayerPledge) { p.FirstDelayedDay = -1; return; }
+                AmendEstate(p, Replacement(p));
+            }
             if (!CanFundWedding(p) || !CanExecuteWedding(p)) { DelayWedding(p); return; }
             if (!p.IsPlayerPledge || p.PlayerConsentedToWedding) CompleteWedding(p);
             else p.FirstDelayedDay = -1;
@@ -424,8 +469,10 @@ namespace BellumCivile.Behaviors
         private void CompleteWedding(BetrothalRecord p)
         {
             if (!_pledges.Contains(p) || !p.Accepted || p.IsPlayerPledge && !p.PlayerConsentedToWedding) return;
+            if (!EstateValid(p)) { DelayWedding(p); return; }
             var payment = MarriagePayments.Reserve(p.First, p.Second, p.Destination, p.SendingHouse, p.Balance, p.HeldDeposit);
             if (payment == null) { DelayWedding(p); return; }
+            payment.PromiseEstate(p.Estate, p.Departing);
             try { using (payment) WithWeddingScope(p, marry: true); }
             catch (Exception ex) { BellumCivileLogger.Log($"Betrothal wedding failed; first={p.First.StringId}; second={p.Second.StringId}; error={ex}"); }
             if (payment.Settled)

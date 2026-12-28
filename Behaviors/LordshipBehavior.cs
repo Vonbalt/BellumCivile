@@ -50,7 +50,7 @@ namespace BellumCivile.Behaviors
                 if (p?.Clan != null) _villages.Remove(p.Clan);
                 Validate();
             });
-            CampaignEvents.OnHeroChangedClanEvent.AddNonSerializedListener(this, (hero, old) => { HouseholdMembership.Invalidate(); Validate(); });
+            CampaignEvents.OnHeroChangedClanEvent.AddNonSerializedListener(this, (hero, old) => { HouseholdMembership.Invalidate(); _realmCheckPending = true; Validate(); });
             CampaignEvents.OnClanLeaderChangedEvent.AddNonSerializedListener(this, (old, current) => { HouseholdMembership.Invalidate(); Validate(); });
             CampaignEvents.HeroKilledEvent.AddNonSerializedListener(this, (h, k, d, show) => { HouseholdMembership.Invalidate(); Validate(); });
             CampaignEvents.HeroComesOfAgeEvent.AddNonSerializedListener(this, h => HouseholdMembership.Invalidate(h?.Clan));
@@ -125,6 +125,7 @@ namespace BellumCivile.Behaviors
         {
             _byVillage.Clear();
             _byHero.Clear();
+            foreach (var grant in _grants) FollowBarony(grant);
             foreach (var grant in _grants.Where(IsRetainedGrant))
             {
                 if (_byVillage.ContainsKey(grant.Village) || _byHero.ContainsKey(grant.Holder)) continue;
@@ -152,10 +153,10 @@ namespace BellumCivile.Behaviors
             return villages.Where(s => s?.Village?.Bound?.OwnerClan == clan);
         }
 
-        public Settlement FindVacancy(Clan clan) => Villages(clan).FirstOrDefault(v => GetGrant(v) == null
+        public Settlement FindVacancy(Clan clan) => Villages(clan).FirstOrDefault(v => GetGrant(v) == null && !MarriageEstate.Reserved(v)
             && FeudalTitleBehavior.Instance?.IsHeldForAllocation(v.Village.Bound, clan) != true);
 
-        internal int CountVacancies(Clan clan) => Villages(clan).Count(v => GetGrant(v) == null
+        internal int CountVacancies(Clan clan) => Villages(clan).Count(v => GetGrant(v) == null && !MarriageEstate.Reserved(v)
             && FeudalTitleBehavior.Instance?.IsHeldForAllocation(v.Village.Bound, clan) != true);
 
         internal static TextObject Text(string key, string value) => new TextObject("{=" + key + "}" + value);
@@ -178,6 +179,8 @@ namespace BellumCivile.Behaviors
                 reason = Text("BC_Lordship_AwaitingAllocation", "This barony is awaiting allocation. Its temporary custodian cannot grant its village revenues.");
             else if (GetGrant(village) != null)
                 reason = EstateText("BC_Lordship_Occupied", "{LORDSHIP} already has a holder.", village);
+            else if (MarriageEstate.Reserved(village))
+                reason = MarriageEstate.Promised(village);
             else if (hero?.Clan != clan || !hero.IsAlive || hero.IsDisabled || hero.IsChild || hero.IsNotable || hero.IsSpecial || hero.IsTemplate
                 || hero == clan.Leader || hero == RegencyBehavior.Instance?.GetWard(clan))
                 reason = Text("BC_Lordship_InvalidMember", "Choose an eligible adult member of your household.");
@@ -202,6 +205,11 @@ namespace BellumCivile.Behaviors
         public bool TryRevoke(Clan clan, Settlement village, out TextObject reason)
         {
             var grant = GetGrant(village);
+            if (grant?.IsMarriageSettlement == true)
+            {
+                reason = MarriageEstate.Protected(grant);
+                return false;
+            }
             if (grant == null || grant.GrantingClan != clan || village.Village.Bound.OwnerClan != clan)
             {
                 reason = Text("BC_Lordship_NotOwner", "Only the holder of the parent barony may make this grant.");
@@ -252,13 +260,26 @@ namespace BellumCivile.Behaviors
 
         internal void PruneAppointments() => _appointments.RemoveAll(a => a?.IsCurrent != true);
 
+        // A marriage rent burdens the village, not the original donor's clan.
+        private void FollowBarony(PersonalLordshipRecord grant)
+        {
+            if (grant?.IsMarriageSettlement != true || grant.Parent?.OwnerClan == null
+                || grant.Parent.OwnerClan == grant.GrantingClan) return;
+            grant.GrantingClan = grant.Parent.OwnerClan;
+            _realmCheckPending = true;
+            Changed();
+        }
+
         private void Validate()
         {
             var villages = new HashSet<Settlement>();
             var heroes = new HashSet<Hero>();
             foreach (var grant in _grants.ToList())
+            {
+                FollowBarony(grant);
                 if (grant == null) _grants.Remove(grant);
                 else if (!IsRetainedGrant(grant) || !villages.Add(grant.Village) || !heroes.Add(grant.Holder)) Remove(grant);
+            }
             if (Ready) MaintainIndentures();
         }
 

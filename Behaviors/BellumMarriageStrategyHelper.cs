@@ -24,6 +24,7 @@ namespace BellumCivile.Behaviors
         internal bool HouseholdOpportunity;
         internal string PairClass;
         internal int Dowry;
+        internal TaleWorlds.CampaignSystem.Settlements.Settlement Estate;
         internal bool FundingBlocked;
         internal float? RoutineRank;
         internal MatrilinealJustification MatrilinealReason;

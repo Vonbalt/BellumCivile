@@ -162,6 +162,7 @@ namespace BellumCivile.Patches
                 .SetTextVariable("HOUSE", offer.Destination.Name));
             Add(new TextObject("{=BC_Betrothal_OfferExpectedDate}Expected wedding: {DATE}.")
                 .SetTextVariable("DATE", offer.ExpectedDate(BetrothalBehavior.Adulthood).ToString()));
+            if (offer.Estate != null) Add(MarriageEstate.Terms(offer.Estate, offer.Departing, offer.EstateIncome));
             if (offer.Dowry > 0)
             {
                 Add(BetrothalBehavior.BetrothalDepositText(offer));

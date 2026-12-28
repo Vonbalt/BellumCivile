@@ -74,7 +74,8 @@ namespace BellumCivile.Behaviors
                     else if (registry.GetGrant(hero) is PersonalLordshipRecord grant)
                     {
                         health.Endowed++; health.EndowedMembers.Add(hero);
-                        if (grant.GrantingClan == clan && !grant.IsVassalGrant) health.ReleasingEndowments.Add(hero);
+                        if (grant.GrantingClan == clan && !grant.IsVassalGrant && !grant.IsMarriageSettlement)
+                            health.ReleasingEndowments.Add(hero);
                     }
                     else if (registry.GetIndenture(hero) != null)
                     {

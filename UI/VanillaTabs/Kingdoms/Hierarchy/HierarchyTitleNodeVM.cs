@@ -129,16 +129,31 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             BannerVisual = Patches.LordshipMapBannerPatch.GetBeneficiaryBannerImage(village)
                 ?? (_deFactoHolder?.Banner != null ? new BannerImageIdentifierVM(_deFactoHolder.Banner, true) : null);
             if (hero?.CharacterObject != null) PortraitVisual = new CharacterImageIdentifierVM(UI.PortraitAppearance.Create(hero.CharacterObject));
-            _tooltip = new BasicTooltipViewModel(() => new List<TooltipProperty>
+            _tooltip = new BasicTooltipViewModel(() =>
             {
+                var grant = LordshipBehavior.Instance?.GetGrant(village);
+                var rows = new List<TooltipProperty>
+                {
                 new TooltipProperty(LordshipBehavior.Instance?.GetGrant(village)?.Holder?.Name?.ToString()
                     ?? new TextObject("{=BC_Hierarchy_Vacant}Vacant").ToString(), string.Empty, 0, false, TooltipProperty.TooltipPropertyFlags.Title),
                 new TooltipProperty(string.Empty, string.Empty, 0, false, TooltipProperty.TooltipPropertyFlags.DefaultSeperator),
                 new TooltipProperty(new TextObject("{=BC_Hierarchy_Tier}Tier").ToString(), Tier, 0),
                 new TooltipProperty(new TextObject("{=BC_Hierarchy_Tenure}Tenure").ToString(),
-                    FeudalTitleDisplayHelper.GetHierarchyTenure(parent.Title), 0),
+                    grant?.IsMarriageSettlement == true ? new TextObject("{=BC_Estate_Lifetime}Marriage settlement for life").ToString()
+                        : FeudalTitleDisplayHelper.GetHierarchyTenure(parent.Title), 0),
                 new TooltipProperty(string.Empty, string.Empty, 0, false, TooltipProperty.TooltipPropertyFlags.DefaultSeperator),
                 new TooltipProperty(new TextObject("{=BC_Hierarchy_LiegeTitle}De jure liege").ToString(), ParentName, 0)
+                };
+                if (grant?.IsMarriageSettlement == true)
+                {
+                    rows.Add(new TooltipProperty(new TextObject("{=BC_Estate_Income}Daily revenues").ToString(),
+                        MarriageEstate.Income(grant.GrantingClan, village).ToString("N0"), 0));
+                    if (grant.Grantor != null)
+                        rows.Add(new TooltipProperty(new TextObject("{=BC_Estate_Grantor}Granted by").ToString(), grant.Grantor.Name.ToString(), 0));
+                }
+                if (MarriageEstate.Reserved(village))
+                    rows.Add(new TooltipProperty(MarriageEstate.Promised(village).ToString(), string.Empty, 0));
+                return rows;
             });
             RefreshPlayerActions();
         }
@@ -1052,6 +1067,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 TextObject notOwner = LordshipBehavior.Text("BC_Lordship_ActionNotOwner", "Your house must hold the parent barony to manage this grant.");
                 TextObject grantBlock = registry == null ? unavailable
                     : !owner ? notOwner
+                    : MarriageEstate.Reserved(LordshipVillage) ? MarriageEstate.Promised(LordshipVillage)
                     : personalGrant != null ? LordshipBehavior.EstateText("BC_Lordship_Occupied", "{LORDSHIP} already has a holder.", LordshipVillage)
                     : FeudalTitleBehavior.Instance?.IsHeldForAllocation(parent, playerClan) == true
                         ? LordshipBehavior.Text("BC_Lordship_AwaitingAllocation", "This barony is awaiting allocation. Its temporary custodian cannot grant its village revenues.")
@@ -1059,11 +1075,13 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
                 TextObject revokeBlock = registry == null ? unavailable
                     : !owner ? notOwner
                     : personalGrant == null ? LordshipBehavior.Text("BC_Lordship_RevokeVacant", "This village grant has no holder to revoke it from.")
+                    : personalGrant.IsMarriageSettlement ? MarriageEstate.Protected(personalGrant)
                     : personalGrant.GrantingClan != playerClan ? notOwner : null;
                 IsGrantEnabled = grantBlock == null;
                 IsRevocationEnabled = revokeBlock == null;
                 GrantHint = new HintViewModel(BuildLordshipActionHint(LordshipVillage, false, grantBlock));
-                RevocationHint = new HintViewModel(BuildLordshipActionHint(LordshipVillage, true, revokeBlock));
+                RevocationHint = new HintViewModel(personalGrant?.IsMarriageSettlement == true
+                    ? revokeBlock : BuildLordshipActionHint(LordshipVillage, true, revokeBlock));
                 return;
             }
             var renounceBlock = FeudalTitlePlayerActionService.GetRenunciationBlock(Title, out bool renounceVisible);
@@ -1118,7 +1136,7 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
         {
             var description = revoke
                 ? LordshipBehavior.EstateText("BC_Lordship_RevokeActionHint", "Revoke {LORDSHIP}, returning its revenues to your house. Relations with the holder decrease by 15. A retainer without another lordship or active indenture may also lose their appointment.", village)
-                : LordshipBehavior.EstateText("BC_Lordship_GrantActionHint", "Grant {LORDSHIP} to an eligible household member or landless vassal house. Its revenues go to the holder or their house, and relations with the recipient increase by 10.", village);
+                : LordshipBehavior.EstateText("BC_Lordship_GrantActionHint", "Grant {LORDSHIP} to a member of your household or a landed or landless vassal. The grant is not hereditary. Relations with the recipient increase by 10.", village);
             if (block == null) return description;
             return new TextObject("{=BC_Lordship_ActionBlockedHint}{DESCRIPTION}\n\n{REASON}")
                 .SetTextVariable("DESCRIPTION", description).SetTextVariable("REASON", block);

@@ -14,6 +14,7 @@ namespace BellumCivile.Behaviors
 
         internal bool CompleteClientLandGrant(CourtClientGrantRecord grant)
         {
+            if (grant?.Fief != null && grant.Fief.OwnerClan == grant.Grantor && MarriageEstate.Burdened(grant.Fief)) return false;
             // A ballot may already have awarded the land before an interrupted agenda resumes.
             if (grant.DistributionStarted)
                 return EnsureClientGrantAllocation(grant);

@@ -75,7 +75,7 @@ namespace BellumCivile.Behaviors
                 () =>
                 {
                     var grant = GetGrant(Hero.OneToOneConversationHero);
-                    if (grant == null || grant.GrantingClan != Clan.PlayerClan) return false;
+                    if (grant == null || grant.IsMarriageSettlement || grant.GrantingClan != Clan.PlayerClan) return false;
                     SetConversationEstate(grant.Village);
                     return true;
                 },

@@ -126,7 +126,7 @@ namespace BellumCivile.Behaviors
                 terms.Destination, terms.SendingHouse, terms.Deposit, isDeposit: true) : null;
             var item = new PledgeBarterable(speaker, terms, gold, Ready,
                 (cash, credit, goods) => CreateWithTerms(terms.First, terms.Second, terms.Destination,
-                    false, terms.Dowry, terms.RetainerElevation, p => FundPledge(p, cash, credit, goods)),
+                    false, terms.Dowry, terms.RetainerElevation, p => FundPledge(p, cash, credit, goods), terms.Estate),
                 outcome => { if (isCurrent()) finished(outcome); });
             var barter = new BarterData(Hero.MainHero, speaker, PartyBase.MainParty, speaker.PartyBelongedTo?.Party,
                 (candidate, _, __) => candidate == item || candidate == gold || candidate is MarriageValuableBarterable);
@@ -249,9 +249,26 @@ namespace BellumCivile.Behaviors
             foreach (var p in _pledges)
             {
                 if (!p.Accepted || !p.IsPlayerPledge || !IdentityValid(p)) continue;
-                if (p.PlayerConsentedToWedding || !BothOfAge(p) || TemporaryBlocker(p)
-                    || !WeddingHousehold(p)
-                    || !CanFundWedding(p) || !CanExecuteWedding(p)) continue;
+                if (!BothOfAge(p) || TemporaryBlocker(p) || !WeddingHousehold(p)) continue;
+                if (!EstateValid(p))
+                {
+                    var former = p.Estate;
+                    var replacement = Replacement(p);
+                    var message = Terms(p, replacement.Village != null
+                        ? "{=BC_Estate_Replace}{HOUSE} can no longer settle the revenues of {OLD} upon {HERO}. Shall we name {NEW} in its stead, worth some {RENT} denars a day? The dowry for the marriage of {FIRST} and {SECOND} would stand as agreed."
+                        : "{=BC_Estate_Waive}{HOUSE} can no longer settle the revenues of {OLD} upon {HERO}. No other village will serve in its stead. Shall the marriage of {FIRST} and {SECOND} go ahead with the agreed dowry alone?")
+                        .SetTextVariable("OLD", former.Name).SetTextVariable("HERO", p.Departing.Name)
+                        .SetTextVariable("NEW", replacement.Village?.Name ?? TextObject.GetEmpty())
+                        .SetTextVariable("RENT", replacement.Income);
+                    InformationManager.ShowInquiry(new InquiryData(new TextObject("{=BC_Estate_Revision}A Change of Terms").ToString(),
+                        message + "\n\n" + new TextObject("{=BC_Estate_Release}Either house may withdraw without dishonor. Any deposit will be returned."),
+                        true, true, new TextObject("{=BC_Estate_Revise}Agree to these terms").ToString(),
+                        new TextObject("{=BC_Estate_Part}Release both houses").ToString(),
+                        () => { if (p.Estate == former) AmendEstate(p, replacement); },
+                        () => { if (p.Estate == former && !EstateValid(p)) End(p, "estate_unavailable"); }), true);
+                    return;
+                }
+                if (p.PlayerConsentedToWedding || !CanFundWedding(p) || !CanExecuteWedding(p)) continue;
                 InformationManager.ShowInquiry(new InquiryData(new TextObject("{=BC_Betrothal_WeddingTitle}A Promise Comes Due").ToString(),
                     AppendFinancialTerms(Terms(p, p.Separate
                         ? "{=BC_Betrothal_SeparateWedding}A messenger from {OTHER_HOUSE} asks that you honor the pledge between {FIRST} and {SECOND}. Their duties bind them each to their own house, but their children shall belong to {HOUSE}, as agreed."
@@ -351,9 +368,11 @@ namespace BellumCivile.Behaviors
 
         private static string AppendFinancialTerms(TextObject intro, BetrothalRecord p, bool wedding = false)
         {
-            if (p.Dowry <= 0) return intro.ToString();
+            string message = intro.ToString();
+            if (p.Estate != null) message += "\n\n" + MarriageEstate.Terms(p.Estate, p.Departing, p.EstateIncome);
+            if (p.Dowry <= 0) return message;
             TextObject terms = wedding ? MarriagePayments.DowryText(p.Destination, p.SendingHouse, p.Balance) : BetrothalDepositText(p);
-            return intro + "\n\n" + terms + (!wedding && !CanFundDeposit(p) ? "\n\n" + MarriagePayments.Unaffordable(p.Destination, p.Deposit) : string.Empty);
+            return message + "\n\n" + terms + (!wedding && !CanFundDeposit(p) ? "\n\n" + MarriagePayments.Unaffordable(p.Destination, p.Deposit) : string.Empty);
         }
 
         private static void ShowBetrothalOutcome(BetrothalRecord p, string outcome, Clan breaker)

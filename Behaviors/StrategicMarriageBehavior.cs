@@ -259,8 +259,12 @@ namespace BellumCivile.Behaviors
 
             Clan destination = match.Outcome.Destination;
             Clan sending = destination == match.Outcome.FirstHouse ? match.Outcome.SecondHouse : match.Outcome.FirstHouse;
+            Hero holder = destination == match.Outcome.FirstHouse ? match.Candidate : match.Suitor;
+            if (!MarriageEstate.Valid(match.Estate, destination, holder, holder == match.Candidate ? match.Suitor : match.Candidate,
+                match.Outcome.Separate)) return;
             var payment = MarriagePayments.Reserve(match.Suitor, match.Candidate, destination, sending, match.Dowry);
             if (payment == null) return;
+            payment.PromiseEstate(match.Estate, holder);
             CloseMarriageOpportunity(clan, match.HouseholdOpportunity);
             try
             {

@@ -1,11 +1,14 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using BellumCivile;
 using BellumCivile.Behaviors;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.Settlements;
 
 internal static partial class MarriageHouseholdTests
 {
@@ -13,6 +16,16 @@ internal static partial class MarriageHouseholdTests
     private static float _pledgeMemoryYears;
     private static bool _pledgeAvailable;
     private static bool BetrothalDay(ref int __result) { __result = _pledgeDay; return false; }
+    private static Clan _estateOwner;
+    private static Settlement _estateParent;
+    private static bool EstateOwner(ref Clan __result) { __result = _estateOwner; return false; }
+    private static bool EstateParent(ref Settlement __result) { __result = _estateParent; return false; }
+    private static bool EstateRent(ref int __result) { __result = 180; return false; }
+    private static bool EstateName(ref TaleWorlds.Localization.TextObject __result)
+    { __result = new TaleWorlds.Localization.TextObject("{=!}Test Village"); return false; }
+    private static bool EstateDay(ref float __result) { __result = _pledgeDay; return false; }
+    private static bool EstateTrait(ref TraitObject __result) { __result = null; return false; }
+    private static bool EstateNeutral(ref int __result) { __result = 0; return false; }
     private static bool BetrothalRelation(ref int __result) { __result = _pledgeRelation; return false; }
     private static bool BetrothalAvailable(ref bool __result) { __result = _pledgeAvailable; return false; }
     private static bool BetrothalBirth(Hero __instance, ref CampaignTime __result)
@@ -39,6 +52,7 @@ internal static partial class MarriageHouseholdTests
         var dayBefore = Ages[first]; var secondAgeBefore = Ages[second];
         var field = AccessTools.Field(type, "_pledges");
         var oldPlayer = _player;
+        var oldRegistry = LordshipBehavior.Instance;
         var oldSecondHeir = Heirs[secondHouse];
         var oldCrown = new System.Collections.Generic.Dictionary<Kingdom, Hero>(Crowns);
         var dayTicks = AccessTools.Field(typeof(CampaignTime), "TimeTicksPerDay");
@@ -190,8 +204,51 @@ internal static partial class MarriageHouseholdTests
             }
 
             payer.Gold = payerStart;
-            check(Creation(true) && !Accepted() && Reserved(first) && Reserved(second) && !Creation(),
+            var service = new LordshipBehavior();
+            AccessTools.Property(typeof(LordshipBehavior), "Instance").SetValue(null, service);
+            AccessTools.Field(typeof(LordshipBehavior), "_ready").SetValue(service, true);
+            AccessTools.Field(typeof(LordshipBehavior), "_campaign").SetValue(service, campaign);
+            var village = Blank<Settlement>();
+            AccessTools.Field(typeof(Settlement), "Village").SetValue(village, Blank<Village>());
+            _estateOwner = firstHouse;
+            _estateParent = Blank<Settlement>();
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "OwnerClan"), nameof(EstateOwner));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "Name"), nameof(EstateName));
+            Patch(AccessTools.PropertyGetter(typeof(Village), "Bound"), nameof(EstateParent));
+            Patch(AccessTools.PropertyGetter(typeof(LordshipBehavior), "Now"), nameof(EstateDay));
+            Patch(AccessTools.Method(typeof(MarriageEstate), "Income"), nameof(EstateRent));
+            bool Promised() => MarriageEstate.PromisedTo(village) == second;
+            bool WithEstate(bool offer) => (bool)Call("CreateWithTerms", first, second, firstHouse, offer, null, false, null, village);
+            check(!MarriageEstate.Valid(village, firstHouse, second, first, true),
+                "A couple remaining in separate foreign realms cannot promise a village rent");
+            Outsiders.Add(second);
+            check(!MarriageEstate.Valid(village, firstHouse, second, first, false), "A retainer cannot receive a marriage estate");
+            Outsiders.Remove(second);
+            var contextType = helper.GetNestedType("EvaluationContext", BindingFlags.NonPublic);
+            var context = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(contextType);
+            AccessTools.Field(contextType, "_estates").SetValue(context, new Dictionary<Clan, List<(Settlement, int)>>
+                { [firstHouse] = new List<(Settlement, int)> { (village, 180) } });
+            var generosity = AccessTools.PropertyGetter(typeof(DefaultTraits), "Generosity");
+            var traitLevel = AccessTools.Method(typeof(Hero), "GetTraitLevel");
+            Patch(generosity, nameof(EstateTrait)); Patch(traitLevel, nameof(EstateNeutral));
+            int Inducement(float donor, float family, int price = 0)
+            {
+                object[] args = { first, second, firstHouse, false, donor, family, 95f, price, 0 };
+                var choice = (Settlement)AccessTools.Method(contextType, "Sweeten").Invoke(context, args);
+                return choice == village ? (int)args[8] : 0;
+            }
+            check(Inducement(110, 90) == 5 && Inducement(110, 89) == 0 && Inducement(110, 95) == 0
+                && Inducement(96, 90) == 0 && Inducement(110, 90, payer.Gold) == 0,
+                "An NPC endows only a close match it wants and can afford, not an accepted or hopeless offer");
+            _player = firstHouse;
+            check(Inducement(110, 90) == 0, "Matchmaking cannot promise the player's land on their behalf");
+            _player = oldPlayer;
+            harmony.Unpatch(generosity, HarmonyPatchType.Prefix, harmony.Id);
+            harmony.Unpatch(traitLevel, HarmonyPatchType.Prefix, harmony.Id);
+            check(WithEstate(true) && !Accepted() && Reserved(first) && Reserved(second) && !Creation(),
                 "An unanswered incoming offer reserves its candidates without becoming a pledge or permitting a duplicate");
+            check(Promised() && !service.CanGrant(firstHouse, village, first, out _) && service.GetGrant(village) == null,
+                "A promise prevents another grant but pays no rent before the marriage");
             check(payer.Gold == payerStart && payee.Gold == payeeStart, "An unanswered offer never reserves gold");
             check(!(bool)Call("HasAcceptedPledge", firstHouse, secondHouse), "An unanswered offer has no political benefit");
             ResolveBetrothalThroughPopup(check, Pledge(), first, second, accept: true);
@@ -213,6 +270,11 @@ internal static partial class MarriageHouseholdTests
             var saved = new OfferStore(); behavior.SyncData(saved); saved.IsLoading = true;
             var restored = (CampaignBehaviorBase)Activator.CreateInstance(type, nonPublic: true); restored.SyncData(saved);
             UseBehavior(restored);
+            check(Promised() && ((BetrothalRecord)Pledge()).EstateIncome == 180, "Reload indexes the pledged estate and retains the original rent");
+            _estateOwner = secondHouse;
+            check(!MarriageEstate.Reserved(village) && !MarriageEstate.Valid(village, firstHouse, second, first, false),
+                "A conqueror is not bound by a former owner's unfulfilled pledge");
+            _estateOwner = firstHouse;
             check(Records().Count == 1 && Accepted() && Reserved(first)
                 && AccessTools.Field(recordType, "Destination").GetValue(Pledge()) == firstHouse
                 && (int)AccessTools.Field(recordType, "HeldDeposit").GetValue(Pledge()) == held && payer.Gold == payerStart - held,
@@ -224,6 +286,7 @@ internal static partial class MarriageHouseholdTests
                 && _pledgeMemoryHits == 1 && _pledgeMemoryAmount == -30 && _pledgeMemoryYears == 10
                 && !Reserved(first) && !(bool)Call("HasAcceptedPledge", firstHouse, secondHouse),
                 "Deliberate renunciation removes reservation and political benefit and applies one -30 ten-year memory");
+            check(!Promised() && service.GetGrant(village) == null, "Breaking the pledge releases the reserved village");
             int premium = (held + 1) / 2;
             check(payer.Gold == payerStart + premium && payee.Gold == payeeStart - premium,
                 "The sending clan refunds the full deposit and funds the 50-percent premium itself");
@@ -250,7 +313,7 @@ internal static partial class MarriageHouseholdTests
             check(Records().Count == 0 && !Reserved(first) && _pledgeMemoryHits == 1,
                 "Declining an unaccepted offer clears its reservation without a broken-pledge memory");
 
-            check(Creation(), "Family members can make a new pledge after an earlier one ends");
+            check(WithEstate(false), "Family members can make a new pledge after an earlier one ends");
             var wedding = Pledge();
             payerStart = payer.Gold + held; payeeStart = payee.Gold;
             Ages[first] = 17; Ages[second] = 18;
@@ -260,6 +323,7 @@ internal static partial class MarriageHouseholdTests
             check(Spouses.Count == 0 && Records().Count == 1, "Both adults still wait for the player's explicit wedding decision");
             _pledgeAvailable = false; Call("HonorPlayerPledge", wedding);
             check(Spouses.Count == 0 && Records().Count == 1, "Player consent is retained while a temporary blocker postpones the ceremony");
+            check(Promised() && service.GetGrant(village) == null, "A delayed ceremony does not pay the lifetime rent early");
             _pledgeDay += 2; _pledgeAvailable = true; Review();
             check(Spouses.Count == 0, "A temporary blocker cannot retry before the saved three-day interval");
             _pledgeDay++; Review(); Review();
@@ -267,14 +331,25 @@ internal static partial class MarriageHouseholdTests
                 && _callbackHouse == firstHouse && Records().Count == 0
                 && payer.Gold == payerStart - dowry && payee.Gold == payeeStart + dowry,
                 "One real native wedding joins the recorded household and the pledge cannot fire twice");
-
+            check(!Promised() && service.GetGrant(village)?.Holder == second && service.GetGrant(second).IsMarriageSettlement,
+                "The wedding settles the village personally on the arriving spouse and clears the promise");
             Spouses.Clear(); Houses[second] = secondHouse; Ages[first] = 17; Ages[second] = 18;
+            service = new LordshipBehavior();
+            AccessTools.Property(typeof(LordshipBehavior), "Instance").SetValue(null, service);
+            AccessTools.Field(typeof(LordshipBehavior), "_ready").SetValue(service, true);
+            AccessTools.Field(typeof(LordshipBehavior), "_campaign").SetValue(service, campaign);
             payerStart = payer.Gold; payeeStart = payee.Gold;
-            check(Creation(), "A protected heir test begins with a valid direction");
+            check(WithEstate(false), "A protected heir test begins with a valid direction");
             var alliances = new MarriageAllianceBehavior();
             Heirs[secondHouse] = second; Ages[first] = 18; Review();
             check(Records().Count == 1 && ((BetrothalRecord)Pledge()).Separate && payer.Gold == payerStart - held,
                 "An heir's promotion preserves the pledge, the original deposit and player consent");
+            check(Promised() && !(bool)Call("EstateValid", Pledge()) && Spouses.Count == 0,
+                "An heir obliged to remain abroad waits for revised terms instead of silently losing the promised rent");
+            Call("AmendEstate", Pledge(), default((Settlement, int)));
+            check(!Promised() && ((BetrothalRecord)Pledge()).HeldDeposit == held && ((BetrothalRecord)Pledge()).Dowry == dowry,
+                "Waiving an undeliverable estate restores the original cash-only agreement without touching escrow");
+            AccessTools.Property(typeof(LordshipBehavior), "Instance").SetValue(null, oldRegistry);
             Call("HonorPlayerPledge", Pledge());
             check(Spouses[first] == second && Spouses[second] == first && Records().Count == 0 && _pledgeMemoryHits == 1
                 && first.Clan == firstHouse && second.Clan == secondHouse && _moves == 1
@@ -341,13 +416,18 @@ internal static partial class MarriageHouseholdTests
                 && (int)mark.Invoke(null, new object[] { 10, 25, -59f }) == -1
                 && !(bool)expired.Invoke(null, new object[] { 10, 39 }) && (bool)expired.Invoke(null, new object[] { 10, 40 }),
                 "Hostility must remain at -60 or worse for thirty days, and recovers immediately above the threshold");
-            check(recordType.GetFields(BindingFlags.NonPublic | BindingFlags.Instance).Count(f =>
-                f.GetCustomAttributes(false).Any(a => a.GetType().Name == "SaveableFieldAttribute")) == 18,
-                "Betrothal saves include identity, consent, timing, notification, escrow, retainer and separate-house terms");
+            var fields = recordType.GetFields(BindingFlags.NonPublic | BindingFlags.Instance)
+                .Select(f => new { f.Name, Save = f.CustomAttributes.SingleOrDefault(a => a.AttributeType.Name == "SaveableFieldAttribute") })
+                .Where(f => f.Save != null).ToDictionary(f => f.Name, f => Convert.ToInt32(f.Save.ConstructorArguments[0].Value));
+            check(fields.Values.OrderBy(id => id).SequenceEqual(Enumerable.Range(1, 20))
+                && fields["Separate"] == 18 && fields["Estate"] == 19 && fields["EstateIncome"] == 20,
+                "Marriage settlements append the village and its income after existing betrothal save fields");
         }
         finally
         {
             harmony.UnpatchAll(harmony.Id); manager.Items.Remove(behavior);
+            AccessTools.Property(typeof(LordshipBehavior), "Instance").SetValue(null, oldRegistry);
+            _estateOwner = null; _estateParent = null;
             dayTicks.SetValue(null, oldDayTicks); yearTicks.SetValue(null, oldYearTicks);
             _enabled = true; _player = oldPlayer; _offerReady = true;
             Spouses.Clear(); Houses[first] = firstHouse; Houses[second] = secondHouse;

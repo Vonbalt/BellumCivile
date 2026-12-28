@@ -18,14 +18,17 @@ namespace BellumCivile
         [SaveableField(8)] public Clan BeneficiaryClan;
         [SaveableField(9)] public Hero Grantor;
         [SaveableField(10)] public List<Hero> WelcomedNotables = new List<Hero>();
+        [SaveableField(11)] public bool IsMarriageSettlement;
 
         public bool HasValidEstate => Village?.Village?.Bound == Parent && Parent?.OwnerClan == GrantingClan
             && GrantingClan != null && !GrantingClan.IsEliminated
             && Holder?.IsAlive == true && !Holder.IsDisabled
-            && (IsVassalGrant ? BeneficiaryClan != null && !BeneficiaryClan.IsEliminated && Holder.Clan == BeneficiaryClan
-                : Holder.Clan == GrantingClan && Holder != GrantingClan.Leader);
+            && (IsMarriageSettlement || (IsVassalGrant ? BeneficiaryClan != null && !BeneficiaryClan.IsEliminated && Holder.Clan == BeneficiaryClan
+                : Holder.Clan == GrantingClan && Holder != GrantingClan.Leader));
 
-        public bool IsValid => HasValidEstate && (!IsVassalGrant
+        public bool IsValid => HasValidEstate && (IsMarriageSettlement
+            ? Holder.Clan == GrantingClan || Behaviors.LordshipBehavior.ShareLordshipRealm(GrantingClan, Holder.Clan)
+            : !IsVassalGrant
             || Behaviors.LordshipBehavior.ShareLordshipRealm(GrantingClan, BeneficiaryClan));
     }
 

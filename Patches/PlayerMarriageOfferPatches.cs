@@ -34,6 +34,8 @@ namespace BellumCivile.Patches
             __result.Insert(0, record.FormText());
             __result.Insert(1, record.HouseholdText());
             __result.Insert(2, record.ChildrenText());
+            if (record.Estate != null && record.Estate.Village?.Bound?.OwnerClan == record.Destination)
+                __result.Add(MarriageEstate.Terms(record.Estate, record.Departing, MarriageEstate.Income(record.Destination, record.Estate)));
             if (record.Dowry > 0)
             {
                 __result.Add(MarriagePayments.DowryText(record.Destination, record.SendingHouse, record.Dowry));
@@ -111,6 +113,7 @@ namespace BellumCivile.Patches
             var payment = record.DowrySettled ? null
                 : MarriagePayments.Reserve(record.Player, record.Other, record.Destination, record.SendingHouse, record.Dowry);
             if (!record.DowrySettled && payment == null) return false;
+            payment?.PromiseEstate(record.Estate, record.Departing);
             __state = new WeddingScope(record, payment);
             return true;
         }

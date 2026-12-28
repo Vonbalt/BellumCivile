@@ -24,7 +24,7 @@ namespace BellumCivile
         }
         internal static bool AvailableCrownFief(Kingdom realm, Settlement fief)
         {
-            if (fief?.Town == null || fief.OwnerClan != realm.RulingClan || fief.IsUnderSiege) return false;
+            if (fief?.Town == null || fief.OwnerClan != realm.RulingClan || fief.IsUnderSiege || MarriageEstate.Burdened(fief)) return false;
             var titles = CourtTitleGrantObjectiveSource.Titles;
             if (titles == null || !titles.TryGetBarony(fief, out var title) || !title.IsActive
                 || title.DeFactoHolderClanId != realm.RulingClan.StringId

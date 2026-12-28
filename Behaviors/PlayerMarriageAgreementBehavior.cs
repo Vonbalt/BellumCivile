@@ -23,6 +23,12 @@ namespace BellumCivile.Behaviors
         internal static Dictionary<Hero, Hero> Waiting => Native == null ? null : (Dictionary<Hero, Hero>)WaitingField.GetValue(Native);
         internal PlayerMarriageAgreement Find(Hero a, Hero b) => _agreements.FirstOrDefault(r => r != null && r.Matches(a, b));
         internal PlayerMarriageAgreement Active => Find(ActivePlayer, ActiveOther);
+        internal PlayerMarriageAgreement PromiseFor(TaleWorlds.CampaignSystem.Settlements.Settlement village)
+        {
+            foreach (var record in _agreements)
+                if (record?.Estate != null && record.Estate == village && record.Destination == village.Village?.Bound?.OwnerClan) return record;
+            return null;
+        }
         internal void Remove(PlayerMarriageAgreement record) => _agreements.Remove(record);
         public override void RegisterEvents() { }
         public override void SyncData(IDataStore dataStore)
@@ -72,6 +78,7 @@ namespace BellumCivile.Behaviors
             var record = behavior.Find(player, other);
             if (ActivePlayer == player && ActiveOther == other && record?.Destination == match.Outcome.Destination)
             {
+                record.Estate = match.Estate;
                 MarriagePayments.TraceQuote("marriage offer quoted", player, other, record.Destination,
                     record.SendingHouse, record.Dowry, record.Dowry);
                 return true;

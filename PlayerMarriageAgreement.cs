@@ -20,6 +20,7 @@ namespace BellumCivile
         [SaveableField(9)] public bool StandingRequired;
         [SaveableField(10)] public bool DowrySettled;
         [SaveableField(11)] public bool Separate;
+        [SaveableField(12)] public TaleWorlds.CampaignSystem.Settlements.Settlement Estate;
         // Only the active in-person barter can authorize this exception.
         internal bool RetainerElevationNegotiated { get; set; }
         internal int? NegotiatedDowryQuote { get; set; }
@@ -92,6 +93,8 @@ namespace BellumCivile
             { reason = new TextObject("{=BC_Marriage_AgreementChanged}This marriage can no longer proceed on the agreed terms."); return false; }
             if (Accepted && (separateNow || MarriageHouseholdPolicy.IsHead(Departing)
                 && MarriageParticipantPolicy.IsDynasticPair(Player, Other))) Separate = true;
+            if (!Behaviors.MarriageEstate.Valid(Estate, Destination, Departing, Departing == Player ? Other : Player, Separate))
+            { reason = new TextObject("{=BC_Estate_Unavailable}The promised estate is no longer available. We must agree on new terms."); return false; }
             // A full roster delays an accepted wedding, but doesn't dissolve the agreement.
             return CanChoose(Player, Other, Destination, Negotiated, policy, out reason,
                 Accepted && !StandingRequired || AllowsRetainerElevation(Player, Other), keepSeparate: Accepted && Separate,

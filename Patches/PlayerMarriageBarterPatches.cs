@@ -5,12 +5,26 @@ using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.BarterSystem;
 using TaleWorlds.CampaignSystem.BarterSystem.Barterables;
+using TaleWorlds.CampaignSystem.CampaignBehaviors.BarterBehaviors;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Barter;
 using TaleWorlds.Core;
 using TaleWorlds.Localization;
 
 namespace BellumCivile.Patches
 {
+    [HarmonyPatch(typeof(FiefBarterBehavior), nameof(FiefBarterBehavior.CheckForBarters))]
+    internal static class MarriageEstateBarterPatch
+    {
+        // Filter before negotiation, never after the other side has paid for the fief.
+        private static void Postfix(BarterData __0)
+        {
+            if (__0?.OffererHero == null || __0.OtherHero == null) return;
+            __0.GetBarterables().RemoveAll(item => item is FiefBarterable fief
+                && MarriageEstate.BlocksTrade(fief.TargetSettlement,
+                    item.OriginalOwner == __0.OffererHero ? __0.OtherHero.Clan : __0.OffererHero.Clan));
+        }
+    }
+
     [HarmonyPatch(typeof(BarterManager), nameof(BarterManager.BeginPlayerBarter))]
     internal static class PlayerMarriageDowryBarterPatch
     {
@@ -179,6 +193,7 @@ namespace BellumCivile.Patches
             var reservation = !quote.HasNegotiatedPayment ? null
                 : MarriagePayments.Reserve(terms.Player, terms.Other, terms.Destination, terms.SendingHouse, amount);
             if (quote.HasNegotiatedPayment && reservation == null) return false;
+            reservation?.PromiseEstate(terms.Estate, terms.Departing);
             __state = new WeddingScope(terms, reservation, goods);
             return true;
         }

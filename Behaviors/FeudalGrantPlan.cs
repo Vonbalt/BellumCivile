@@ -175,6 +175,10 @@ namespace BellumCivile.Behaviors
                     return new TextObject("{=BC_Grant_Occupied}One of these holdings is under siege, occupied or awaiting a ruling.");
                 Fiefs.Add(s);
             }
+            if (Fiefs.Any(MarriageEstate.Pledged))
+                return new TextObject("{=BC_Estate_PledgedLand}Your house has pledged a village on these lands as part of a marriage settlement.");
+            if ((Independent || Destination != null && Destination.Kingdom != realm) && Fiefs.Any(MarriageEstate.Burdened))
+                return new TextObject("{=BC_Estate_Foreign}These lands are bound by a marriage settlement and cannot be given away outside the realm.");
             if (kin)
             {
                 var estate = FeudalInheritancePlanner.BuildPlan(Source, Hero.MainHero, BellumCivileOptions.PartitionSuccessionMainHeirReservedFiefs);

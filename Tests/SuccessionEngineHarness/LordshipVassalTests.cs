@@ -253,5 +253,55 @@ internal static partial class LordshipTests
         Realm(_player, null); var noIncome = Capture(); Realm(_player, realmA); Complete(noIncome);
         check(registry.GetGrant(_main) == null && _grantRandomCalls == draws && _rewards == rewards,
             "Nonpositive-income vacancies never generate a gift, random draw or relation reward");
+
+        var estateRules = Type("Behaviors.MarriageEstate");
+        int Bonus(int rent, int threshold = 95) => (int)Call(estateRules, "Bonus", null, rent, threshold);
+        check(Bonus(0) == 0 && Bonus(1) == 3 && Bonus(99) == 3 && Bonus(100) == 5
+            && Bonus(199) == 5 && Bonus(200) == 8 && Bonus(299) == 8 && Bonus(300) == 10
+            && Bonus(int.MaxValue, 190) == 10 && Bonus(300, 48) == 5 && Bonus(300, 0) == 0,
+            "Marriage rent bonuses use the income bands and never exceed ten points");
+        var beneficiary = house("landed_vassal");
+        var spouse = person(beneficiary, "landed_spouse");
+        beneficiary.IsNoble = true;
+        AccessTools.Field(typeof(Clan), "_leader").SetValue(beneficiary, spouse);
+        villageOf(beneficiary, "own_village");
+        Realm(beneficiary, realmA);
+        var oldPlayer = _player;
+        _player = source;
+        try
+        {
+            bool Grant() => (bool)Call(typeof(LordshipBehavior), "TryGrantFromPlayerHouse", registry, single, spouse, null);
+            Mercenaries.Add(beneficiary);
+            check(!Grant(), "A mercenary is not a vassal for a village grant");
+            Mercenaries.Remove(beneficiary);
+            check(Grant() && registry.GetGrant(spouse)?.IsVassalGrant == true
+                && registry.TryRevoke(source, single, out _), "A landed vassal can receive and lose an ordinary village grant");
+            check(Grant(), "A revocable grant may be renewed");
+        }
+        finally { _player = oldPlayer; }
+        bool Settle(Settlement land, Hero recipient) =>
+            (bool)Call(typeof(LordshipBehavior), "SettleMarriage", registry, source, land, recipient);
+        check(!Settle(single, _main), "A marriage provision cannot displace another holder");
+        check(Settle(single, spouse) && !Settle(next, spouse) && registry.GetGrant(spouse).IsMarriageSettlement
+            && !registry.GetGrant(spouse).IsVassalGrant && !registry.TryRevoke(source, single, out _),
+            "A personal lifetime grant replaces only its own ordinary grant, cannot be revoked and cannot be stacked");
+        var parent = Bounds[single.Village];
+        check(!(bool)Call(estateRules, "BlocksTrade", null, parent, _player), "A domestic trade can carry a lifetime obligation");
+        Realm(_player, rebels);
+        check((bool)Call(estateRules, "BlocksTrade", null, parent, _player), "A foreign trade cannot void a lifetime rent");
+        Realm(_player, realmA);
+        Owners[parent] = _player;
+        Call(typeof(LordshipBehavior), "Reindex", registry);
+        Call(typeof(LordshipBehavior), "ValidateVassalRealms", registry);
+        check(registry.GetGrant(spouse)?.GrantingClan == _player && registry.GetGrant(spouse).IsValid,
+            "A lifetime rent follows its parent barony to a new owner in the same realm");
+        Realm(beneficiary, rebels);
+        Call(typeof(LordshipBehavior), "ValidateVassalRealms", registry);
+        check(registry.GetGrant(single) == null, "A lasting split in allegiance ends a marriage settlement");
+        Realm(beneficiary, realmA);
+        check(registry.GetGrant(single) == null && Settle(next, spouse), "No former rent revives upon reunification");
+        AccessTools.Field(typeof(Hero), "_heroState").SetValue(spouse, Hero.CharacterStates.Dead);
+        Call(typeof(LordshipBehavior), "Validate", registry);
+        check(registry.GetGrant(next) == null, "A marriage rent is not inherited by the spouse's heirs");
     }
 }

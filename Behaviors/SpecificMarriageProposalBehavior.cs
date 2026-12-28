@@ -7,6 +7,7 @@ using TaleWorlds.CampaignSystem.BarterSystem;
 using TaleWorlds.CampaignSystem.BarterSystem.Barterables;
 using TaleWorlds.CampaignSystem.Conversation;
 using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Localization;
 
@@ -27,6 +28,9 @@ namespace BellumCivile.Behaviors
         private bool _termsRefused;
         private bool _householdFull;
         private DirectBetrothalOutcome _pledgeOutcome;
+        private readonly List<(Settlement Village, int Income)> _estates = new List<(Settlement, int)>();
+        private bool _maternal, _weEndow;
+        private Settlement _selectedEstate;
 
         public override void RegisterEvents()
         {
@@ -143,6 +147,28 @@ namespace BellumCivile.Behaviors
             starter.AddPlayerLine(terms + "_pledge", terms, done,
                 "{=BC_Marriage_DiscussTerms}Let us settle the terms, then.",
                 () => _betrothal != null, StartBetrothalBarter, 120);
+            const string estates = "bc_marriage_estates";
+            starter.AddPlayerLine(estates + "_offer", terms, estates + "_prompt",
+                "{=BC_Estate_Offer}I could also settle a village upon {BC_ESTATE_HOLDER} for life.",
+                () => EstateLine(true), null, 115);
+            starter.AddDialogLine(estates + "_prompt", estates + "_prompt", estates,
+                "{=BC_Estate_Which}That would be a welcome provision. Which estate have you in mind?", null,
+                () => ConversationSentence.SetObjectsToRepeatOver(_estates.Select(x => (object)x.Village).ToList()));
+            starter.AddRepeatablePlayerLine(estates + "_village", estates, terms + "_prompt",
+                "{=BC_Estate_Village}The revenues of {BC_ESTATE_NAME}, some {BC_ESTATE_RENT} denars a day.",
+                "{=BC_Estate_More}Let me think of another estate.", estates + "_next",
+                EstateRepeat, () => QuoteHousehold(_maternal, ConversationSentence.SelectedRepeatObject as Settlement), 120);
+            starter.AddDialogLine(estates + "_next", estates + "_next", estates,
+                "{=BC_Estate_WhichOther}What other lands would you offer?", null, null);
+            starter.AddPlayerLine(estates + "_back", estates, terms + "_prompt",
+                "{=BC_Estate_Back}Let us return to the terms we discussed.", null, null, 100);
+            Cancel(estates);
+            starter.AddPlayerLine(estates + "_request", terms, terms + "_prompt",
+                "{=BC_Estate_Request}Would you settle a village upon {BC_ESTATE_HOLDER} for life?",
+                () => EstateLine(false), () => QuoteHousehold(_maternal, _estates[0].Village), 115);
+            starter.AddPlayerLine(estates + "_remove", terms, terms + "_prompt",
+                "{=BC_Estate_Withdraw}Let us leave the estate out of the bargain.",
+                () => _selectedEstate != null, () => SelectHousehold(_maternal), 110);
             starter.AddDialogLine(done + "_pledged", done, "lord_pretalk",
                 "{=BC_Betrothal_Agreed}Then our houses have given their word. May this pledge bring us closer.",
                 () => _pledgeOutcome == DirectBetrothalOutcome.Pledged, ClearSelection, 120);
@@ -406,8 +432,33 @@ namespace BellumCivile.Behaviors
                 : "{=BC_Marriage_DirectHighRetainer}I would gladly give this match my blessing.");
         }
 
-        private void SelectHousehold(bool matrilineal)
+        private bool EstateLine(bool offering)
         {
+            if (_selectedEstate != null || offering != _weEndow || _estates.Count == 0) return false;
+            var holder = offering ? _selectedOtherHero : _selectedPlayerHero;
+            MBTextManager.SetTextVariable("BC_ESTATE_HOLDER", holder == Hero.MainHero
+                ? new TextObject("{=BC_Estate_Me}me") : holder == Hero.OneToOneConversationHero
+                    ? new TextObject("{=BC_Estate_You}you") : holder.Name);
+            return true;
+        }
+
+        private bool EstateRepeat()
+        {
+            if (!(ConversationSentence.CurrentProcessedRepeatObject is Settlement village)) return false;
+            var option = _estates.FirstOrDefault(x => x.Village == village);
+            if (option.Village == null) return false;
+            ConversationSentence.SelectedRepeatLine.SetTextVariable("BC_ESTATE_NAME", village.Name)
+                .SetTextVariable("BC_ESTATE_RENT", option.Income);
+            return true;
+        }
+
+        private void SelectHousehold(bool matrilineal) => QuoteHousehold(matrilineal, null);
+
+        private void QuoteHousehold(bool matrilineal, Settlement estate)
+        {
+            _maternal = matrilineal;
+            _selectedEstate = estate;
+            _estates.Clear();
             _agreement = null; _betrothal = null; _termsText = null; _termsRefused = false; _termsFailure = null;
             _householdFull = false;
             _pledgeOutcome = DirectBetrothalOutcome.None;
@@ -426,6 +477,22 @@ namespace BellumCivile.Behaviors
             var agreement = PlayerMarriageAgreement.Create(_selectedPlayerHero, _selectedOtherHero, destination, true);
             agreement.RetainerElevationNegotiated = AskingForRetainer;
             bool playerReceives = destination == agreement.PlayerHouse;
+            _weEndow = playerReceives;
+            int income = 0;
+            if (estate != null)
+            {
+                if (!MarriageEstate.Valid(estate, destination, agreement.Departing,
+                    playerReceives ? agreement.Player : agreement.Other, agreement.Separate)
+                    || (income = MarriageEstate.Income(destination, estate)) <= 0)
+                {
+                    _termsFailure = new TextObject("{=BC_Estate_Unavailable}The promised estate is no longer available. We must agree on new terms.");
+                    return;
+                }
+                agreement.Estate = estate;
+                // When the other house endows our relative, their own interest does not rise.
+                if (playerReceives) score += MarriageEstate.Bonus(income, threshold);
+                interest = DirectMarriageNegotiation.Interest(score, threshold);
+            }
             int quote = DirectMarriageNegotiation.AdjustDowry(PlayerMarriagePricing.NegotiatedQuote(agreement), score, threshold, playerReceives);
             TextObject terms = SpokenHousehold(agreement);
             TextObject payment;
@@ -433,7 +500,8 @@ namespace BellumCivile.Behaviors
             {
                 var betrothal = new BetrothalRecord { First = agreement.Player, Second = agreement.Other,
                     FirstHouse = agreement.PlayerHouse, SecondHouse = agreement.OtherHouse, Destination = destination,
-                    Dowry = quote, RetainerElevation = agreement.RetainerElevationNegotiated, Separate = agreement.Separate };
+                    Dowry = quote, RetainerElevation = agreement.RetainerElevationNegotiated, Separate = agreement.Separate,
+                    Estate = estate, EstateIncome = income };
                 if (!playerReceives && !BetrothalBehavior.CanFundDeposit(betrothal))
                 {
                     _termsFailure = new TextObject("{=BC_Betrothal_CannotPledge}I would consider the match, but I cannot spare the {DEPOSIT} denars needed to seal such a pledge.")
@@ -462,6 +530,28 @@ namespace BellumCivile.Behaviors
                 terms = new TextObject("{=BC_Marriage_SpokenCrownRights}{TERMS} {HEIR} would still stand to inherit the throne and might then leave to found a new royal house.")
                     .SetTextVariable("TERMS", terms).SetTextVariable("HEIR", agreement.Departing.Name);
             bool dynastic = MarriageParticipantPolicy.IsDynasticPair(agreement.Player, agreement.Other);
+            if (dynastic && estate == null)
+            {
+                var choices = MarriageEstate.Options(destination, agreement.Departing,
+                    playerReceives ? agreement.Player : agreement.Other, agreement.Separate).OrderBy(x => x.Income);
+                if (playerReceives) _estates.AddRange(choices);
+                else _estates.AddRange(choices.Where(x => MarriageEstate.Affordable(destination, agreement.Departing,
+                    score, threshold, x.Income, quote)).Take(1));
+            }
+            if (estate != null)
+            {
+                var provision = new TextObject(playerReceives
+                    ? SpeakerIsSpouse
+                        ? "{=BC_Estate_Speaker}Then I shall have the revenues of {VILLAGE} for as long as I live."
+                        : "{=BC_Estate_Accept}It eases my mind to know that {HERO} shall have the revenues of {VILLAGE} for life."
+                    : PlayerIsSpouse
+                        ? "{=BC_Estate_YourRent}I shall settle the revenues of {VILLAGE} upon you for life. They bring in some {RENT} denars a day."
+                        : "{=BC_Estate_TheirRent}I shall settle the revenues of {VILLAGE} upon {HERO} for life. They bring in some {RENT} denars a day.")
+                    .SetTextVariable("HERO", agreement.Departing.Name).SetTextVariable("VILLAGE", estate.Name)
+                    .SetTextVariable("RENT", income);
+                payment = new TextObject("{=BC_Estate_Quote}{PROVISION} {PAYMENT}").SetTextVariable("PROVISION", provision)
+                    .SetTextVariable("PAYMENT", payment);
+            }
             var alliance = new TextObject(dynastic
                 ? (PlayerIsSpouse && SpeakerIsSpouse
                     ? "{=BC_Marriage_OurAlliance}Our marriage would bind our houses in alliance."
@@ -594,6 +684,8 @@ namespace BellumCivile.Behaviors
 
         private void ClearSelection()
         {
+            _selectedEstate = null;
+            _estates.Clear();
             _agreement = null;
             _betrothal = null;
             _termsText = _termsFailure = null;

@@ -523,6 +523,21 @@ namespace BellumCivile.Behaviors
             }
             bool firstAccepts = firstPlayer || match.SuitorAcceptance >= threshold;
             bool secondAccepts = secondPlayer || match.CandidateAcceptance >= threshold;
+            void ConsiderEstate()
+            {
+                bool firstReceives = destination == first.Clan;
+                match.Estate = context.Sweeten(first, second, destination, match.Outcome.Separate,
+                    firstReceives ? match.SuitorAcceptance : match.CandidateAcceptance,
+                    firstReceives ? match.CandidateAcceptance : match.SuitorAcceptance, threshold, match.Dowry, out int bonus);
+                if (match.Estate == null) return;
+                if (firstReceives) match.CandidateAcceptance += bonus;
+                else match.SuitorAcceptance += bonus;
+                match.Score = MarriageOutcome.Rank(match.SuitorAcceptance, match.CandidateAcceptance, firstPlayer, secondPlayer);
+                match.Reasons.Add($"marriage settlement: {match.Estate.StringId} +{bonus}");
+                firstAccepts = firstPlayer || match.SuitorAcceptance >= threshold;
+                secondAccepts = secondPlayer || match.CandidateAcceptance >= threshold;
+            }
+            if (!firstPlayer && !secondPlayer && firstAccepts != secondAccepts) ConsiderEstate();
             if (!firstAccepts || !secondAccepts)
             {
                 if (stats == null) return null;
@@ -534,9 +549,12 @@ namespace BellumCivile.Behaviors
             }
             if (firstPlayer || secondPlayer)
             {
-                if (!context.TryRankPlayerOffer(firstPlayer ? first : second, firstPlayer ? second : first, destination,
+                bool RankOffer(out float result) => context.TryRankPlayerOffer(firstPlayer ? first : second, firstPlayer ? second : first, destination,
                     firstPlayer ? match.SuitorAcceptance : match.CandidateAcceptance, match.Score, threshold,
-                    match.Outcome.HasReproductiveOpportunity, out float rank))
+                    match.Outcome.HasReproductiveOpportunity, out result);
+                bool worthOffering = RankOffer(out float rank);
+                if (!worthOffering) ConsiderEstate();
+                if (!worthOffering && (match.Estate == null || !RankOffer(out rank)))
                 {
                     if (stats != null) stats.PlayerOffersFiltered++;
                     return null;
