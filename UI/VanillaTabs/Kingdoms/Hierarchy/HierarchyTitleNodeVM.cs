@@ -1535,7 +1535,15 @@ namespace BellumCivile.UI.VanillaTabs.Kingdoms.Hierarchy
             return text;
         }
 
-        private static TextObject BuildDissolutionDestinationText(FeudalDissolutionPreview preview)
+        private TextObject BuildDissolutionDestinationText(FeudalDissolutionPreview preview)
+        {
+            var destinations = DissolutionDestinations(preview);
+            float loss = DynamicRenownBehavior.DissolutionLoss(Clan.PlayerClan, Title.TitleType);
+            return loss <= 0 ? destinations : new TextObject("{=BC_Renown_Dissolve}\nYour house will lose {AMOUNT} renown.{DESTINATIONS}")
+                .SetTextVariable("AMOUNT", loss.ToString("0.##")).SetTextVariable("DESTINATIONS", destinations);
+        }
+
+        private static TextObject DissolutionDestinations(FeudalDissolutionPreview preview)
         {
             TextObject Name(FeudalTitleRecord destination) => destination != null
                 ? new TextObject("{=!}" + FormatTitleName(destination)) : new TextObject("{=BC_Hierarchy_DissolveNoLiege}No liege");

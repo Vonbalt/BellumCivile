@@ -150,6 +150,7 @@ namespace BellumCivile.Behaviors
                     TraceMarriage("household wedding recorded without a political employer alliance.");
                     return;
                 }
+                DynamicRenownBehavior.Wedding(firstClan, secondClan);
                 BellumCivileLogger.Log($"Marriage alliance recorded: {firstClan.StringId} <-> {secondClan.StringId} through {firstHero.StringId} and {secondHero.StringId}.");
                 TraceMarriage($"alliance recorded: {firstClan.StringId} <-> {secondClan.StringId}; expires if {firstHero.StringId} or {secondHero.StringId} dies.");
             }

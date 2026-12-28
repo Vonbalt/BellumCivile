@@ -9,6 +9,9 @@ namespace BellumCivile
         private static BellumCivileSettings Settings => _settings ?? (_settings = BellumCivileSettings.Instance);
 
         public static bool ShowDebugMessagesInGame => Settings?.ShowDebugMessagesInGame ?? false;
+        public static bool DynamicRenown => Settings?.DynamicRenown ?? true;
+        public static int RenownLossPercent => Math.Max(0, Math.Min(300, Settings?.RenownLossPercent ?? 100));
+        public static int RenownGraceDays => Math.Max(0, Math.Min(84, Settings?.RenownGraceDays ?? 14));
         public static RealmNameDisplayMode RealmNameDisplay
         {
             get

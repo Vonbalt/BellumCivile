@@ -718,6 +718,8 @@ namespace BellumCivile.Behaviors
                 {
                     feud?.SetState(ClaimFeudState.Settled);
                     resultKind = "feud_claimant";
+                    DynamicRenownBehavior.Reward(claimant, 10);
+                    DynamicRenownBehavior.Lose(holder, 10, RenownLoss.Feud);
                     ConflictOutcomeBehavior.Capture(resultNotice, "NEW_HOLDER", claimant.Leader?.Name ?? claimant.Name);
                 }
                 else
@@ -740,6 +742,8 @@ namespace BellumCivile.Behaviors
                 if (applied)
                 {
                     resultKind = claimantDefaulted ? "feud_default" : "feud_holder";
+                    DynamicRenownBehavior.Reward(holder, 10);
+                    DynamicRenownBehavior.Lose(claimant, 10, RenownLoss.Feud);
                     claimConsequence = new TextObject(feud?.ClaimStrength == FeudalClaimStrength.Strong && claimant.Leader?.IsAlive == true
                         ? "{=BC_Result_ClaimWeakened}The defeated house's claim has been weakened."
                         : "{=BC_Result_ClaimExtinguished}The defeated house's claim has been extinguished.").ToString();

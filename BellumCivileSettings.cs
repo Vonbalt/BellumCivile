@@ -55,8 +55,10 @@ namespace BellumCivile
             {
                 TaleWorlds.CampaignSystem.Campaign.Current?.GetCampaignBehavior<Behaviors.DefensivePactThreatBehavior>()
                     ?.RefreshFeatureSettings();
+                TaleWorlds.CampaignSystem.Campaign.Current?.GetCampaignBehavior<Behaviors.DynamicRenownBehavior>()
+                    ?.RefreshSettings();
             }
-            catch (System.Exception ex) { BellumCivileLogger.Log("Defensive pact settings update failed: " + ex); }
+            catch (System.Exception ex) { BellumCivileLogger.Log("Campaign settings update failed: " + ex); }
         }
 
         [SettingPropertyDropdown("{=BC_MCM_TitleStylePreset}Title Terminology Preset", Order = 0, RequireRestart = true, HintText = "{=BC_MCM_TitleStylePreset_Hint}Choose how noble ranks and landed titles are named across cultures. Restart to apply. Default: Anglicized.")]
@@ -230,6 +232,18 @@ namespace BellumCivile
         [SettingPropertyGroup(Economy, GroupOrder = EconomyGroupOrder)]
         public float PoliticalBribeCostMultiplier { get; set; } = 1f;
 
+        [SettingPropertyBool("{=BC_MCM_DynamicRenown}Enable Dynamic Renown", Order = 10, RequireRestart = false, HintText = "{=BC_MCM_DynamicRenown_Hint}Houses can lose standing through defeats and other setbacks. Turn off to cancel pending tier losses. Default: On.")]
+        [SettingPropertyGroup(Economy, GroupOrder = EconomyGroupOrder)]
+        public bool DynamicRenown { get; set; } = true;
+
+        [SettingPropertyInteger("{=BC_MCM_RenownLoss}Renown Loss Multiplier (%)", 0, 300, Order = 11, RequireRestart = false, HintText = "{=BC_MCM_RenownLoss_Hint}Scales losses for all houses, except agreed peace terms. At 50%, houses lose half as much. Default: 100%.")]
+        [SettingPropertyGroup(Economy, GroupOrder = EconomyGroupOrder)]
+        public int RenownLossPercent { get; set; } = 100;
+
+        [SettingPropertyInteger("{=BC_MCM_RenownGrace}Clan Tier Grace Period (Days)", 0, 84, Order = 12, RequireRestart = false, HintText = "{=BC_MCM_RenownGrace_Hint}Days to recover lost renown before dropping a tier. Zero makes the loss immediate. Applies to new warnings. Default: 14.")]
+        [SettingPropertyGroup(Economy, GroupOrder = EconomyGroupOrder)]
+        public int RenownGraceDays { get; set; } = 14;
+
         [SettingPropertyFloatingInteger("{=BC_MCM_PostWarExecution}Post-War Execution Chance", 0f, 1f, "#0%", Order = 0, RequireRestart = false, HintText = "{=BC_MCM_PostWarExecution_Hint}Chance a tribunal executes a defeated clan leader. Those spared may still lose a title. Default: 10%.")]
         [SettingPropertyGroup(WarAftermath, GroupOrder = WarAftermathGroupOrder)]
         public float PostWarExecutionBase { get; set; } = C.PostWarExecutionBase;
@@ -250,7 +264,7 @@ namespace BellumCivile
         [SettingPropertyGroup(Succession, GroupOrder = SuccessionGroupOrder)]
         public bool AllowNewRegencies { get; set; } = true;
 
-        [SettingPropertyBool("{=BC_MCM_DynasticContinuation}Continue Through Cadet Branches", Order = 4, RequireRestart = false, HintText = "{=BC_MCM_DynasticContinuation_Hint}After death, you may follow a relative in another branch of your dynasty. Inheritance is unchanged. Non-Ironman Sandbox only.")]
+        [SettingPropertyBool("{=BC_MCM_DynasticContinuation}Continue Through Cadet Branches", Order = 4, RequireRestart = false, HintText = "{=BC_MCM_DynasticContinuation_Hint}After death, play as a relative in a cadet branch. Inheritance is unchanged. Non-Ironman Sandbox only. Default: On.")]
         [SettingPropertyGroup(Succession, GroupOrder = SuccessionGroupOrder)]
         public bool DynasticContinuation { get; set; } = true;
 

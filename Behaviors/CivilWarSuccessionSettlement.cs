@@ -49,6 +49,13 @@ namespace BellumCivile.Behaviors
                     return false;
                 });
             ApplyCivilWarVictoryInfluenceRewards(winners, leader, reason, record?.RewardedClans);
+            if (loyalistVictory)
+            {
+                DynamicRenownBehavior.Reward(leader, 25);
+                DynamicRenownBehavior.Lose(faction.Leader, 25, RenownLoss.Rebellion);
+            }
+            else if (faction.Type == FactionType.InstallRuler || faction.Type == FactionType.Independence)
+                DynamicRenownBehavior.Reward(leader, 50);
             if (record != null) record.OutcomeRewardsApplied = true;
         }
 

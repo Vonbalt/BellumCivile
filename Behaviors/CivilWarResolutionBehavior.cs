@@ -3662,6 +3662,7 @@ namespace BellumCivile.Behaviors
             List<Clan> independentClans = rebelKingdom.Clans.ToList();
             Clan formerRulingHouse = faction.ParentKingdom.RulingClan;
             Kingdom permanentKingdom = PromoteRebelKingdomToIndependentKingdom(faction, rebelKingdom, faction.Leader, out var independentRealms);
+            if (permanentKingdom != null) DynamicRenownBehavior.Reward(faction.Leader, 50);
             ApplyIndependenceMemories(formerRulingHouse, independentClans);
             faction.RestoreCivilWarInfluenceSnapshots(independentClans);
             if (parentDestroyed)

@@ -33,7 +33,11 @@ namespace BellumCivile.Patches
     public static class HereditaryPlayerDeathSnapshotPatch
     {
         [HarmonyPrefix]
-        public static void Prefix(Hero victim) => HereditaryDeathSnapshotPatch.Prefix(victim);
+        public static void Prefix(Hero victim)
+        {
+            DynamicRenownBehavior.Current?.CaptureHead(victim);
+            HereditaryDeathSnapshotPatch.Prefix(victim);
+        }
     }
 
     [HarmonyPatch(typeof(KillCharacterAction), "ApplyInternal")]

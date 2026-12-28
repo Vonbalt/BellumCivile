@@ -517,6 +517,23 @@ The hierarchy exposes village grants under the selected barony. The nominal vill
 
 ## Succession, Marriage, and Households
 
+### Dynamic Renown
+
+`DynamicRenownBehavior` uses the active clan tier model. Keep positive awards on `Clan.AddRenown` so normal promotions fire. Vanilla ignores negative awards. Use `Lose` for scaled setbacks or `Debit` for exact payments (prestige treaties and the test command). Neither takes more than the clan has. There is no passive decay.
+
+Under **Political Economy**, Dynamic Renown defaults to on, the loss multiplier to 100% (0-300%) and the grace period to 14 days (0-84). Zero days means immediate reassessment. Only a new loss crossing the current tier minimum starts a warning. Further losses do not extend it. Recovery to the minimum cancels it, as does switching the feature off. The hourly check visits only pending houses, not every clan. Existing saves are not audited for old tier mismatches. At expiry the model recalculates the tier, with a floor of one for nobles. The clan screen shows the minimum and, during a warning, a red tier label, shortfall and deadline.
+
+Demotion does not dismiss companions or remove workshops or parties. Normal limits still govern new hires, purchases, party creation and troop capacity. The saved companion exception prevents the vanilla daily excess-roster dismissal until the household fits again.
+
+Player notifications mirror the native paths. Tier loss uses the same quick-information banner as promotion plus red chat. `RenownScoreboardPatch` waits for Sandbox UI and appends a loss to the native campaign results list on defeat. The screen only previews the scaled, affordable amount. Battle finalization or the actual transfer of a captured stronghold still owns the charge. A matching preview suppresses only the duplicate notice. Other player losses, including off-screen defeats, use a quick notice with the cause, amount and remaining renown. Keep the console debit silent apart from its own result and tier warnings.
+
+- Field defeats cost the leading house 1-10 renown, or 5-25 for a major engagement (300 combined troops). Failed assaults cost 5-15. Fighting against worse odds reduces the loss. Other participating houses lose half, once per house. Losing a castle or town by siege costs 10 or 20 instead of an assault penalty.
+- Dynastic weddings compare clan tier and peerage, giving the smaller difference half weight. The lower house gains 5/10/20/30 and the higher loses 2/5/10/15. Betrothals and household-only matches do not count.
+- Death of the legal head costs 10% of renown above the current tier minimum, capped at 100 before scaling and never more than the surplus. Deliberately dissolving a county/duchy/kingdom/empire costs 10/25/50/100. Automatic title cleanup is exempt.
+- Winning the throne or independence earns 50. Defeating a rebellion earns 25 and costs the rebel leader 25. Settled private war victories transfer standing (+10/-10). Disgrace at 100 controversy costs 10. The Marshal's main campaign earns 15 or costs 10 on failure (5 for reduced penalties). Only failed caravan ambush, garrison scouting and enemy territory raiding contracts carry quest losses.
+
+Run the succession harness with `--renown`. In a disposable campaign, enable cheats and use `civilwars.remove_renown 50` or `civilwars.remove_renown 50 dey Meroc`. Cross the tier minimum, check the clan tooltip and reload during the warning. Try both recovering before expiry and letting it lapse.
+
 ### Laws and Crown Accession
 
 Realm laws have one saved selection per group: **Gender**, **Succession**, and **Elective Term Duration**.
@@ -1576,6 +1593,7 @@ Useful feature-specific commands (use a disposable save for mutations):
 
 | Command | Purpose |
 | --- | --- |
+| `civilwars.remove_renown <amount> [clan ID or name]` | Remove an exact amount of renown from a house (defaults to yours) and show its tier and any recovery deadline |
 | `civilwars.force_betrothal_offer [matrilineal/patrilineal/any] [hero ID or name]` | Open a normal eligible player-clan betrothal offer |
 | `civilwars.test_asylum [clan ID]` | As player ruler, run an eligible foreign landless house through real exile and asylum |
 | `civilwars.defensive_pact_status <target>` | Inspect target threat, pact membership and cooldown |

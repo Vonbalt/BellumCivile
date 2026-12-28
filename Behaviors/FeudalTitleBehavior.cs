@@ -1574,6 +1574,8 @@ namespace BellumCivile.Behaviors
             if (!DissolveTitleInternal(title, deliberatelyDissolved: true, "player title dissolution", out reason))
                 return false;
 
+            if (chargeCost)
+                DynamicRenownBehavior.Debit(clan, DynamicRenownBehavior.DissolutionLoss(clan, title.TitleType), RenownLoss.Dissolution);
             if (chargeCost && influenceCost > 0f)
                 ChangeClanInfluenceAction.Apply(clan, -influenceCost);
 

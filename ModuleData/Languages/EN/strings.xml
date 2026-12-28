@@ -6,7 +6,7 @@
   <strings>
     <string id="BC_MCM_AllowNewRegencies" text="Allow New Regencies" />
     <string id="BC_MCM_DynasticContinuation" text="Continue Through Cadet Branches" />
-    <string id="BC_MCM_DynasticContinuation_Hint" text="After death, you may follow a relative in another branch of your dynasty. Inheritance is unchanged. Non-Ironman Sandbox only." />
+    <string id="BC_MCM_DynasticContinuation_Hint" text="After death, play as a relative in a cadet branch. Inheritance is unchanged. Non-Ironman Sandbox only. Default: On." />
     <string id="BC_MCM_AllowNewRegencies_Hint" text="Allow regents for underage heirs. If off, your campaign may end without an adult heir. Existing regents stay. Default: On." />
     <string id="BC_MCM_RealmNameDisplay" text="Realm Name Display" />
     <string id="BC_MCM_RealmNameDisplay_Hint" text="Keep original names, add rank to each realm's name, or use the ruler's sovereign title. Default: Sovereign Title." />
@@ -9845,5 +9845,36 @@
     <string id="BC_Council_ResignTitle" text="Resign from the Council" />
     <string id="BC_Council_Resigned" text="You have laid down the office of {OFFICE}." />
     <string id="BC_RelationMemory_CouncilResignation" text="Resigned from the council" />
+    <string id="BC_MCM_DynamicRenown" text="Enable Dynamic Renown" />
+    <string id="BC_MCM_DynamicRenown_Hint" text="Houses can lose standing through defeats and other setbacks. Turn off to cancel pending tier losses. Default: On." />
+    <string id="BC_MCM_RenownLoss" text="Renown Loss Multiplier (%)" />
+    <string id="BC_MCM_RenownLoss_Hint" text="Scales losses for all houses, except agreed peace terms. At 50%, houses lose half as much. Default: 100%." />
+    <string id="BC_MCM_RenownGrace" text="Clan Tier Grace Period (Days)" />
+    <string id="BC_MCM_RenownGrace_Hint" text="Days to recover lost renown before dropping a tier. Zero makes the loss immediate. Applies to new warnings. Default: 14." />
+    <string id="BC_Renown_Minimum" text="Minimum for this tier:" />
+    <string id="BC_Renown_Decline" text="Reputation in Decline" />
+    <string id="BC_Renown_Deadline" text="Earn {AMOUNT} more renown by {DATE} to keep your clan tier. Days left: {DAYS}." />
+    <string id="BC_Renown_Dissolve" text="&#xA;Your house will lose {AMOUNT} renown.{DESTINATIONS}" />
+    <string id="BC_Renown_Falling" text="Your house is losing standing. Restore your renown to {MINIMUM} within {DAYS} days or your clan will fall in tier." />
+    <string id="BC_Renown_Recovered" text="Your house has recovered its standing at court." />
+    <string id="BC_Renown_FiefResult" text="Loss of {FIEF}" />
+    <string id="BC_Renown_AssaultResult" text="Failed assault" />
+    <string id="BC_Renown_BattleResult" text="Defeat in battle" />
+    <string id="BC_Renown_DefeatResult" text="You lost {AMOUNT} renown." />
+    <string id="BC_Renown_LostBattle" text="Defeat in battle cost your house {AMOUNT} renown." />
+    <string id="BC_Renown_LostTown" text="Your house lost {AMOUNT} renown with the fall of a town." />
+    <string id="BC_Renown_LostCastle" text="Your house lost {AMOUNT} renown with the fall of a castle." />
+    <string id="BC_Renown_LostMarriage" text="Marrying beneath your station cost your house {AMOUNT} renown." />
+    <string id="BC_Renown_LostHead" text="Your house lost {AMOUNT} renown with the death of its head." />
+    <string id="BC_Renown_LostQuest" text="Failing in your undertaking cost your house {AMOUNT} renown." />
+    <string id="BC_Renown_LostTitle" text="Dissolving the title cost your house {AMOUNT} renown." />
+    <string id="BC_Renown_LostTreaty" text="The terms of peace cost your house {AMOUNT} renown." />
+    <string id="BC_Renown_LostRebellion" text="The defeat of your rebellion cost your house {AMOUNT} renown." />
+    <string id="BC_Renown_LostFeud" text="Defeat in a private war cost your house {AMOUNT} renown." />
+    <string id="BC_Renown_LostCampaign" text="The failed campaign cost your house {AMOUNT} renown." />
+    <string id="BC_Renown_LostOffice" text="Dismissal in disgrace cost your house {AMOUNT} renown." />
+    <string id="BC_Renown_Lost" text="Your house lost {AMOUNT} renown." />
+    <string id="BC_Renown_Standing" text="{REPORT} Renown: {TOTAL}." />
+    <string id="BC_Renown_TierReduced" text="{CLAN} has fallen to Clan Tier {TIER} as its renown has waned." />
   </strings>
 </base>

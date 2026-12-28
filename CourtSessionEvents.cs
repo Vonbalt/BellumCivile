@@ -199,7 +199,7 @@ namespace BellumCivile
                     float beforeInfluence = clan.Influence, beforeRenown = clan.Renown;
                     if (d.Amount < 0) NpcInfluenceBudgetService.ApplyClampedLoss(clan, -d.Amount, "court_activity_" + d.Id);
                     else ChangeClanInfluenceAction.Apply(clan, d.Amount);
-                    if (d.Renown > 0) clan.Renown += d.Renown;
+                    if (d.Renown > 0) clan.AddRenown(d.Renown);
                     Change(beforeInfluence, clan.Influence, "{=BC_CourtInfluence}influence");
                     if (d.Renown > 0) Change(beforeRenown, clan.Renown, "{=BC_CourtRenown}renown");
                     target.Name = clan.Name.ToString();

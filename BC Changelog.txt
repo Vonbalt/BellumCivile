@@ -1016,3 +1016,5 @@ Added persuasion and bribery options to influence court faction alignment ahead 
 
 Expanded title grants with a redesigned menu, allowing rulers and vassals to grant individual titles or entire estates, establish new vassal houses and advance family inheritances by founding cadet branches during their lifetime.
 Fixed court factions counting absent houses toward their power and leadership during civil wars, with color-coded clan names and explanatory tooltips for houses away fighting rebellions or private wars.
+Fixed political demands in peace negotiations failing to deduct renown from the defeated ruler’s clan.
+Added a dynamic renown system allowing clans to gain and lose renown through military, political and dynastic events, with possible clan tier demotion and a configurable recovery period.

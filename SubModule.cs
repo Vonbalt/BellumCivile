@@ -254,6 +254,7 @@ namespace BellumCivile
             base.OnApplicationTick(dt);
             HierarchyNavigation.Tick();
             UI.Grants.HouseGrantWindow.Tick();
+            if (Campaign.Current != null) Patches.RenownScoreboardPatch.Initialize(_harmony, dt);
             if (Behaviors.LordshipBehavior.Instance?.Ready == true)
                 Patches.LordshipMapBannerPatch.Initialize();
         }
@@ -309,6 +310,7 @@ namespace BellumCivile
                 campaignStarter.AddModel(new BellumClanPoliticsModel(baseClanPoliticsModel));
 
                 campaignStarter.AddBehavior(new BellumIntegrationBehavior());
+                campaignStarter.AddBehavior(new DynamicRenownBehavior());
                 campaignStarter.AddBehavior(new PoliticalContextBehavior());
                 campaignStarter.AddBehavior(new FactionManagerBehavior());
                 campaignStarter.AddBehavior(new BundledHeraldryBehavior());

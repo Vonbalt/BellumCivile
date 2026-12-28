@@ -50,7 +50,12 @@ internal static class Program
         };
         try
         {
-            if (args.Contains("--political-personality"))
+            if (args.Contains("--renown"))
+            {
+                DynamicRenownTests.Run(Check);
+                Console.WriteLine($"{_checks} renown checks passed.");
+            }
+            else if (args.Contains("--political-personality"))
             {
                 PoliticalPersonalityTests.Run(Check);
                 Console.WriteLine($"{_checks} political personality checks passed.");

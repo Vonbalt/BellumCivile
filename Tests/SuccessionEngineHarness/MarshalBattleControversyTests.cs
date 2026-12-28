@@ -199,6 +199,7 @@ internal static class MarshalBattleControversyTests
             Patch(AccessTools.Method(type, "EnsureCouncilForKingdom"), nameof(Skip));
             Patch(AccessTools.Method(type, "GetOfficeRecord"), nameof(Seat));
             Patch(AccessTools.Method(type, "IsOfficeUnlocked"), nameof(Yes));
+            Patch(AccessTools.Method(type, "IsOfficeHolderFeuding"), nameof(No));
             Patch(AccessTools.Method(type, "IsAssignmentActive"), nameof(No));
             Patch(AccessTools.Method(type, "GetEffectiveCoreOfficeCompetence"), nameof(Competence));
             Patch(AccessTools.Method(typeof(BellumCivileLogger), "Log"), nameof(Log));

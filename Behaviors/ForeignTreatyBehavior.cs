@@ -2760,8 +2760,8 @@ namespace BellumCivile.Behaviors
             float renownLoss = Math.Min(Math.Max(0f, defeatedClan.Renown), Math.Max(0, renownAmount));
             if (renownLoss > 0f)
             {
-                GainRenownAction.Apply(defeatedRuler, -renownLoss, true);
-                GainRenownAction.Apply(victoriousRuler, renownLoss, true);
+                float paid = DynamicRenownBehavior.Debit(defeatedClan, renownLoss, RenownLoss.Treaty);
+                if (paid > 0f) GainRenownAction.Apply(victoriousRuler, paid, true);
             }
 
             float influenceLoss = NpcInfluenceBudgetService.ApplyClampedLoss(

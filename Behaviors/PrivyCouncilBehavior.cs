@@ -3310,6 +3310,7 @@ namespace BellumCivile.Behaviors
             if (Chaplaincy.IsChaplain(record.Office)) Chaplaincy.MarkDirty();
             InvalidateRuntimeCache();
             ApplyDismissalAftermath(kingdom, holder, controversy, record.Office);
+            DynamicRenownBehavior.Lose(holder, 10, RenownLoss.Disgrace);
 
             TextObject message = new TextObject("{=BC_Council_DisgracedDismissal}{COUNCILOR_NAME} has been dismissed as {OFFICE} after the office fell into complete disrepute.");
             message.SetTextVariable("COUNCILOR_NAME", councilor?.Name ?? holder.Name);

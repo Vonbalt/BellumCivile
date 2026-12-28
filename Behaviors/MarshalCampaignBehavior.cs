@@ -357,6 +357,8 @@ namespace BellumCivile.Behaviors
                 RelationMemoryService.ApplyChangeWithDefaultDuration(ruler, quest.Marshal, relation, false,
                     RelationMemorySources.MarshalCampaign, RelationMemoryScope.Personal);
             if (influence > 0) ChangeClanInfluenceAction.Apply(Clan.PlayerClan, influence);
+            if (quest.Successful) DynamicRenownBehavior.Reward(quest.Marshal.Clan, 15);
+            else DynamicRenownBehavior.Lose(quest.Marshal.Clan, quest.ReducedPenalty ? 5 : 10, RenownLoss.Campaign);
             quest.Deliver(ruler, relation, controversy, influence);
         }
     }
