@@ -96,7 +96,7 @@ namespace BellumCivile.UI
                 ClanName = _leaderClan.Name.ToString();
                 BannerVisual = new BannerImageIdentifierVM(_leaderClan.Banner, true);
                 if (_leaderClan.Leader?.CharacterObject != null)
-                    LeaderPortraitVisual = new FactionPortraitVM(_leaderClan, faction.IsAwayAtWar(_leaderClan));
+                    LeaderPortraitVisual = new FactionPortraitVM(_leaderClan);
                 
                 TextObject demandsText = new TextObject("{=BC_Item_Demands}Demands: {DEMANDS}");
                 demandsText.SetTextVariable("DEMANDS", faction.GetDemandDescription());

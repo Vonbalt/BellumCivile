@@ -37,9 +37,9 @@ foreach ($binding in @('@Agenda', '@RivalsText')) {
 Write-Output 'PASS: Matching Crown header and agenda outcome colors are bound.'
 $names = $prefab.SelectNodes("//TextWidget[@Text='@ClanName' and @Brush.FontColor='@ClanNameColor']")
 if ($names.Count -ne 2 -or
-    !$names[0].ParentNode.SelectSingleNode(".//*[@DataSource='{LeaderPortraitVisual}' and @Brush.GlobalAlphaFactor='@CourtPortraitAlpha']") -or
-    !$names[1].ParentNode.SelectSingleNode("./*[@DataSource='{PortraitVisual}' and @Brush.GlobalAlphaFactor='@CourtPortraitAlpha']")) {
-    throw 'Only the court leader and court members should bind the absence colors beside their portraits.'
+    !$names[0].ParentNode.SelectSingleNode(".//*[@DataSource='{LeaderPortraitVisual}' and not(@Brush.GlobalAlphaFactor or @AlphaFactor)]") -or
+    !$names[1].ParentNode.SelectSingleNode("./*[@DataSource='{PortraitVisual}' and not(@Brush.GlobalAlphaFactor or @AlphaFactor)]")) {
+    throw 'Court absence should color the clan names without dimming the leader or member portraits.'
 }
 $banners = $prefab.SelectSingleNode("//ListPanel[@DataSource='{FavorBanners}']")
 if ($null -eq $banners.SelectSingleNode(".//ButtonWidget[@Command.Click='ExecuteSelect' and @IsEnabled='@IsEnabled' and @Brush='ButtonBrush1']//TextWidget[@Text='@Name']")) {

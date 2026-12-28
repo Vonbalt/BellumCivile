@@ -339,7 +339,7 @@ internal static partial class PlayerCourtAffiliationTests
             "The leader's departure transfers court leadership and power without waiting for a tick");
         var rows = CourtAlignmentTooltip.Build(_peer, court, null);
         check(rows.Any(row => row.ValueLabel.Contains("taken up arms against its ruler"))
-            && CourtAlignmentTooltip.NameColor(_peer, court).Equals(Color.ConvertStringToColor("#FF5959FF")),
+            && CourtAlignmentTooltip.NameColor(_peer, court).Equals(Colors.Red),
             "The red name and absence hint identify open rebellion");
         Move(strong, _temporary);
         var projection = court.CalculatePowerProjection();
@@ -386,7 +386,7 @@ internal static partial class PlayerCourtAffiliationTests
         var hint = CourtAlignmentTooltip.Build(_peer, court, null);
         check(hint.Any(r => r.DefinitionLabel == "Absent from Court")
             && hint.Any(r => r.ValueLabel.Contains("until the dispute is settled"))
-            && CourtAlignmentTooltip.NameColor(_peer, court).Equals(Color.ConvertStringToColor("#FFA13FFF")),
+            && CourtAlignmentTooltip.NameColor(_peer, court).Equals(Color.ConvertStringToColor("#FF8C00FF")),
             "Away portraits explain the absence instead of predicting alignment");
         var otherSide = Realm("bc_feud_test_claimant");
         Move(strong, otherSide);

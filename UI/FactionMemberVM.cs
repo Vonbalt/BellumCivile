@@ -16,13 +16,7 @@ namespace BellumCivile.UI
 {
     public sealed class FactionPortraitVM : CharacterImageIdentifierVM
     {
-        internal FactionPortraitVM(Clan house, bool absent)
-            : base(PortraitAppearance.Create(house.Leader.CharacterObject))
-        {
-            CourtPortraitAlpha = absent ? 0.45f : 1f;
-        }
-
-        [DataSourceProperty] public float CourtPortraitAlpha { get; }
+        internal FactionPortraitVM(Clan house) : base(PortraitAppearance.Create(house.Leader.CharacterObject)) { }
     }
 
     /// <summary>
@@ -45,21 +39,19 @@ namespace BellumCivile.UI
             _feudHint = feudHint;
         }
 
-        internal FactionMemberVM(Clan clan, FactionObject faction) : this(clan, !faction.IsIdeology, faction.IsAwayAtWar(clan))
+        internal FactionMemberVM(Clan clan, FactionObject faction) : this(clan, !faction.IsIdeology)
         {
             if (faction.IsIdeology) _courtFaction = faction;
         }
 
-        public FactionMemberVM(Clan clan, bool showRebelliousIntent = true) : this(clan, showRebelliousIntent, false) { }
-
-        private FactionMemberVM(Clan clan, bool showRebelliousIntent, bool absent)
+        public FactionMemberVM(Clan clan, bool showRebelliousIntent = true)
         {
             _clan = clan;
             _showRebelliousIntent = showRebelliousIntent;
             ClanName = clan.Name.ToString();
             BannerVisual = new BannerImageIdentifierVM(clan.Banner, true);
             if (clan.Leader?.CharacterObject != null)
-                PortraitVisual = new FactionPortraitVM(clan, absent);
+                PortraitVisual = new FactionPortraitVM(clan);
             if (_showRebelliousIntent)
             {
                 ScoreHint = new HintViewModel(new TextObject(GenerateScoreBreakdown(clan)));

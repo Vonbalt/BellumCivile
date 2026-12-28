@@ -16,7 +16,7 @@ namespace BellumCivile.UI
         {
             if (faction?.IsAwayAtWar(clan) != true || clan.Kingdom == faction.ParentKingdom)
                 return Color.ConvertStringToColor("#DDC3A1FF");
-            return Color.ConvertStringToColor(FeudingVassals.IsShell(clan.Kingdom) ? "#FFA13FFF" : "#FF5959FF");
+            return FeudingVassals.IsShell(clan.Kingdom) ? Color.ConvertStringToColor("#FF8C00FF") : Colors.Red;
         }
 
         internal static BasicTooltipViewModel Create(Clan clan, FactionObject faction)
