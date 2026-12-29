@@ -155,6 +155,8 @@ namespace BellumCivile
         public static bool EnableFeudalArmySummons => Settings?.EnableFeudalArmySummons ?? true;
         public static bool EnableRoyalArmyCommands => Settings?.EnableRoyalArmyCommands ?? true;
         public static int MessengerTravelDays => Settings?.MessengerTravelDays ?? 3;
+        internal static SuccessionNewsScope SuccessionNews =>
+            (SuccessionNewsScope)Math.Max(0, Math.Min(3, Settings?.SuccessionNews?.SelectedIndex ?? 2));
         public static int ArmyPersonalFriendRelationThreshold =>
             Settings?.ArmyPersonalFriendRelationThreshold ?? C.ArmyPersonalFriendRelationThreshold;
 

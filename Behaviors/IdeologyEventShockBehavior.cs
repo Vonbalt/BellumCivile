@@ -354,7 +354,7 @@ namespace BellumCivile.Behaviors
             }
         }
 
-        private bool IsCompletedLegalAccession(Kingdom kingdom, Hero sovereign)
+        internal static bool IsCompletedLegalAccession(Kingdom kingdom, Hero sovereign)
         {
             if (kingdom == null || kingdom.IsEliminated || sovereign?.IsAlive != true
                 || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(kingdom)
@@ -384,7 +384,8 @@ namespace BellumCivile.Behaviors
                 _recentCandidateLost.Remove(key);
             }
 
-            if (Clan.PlayerClan?.Kingdom == kingdom && actualRulingClan != null)
+            if (Clan.PlayerClan?.Kingdom == kingdom && actualRulingClan != null
+                && BellumCivileOptions.SuccessionNews == SuccessionNewsScope.Disabled)
             {
                 TextObject text = new TextObject("{=BC_Shock_Ascension}With the ascension of {RULER_NAME} of the {CLAN_NAME} to the throne, the realm looks forward to a long and prosperous reign.");
                 text.SetTextVariable("RULER_NAME", sovereign.Name);

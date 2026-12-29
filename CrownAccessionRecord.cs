@@ -109,6 +109,7 @@ namespace BellumCivile
         [SaveableField(98)] public string GrantRootId;
         [SaveableField(99)] public int GrantAudienceId;
         [SaveableField(100)] public int GrantRelation;
+        [SaveableField(101)] internal SuccessionDispatch DeathReport;
         public bool IsAbdication => VoluntaryAbdication || ForcedAbdication;
         public Clan EndowmentHouse => IncomingSourceHouse ?? PreviousHouse;
         public Hero EndowmentDonor => IncomingSourceHead ?? Predecessor;

@@ -24,6 +24,9 @@ namespace BellumCivile.Behaviors
             CampaignEvents.TickEvent.AddNonSerializedListener(this, ProcessPlayerCrownDepartures);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, ProcessHouseholdChoice);
             CampaignEvents.TickEvent.AddNonSerializedListener(this, ProcessDynasticChoice);
+            CampaignEvents.BeforeHeroKilledEvent.AddNonSerializedListener(this, CaptureDeathNews);
+            CampaignEvents.OnBloodFeudStateChangedEvent.AddNonSerializedListener(this, RecordBloodFeud);
+            CampaignEvents.TickEvent.AddNonSerializedListener(this, DeliverSuccessionNews);
         }
 
         public override void SyncData(IDataStore dataStore)
@@ -31,6 +34,7 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BC_CrownAccessions", ref _accessions);
             _accessions = _accessions ?? new List<CrownAccessionRecord>();
             SyncHouseholdChoices(dataStore);
+            SyncSuccessionNews(dataStore);
             if (dataStore.IsLoading)
             {
                 _activeCrownDeparture = null;
@@ -412,6 +416,7 @@ namespace BellumCivile.Behaviors
             }
             record.Completed = true;
             if (!record.RegentReplacement) HereditaryLoyaltyBehavior.Instance?.Observe(record.Realm, false, record);
+            RecordAccessionNews(record);
             if (!record.RegentReplacement) TitleAcquisitionBehavior.Acceded(record.Realm, record.Predecessor, record.Heir);
             ElectiveContestBehavior.Instance?.CompleteAccession(record);
             if (record.ElectiveElection) ElectiveSuccessionBehavior.Instance?.Complete(record.Realm);

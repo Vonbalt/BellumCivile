@@ -315,6 +315,13 @@ internal static class Program
                 CourtTitleGrantEngineTests.Run(Check);
                 Console.WriteLine($"{_checks} court title grant checks passed.");
             }
+            else if (args.Contains("--succession-news"))
+            {
+                SuccessionNewsTests.Run(Check);
+                TestConflictOutcomes();
+                IntegrationSaveDefinitionTests.Run(Check);
+                Console.WriteLine($"{_checks} succession news checks passed.");
+            }
             else if (args.Contains("--heir-loyalty"))
             {
                 TestHereditaryLoyalty();

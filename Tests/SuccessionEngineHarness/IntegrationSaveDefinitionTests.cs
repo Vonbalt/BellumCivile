@@ -24,7 +24,7 @@ internal static class IntegrationSaveDefinitionTests
         typeof(TreatyTermRecord), typeof(TreatyHostageRecord), typeof(RestoredRealmCreationRecord), typeof(CivilWarCollapseRecord), typeof(RegencyRecord), typeof(CourtTitleGrantRecord),
         typeof(TitleAcquiredMapNotification), typeof(CourtTermPreparationRecord), typeof(InternalPeaceCourierNotice), typeof(CivilWarRestitutionDemand),
         typeof(CourtClientMotionRecord), typeof(CourtClientMotionDecision), typeof(CourtClientMotionDecision.MotionOutcome), typeof(ClientKingdomRecord),
-        typeof(ClaimFeudRecord) };
+        typeof(ClaimFeudRecord), typeof(SuccessionDispatch) };
     private static Type ContainerOf(Type record) => record == typeof(CourtTermPreparationRecord) || record == typeof(InternalPeaceCourierNotice)
         ? typeof(Dictionary<,>).MakeGenericType(typeof(string), record) : typeof(List<>).MakeGenericType(record);
     private static bool OnlyLists(Type type) => type == typeof(Dictionary<string, int>) || Records.Any(record => type == ContainerOf(record));

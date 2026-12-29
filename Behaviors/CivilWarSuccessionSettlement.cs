@@ -136,6 +136,9 @@ namespace BellumCivile.Behaviors
                 }
                 challenges.CompleteWarOutcome(faction, realm);
                 CaptureOutcomeTribunal(resultNotice, realm);
+                if (record.ResolutionReturned && record.Phase == SuccessionChallengePhase.Settled
+                    && record.WarOutcome == SuccessionChallengeOutcome.Victory)
+                    CrownAccessionBehavior.Instance?.ReportCivilVictory(resultNotice, faction, realm);
                 if (record.ResolutionReturned && record.Phase == SuccessionChallengePhase.Settled)
                     ConflictOutcomeBehavior.Current?.Publish(resultNotice,
                         record.RestoredRealmRequested ? "collapse" : record.WarOutcome == SuccessionChallengeOutcome.Victory ? "claimant"

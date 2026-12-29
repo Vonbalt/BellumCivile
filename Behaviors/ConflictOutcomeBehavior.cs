@@ -57,6 +57,8 @@ namespace BellumCivile.Behaviors
                             && f.GetTrackedRebelKingdomIncludingEliminated() == Clan.PlayerClan.Kingdom) == true;
             Capture(notice, "LEADER", faction.Leader?.Leader?.Name ?? faction.Leader?.Name);
             Capture(notice, "RULER", faction.ParentKingdom?.Leader?.Name);
+            if (faction.Type == FactionType.InstallRuler && !notice.Names.ContainsKey("FORMER_SOVEREIGN"))
+                Capture(notice, "FORMER_SOVEREIGN", ElectiveSuccessionBehavior.LegalHead(faction.ParentKingdom?.RulingClan)?.Name);
             Capture(notice, "REALM", faction.ParentKingdom?.Name);
             Capture(notice, "FACTION", faction.GetDisplayName());
             if (faction.Type == FactionType.CrownTitleClaim)
@@ -93,6 +95,7 @@ namespace BellumCivile.Behaviors
             if (!string.IsNullOrEmpty(addition)) notice.Body += "\n\n" + addition;
             if (notice.Names.TryGetValue("SEPARATE_REALMS", out var realms)) notice.Body += "\n\n" + realms;
             if (notice.Names.TryGetValue("TRIBUNAL", out var tribunal)) notice.Body += "\n\n" + tribunal;
+            if (notice.Names.TryGetValue("COURT_NEWS", out var news)) notice.Body += "\n\n" + news;
             notice.Ready = true;
             if (notice.PlayerInvolved) _pending.Enqueue(notice);
             else notice.Acknowledged = true;

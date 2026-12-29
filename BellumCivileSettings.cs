@@ -351,7 +351,7 @@ namespace BellumCivile
         [SettingPropertyGroup(ArmyLoyalty, GroupOrder = ArmyLoyaltyGroupOrder)]
         public bool EnableRoyalArmyCommands { get; set; } = true;
 
-        [SettingPropertyInteger("{=BC_Rider_Cap}Maximum Messenger Travel (Days)", 0, 10, Order = 41, RequireRestart = false, HintText = "{=BC_Rider_Hint}Orders and Marshal letters arrive instantly at 0. Busy commanders may need 3 extra days. Default: 3 days.")]
+        [SettingPropertyInteger("{=BC_Rider_Cap}Maximum Messenger Travel (Days)", 0, 10, Order = 41, RequireRestart = false, HintText = "{=BC_Rider_Hint}At 0, orders, Marshal letters and succession news travel instantly. Busy commanders may need 3 extra days. Default: 3 days.")]
         [SettingPropertyGroup(ArmyLoyalty, GroupOrder = ArmyLoyaltyGroupOrder)]
         public int MessengerTravelDays { get; set; } = 3;
 
@@ -426,6 +426,16 @@ namespace BellumCivile
             "{=BC_MCM_NotifKingdomOnly}Local & Major Events",
             "{=BC_MCM_NotifGlobal}Global"
         }, selectedIndex: 1);
+
+        [SettingPropertyDropdown("{=BC_News_Setting}News from the Realms", Order = 1, RequireRestart = false, HintText = "{=BC_News_Hint}Choose which changes of ruler reach you by messenger. Default: Own and Neighboring Realms.")]
+        [SettingPropertyGroup(Notifications, GroupOrder = NotificationsGroupOrder)]
+        public Dropdown<string> SuccessionNews { get; set; } = new Dropdown<string>(new string[]
+        {
+            "{=BC_MCM_NotifDisabled}Disabled",
+            "{=BC_News_Home}Own Realm",
+            "{=BC_News_Near}Own and Neighboring Realms",
+            "{=BC_News_All}All Realms"
+        }, selectedIndex: 2);
 
         [SettingPropertyButton("{=BC_MCM_CompatTraits}Traits of Calradia", Content = "{=BC_MCM_CompatDetails}Details", Order = 0, RequireRestart = false, HintText = CompatibilityReport.TraitsHint)]
         [SettingPropertyGroup(Compatibility, GroupOrder = CompatibilityGroupOrder)]

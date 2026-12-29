@@ -1020,3 +1020,4 @@ Fixed political demands in peace negotiations failing to deduct renown from the 
 Added a dynamic renown system allowing clans to gain and lose renown through military, political and dynastic events, with possible clan tier demotion and a configurable recovery period.
 Added lifetime village lordships as marriage settlements, allowing noble houses to strengthen marriage and betrothal proposals through guaranteed income.
 Updated and expanded optional integration with Traits of Calradia 1.0.189 and Faiths of Calradia 1.0.166.
+Added immersive messenger reports announcing royal deaths, changes of sovereign and the political climate surrounding each new reign.

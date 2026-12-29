@@ -40,6 +40,7 @@ namespace BellumCivile
             AddClassDefinition(typeof(PrisonerExchangeDecision), 174);
             AddClassDefinition(typeof(PrisonerExchangeDecision.Outcome), 175);
             AddClassDefinition(typeof(CourtAppealRecord), 176);
+            AddClassDefinition(typeof(SuccessionDispatch), 177);
             AddClassDefinition(typeof(CourtClientMotionDecision), 164);
             AddClassDefinition(typeof(CourtClientMotionDecision.MotionOutcome), 165);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);
@@ -198,6 +199,7 @@ namespace BellumCivile
             AddEnumDefinition(typeof(HostageCustodyOutcome), 119);
             AddEnumDefinition(typeof(VoluntaryPactProposalPhase), 147);
             AddEnumDefinition(typeof(RebelFiefDisposition), 163);
+            AddEnumDefinition(typeof(CrownChange), 178);
         }
 
         protected override void DefineContainerDefinitions()
@@ -236,6 +238,7 @@ namespace BellumCivile
             ConstructContainerDefinition(typeof(List<CourtAppealRecord>));
             ConstructContainerDefinition(typeof(List<CourtActivityTarget>));
             ConstructContainerDefinition(typeof(List<ConflictOutcomeNotice>));
+            ConstructContainerDefinition(typeof(List<SuccessionDispatch>));
             ConstructContainerDefinition(typeof(List<CivilWarRestitutionDemand>));
             ConstructContainerDefinition(typeof(Dictionary<string, RebelFiefAllocationRecord>));
             ConstructContainerDefinition(typeof(List<CivilWarConflictRecord>));

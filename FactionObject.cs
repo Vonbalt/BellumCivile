@@ -1168,12 +1168,14 @@ namespace BellumCivile
                             ParentKingdom,
                             "accepted abdication election fallback");
                         ParentKingdom.RulingClan = Leader;
-                        Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>()
+                        if (Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>()
                             ?.TrySetKingdomTitleRuler(
                                 ParentKingdom,
                                 Leader,
                                 legalTransfer: true,
-                                reason: "accepted abdication fallback");
+                                reason: "accepted abdication fallback") == true)
+                            CrownAccessionBehavior.Instance?.ReportSurrender(ParentKingdom, ElectiveSuccessionBehavior.LegalHead(formerRulingClan),
+                                ElectiveSuccessionBehavior.LegalHead(Leader));
                         BellumCivileLogger.Log(
                             $"Applied direct accepted-abdication fallback; kingdom={ParentKingdom.StringId}; former={formerRulingClan?.StringId ?? "none"}; successor={Leader.StringId}.");
                     }
@@ -1190,12 +1192,14 @@ namespace BellumCivile
                     break;
 
                 case FactionType.InstallRuler:
+                    Hero displaced = ElectiveSuccessionBehavior.LegalHead(ParentKingdom.RulingClan);
                     Campaign.Current.GetCampaignBehavior<DynasticHeirBehavior>()?.MarkAsUsurper(ParentKingdom);
                     Campaign.Current.GetCampaignBehavior<CivilWarResolutionBehavior>()
                         ?.ClearSuccessionStateForKingdom(ParentKingdom, "accepted install-ruler ultimatum");
                     ParentKingdom.RulingClan = Leader;
-                    Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>()
-                        ?.TrySetKingdomTitleRuler(ParentKingdom, Leader, legalTransfer: true, reason: "accepted install-ruler ultimatum");
+                    if (Campaign.Current.GetCampaignBehavior<FeudalTitleBehavior>()
+                        ?.TrySetKingdomTitleRuler(ParentKingdom, Leader, legalTransfer: true, reason: "accepted install-ruler ultimatum") == true)
+                        CrownAccessionBehavior.Instance?.ReportSurrender(ParentKingdom, displaced, ElectiveSuccessionBehavior.LegalHead(Leader));
                     acceptedDemandDetail = new TextObject("{=BC_Msg_AvoidedWar_InstallRuler}to surrender the crown to {LEADER_NAME} of the {CLAN_NAME}");
                     acceptedDemandDetail.SetTextVariable("LEADER_NAME", Leader?.Leader?.Name ?? Leader?.Name);
                     acceptedDemandDetail.SetTextVariable("CLAN_NAME", Leader?.Name ?? new TextObject(""));

@@ -1959,6 +1959,7 @@ namespace BellumCivile.Behaviors
             ConflictOutcomeBehavior.Capture(resultNotice, "NEW_REALM", independentRealm?.Name);
             if (SuccessionChallengeBehavior.Instance?.GetWarRecord(faction) is SuccessionChallengeRecord pendingVictory && !pendingVictory.ResolutionReturned) return;
             CaptureOutcomeTribunal(resultNotice, faction.ParentKingdom);
+            CrownAccessionBehavior.Instance?.ReportCivilVictory(resultNotice, faction, faction.ParentKingdom);
             var successionText = CrownAccessionBehavior.Instance?.IsPending(faction.ParentKingdom) == true
                 || ElectiveSuccessionBehavior.Instance?.PendingDeposition(faction.ParentKingdom) != null
                 || faction.ParentKingdom.UnresolvedDecisions.Any(d => d is TaleWorlds.CampaignSystem.Election.KingSelectionKingdomDecision)
@@ -2270,6 +2271,7 @@ namespace BellumCivile.Behaviors
             if (challengeRecord == null || challengeRecord.ResolutionReturned)
             {
                 CaptureOutcomeTribunal(resultNotice, restoredSuccessorKingdom);
+                CrownAccessionBehavior.Instance?.ReportCivilVictory(resultNotice, strongestFaction, restoredSuccessorKingdom);
                 if (resultNotice != null) resultNotice.Names["LEADER"] = restoredSuccessorKingdom.Leader?.Name?.ToString() ?? "";
                 ConflictOutcomeBehavior.Current?.Publish(resultNotice, "collapse",
                     string.Join("\n\n", new[] { AbsorbedRebelText(absorbedRebels), ConflictOutcomeBehavior.RemainingWars(restoredSuccessorKingdom, inheritedWars) }

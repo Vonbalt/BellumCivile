@@ -285,6 +285,7 @@ namespace BellumCivile.Behaviors
                     if (!record.Announced)
                     {
                         CaptureOutcomeTribunal(resultNotice, record.Successor);
+                        CrownAccessionBehavior.Instance?.ReportCivilVictory(resultNotice, record.Winner, record.Successor);
                         ConflictOutcomeBehavior.Current?.Publish(resultNotice, "collapse",
                             ConflictOutcomeBehavior.RemainingWars(record.Successor, record.ExternalEnemies));
                         record.Announced = true;

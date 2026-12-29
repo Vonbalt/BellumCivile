@@ -58,6 +58,7 @@ namespace BellumCivile.Behaviors
                 if (!record.CrownAnnounced)
                 {
                     record.CrownAnnounced = true;
+                    CrownAccessionBehavior.Instance?.ReportSurrender(record.Realm, record.Sovereign, record.Challenger);
                     var text = new TextObject("{=BC_Challenge_CrownSurrender}{RULER} has yielded the Crown of {REALM} to {HEIR}, ending the dynastic challenge without civil war.");
                     SetSubjects(text, record);
                     BellumCivileNotifications.Show(text, BellumNotificationColors.Inheritance,

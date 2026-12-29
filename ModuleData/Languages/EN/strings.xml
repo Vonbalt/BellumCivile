@@ -3467,6 +3467,77 @@
     <string id="BC_MCM_NotifDisabled" text="Disabled" />
     <string id="BC_MCM_NotifKingdomOnly" text="Local &amp; Major Events" />
     <string id="BC_MCM_NotifGlobal" text="Global" />
+    <string id="BC_News_DeathTitle" text="The Death of {FORMER}" />
+    <string id="BC_News_ConquestTitle" text="A Crown Won by the Sword" />
+    <string id="BC_News_ChildTitle" text="A Child upon the Throne" />
+    <string id="BC_News_RetireTitle" text="A Crown Laid Down" />
+    <string id="BC_News_Title" text="News from {REALM}" />
+    <string id="BC_News_Rider" text="A rider stops to water a weary horse and brings word from {REALM}." />
+    <string id="BC_News_Courier" text="A messenger bound for the frontier shares the latest tidings from {REALM}." />
+    <string id="BC_News_Change" text="The heralds have proclaimed a change of sovereign." />
+    <string id="BC_News_Fallen" text="The rebels have carried the day. The banners of {FORMER} have been taken down from the walls." />
+    <string id="BC_News_Yielded" text="Rather than see the great houses go to war, {FORMER} has yielded the crown to a rival." />
+    <string id="BC_News_Deposed" text="The great houses have had their way. {FORMER} has been forced to give up the throne." />
+    <string id="BC_News_Retired" text="Before the assembled court, {FORMER} laid aside the crown and released the lords from their oaths." />
+    <string id="BC_News_Missing" text="The disappearance of {FORMER} remains a mystery. The court has at last given up hope of a return." />
+    <string id="BC_News_Ballot" text="The electors have gathered once more, and the rule of {FORMER} has come to an end." />
+    <string id="BC_News_SlainNear" text="{FORMER} fell in battle near {PLACE}. Those who survived say it was {KILLER} who struck the fatal blow." />
+    <string id="BC_News_Slain" text="{FORMER} fell in battle at the hand of {KILLER}." />
+    <string id="BC_News_FellNear" text="{FORMER} fell in the fighting near {PLACE}. No two men agree on who struck the fatal blow." />
+    <string id="BC_News_Fell" text="{FORMER} fell in battle. In the press of men and horses, none could say whose hand dealt the blow." />
+    <string id="BC_News_Wounds" text="For a time there was hope of recovery, but {FORMER} has succumbed to wounds suffered in battle." />
+    <string id="BC_News_Executed" text="{FORMER} has been put to death by {KILLER}. Word of the execution has spread from hall to hall." />
+    <string id="BC_News_Block" text="{FORMER} has been put to death. The messenger can tell you little more of the execution." />
+    <string id="BC_News_Murder" text="{FORMER} has been murdered. At every inn a different name is whispered, but the messenger will swear to none of them." />
+    <string id="BC_News_Labor" text="The bells that were to greet a royal birth have tolled instead for {FORMER}, who died in childbirth." />
+    <string id="BC_News_Illness" text="The physicians could do no more for {FORMER}. Word has come at last of the sovereign's passing." />
+    <string id="BC_News_Passing" text="{FORMER} has passed away. The royal household is in mourning." />
+    <string id="BC_News_Unknown" text="The death of {FORMER} is certain, though accounts of the last hours differ." />
+    <string id="BC_News_Emergency" text="With the succession in doubt, the nobles have chosen {RULER} to bear the crown." />
+    <string id="BC_News_Elected" text="The electors have given their voices to {RULER}, who now rules in their name." />
+    <string id="BC_News_Victory" text="The victorious houses have acclaimed {RULER} as their sovereign." />
+    <string id="BC_News_Rival" text="The heralds now proclaim {RULER} throughout the realm." />
+    <string id="BC_News_Daughter" text="The crown has passed by right of succession to the late sovereign's daughter, {RULER}." />
+    <string id="BC_News_Son" text="The crown has passed by right of succession to the late sovereign's son, {RULER}." />
+    <string id="BC_News_Heir" text="By right of succession the crown has passed to {RULER}." />
+    <string id="BC_News_Shock" text="Even at the royal table there are whispers that the crown has gone to the wrong heir." />
+    <string id="BC_News_Kin" text="Some say the keenest rival to the new sovereign sits at the family table." />
+    <string id="BC_News_Doubts" text="Among the heirs, at least, the toasts have been rather less hearty." />
+    <string id="BC_News_Feud" text="The execution has begun a blood feud between the houses of {HOUSE} and {OTHER}." />
+    <string id="BC_News_Regent" text="Until the young sovereign comes of age, {REGENT} will govern as regent." />
+    <string id="BC_News_Minor" text="The new sovereign is still a child. All eyes are on the royal household." />
+    <string id="BC_News_Player" text="Already the first petitions of your reign are on their way to you." />
+    <string id="BC_News_VowMother" text="The first oath sworn before the assembled lords was to avenge a mother's death." />
+    <string id="BC_News_VowFather" text="The first oath sworn before the assembled lords was to avenge a father's death." />
+    <string id="BC_News_Bitter" text="Those closest to the throne say the name of {KILLER} is spoken there with great bitterness." />
+    <string id="BC_News_Pardon" text="Those who fought under the old banners have been invited to make their peace with the Crown." />
+    <string id="BC_News_Reckoning" text="The new sovereign has called for the names of every lord who took the field against the claimant host." />
+    <string id="BC_News_Guard" text="Only the oldest household retainers are now trusted to stand watch outside the royal chambers." />
+    <string id="BC_News_Piety" text="Before hearing a single petition, the new sovereign asked the faithful to pray for wisdom and a just reign." />
+    <string id="BC_News_Ambition" text="There is already talk at court of the lands that once owed allegiance to the crown and might yet do so again." />
+    <string id="BC_News_Severity" text="The first proclamation warns that any lord who breaks faith with the Crown can expect no mercy." />
+    <string id="BC_News_Mercy" text="The new sovereign has promised a hearing even to those who fell from favor in the last reign." />
+    <string id="BC_News_Honor" text="Before asking the lords for their oaths, the new sovereign swore to uphold their ancient rights." />
+    <string id="BC_News_Gifts" text="The heralds were charged to proclaim that no faithful service to the Crown would go unrewarded." />
+    <string id="BC_News_Valor" text="The new sovereign has vowed to ride at the head of the host whenever the banners are called." />
+    <string id="BC_News_Prudent" text="Many petitions have been heard, but few promises made. Even the oldest courtiers are left guessing." />
+    <string id="BC_News_Oaths" text="The great houses have been summoned to renew their oaths." />
+    <string id="BC_News_Seal" text="The first writs bearing the new sovereign's seal have gone out to the towns and castles." />
+    <string id="BC_News_War" text="The change of sovereign has not stilled the fighting. Rebel banners still fly in the realm." />
+    <string id="BC_News_Hostile" text="Few at court speak freely. In the halls of the great houses there is already talk of taking up arms." />
+    <string id="BC_News_HostileB" text="The great houses are looking to their walls and counting the men they can muster. The messenger fears what may follow." />
+    <string id="BC_News_Divided" text="The court is divided. Where some houses have made haste to swear fealty, others seem in no hurry to send word at all." />
+    <string id="BC_News_DividedB" text="There were cheers in the hall, but the messenger saw several of the great lords depart together before the feast was over." />
+    <string id="BC_News_Cautious" text="The nobles have received the news with some reserve. Many will wait to see who finds favor at court before declaring themselves." />
+    <string id="BC_News_CautiousB" text="The old oaths are being renewed, though a few of the lords have thought it prudent to send their stewards in their stead." />
+    <string id="BC_News_Warm" text="From all accounts the succession has been warmly received. The roads are busy with lords riding to pay their respects." />
+    <string id="BC_News_WarmB" text="The messenger speaks of a crowded hall and a long line of nobles come to swear their oaths. Few seem inclined to dispute the succession." />
+    <string id="BC_News_UnknownCourt" text="As for how the news was received at court, the messenger left too soon to say." />
+    <string id="BC_News_Setting" text="News from the Realms" />
+    <string id="BC_News_Hint" text="Choose which changes of ruler reach you by messenger. Default: Own and Neighboring Realms." />
+    <string id="BC_News_Home" text="Own Realm" />
+    <string id="BC_News_Near" text="Own and Neighboring Realms" />
+    <string id="BC_News_All" text="All Realms" />
     <string id="BC_Tribunal_Remaining" text="{COUNT} defeated clans still await judgment in this tribunal, including this one." />
     <string id="BC_CivilWar_CollapseStalemate" text="With both sides stripped of their last strongholds, the civil war sputters out. The rebels return to the fold, though the realm lies broken and landless." />
     <string id="BC_CivilWar_LoyalistCollapse_Title" text="The Loyalist Realm Collapses" />
@@ -9288,7 +9359,7 @@
     <string id="BC_Rider_Busy" text="{COMMANDER} is otherwise engaged. A reply may be delayed by up to three days.&#xA;{DUTY}" />
     <string id="BC_Rider_Cancelled" text="Your messenger returns. Circumstances have overtaken your orders to {COMMANDER}." />
     <string id="BC_Rider_Cap" text="Maximum Messenger Travel (Days)" />
-    <string id="BC_Rider_Hint" text="Orders and Marshal letters arrive instantly at 0. Busy commanders may need 3 extra days. Default: 3 days." />
+    <string id="BC_Rider_Hint" text="At 0, orders, Marshal letters and succession news travel instantly. Busy commanders may need 3 extra days. Default: 3 days." />
     <string id="BC_Rider_Pending" text="A reply is still expected. Recall the messenger before sending another order." />
     <string id="BC_Rider_Recall" text="Recall the latest orders and recover the influence set aside. Earlier orders remain in force." />
     <string id="BC_Rider_Sent" text="A messenger rides to {COMMANDER} with your orders." />
