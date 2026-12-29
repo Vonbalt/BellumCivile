@@ -525,7 +525,13 @@ The hierarchy exposes village grants under the selected barony. The nominal vill
 
 `DynamicRenownBehavior` uses the active clan tier model. Keep positive awards on `Clan.AddRenown` so normal promotions fire. Vanilla ignores negative awards. Use `Lose` for scaled setbacks or `Debit` for exact payments (prestige treaties and the test command). Neither takes more than the clan has. There is no passive decay.
 
-Under **Political Economy**, Dynamic Renown defaults to on, the loss multiplier to 100% (0-300%) and the grace period to 14 days (0-84). Zero days means immediate reassessment. Only a new loss crossing the current tier minimum starts a warning. Further losses do not extend it. Recovery to the minimum cancels it, as does switching the feature off. The hourly check visits only pending houses, not every clan. Existing saves are not audited for old tier mismatches. At expiry the model recalculates the tier, with a floor of one for nobles. The clan screen shows the minimum and, during a warning, a red tier label, shortfall and deadline.
+Under **Renown and Clan Progression**, Dynamic Renown and NPC participation default to on. Gain and loss multipliers are independent (0-300%, default 100%). Disabling NPC participation leaves other houses on their usual earnings, cancels their warnings and skips optional Bellum rewards and losses for them. Apply the switch per recipient: an exempt spouse's house still matters when evaluating a marriage. Treaty transfers remain exact for both sides.
+
+[RenownGainPatches](Patches/RenownGainPatches.cs) scales earned awards once, whether paid directly through `Clan.AddRenown` or through `GainRenownAction`. Do not pre-scale amounts at their source. Character setup, founding grants, console awards and prestige transfers are excluded. Direct renown assignments for inheritance and initialization are not awards. Battle and tournament previews must not change the amount stored for payment.
+
+[BellumClanTierModel](BellumClanTierModel.cs) wraps the previous model. Custom requirements are off by default and independent of Dynamic Renown. They apply to all clans for both promotion and maintenance. The six minima (default 50/150/350/900/2,350/6,150) must increase strictly within 1-50,000. Invalid tables and nonstandard tier ranges fall back to the previous model. Starting renown preserves relative progress in the assigned tier; starting influence and tier perks remain with the preceding model.
+
+The grace period defaults to 14 days (0-84). Zero means immediate reassessment. Without custom tiers only a new loss crossing the minimum starts a warning, protecting old mismatched saves. With custom tiers, a higher requirement takes effect on the next actual loss, not when the settings are saved; a lower promotion threshold takes effect on the next positive award. Further losses do not extend a warning. Recovery to the minimum cancels it, as does switching the feature off. The hourly check visits only pending houses, not every clan. At expiry the model recalculates the tier, with a floor of one for nobles. The clan screen shows the minimum and, during a warning, a red tier label, shortfall and deadline.
 
 Demotion does not dismiss companions or remove workshops or parties. Normal limits still govern new hires, purchases, party creation and troop capacity. The saved companion exception prevents the vanilla daily excess-roster dismissal until the household fits again.
 
@@ -533,8 +539,31 @@ Player notifications mirror the native paths. Tier loss uses the same quick-info
 
 - Field defeats cost the leading house 1-10 renown, or 5-25 for a major engagement (300 combined troops). Failed assaults cost 5-15. Fighting against worse odds reduces the loss. Other participating houses lose half, once per house. Losing a castle or town by siege costs 10 or 20 instead of an assault penalty.
 - Dynastic weddings compare clan tier and peerage, giving the smaller difference half weight. The lower house gains 5/10/20/30 and the higher loses 2/5/10/15. Betrothals and household-only matches do not count.
-- Death of the legal head costs 10% of renown above the current tier minimum, capped at 100 before scaling and never more than the surplus. Deliberately dissolving a county/duchy/kingdom/empire costs 10/25/50/100. Automatic title cleanup is exempt.
-- Winning the throne or independence earns 50. Defeating a rebellion earns 25 and costs the rebel leader 25. Settled private war victories transfer standing (+10/-10). Disgrace at 100 controversy costs 10. The Marshal's main campaign earns 15 or costs 10 on failure (5 for reduced penalties). Only failed caravan ambush, garrison scouting and enemy territory raiding contracts carry quest losses.
+- Death of the legal head costs 10% of total renown before loss scaling, with no fixed cap. This can trigger the usual tier warning. Deliberately dissolving a county/duchy/kingdom/empire costs 10/25/50/100. Automatic title cleanup is exempt.
+- Winning the throne or independence earns 50. Defeating a rebellion earns 25 and costs the rebel leader 25. Settled private war victories transfer standing (+10/-10). Disgrace at 100 controversy costs 10. The Marshal's main campaign earns 15 or costs 10 on failure (5 for reduced penalties).
+
+#### Quest renown
+
+[RenownEvents](Behaviors/RenownEvents.cs) handles the player's personal contracts on `OnQuestCompletedEvent`. The table covers direct quest awards in Bannerlord 1.5.7 at 100% gain and loss. Vanilla still pays successes. Costs use the ordinary personal reward, not extra renown from perks, alternative solutions delegated to companions, or the most lucrative branch. A partial success is still a success.
+
+| Quest | Native success | Failure or timeout |
+| --- | ---: | ---: |
+| Family Feud, Needs Grain Seeds, Lady's Knight Out, The Art of the Trade, Inn and Out | +1 | -1 |
+| Needs Garrison Troops, Lord Needs Horses/Camels, Needs Help With Brigands, Bandit Base Near a village, The Spy Among Us, Rival Gang Moving In | +1 | -1 |
+| Army of Poachers | 0 or +1 for an agreement | -1 |
+| Extortion by Deserters | 0, +1 or +2 depending on payment | -1 |
+| Lesser Noble Revolt, Prodigal Son | +1 or +3 for a combat victory | -1 |
+| Army Needs Supply, Betting Fraud, Gang Leader Needs Weapons, Wants Daughter Found | +2 | -2 |
+| Train Troops | +1 partial or +2 full | -2 |
+| Caravan Ambush, Scout Enemy Garrisons | +3 | -3 |
+| Lord/Lady Needs a Tutor, Raid an Enemy Territory | +5 | -5 |
+| The Conquest of a settlement | +5 on the lesser success only | -5 |
+| Wants a Rival Captured | +6 captured or +10 killed by the player | -6 |
+
+- Betraying a contract costs 150% of the base loss: Rival Gang Moving In (1.5), Betting Fraud (3) or Wants a Rival Captured (9). Use `FailWithBetrayal` except for the Betting Fraud counteroffer, which reports `Fail` with journal ID `nb0wqaGA`.
+- Ignore cancellations, including forced diplomatic endings. Vanilla reports a hideout cleared by others (`4Bub0GY6`) and a pupil inheriting clan leadership (`JiD05yDw`) as failures; check the last journal ID, not the translated text. Process only the first completion per instance because Lesser Noble Revolt can send both failure and timeout.
+- Exclude automatically assigned Story Mode objectives: Establish Your Clan (+25) and Destroy Raiders (+5). Also exclude War Sails story steps, which have no deadline and use cancellation for resets or retries: Break Free of Captivity (+5), Speak to the Sailors (+10), Escort the Vlandian Merchants (+5), Capture the Merchant Crusas (+10), Defeat the Sea Hounds (+5 or +10), Hunt Down the Emira (+10), and Free the Sea Hounds' Captives (+30, with a separate +50 on one branch).
+- The `--renown` harness compares the contract list to direct calls to `Clan.AddRenown` and `GainRenownAction.Apply` in CampaignSystem and SandBox quest classes. When updating game versions, recheck variable awards, final journal IDs and any new calls in StoryMode or NavalDLC separately. Do not treat Oratory's general issue bonus as a contract reward.
 
 Run the succession harness with `--renown`. In a disposable campaign, enable cheats and use `civilwars.remove_renown 50` or `civilwars.remove_renown 50 dey Meroc`. Cross the tier minimum, check the clan tooltip and reload during the warning. Try both recovering before expiry and letting it lapse.
 

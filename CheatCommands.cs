@@ -108,13 +108,14 @@ namespace BellumCivile
             if (Campaign.Current == null || Clan.PlayerClan == null || DynamicRenownBehavior.Current == null)
                 return "Load a campaign first.";
             if (!Game.Current.CheatMode) return "Enable cheat mode to remove renown.";
-            if (!BellumCivileOptions.DynamicRenown) return "Enable Dynamic Renown in Political Economy first.";
+            if (!BellumCivileOptions.DynamicRenown) return "Enable Dynamic Renown in Renown and Clan Progression first.";
             if (args == null || args.Count == 0 || !int.TryParse(args[0], NumberStyles.None, CultureInfo.InvariantCulture, out int amount) || amount < 1)
                 return "Usage: civilwars.remove_renown <positive amount> [clan ID or name]. Defaults to your house.";
             Clan house = Clan.PlayerClan;
             if (args.Count > 1 && !TryResolveClanAny(string.Join(" ", args.Skip(1)), out house, out string error))
                 return error;
             if (!DynamicRenownBehavior.Eligible(house)) return "Choose a surviving noble house.";
+            if (!DynamicRenownBehavior.AppliesTo(house)) return "Enable Dynamic Renown for NPC Clans first.";
             float lost = DynamicRenownBehavior.Debit(house, amount);
             string result = $"{house.Name}: removed {lost:0.##} renown. Now {house.Renown:0.##}, tier {house.Tier}.";
             if (DynamicRenownBehavior.Current.IsDeclining(house, out CampaignTime due))

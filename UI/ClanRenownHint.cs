@@ -18,7 +18,7 @@ namespace BellumCivile.ViewModelMixin
     {
         public ClanRenownMixin(ClanManagementVM vm) : base(vm)
         {
-            if (!BellumCivileOptions.DynamicRenown) return;
+            if (!BellumCivileOptions.DynamicRenown && BellumCivileOptions.TierSettings == null) return;
             vm.CurrentRenownOverPreviousTier = Math.Max(0, vm.CurrentRenownOverPreviousTier);
             vm.RenownHint = new BasicTooltipViewModel(() =>
             {

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using SandBox.Issues;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Issues;
@@ -28,7 +30,7 @@ namespace BellumCivile.Behaviors
 
         internal static void Wedding(Clan first, Clan second)
         {
-            if (!BellumCivileOptions.DynamicRenown || !Eligible(first) || !Eligible(second) || Current == null) return;
+            if (!Eligible(first) || !Eligible(second) || (!AppliesTo(first) && !AppliesTo(second)) || Current == null) return;
             int Rank(Clan clan) => (int?)FeudalPoliticalWeightHelper.GetHighestHeldTitleRank(clan) ?? -1;
             int gap = MarriageGap(first.Tier - second.Tier, Rank(first) - Rank(second));
             int steps = Math.Abs(gap);
@@ -74,7 +76,7 @@ namespace BellumCivile.Behaviors
             {
                 count += entry.HealthyManCountAtStart;
                 var party = entry.Party?.MobileParty;
-                if (party == null || !(party.IsLordParty || party.IsMainParty) || !Eligible(party.ActualClan)) continue;
+                if (party == null || !(party.IsLordParty || party.IsMainParty) || !AppliesTo(party.ActualClan)) continue;
                 if (defeated == null) defeated = new HashSet<Clan>();
                 defeated.Add(party.ActualClan);
             }
@@ -111,7 +113,7 @@ namespace BellumCivile.Behaviors
                 || BellumTreatyTransferContext.IsTreatyTransfer || fief == null || !(fief.IsTown || fief.IsCastle)) return;
             Clan before = oldOwner?.Clan;
             Clan after = newOwner?.Clan ?? fief.OwnerClan;
-            if (Eligible(before) && after != null && before.MapFaction != after.MapFaction)
+            if (AppliesTo(before) && after != null && before.MapFaction != after.MapFaction)
             {
                 float loss = FiefLoss(fief);
                 bool reported = fief == _reportedFief && before == Clan.PlayerClan && MatchesReport(before, loss);
@@ -123,7 +125,7 @@ namespace BellumCivile.Behaviors
         internal void CaptureHead(Hero victim)
         {
             Clan clan = victim?.Clan;
-            if (Eligible(clan) && BellumCivileOptions.DynamicRenown
+            if (AppliesTo(clan)
                 && (RegencyBehavior.Instance?.GetLegalClanHead(clan) ?? clan.Leader) == victim)
                 _dyingHeads[victim] = clan;
         }
@@ -134,20 +136,66 @@ namespace BellumCivile.Behaviors
             _dyingHeads.Remove(victim);
             if (!Eligible(house) || cause == KillCharacterAction.KillCharacterActionDetail.Lost
                 || cause == KillCharacterAction.KillCharacterActionDetail.None) return;
-            float surplus = Math.Max(0f, house.Renown - Threshold(house));
-            Debit(house, Math.Min(surplus, Scaled(Math.Min(100f, surplus * 0.1f))), RenownLoss.Succession);
+            Lose(house, house.Renown * 0.1f, RenownLoss.Succession);
         }
 
-        private static void OnQuest(QuestBase quest, QuestBase.QuestCompleteDetails result)
+        // Personal contracts only. Match the ordinary reward, not perks, delegated rewards
+        // or bonuses for a particular solution (e.g. killing a rival instead of capturing him).
+        private static readonly Dictionary<Type, int> ContractLosses = new Dictionary<Type, int>
         {
+            [typeof(ExtortionByDesertersIssueBehavior.ExtortionByDesertersIssueQuest)] = 1,
+            [typeof(FamilyFeudIssueBehavior.FamilyFeudIssueQuest)] = 1,
+            [typeof(HeadmanNeedsGrainIssueBehavior.HeadmanNeedsGrainIssueQuest)] = 1,
+            [typeof(LadysKnightOutIssueBehavior.LadysKnightOutIssueQuest)] = 1,
+            [typeof(LandLordTheArtOfTheTradeIssueBehavior.LandLordTheArtOfTheTradeIssueQuest)] = 1,
+            [typeof(LesserNobleRevoltIssueBehavior.LesserNobleRevoltIssueQuest)] = 1,
+            [typeof(LordNeedsGarrisonTroopsIssueQuestBehavior.LordNeedsGarrisonTroopsIssueQuest)] = 1,
+            [typeof(LordNeedsHorsesIssueBehavior.LordNeedsHorsesIssueQuest)] = 1,
+            [typeof(MerchantArmyOfPoachersIssueBehavior.MerchantArmyOfPoachersIssueQuest)] = 1,
+            [typeof(MerchantNeedsHelpWithOutlawsIssueQuestBehavior.MerchantNeedsHelpWithOutlawsIssueQuest)] = 1,
+            [typeof(NearbyBanditBaseIssueBehavior.NearbyBanditBaseIssueQuest)] = 1,
+            [typeof(ProdigalSonIssueBehavior.ProdigalSonIssueQuest)] = 1,
+            [typeof(RivalGangMovingInIssueBehavior.RivalGangMovingInIssueQuest)] = 1,
+            [typeof(RuralNotableInnAndOutIssueBehavior.RuralNotableInnAndOutIssueQuest)] = 1,
+            [typeof(TheSpyPartyIssueQuestBehavior.TheSpyPartyIssueQuest)] = 1,
+
+            [typeof(ArmyNeedsSuppliesIssueBehavior.ArmyNeedsSuppliesIssueQuest)] = 2,
+            [typeof(BettingFraudIssueBehavior.BettingFraudQuest)] = 2,
+            [typeof(GangLeaderNeedsWeaponsIssueQuestBehavior.GangLeaderNeedsWeaponsIssueQuest)] = 2,
+            [typeof(LandlordTrainingForRetainersIssueBehavior.LandlordTrainingForRetainersIssueQuest)] = 2,
+            [typeof(NotableWantsDaughterFoundIssueBehavior.NotableWantsDaughterFoundIssueQuest)] = 2,
+
+            [typeof(CaravanAmbushIssueBehavior.CaravanAmbushIssueQuest)] = 3,
+            [typeof(ScoutEnemyGarrisonsIssueBehavior.ScoutEnemyGarrisonsQuest)] = 3,
+            [typeof(LordsNeedsTutorIssueBehavior.LordsNeedsTutorIssueQuest)] = 5,
+            [typeof(RaidAnEnemyTerritoryIssueBehavior.RaidAnEnemyTerritoryQuest)] = 5,
+            [typeof(TheConquestOfSettlementIssueBehavior.TheConquestOfSettlementIssueQuest)] = 5,
+            [typeof(LordWantsRivalCapturedIssueBehavior.LordWantsRivalCapturedIssueQuest)] = 6
+        };
+
+        private readonly ConditionalWeakTable<QuestBase, object> _resolvedContracts = new ConditionalWeakTable<QuestBase, object>();
+
+        private void OnQuest(QuestBase quest, QuestBase.QuestCompleteDetails result)
+        {
+            if (quest == null || !BellumCivileOptions.DynamicRenown
+                || !ContractLosses.TryGetValue(quest.GetType(), out int cost)) return;
+
+            // Lesser Noble Revolt can emit Fail inside OnTimedOut, followed by Timeout.
+            if (_resolvedContracts.TryGetValue(quest, out _)) return;
+            _resolvedContracts.Add(quest, new object());
             if (result != QuestBase.QuestCompleteDetails.Fail && result != QuestBase.QuestCompleteDetails.Timeout
                 && result != QuestBase.QuestCompleteDetails.FailWithBetrayal) return;
-            // These contracts distinguish cancellations (including peace) from an actual failure.
-            if (quest is CaravanAmbushIssueBehavior.CaravanAmbushIssueQuest
-                || quest is ScoutEnemyGarrisonsIssueBehavior.ScoutEnemyGarrisonsQuest)
-                Lose(Clan.PlayerClan, 1.5f, RenownLoss.Quest);
-            else if (quest is RaidAnEnemyTerritoryIssueBehavior.RaidAnEnemyTerritoryQuest)
-                Lose(Clan.PlayerClan, 2.5f, RenownLoss.Quest);
+
+            // Vanilla reports these endings as ordinary failures. Use the final journal
+            // entry's localization ID, never the displayed text or the current language.
+            var entries = quest.JournalEntries;
+            string ending = entries != null && entries.Count > 0 ? entries[entries.Count - 1]?.LogText?.GetID() : null;
+            if (quest is NearbyBanditBaseIssueBehavior.NearbyBanditBaseIssueQuest && ending == "4Bub0GY6") return; // Another party cleared it.
+            if (quest is LordsNeedsTutorIssueBehavior.LordsNeedsTutorIssueQuest && ending == "JiD05yDw") return; // The pupil inherited.
+
+            bool betrayal = result == QuestBase.QuestCompleteDetails.FailWithBetrayal
+                || (quest is BettingFraudIssueBehavior.BettingFraudQuest && ending == "nb0wqaGA");
+            Lose(Clan.PlayerClan, betrayal ? cost * 1.5f : cost, RenownLoss.Quest);
         }
     }
 }

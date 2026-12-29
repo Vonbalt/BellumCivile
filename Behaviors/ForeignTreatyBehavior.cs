@@ -2761,7 +2761,7 @@ namespace BellumCivile.Behaviors
             if (renownLoss > 0f)
             {
                 float paid = DynamicRenownBehavior.Debit(defeatedClan, renownLoss, RenownLoss.Treaty);
-                if (paid > 0f) GainRenownAction.Apply(victoriousRuler, paid, true);
+                if (paid > 0f) Patches.FixedRenownPatch.Transfer(victoriousRuler, paid);
             }
 
             float influenceLoss = NpcInfluenceBudgetService.ApplyClampedLoss(

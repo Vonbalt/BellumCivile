@@ -10,6 +10,7 @@ using BellumCivile.ViewModelMixin;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.Encounters;
 using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.CampaignSystem.Issues;
@@ -21,9 +22,17 @@ using TaleWorlds.Core.ViewModelCollection;
 using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
+using Outcome = TaleWorlds.CampaignSystem.QuestBase.QuestCompleteDetails;
 
 internal static class DynamicRenownTests
 {
+    private sealed class PriorTierModel : DefaultClanTierModel
+    {
+        public override int CalculateInitialRenown(Clan clan) => 625;
+        public override int CalculateInitialInfluence(Clan clan) => 87;
+        public override int GetCompanionLimit(Clan clan) => 11;
+    }
+
     private sealed class Manager : ICampaignBehaviorManager
     {
         internal readonly List<CampaignBehaviorBase> Items = new List<CampaignBehaviorBase>();
@@ -102,6 +111,77 @@ internal static class DynamicRenownTests
         return battle;
     }
 
+    private static IEnumerable<Type> NativeRenownContracts()
+    {
+        foreach (var assembly in new[] { typeof(QuestBase).Assembly, Assembly.Load("SandBox") })
+        using (var module = Mono.Cecil.ModuleDefinition.ReadModule(assembly.Location))
+        {
+            foreach (var type in module.GetTypes())
+            {
+                if (type.BaseType?.FullName != typeof(QuestBase).FullName) continue;
+                if (type.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+                    .Any(i => i.Operand is Mono.Cecil.MethodReference call &&
+                        ((call.DeclaringType.FullName == typeof(Clan).FullName && call.Name == "AddRenown")
+                        || (call.DeclaringType.FullName == typeof(GainRenownAction).FullName && call.Name == "Apply"))))
+                    yield return assembly.GetType(type.FullName.Replace('/', '+'), true);
+            }
+        }
+    }
+
+    private static void TestQuestLosses(Action<bool, string> check, Action<QuestBase, Outcome> resolve,
+        BellumCivileSettings settings, List<string> notices)
+    {
+        var costs = (Dictionary<Type, int>)AccessTools.Field(typeof(DynamicRenownBehavior), "ContractLosses").GetValue(null);
+        var contracts = new HashSet<Type>(NativeRenownContracts());
+        check(contracts.Count == 26 && contracts.SetEquals(costs.Keys),
+            "Personal contract losses match the installed CampaignSystem and SandBox quest awards");
+        float before = _player.Renown;
+        QuestBase Contract(Type type) => (QuestBase)FormatterServices.GetUninitializedObject(type);
+        foreach (var type in contracts)
+        {
+            resolve(Contract(type), Outcome.Success);
+            resolve(Contract(type), Outcome.Cancel);
+            check(_player.Renown == before && notices.Count == 0, type.Name + " honors success and cancellation");
+            foreach (var outcome in new[] { Outcome.Fail, Outcome.Timeout })
+            {
+                var quest = Contract(type);
+                resolve(quest, outcome);
+                resolve(quest, Outcome.Timeout);
+                check(_player.Renown == before - costs[type] && notices.Count == 1,
+                    type.Name + " charges once for " + outcome);
+                _player.Renown = before;
+                notices.Clear();
+            }
+        }
+        void EndWithLog(QuestBase quest, string id)
+        {
+            var entries = new MBList<JournalLog> { new JournalLog(CampaignTime.Now, new TextObject("{=" + id + "}Translated")) };
+            AccessTools.Field(typeof(QuestBase), "_journalEntries").SetValue(quest, entries);
+            resolve(quest, Outcome.Fail);
+        }
+        EndWithLog(Blank<NearbyBanditBaseIssueBehavior.NearbyBanditBaseIssueQuest>(), "4Bub0GY6");
+        EndWithLog(Blank<LordsNeedsTutorIssueBehavior.LordsNeedsTutorIssueQuest>(), "JiD05yDw");
+        resolve(Blank<MarshalCampaignQuest>(), Outcome.Fail);
+        check(_player.Renown == before && notices.Count == 0, "No loss for another party clearing a hideout, an inherited office or Bellum quests");
+        EndWithLog(Blank<BettingFraudIssueBehavior.BettingFraudQuest>(), "nb0wqaGA");
+        check(_player.Renown == before - 3, "A tournament counteroffer is betrayal despite vanilla reporting Fail");
+        resolve(Blank<LordWantsRivalCapturedIssueBehavior.LordWantsRivalCapturedIssueQuest>(), Outcome.FailWithBetrayal);
+        check(_player.Renown == before - 12, "Betraying a capture contract costs nine rather than six");
+        _player.Renown = before;
+        notices.Clear();
+        settings.DynamicRenown = false;
+        resolve(Blank<ScoutEnemyGarrisonsIssueBehavior.ScoutEnemyGarrisonsQuest>(), Outcome.Timeout);
+        settings.DynamicRenown = true;
+        check(_player.Renown == before && notices.Count == 0, "Quest losses respect the feature switch");
+        settings.RenownLossPercent = 50;
+        resolve(Blank<CaravanAmbushIssueBehavior.CaravanAmbushIssueQuest>(), Outcome.Timeout);
+        settings.RenownLossPercent = 100;
+        check(_player.Renown == before - 1.5f && notices.Single().Contains(1.5f.ToString("0.0"))
+            && notices.Single().Contains((before - 1.5f).ToString("0.0")), "Quest loss and remaining renown reflect scaling once");
+        _player.Renown = before;
+        notices.Clear();
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         var h = new Harmony("bellum.test.renown");
@@ -157,6 +237,8 @@ internal static class DynamicRenownTests
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { campaign });
             config.SetValue(null, settings);
             settings.DynamicRenown = true;
+            settings.DynamicRenownForNpcs = true;
+            settings.RenownGainPercent = 100;
             settings.RenownLossPercent = 100;
             settings.RenownGraceDays = 14;
             Hook(typeof(CampaignTime), "get_Now", nameof(Now));
@@ -168,6 +250,11 @@ internal static class DynamicRenownTests
                 prefix: new HarmonyMethod(typeof(DynamicRenownTests), nameof(Date)));
             check(h.CreateClassProcessor(typeof(RenownCompanionProtectionPatch)).Patch().Count == 1,
                 "Companion protection binds to the installed daily removal check");
+            foreach (var patch in new[] { typeof(ClanRenownGainPatch), typeof(RenownActionGainPatch),
+                typeof(FixedRenownPatch), typeof(BattleRenownPreviewPatch), typeof(TournamentRenownPreviewPatch),
+                typeof(FractionalRenownNoticePatch) })
+                check(h.CreateClassProcessor(patch).Patch().Count == (patch == typeof(FixedRenownPatch) ? 6 : 1),
+                    "Installed award hooks: " + patch.Name);
             _player = House(4, 925);
             _day = 1;
             DynamicRenownBehavior.Debit(_player, 50);
@@ -229,10 +316,11 @@ internal static class DynamicRenownTests
             behavior.CaptureHead(head);
             Invoke("OnDeath", head, null, KillCharacterAction.KillCharacterActionDetail.DiedOfOldAge, false);
             Invoke("OnDeath", head, null, KillCharacterAction.KillCharacterActionDetail.DiedOfOldAge, false);
-            check(_player.Renown == 540, "One succession costs only a scaled tenth of the surplus");
+            check(_player.Renown == 522.5f, "One succession costs a scaled tenth of total renown, once");
             behavior.CaptureHead(head);
             Invoke("OnDeath", head, null, KillCharacterAction.KillCharacterActionDetail.Lost, false);
-            check(_player.Renown == 540, "Removal without death does not cost family renown");
+            check(_player.Renown == 522.5f, "Removal without death does not cost family renown");
+            _player.Renown = 540;
             check(DynamicRenownBehavior.DissolutionLoss(_player, FeudalTitleType.Duchy) == 12.5f
                 && DynamicRenownBehavior.DissolutionLoss(_player, FeudalTitleType.Barony) == 0,
                 "Dissolution preview scales costs only for upper titles");
@@ -336,16 +424,7 @@ internal static class DynamicRenownTests
             Invoke("OnFiefChanged", fief, true, lord, head, lord, ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege);
             check(_player.Renown == 485 && notices.Count == 0, "The transfer applies that siege loss once without a repeat banner");
             _player.AddRenown(10);
-            var contract = Blank<CaravanAmbushIssueBehavior.CaravanAmbushIssueQuest>();
-            Invoke("OnQuest", contract, QuestBase.QuestCompleteDetails.Cancel);
-            Invoke("OnQuest", contract, QuestBase.QuestCompleteDetails.Success);
-            check(_player.Renown == 495, "Cancellation and success are not quest failures");
-            Invoke("OnQuest", contract, QuestBase.QuestCompleteDetails.Timeout);
-            check(_player.Renown == 493.5f, "Timeout of a selected contract costs half the ordinary award");
-            check(notices.Single().Contains(1.5f.ToString("0.0")) && notices.Single().Contains(493.5f.ToString("0.0")),
-                "Other losses announce the amount and remaining renown: " + notices.Single());
-            _player.AddRenown(1.5f);
-            notices.Clear();
+            TestQuestLosses(check, (quest, outcome) => Invoke("OnQuest", quest, outcome), settings, notices);
             var originalHouse = _player;
             _player = House(1, 3);
             _type = MapEvent.BattleTypes.FieldBattle;
@@ -400,6 +479,113 @@ internal static class DynamicRenownTests
             Invoke("Hourly");
             DynamicRenownBehavior.Lose(_player, 30);
             check(_player.Renown == 345 && _player.Tier == 3, "Disabling cancels pending demotions and applies no optional penalty");
+
+            var high = House(6, 6500);
+            var ruler = Blank<Hero>();
+            AccessTools.Field(typeof(Clan), "_leader").SetValue(high, ruler);
+            AccessTools.Field(typeof(Hero), "_clan").SetValue(ruler, high);
+            settings.DynamicRenown = true;
+            behavior.CaptureHead(ruler);
+            Invoke("OnDeath", ruler, null, KillCharacterAction.KillCharacterActionDetail.DiedOfOldAge, false);
+            check(high.Renown == 5850 && high.Tier == 6 && behavior.IsDeclining(high, out _),
+                "A tier-six succession costs 650, crosses its minimum and starts the grace period");
+            _day += 14;
+            Invoke("Hourly");
+            check(high.Tier == 5, "Failure to recover from succession lowers the actual tier");
+
+            settings.RenownGainPercent = 150;
+            _player.Renown = 400;
+            _player.AddRenown(10);
+            check(_player.Renown == 415, "Direct awards scale once");
+            GainRenownAction.Apply(head, 10);
+            check(_player.Renown == 430, "Action awards scale once even though they call AddRenown internally");
+            DynamicRenownBehavior.Reward(_player, 10);
+            check(_player.Renown == 445, "Bellum awards share the same scaling");
+            FixedRenownPatch.Transfer(head, 10);
+            check(_player.Renown == 455, "Treaty payments are not multiplied");
+            var originalReward = new ExplainedNumber(10, true, new TextObject("{=!}Base award"));
+            originalReward.AddFactor(.2f, new TextObject("{=!}Perk"));
+            var preview = originalReward;
+            BattleRenownPreviewPatch.Postfix(ref preview);
+            check(Math.Abs(preview.ResultNumber - 18) < .001 && Math.Abs(originalReward.ResultNumber - 12) < .001
+                && preview.GetLines().Count == originalReward.GetLines().Count + 1, "Victory preview applies after perks without mutating the actual reward");
+
+            settings.RenownGainPercent = 0;
+            _player.AddRenown(10);
+            GainRenownAction.Apply(head, 10);
+            check(_player.Renown == 455, "Zero percent suppresses both ordinary reward paths");
+            CampaignAdvancedStartingPlayerOptionsCampaignBehavior.EnsureMinimumClanTier(4);
+            check(_player.Renown == 900 && _player.Tier == 4, "Advanced starts still award the exact minimum with zero gains");
+            var rival = House(3, 350);
+            DynamicRenownBehavior.Lose(rival, 10);
+            check(behavior.IsDeclining(rival, out _), "NPC has a pending warning before the switch");
+            settings.DynamicRenownForNpcs = false;
+            behavior.RefreshSettings();
+            settings.RenownGainPercent = 200;
+            rival.AddRenown(1);
+            DynamicRenownBehavior.Reward(rival, 10);
+            DynamicRenownBehavior.Lose(rival, 10);
+            check(!behavior.IsDeclining(rival, out _) && rival.Renown == 341, "NPCs keep native earnings but neither Bellum rewards nor losses");
+            _player.Renown = 950;
+            DynamicRenownBehavior.Wedding(_player, rival);
+            check(_player.Renown == 948 && rival.Renown == 341, "Marrying down still charges only the participating player");
+            DynamicRenownBehavior.Wedding(_player, high);
+            check(_player.Renown == 958 && high.Renown == 5850, "Marrying up rewards the player without charging the exempt house");
+            check(DynamicRenownBehavior.Debit(rival, 5, RenownLoss.Treaty) == 5 && !behavior.IsDeclining(rival, out _),
+                "NPC treaties remain exact without forcing demotion");
+            settings.DynamicRenownForNpcs = true;
+            _day += 15;
+            Invoke("Hourly");
+            check(rival.Tier == 3, "Re-enabling NPC changes never resurrects an old warning");
+
+            var tiers = new BellumClanTierModel();
+            tiers.Initialize(model);
+            AccessTools.PropertySetter(typeof(GameModels), "ClanTierModel").Invoke(models, new object[] { tiers });
+            settings.RenownTier1 = 100;
+            settings.RenownTier2 = 200;
+            settings.RenownTier3 = 400;
+            settings.RenownTier4 = 1000;
+            settings.RenownTier5 = 2500;
+            settings.RenownTier6 = 50000;
+            check(!tiers.Custom && tiers.GetRequiredRenownForTier(4) == 900, "Inactive overrides preserve the previous model");
+            settings.CustomClanTiers = true;
+            check(tiers.Custom && tiers.GetRequiredRenownForTier(6) == 50000, "The highest slider accepts 50,000");
+            settings.RenownTier3 = 200;
+            check(!tiers.Custom && tiers.GetRequiredRenownForTier(4) == 900, "Duplicate requirements reject the whole table");
+            settings.RenownTier3 = 400;
+            behavior.RefreshSettings();
+            check(_player.Tier == 4 && !behavior.IsDeclining(_player, out _), "Raising a threshold alone does not revoke an existing tier");
+            DynamicRenownBehavior.Lose(_player, 1);
+            check(behavior.IsDeclining(_player, out _), "Next genuine loss starts the custom minimum's grace period");
+            _player.AddRenown(21.5f);
+            check(_player.Renown == 1000 && !behavior.IsDeclining(_player, out _), "A scaled gain can immediately clear a warning");
+            var founding = House(3, 0);
+            var initial = new BellumClanTierModel();
+            initial.Initialize(Blank<PriorTierModel>());
+            check(initial.CalculateInitialRenown(founding) == 700 && initial.CalculateInitialInfluence(founding) == 87
+                && initial.GetCompanionLimit(founding) == 11, "Starting roll preserves relative progress, prior influence and prior perks");
+            settings.RenownGraceDays = 0;
+            var demoted = House(4, 1001);
+            DynamicRenownBehavior.Lose(demoted, 2);
+            check(demoted.Tier == 3 && demoted.Renown == 999, "Demotion uses the custom 1000 minimum, not vanilla 900");
+            settings.RenownTier1 = 1;
+            settings.RenownTier2 = 2;
+            settings.RenownTier3 = 3;
+            settings.RenownTier4 = 4;
+            founding.IsRebelClan = true;
+            FixedRenownPatch.Active = true;
+            try { founding.AddRenown(230); }
+            finally { FixedRenownPatch.Active = false; }
+            check(founding.Tier == 3 && founding.Renown == 3, "Rebel founding preserves the assigned tier even on a very cheap scale");
+            settings.DynamicRenown = false;
+            for (int tier = 1; tier <= 6; tier++)
+            {
+                int required = tiers.GetRequiredRenownForTier(tier);
+                var next = House(tier - 1, required - 1, false);
+                check(tiers.CalculateTier(next) == tier - 1, "Just below custom tier " + tier);
+                next.AddRenown(1);
+                check(next.Tier == tier && next.Renown == required, "Custom promotion works independently of Dynamic Renown at " + tier);
+            }
         }
         finally
         {

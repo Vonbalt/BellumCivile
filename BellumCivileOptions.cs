@@ -10,6 +10,9 @@ namespace BellumCivile
 
         public static bool ShowDebugMessagesInGame => Settings?.ShowDebugMessagesInGame ?? false;
         public static bool DynamicRenown => Settings?.DynamicRenown ?? true;
+        public static bool DynamicRenownForNpcs => Settings?.DynamicRenownForNpcs ?? true;
+        public static int RenownGainPercent => Math.Max(0, Math.Min(300, Settings?.RenownGainPercent ?? 100));
+        internal static BellumCivileSettings TierSettings => Settings?.CustomClanTiers == true ? Settings : null;
         public static int RenownLossPercent => Math.Max(0, Math.Min(300, Settings?.RenownLossPercent ?? 100));
         public static int RenownGraceDays => Math.Max(0, Math.Min(84, Settings?.RenownGraceDays ?? 14));
         public static RealmNameDisplayMode RealmNameDisplay

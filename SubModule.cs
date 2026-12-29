@@ -391,6 +391,9 @@ namespace BellumCivile
                 campaignStarter.AddBehavior(new BetrothalBehavior());
                 campaignStarter.AddBehavior(new PlayerMarriageAgreementBehavior());
                 campaignStarter.AddBehavior(new SpecificMarriageProposalBehavior());
+                if (campaignStarter.GetModel<ClanTierModel>() == null)
+                    campaignStarter.AddModel(new DefaultClanTierModel());
+                campaignStarter.AddModel(new BellumClanTierModel());
                 campaignStarter.AddModel(new DynamicArmyManagementModel());
                 if (BellumCivileOptions.EnableCustomAdulthoodAge)
                     campaignStarter.AddModel(new BellumAgeModel());

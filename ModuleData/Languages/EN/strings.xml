@@ -10125,7 +10125,29 @@
     <string id="BC_MCM_DynamicRenown" text="Enable Dynamic Renown" />
     <string id="BC_MCM_DynamicRenown_Hint" text="Houses can lose standing through defeats and other setbacks. Turn off to cancel pending tier losses. Default: On." />
     <string id="BC_MCM_RenownLoss" text="Renown Loss Multiplier (%)" />
-    <string id="BC_MCM_RenownLoss_Hint" text="Scales losses for all houses, except agreed peace terms. At 50%, houses lose half as much. Default: 100%." />
+    <string id="BC_MCM_RenownLoss_Hint" text="Scales losses, including the 10% loss when a clan head dies. Peace terms are unchanged. Default: 100%." />
+    <string id="BC_Renown_InvalidTiers" text="Each clan tier must require more renown than the last. The usual requirements apply until you correct them." />
+    <string id="BC_Renown_OtherTiers" text="This campaign uses a different clan tier system. Bellum's custom requirements do not apply." />
+    <string id="BC_MCM_Group_Renown" text="Renown and Clan Progression" />
+    <string id="BC_MCM_NpcRenown" text="Enable Dynamic Renown for NPC Clans" />
+    <string id="BC_MCM_NpcRenown_Hint" text="Turn off to apply renown changes and tier losses only to your house. Peace terms still apply. Default: On." />
+    <string id="BC_MCM_RenownGain" text="Renown Gain Multiplier (%)" />
+    <string id="BC_MCM_RenownGain_Hint" text="Scales earned renown, not starting renown or peace terms. Requires Dynamic Renown. Default: 100%." />
+    <string id="BC_MCM_CustomClanTiers" text="Use Custom Clan Tier Requirements" />
+    <string id="BC_MCM_CustomClanTiers_Hint" text="Use the six requirements below for all clans, even without Dynamic Renown. Each must exceed the last. Default: Off." />
+    <string id="BC_MCM_RenownTier1" text="Tier 1 Renown Requirement" />
+    <string id="BC_MCM_RenownTier1_Hint" text="Renown needed to reach and keep tier 1. Default: 50." />
+    <string id="BC_MCM_RenownTier2" text="Tier 2 Renown Requirement" />
+    <string id="BC_MCM_RenownTier2_Hint" text="Renown needed to reach and keep tier 2. Must exceed tier 1. Default: 150." />
+    <string id="BC_MCM_RenownTier3" text="Tier 3 Renown Requirement" />
+    <string id="BC_MCM_RenownTier3_Hint" text="Renown needed to reach and keep tier 3. Must exceed tier 2. Default: 350." />
+    <string id="BC_MCM_RenownTier4" text="Tier 4 Renown Requirement" />
+    <string id="BC_MCM_RenownTier4_Hint" text="Renown needed to reach and keep tier 4. Must exceed tier 3. Default: 900." />
+    <string id="BC_MCM_RenownTier5" text="Tier 5 Renown Requirement" />
+    <string id="BC_MCM_RenownTier5_Hint" text="Renown needed to reach and keep tier 5. Must exceed tier 4. Default: 2,350." />
+    <string id="BC_MCM_RenownTier6" text="Tier 6 Renown Requirement" />
+    <string id="BC_MCM_RenownTier6_Hint" text="Renown needed to reach and keep tier 6. Must exceed tier 5. Default: 6,150." />
+    <string id="BC_Renown_BattleReward" text="Battle renown" />
     <string id="BC_MCM_RenownGrace" text="Clan Tier Grace Period (Days)" />
     <string id="BC_MCM_RenownGrace_Hint" text="Days to recover lost renown before dropping a tier. Zero makes the loss immediate. Applies to new warnings. Default: 14." />
     <string id="BC_Renown_Minimum" text="Minimum for this tier:" />

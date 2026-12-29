@@ -20,6 +20,8 @@ namespace BellumCivile.Behaviors
 
         public override void RegisterEvents()
         {
+            CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, _ => RefreshSettings());
+            CampaignEvents.OnPlayerCharacterChangedEvent.AddNonSerializedListener(this, (_, next, party, changed) => RefreshSettings());
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, Hourly);
             CampaignEvents.OnClanCreatedEvent.AddNonSerializedListener(this, OnCreated);
             CampaignEvents.CompanionRemoved.AddNonSerializedListener(this, (_, __) => ProtectCompanions(Clan.PlayerClan));
@@ -44,6 +46,15 @@ namespace BellumCivile.Behaviors
         internal static bool Eligible(Clan house) => house != null && !house.IsEliminated && !house.IsBanditFaction
             && (!house.IsMinorFaction || house == Clan.PlayerClan);
 
+        internal static bool AppliesTo(Clan house) => BellumCivileOptions.DynamicRenown && Eligible(house)
+            && (BellumCivileOptions.DynamicRenownForNpcs || house == Clan.PlayerClan);
+
+        internal static float Earned(Clan house, float amount)
+        {
+            int percent = BellumCivileOptions.RenownGainPercent;
+            return percent == 100 || !(amount > 0f) || !AppliesTo(house) ? amount : amount * percent / 100f;
+        }
+
         internal static int Threshold(Clan house) =>
             Campaign.Current.Models.ClanTierModel.GetRequiredRenownForTier(house.Tier);
 
@@ -53,13 +64,16 @@ namespace BellumCivile.Behaviors
         private void OnCreated(Clan house, bool companion)
         {
             // Settlement rebels receive their initial award AFTER OnClanCreated.
-            if (BellumCivileOptions.DynamicRenown && Eligible(house) && (companion || house.IsRebelClan))
+            if ((companion || house.IsRebelClan) && NeedsFoundingFloor(house))
                 _newHouses.Add(house);
         }
 
+        private static bool NeedsFoundingFloor(Clan house) => AppliesTo(house)
+            || Eligible(house) && Campaign.Current.Models.ClanTierModel is BellumClanTierModel model && model.Custom;
+
         private void FinishFounding(Clan house)
         {
-            if (_newHouses.Remove(house) && Eligible(house))
+            if (_newHouses.Remove(house) && NeedsFoundingFloor(house))
                 house.Renown = Math.Max(house.Renown, Threshold(house));
         }
 
@@ -68,12 +82,12 @@ namespace BellumCivile.Behaviors
 
         internal static void Lose(Clan house, float amount, RenownLoss reason = RenownLoss.Other)
         {
-            if (Eligible(house)) Debit(house, Scaled(amount), reason);
+            if (AppliesTo(house)) Debit(house, Scaled(amount), reason);
         }
 
         internal static void Reward(Clan house, float amount)
         {
-            if (amount > 0 && Eligible(house) && BellumCivileOptions.DynamicRenown && Current != null)
+            if (amount > 0 && AppliesTo(house) && Current != null)
                 house.AddRenown(amount);
         }
 
@@ -81,6 +95,7 @@ namespace BellumCivile.Behaviors
         internal static float Debit(Clan house, float amount, RenownLoss reason = RenownLoss.Silent)
         {
             if (house == null || !(amount > 0f) || float.IsInfinity(amount)) return 0f;
+            if (reason != RenownLoss.Treaty && !AppliesTo(house)) return 0f;
             var behavior = Current;
             if (behavior == null && reason != RenownLoss.Silent && reason != RenownLoss.Treaty) return 0f;
             behavior?.FinishFounding(house);
@@ -91,12 +106,14 @@ namespace BellumCivile.Behaviors
             float lost = before - house.Renown;
             if (reason != RenownLoss.Silent && lost > 0f && house == Clan.PlayerClan)
                 ReportLoss(reason, lost, house.Renown);
-            if (behavior != null && BellumCivileOptions.DynamicRenown && Eligible(house)
+            if (lost > 0f && behavior != null && AppliesTo(house)
                 && house.Tier > LowestTier(house) && !behavior._deadlines.ContainsKey(house))
             {
                 int threshold = Threshold(house);
-                // Never inherit a demotion from a pre-existing mismatch in an old save.
-                if (before >= threshold && house.Renown < threshold)
+                // A deliberately raised requirement takes effect on the next real loss.
+                // Without custom tiers, keep the legacy protection for mismatched saves.
+                if (house.Renown < threshold && (before >= threshold
+                    || Campaign.Current.Models.ClanTierModel is BellumClanTierModel model && model.Custom))
                     behavior.StartDecline(house, BellumCivileOptions.RenownGraceDays);
             }
             return lost;
@@ -119,13 +136,13 @@ namespace BellumCivile.Behaviors
         {
             deadline = CampaignTime.Zero;
             return house != null && _deadlines.TryGetValue(house, out deadline)
-                && BellumCivileOptions.DynamicRenown && house.Renown < Threshold(house);
+                && AppliesTo(house) && house.Renown < Threshold(house);
         }
 
         internal void CheckRecovery(Clan house)
         {
             if (house == null || !_deadlines.ContainsKey(house)) return;
-            if (!Eligible(house) || !BellumCivileOptions.DynamicRenown)
+            if (!AppliesTo(house))
                 _deadlines.Remove(house);
             else if (house.Renown >= Threshold(house))
             {
@@ -137,9 +154,14 @@ namespace BellumCivile.Behaviors
 
         internal void RefreshSettings()
         {
-            if (BellumCivileOptions.DynamicRenown) return;
-            _deadlines.Clear();
-            _newHouses.Clear();
+            foreach (var house in _deadlines.Keys.ToArray()) CheckRecovery(house);
+            _newHouses.RemoveAll(house => !NeedsFoundingFloor(house));
+            var settings = BellumCivileOptions.TierSettings;
+            if (settings == null) return;
+            if (!BellumClanTierModel.Valid(settings))
+                Notify(new TextObject("{=BC_Renown_InvalidTiers}Each clan tier must require more renown than the last. The usual requirements apply until you correct them."), Colors.Red);
+            else if (!(Campaign.Current.Models.ClanTierModel is BellumClanTierModel model && model.Custom))
+                Notify(new TextObject("{=BC_Renown_OtherTiers}This campaign uses a different clan tier system. Bellum's custom requirements do not apply."), Colors.Red);
         }
 
         private void Hourly()
@@ -147,7 +169,6 @@ namespace BellumCivile.Behaviors
             _reportedBattle = null;
             _reportedFief = null;
             if (_deadlines.Count == 0 && _newHouses.Count == 0) return;
-            RefreshSettings();
             while (_newHouses.Count != 0) FinishFounding(_newHouses[_newHouses.Count - 1]);
             foreach (var pair in _deadlines.ToArray())
             {

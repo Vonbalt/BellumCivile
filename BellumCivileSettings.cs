@@ -23,6 +23,7 @@ namespace BellumCivile
         internal const string Compatibility = "{=BC_MCM_Group_Compatibility}Compatibility";
         private const string Relationships = "{=BC_MCM_Group_Relationships}Relationships";
         private const string Economy = "{=BC_MCM_Group_Economy}Political Economy";
+        private const string Renown = "{=BC_MCM_Group_Renown}Renown and Clan Progression";
         private const string Notifications = "{=BC_MCM_Group_Notifications}Notifications";
         private const string Debugging = "{=BC_MCM_Group_Debugging}Debugging";
 
@@ -31,6 +32,7 @@ namespace BellumCivile
         private const int CourtPoliticsGroupOrder = 200;
         private const int WarGroupOrder = 300;
         private const int EconomyGroupOrder = 400;
+        private const int RenownGroupOrder = 450;
         private const int WarAftermathGroupOrder = 500;
         private const int FeudalTitlesGroupOrder = 50;
         private const int SuccessionGroupOrder = 600;
@@ -233,16 +235,52 @@ namespace BellumCivile
         public float PoliticalBribeCostMultiplier { get; set; } = 1f;
 
         [SettingPropertyBool("{=BC_MCM_DynamicRenown}Enable Dynamic Renown", Order = 10, RequireRestart = false, HintText = "{=BC_MCM_DynamicRenown_Hint}Houses can lose standing through defeats and other setbacks. Turn off to cancel pending tier losses. Default: On.")]
-        [SettingPropertyGroup(Economy, GroupOrder = EconomyGroupOrder)]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
         public bool DynamicRenown { get; set; } = true;
 
-        [SettingPropertyInteger("{=BC_MCM_RenownLoss}Renown Loss Multiplier (%)", 0, 300, Order = 11, RequireRestart = false, HintText = "{=BC_MCM_RenownLoss_Hint}Scales losses for all houses, except agreed peace terms. At 50%, houses lose half as much. Default: 100%.")]
-        [SettingPropertyGroup(Economy, GroupOrder = EconomyGroupOrder)]
+        [SettingPropertyBool("{=BC_MCM_NpcRenown}Enable Dynamic Renown for NPC Clans", Order = 11, RequireRestart = false, HintText = "{=BC_MCM_NpcRenown_Hint}Turn off to apply renown changes and tier losses only to your house. Peace terms still apply. Default: On.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
+        public bool DynamicRenownForNpcs { get; set; } = true;
+
+        [SettingPropertyInteger("{=BC_MCM_RenownGain}Renown Gain Multiplier (%)", 0, 300, Order = 12, RequireRestart = false, HintText = "{=BC_MCM_RenownGain_Hint}Scales earned renown, not starting renown or peace terms. Requires Dynamic Renown. Default: 100%.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
+        public int RenownGainPercent { get; set; } = 100;
+
+        [SettingPropertyInteger("{=BC_MCM_RenownLoss}Renown Loss Multiplier (%)", 0, 300, Order = 13, RequireRestart = false, HintText = "{=BC_MCM_RenownLoss_Hint}Scales losses, including the 10% loss when a clan head dies. Peace terms are unchanged. Default: 100%.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
         public int RenownLossPercent { get; set; } = 100;
 
-        [SettingPropertyInteger("{=BC_MCM_RenownGrace}Clan Tier Grace Period (Days)", 0, 84, Order = 12, RequireRestart = false, HintText = "{=BC_MCM_RenownGrace_Hint}Days to recover lost renown before dropping a tier. Zero makes the loss immediate. Applies to new warnings. Default: 14.")]
-        [SettingPropertyGroup(Economy, GroupOrder = EconomyGroupOrder)]
+        [SettingPropertyInteger("{=BC_MCM_RenownGrace}Clan Tier Grace Period (Days)", 0, 84, Order = 14, RequireRestart = false, HintText = "{=BC_MCM_RenownGrace_Hint}Days to recover lost renown before dropping a tier. Zero makes the loss immediate. Applies to new warnings. Default: 14.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
         public int RenownGraceDays { get; set; } = 14;
+
+        [SettingPropertyBool("{=BC_MCM_CustomClanTiers}Use Custom Clan Tier Requirements", Order = 20, RequireRestart = false, HintText = "{=BC_MCM_CustomClanTiers_Hint}Use the six requirements below for all clans, even without Dynamic Renown. Each must exceed the last. Default: Off.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
+        public bool CustomClanTiers { get; set; }
+
+        [SettingPropertyInteger("{=BC_MCM_RenownTier1}Tier 1 Renown Requirement", 1, 50000, Order = 21, RequireRestart = false, HintText = "{=BC_MCM_RenownTier1_Hint}Renown needed to reach and keep tier 1. Default: 50.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
+        public int RenownTier1 { get; set; } = 50;
+
+        [SettingPropertyInteger("{=BC_MCM_RenownTier2}Tier 2 Renown Requirement", 1, 50000, Order = 22, RequireRestart = false, HintText = "{=BC_MCM_RenownTier2_Hint}Renown needed to reach and keep tier 2. Must exceed tier 1. Default: 150.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
+        public int RenownTier2 { get; set; } = 150;
+
+        [SettingPropertyInteger("{=BC_MCM_RenownTier3}Tier 3 Renown Requirement", 1, 50000, Order = 23, RequireRestart = false, HintText = "{=BC_MCM_RenownTier3_Hint}Renown needed to reach and keep tier 3. Must exceed tier 2. Default: 350.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
+        public int RenownTier3 { get; set; } = 350;
+
+        [SettingPropertyInteger("{=BC_MCM_RenownTier4}Tier 4 Renown Requirement", 1, 50000, Order = 24, RequireRestart = false, HintText = "{=BC_MCM_RenownTier4_Hint}Renown needed to reach and keep tier 4. Must exceed tier 3. Default: 900.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
+        public int RenownTier4 { get; set; } = 900;
+
+        [SettingPropertyInteger("{=BC_MCM_RenownTier5}Tier 5 Renown Requirement", 1, 50000, Order = 25, RequireRestart = false, HintText = "{=BC_MCM_RenownTier5_Hint}Renown needed to reach and keep tier 5. Must exceed tier 4. Default: 2,350.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
+        public int RenownTier5 { get; set; } = 2350;
+
+        [SettingPropertyInteger("{=BC_MCM_RenownTier6}Tier 6 Renown Requirement", 1, 50000, Order = 26, RequireRestart = false, HintText = "{=BC_MCM_RenownTier6_Hint}Renown needed to reach and keep tier 6. Must exceed tier 5. Default: 6,150.")]
+        [SettingPropertyGroup(Renown, GroupOrder = RenownGroupOrder)]
+        public int RenownTier6 { get; set; } = 6150;
 
         [SettingPropertyFloatingInteger("{=BC_MCM_PostWarExecution}Post-War Execution Chance", 0f, 1f, "#0%", Order = 0, RequireRestart = false, HintText = "{=BC_MCM_PostWarExecution_Hint}Chance a tribunal executes a defeated clan leader. Those spared may still lose a title. Default: 10%.")]
         [SettingPropertyGroup(WarAftermath, GroupOrder = WarAftermathGroupOrder)]
