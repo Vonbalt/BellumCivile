@@ -56,7 +56,7 @@ namespace BellumCivile.Behaviors {
  }
 }
 namespace BellumCivile {
- public enum FactionType { Independence = 0, Abdication = 1, InstallRuler = 2, Royalists = 4, Glory = 5, Nobility = 6, Liberty = 7 }
+ public enum FactionType { Independence = 0, Abdication = 1, InstallRuler = 2, Royalists = 4, Glory = 5, Nobility = 6, Liberty = 7, Tradition = 9 }
  public enum FeudalClaimStrength { Weak, Strong }
  public class FeudalTitleRecord { public string DeJureHolderClanId; }
  public class FeudalClaimRecord { public string OriginClanId; public FeudalClaimStrength Strength; }
@@ -71,10 +71,12 @@ namespace BellumCivile {
   public bool IsGrandCoalition { get { return _isGrandCoalition || IsLegacyGrandCoalitionName(Name); } }
   public static void Run() {
    var f = new FactionObject { Type=FactionType.Royalists, _loyalClan=new Clan() };
-   f.NormalizeCourtFactionLegacyState(); Check(f._loyalClan == null && f.Type == FactionType.Royalists, "Clear old allegiance only");
+   f.NormalizeCourtFactionLegacyState(); Check(f._loyalClan == null && f.Type == FactionType.Nobility, "Retired Royalists join Nobility");
+   f = new FactionObject { Type=FactionType.Tradition };
+   f.NormalizeCourtFactionLegacyState(); Check(f.Type == FactionType.Tradition, "Tradition is not a renamed Royalist faction");
    f = new FactionObject { Type=FactionType.InstallRuler, Name="Saved restoration" };
    f.MarkAsGrandCoalition(FactionType.Royalists); f.NormalizeCourtFactionLegacyState();
-   Check(f.Type == FactionType.Abdication && f.IsGrandCoalition && f.Name == "Traditionalists Grand Coalition", "Tagged restoration conversion");
+   Check(f.Type == FactionType.Abdication && f.IsGrandCoalition && f.Name == "Nobility Grand Coalition" && f._grandCoalitionSourceIdeology == FactionType.Nobility, "Tagged restoration conversion");
    f.NormalizeCourtFactionLegacyState(); Check(f.Type == FactionType.Abdication, "Idempotent conversion");
    f = new FactionObject { Type=FactionType.InstallRuler, Name="Vlandia Grand Restoration" };
    f.NormalizeCourtFactionLegacyState(); Check(f.Type == FactionType.Abdication, "Legacy name conversion");
@@ -85,7 +87,7 @@ namespace BellumCivile {
    Check(f.Type == FactionType.Abdication && f._grandCoalitionSourceIdeology == FactionType.Glory, "Other coalitions unchanged");
    var kingdom = new Kingdom { RulingClan=new Clan() }; var member=new Clan { Kingdom=kingdom };
    foreach (float mood in new float[] {-100,-60,-20,0,21,61,100}) {
-    f.Type=FactionType.Royalists; f.Mood=mood;
+    f.Type=FactionType.Tradition; f.Mood=mood;
     float actual=CalculateLoyalistContributionMultiplier(kingdom,member,f);
     foreach (FactionType type in new[] {FactionType.Nobility,FactionType.Glory,FactionType.Liberty}) {
      f.Type=type; Check(actual == CalculateLoyalistContributionMultiplier(kingdom,member,f), "Equal commitment for mood " + mood);
@@ -155,10 +157,11 @@ $null = [xml]$panel
 if ($panel -match 'LoyaltyHint|HasLoyaltyText') { throw 'Loyalty panel remains' }
 $strings = [xml](Read-Source 'ModuleData/Languages/EN/strings.xml')
 if ($strings.SelectSingleNode('//string[@id="BC_FacName_Royalists"]').text -ne 'Traditionalists') { throw 'Localization mismatch' }
+if ($strings.SelectSingleNode('//string[@id="BC_FacName_Tradition"]').text -ne 'Tradition') { throw 'Tradition localization mismatch' }
 foreach ($preset in @('anglicized','immersive','bannerkings')) {
     $presetText = Read-Source "ModuleData/bellum_title_styles_$preset.xml"
     $null = [xml]$presetText
     # These preset entries are commented examples; the default display helper supplies the live name.
-    if (!$presetText.Contains('royalists="Traditionalists"')) { throw "Preset example mismatch: $preset" }
+    if (!$presetText.Contains('nobility="Nobility"') -or $presetText.Contains('royalists=')) { throw "Preset example mismatch: $preset" }
 }
 Write-Host 'PASS: legacy conversion, equal mood commitment, real claim eligibility/support, coalition/election wiring, panel and localized presets.'

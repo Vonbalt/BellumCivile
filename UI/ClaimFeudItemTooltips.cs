@@ -60,7 +60,7 @@ namespace BellumCivile.UI
                 float rate = behavior.AssessDailyPressure(_record, claimant, holder, out int disposition);
                 AddTooltipMessage(rows, new TextObject("{=BC_FeudHover_IntensityRate}Rising by {RATE} points per day.")
                     .SetTextVariable("RATE", rate.ToString("0.##")));
-                if (disposition != 0)
+                if (disposition != 0 && PoliticalContextBehavior.Known(claimant.Leader, disposition > 0 ? "vengeful" : "forgiving"))
                     AddTooltipMessage(rows, disposition > 0
                         ? new TextObject("{=BC_FeudHover_Vengeful}The claimant seeks vengeance for past wrongs.")
                         : new TextObject("{=BC_FeudHover_Forgiving}The claimant is inclined to forgive past wrongs."));

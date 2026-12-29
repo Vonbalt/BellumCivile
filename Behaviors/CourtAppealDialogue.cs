@@ -140,6 +140,7 @@ namespace BellumCivile.Behaviors
         private void BeginCourtArgument()
         {
             if (!CanMakeCourtArgument(out _)) return;
+            PoliticalContextBehavior.Parley();
             _courtArguments = CourtArguments(_hearing);
             ConversationManager.StartPersuasion(_hearing.RivalLeader ? 3 : 2, 1, 0, 2, 1, 0, PersuasionDifficulty.Medium);
         }
@@ -150,11 +151,13 @@ namespace BellumCivile.Behaviors
             var traits = PoliticalContextBehavior.For(lord);
             int relation = lord.GetRelation(talk.Player);
             bool allied = MarriageAllianceHelper.HasMarriageAlliance(talk.House, talk.Player.Clan);
-            PersuasionOptionArgs Appeal(string text, TraitObject trait, int fit, int circumstance = 0)
+            PersuasionOptionArgs Appeal(string text, TraitObject trait, int fit, int circumstance = 0, string divinity = null)
             {
                 var strength = FactionAppeals.Strength(talk.Interest, true, fit, circumstance);
+                var argument = new TextObject(text);
+                if (divinity != null) argument.SetTextVariable("DIVINITY", divinity);
                 return new PersuasionOptionArgs(DefaultSkills.Charm, trait, TraitEffect.Positive, strength, false,
-                    new TextObject(text), new[] { Tuple.Create(trait, 1) }, false, false, false);
+                    argument, new[] { Tuple.Create(trait, 1) }, false, false, false);
             }
 
             PersuasionOptionArgs principle;
@@ -169,8 +172,12 @@ namespace BellumCivile.Behaviors
                         DefaultTraits.Mercy, lord.GetTraitLevel(DefaultTraits.Mercy) + traits.Governance);
                     break;
                 case FactionType.Tradition:
-                    principle = Appeal("{=BC_CourtAppeal_Tradition}Our forebears held fast to their faith and customs. Surely we owe our children no less.",
-                        DefaultTraits.Honor, lord.GetTraitLevel(DefaultTraits.Honor) + traits.Observance);
+                    string faith = talk.Proposed.TraditionFaith;
+                    var divinity = string.IsNullOrEmpty(faith) ? null : PoliticalContextBehavior.Divinity(talk.Player, faith);
+                    principle = Appeal(divinity == null
+                        ? "{=BC_CourtAppeal_Tradition}Our forebears held fast to their faith and customs. Surely we owe our children no less."
+                        : "{=BC_CourtAppeal_TraditionFaith}I swore before {DIVINITY} to keep the customs of our forebears. Will you stand with me when they are challenged at court?",
+                        DefaultTraits.Honor, lord.GetTraitLevel(DefaultTraits.Honor) + traits.Observance, divinity: divinity);
                     break;
                 default:
                     principle = Appeal("{=BC_CourtAppeal_Nobility}Our houses have enjoyed their rights for generations. Who will uphold them if we do not stand together?",
@@ -232,6 +239,7 @@ namespace BellumCivile.Behaviors
         {
             _gift = null;
             if (!CanNegotiate(_hearing) || _hearing.RefusedGift) return;
+            PoliticalContextBehavior.Parley();
             if (!_hearing.AcceptsGifts)
             {
                 _hearing.RefusedGift = true;

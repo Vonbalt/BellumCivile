@@ -75,6 +75,7 @@ namespace BellumCivile
             var faction = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.GetIdeologicalFaction(voter);
             opinion.AddVoterWeights(integration, faction?.Type, voter.Leader.GetRelation(client.Leader),
                 MarriageAllianceHelper.HasMarriageAlliance(voter, client.RulingClan));
+            if (!integration) opinion.Add(PoliticalContextBehavior.For(voter.Leader).PunitiveSupport, ClientMotionMotive.Punishment);
             return opinion;
         }
 

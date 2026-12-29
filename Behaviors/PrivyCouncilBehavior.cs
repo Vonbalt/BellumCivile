@@ -2295,7 +2295,7 @@ namespace BellumCivile.Behaviors
                 + support * 0.35f
                 + rank * 2f
                 + renown
-                + PoliticalContextBehavior.For(candidate.Leader).AppointmentMerit(office, chaplain)
+                + PoliticalContextBehavior.Appointment(candidate.Leader, office)
                 + (chaplain && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()
                     ?.GetIdeologicalFaction(candidate)?.Type == FactionType.Tradition ? 5f : 0f)
                 - GetDisgracePenalty(kingdom, candidate);
@@ -2638,6 +2638,7 @@ namespace BellumCivile.Behaviors
             _disgraceIntentByClan.Remove(disgraceKey);
             _captivityDismissalUntilByClan.Remove(disgraceKey);
 
+            PoliticalContextBehavior.CrownFavor(kingdom, candidate);
             if (showNotification)
             {
                 TextObject message = new TextObject("{=BC_Council_Appointed}{CANDIDATE_NAME} has been appointed {OFFICE} on the {COUNCIL_NAME} of {KINGDOM_NAME}.");
@@ -3233,7 +3234,7 @@ namespace BellumCivile.Behaviors
                         && Chaplaincy.CanStand(record.Office, kingdom, candidate))
                     .OrderByDescending(candidate => CalculateCompetence(candidate.Leader, record.Office) * 0.65f
                         + CalculateSupportPercent(kingdom, candidate, record.Office) * 0.35f
-                        + PoliticalContextBehavior.For(candidate.Leader).AppointmentMerit(record.Office, Chaplaincy.IsChaplain(record.Office)))
+                        + PoliticalContextBehavior.Appointment(candidate.Leader, record.Office))
                     .ThenBy(candidate => candidate.StringId)
                     .FirstOrDefault();
 

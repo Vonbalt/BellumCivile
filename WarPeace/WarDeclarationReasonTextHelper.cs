@@ -33,6 +33,15 @@ namespace BellumCivile.WarPeace
             TextObject result;
             switch (motiveType)
             {
+                case WarTargetMotiveType.HolySiteRecovery:
+                    result = new TextObject("{=BC_WarDeclaration_Shrine}The Crown has vowed to restore the sanctuary at {SUBJECT} to the keeping of the faithful.");
+                    break;
+                case WarTargetMotiveType.WarAgainstHeresy:
+                    result = new TextObject("{=BC_WarDeclaration_Heresy}The Crown has denounced the teachings of {SUBJECT} as heresy and taken up arms against their patrons.");
+                    break;
+                case WarTargetMotiveType.ReligiousEnmity:
+                    result = new TextObject("{=BC_WarDeclaration_Enmity}The Crown invokes a long quarrel with the followers of {SUBJECT} as cause for war.");
+                    break;
                 case WarTargetMotiveType.PunitiveExpedition:
                     result = new TextObject("{=BC_WarDeclaration_Punitive}The Crown has called for a punitive expedition against a defiant client.");
                     break;
@@ -108,7 +117,8 @@ namespace BellumCivile.WarPeace
                         Type = group.Key,
                         Score = group.Sum(motive => motive.Score),
                         Subject = primary.Subject,
-                        SubjectId = primary.SubjectId
+                        SubjectId = primary.SubjectId,
+                        SiteFaithId = primary.SiteFaithId
                     };
                 })
                 .OrderByDescending(motive => motive.Score)
@@ -141,6 +151,12 @@ namespace BellumCivile.WarPeace
         {
             switch (motive.Type)
             {
+                case WarTargetMotiveType.HolySiteRecovery:
+                    return new TextObject("{=BC_WarVote_Shrine}Our pilgrims must bow to a foreign lord at the gates of {SUBJECT}. Let us restore its sanctuary to the keeping of the faithful.");
+                case WarTargetMotiveType.WarAgainstHeresy:
+                    return new TextObject("{=BC_WarVote_Heresy}The ruler of {TARGET_REALM} has embraced the heresy of {SUBJECT}. Shall we stand idle while it takes root on our borders?");
+                case WarTargetMotiveType.ReligiousEnmity:
+                    return new TextObject("{=BC_WarVote_Enmity}The followers of {SUBJECT} hold our faith in contempt. Let us take up arms against their champion in {TARGET_REALM}.");
                 case WarTargetMotiveType.Liberation:
                     return new TextObject("{=BC_WarVoteReason_Liberation}We must cast off the dominion of the {TARGET_REALM} and reclaim our independence.");
                 case WarTargetMotiveType.StrongClaim:

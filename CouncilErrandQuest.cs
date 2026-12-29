@@ -168,7 +168,13 @@ namespace BellumCivile
                     orders = new TextObject("{=BC_TaskPreachOrder}Our preachers have asked for soldiers to clear a place for them at {PLACE}. I would rather send you. Speak to the elders and find a way for the people to hear them willingly.");
                     break;
                 case Chaplaincy.Devotion:
-                    orders = new TextObject(Contact == null
+                    var divinity = PoliticalContextBehavior.Divinity(Ruler);
+                    if (divinity != null)
+                        orders = new TextObject(Contact == null
+                            ? "{=BC_TaskSacredVows}Many a noble made promises to {DIVINITY} when the enemy drew near. Now that the danger has passed, few remember them. Visit {PLACE} and see those vows honored."
+                            : "{=BC_TaskSacredVow}Before the battle, {LORD} swore before {DIVINITY} that the families of the fallen would never lack bread. Hear the widows at {PLACE}, then remind {LORD} of that vow.")
+                            .SetTextVariable("DIVINITY", divinity);
+                    else orders = new TextObject(Contact == null
                         ? "{=BC_TaskVowsOrder}Many a noble swore a solemn vow before battle. Now the fighting is over, few remember what they promised. Visit {PLACE} and see those vows honoured."
                         : "{=BC_TaskVowOrder}On the eve of battle, {LORD} promised bread to the families of those who fell. Their children still go hungry. Hear the widows at {PLACE}, then remind {LORD} of that vow.");
                     break;

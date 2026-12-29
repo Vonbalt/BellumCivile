@@ -422,6 +422,40 @@ internal static partial class PlayerCourtAffiliationTests
         check(!court.HasAbsentHouses && !court.Members.Contains(_peer), "An absent house taking the Crown cannot rejoin");
     }
 
+    private static bool WarLean(ref float __result) { __result = 1f; return false; }
+
+    // Compile the provider's actual postfixes against Bellum, not just a compatible stand-in.
+    private static void CheckTraitsHooks(Assembly provider, Action<bool, string> check)
+    {
+        var harmony = new Harmony("bellum.tests.traits_hooks");
+        var votes = provider.GetType("TraitsOfCalradia.WarVotes", true);
+        var installer = AccessTools.Method(provider.GetType("TraitsOfCalradia.TraitPatches", true), "Patch");
+        void Install(Type target, string method, string postfix, Type owner)
+        {
+            installer.Invoke(null, new object[] { harmony, target, method, postfix, owner });
+            check(Harmony.GetPatchInfo(AccessTools.DeclaredMethod(target, method))?.Postfixes
+                .Any(p => p.owner == harmony.Id && p.PatchMethod.Name == postfix) == true,
+                "Installed Traits attaches directly to " + method);
+        }
+        try
+        {
+            Install(typeof(DynamicArmyManagementModel), "CanLordCreateArmy", "CanCreateArmy",
+                provider.GetType("TraitsOfCalradia.AiStages", true));
+            Install(typeof(ForeignTreatyBehavior), "ApplyCouncilRelationConsequences", "BellumTreaty", votes);
+            var revamp = typeof(WarPeaceRevampBehavior);
+            Install(revamp, "TryEvaluateWarSupport", "BellumVote", votes);
+            Install(revamp, "TryEvaluatePeaceSupport", "BellumVote", votes);
+            Install(revamp, "CalculateWartimeDailyStep", "BellumDay", votes);
+            Install(revamp, "PeacetimeRates", "BellumRates", votes);
+            harmony.Patch(AccessTools.Method(votes, "Lean"), prefix: new HarmonyMethod(typeof(PlayerCourtAffiliationTests), nameof(WarLean)));
+            var rates = AccessTools.Method(revamp, "PeacetimeRates").Invoke(Blank<WarPeaceRevampBehavior>(), new object[] { Blank<Clan>() });
+            check((float)AccessTools.Field(rates.GetType(), "_normal").GetValue(rates)
+                > BellumCivileOptions.PeacetimeWarEnthusiasmRecoveryPercent / 100f,
+                "Traits modifies the actual peacetime rate returned by Bellum");
+        }
+        finally { harmony.UnpatchAll(harmony.Id); }
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         var oldInstance = FactionManagerBehavior.Instance;
@@ -471,6 +505,19 @@ internal static partial class PlayerCourtAffiliationTests
             check(tradition.TraditionFaith == "founder" && tradition.Members.Count == 3, "Daily maintenance does not expel dissenters or change faith");
             TraditionCourt.ReviewFaith(tradition);
             check(tradition.TraditionFaith == "other" && tradition.Members.Count == 3, "Two out of three houses carry a term review without expulsion");
+            string traitsDll = Environment.GetEnvironmentVariable("BELLUM_TEST_TRAITS_DLL");
+            Type traits = null;
+            if (!string.IsNullOrEmpty(traitsDll))
+            {
+                traits = Assembly.LoadFrom(traitsDll).GetType(CalradiaPolitics.TraitsApi, true);
+                CheckTraitsHooks(traits.Assembly, check);
+                bool Descriptions() => ((string[])AccessTools.Method(traits, "Doors").Invoke(null, null)).Contains("effects:BellumCivile");
+                using (var integration = new CalradiaPolitics(traits, null, null))
+                    check(Descriptions() && AccessTools.Field(typeof(CalradiaPolitics), "_known").GetValue(integration) != null
+                        && AccessTools.Field(typeof(CalradiaPolitics), "_together").GetValue(integration) != null,
+                        "Installed Traits accepts effects, discovery and conversation bindings");
+                check(!Descriptions(), "Installed Traits removes effect descriptions after a campaign");
+            }
             string dll = Environment.GetEnvironmentVariable("BELLUM_TEST_FAITHS_DLL");
             if (!string.IsNullOrEmpty(dll))
             {
@@ -480,8 +527,19 @@ internal static partial class PlayerCourtAffiliationTests
                 var active = AccessTools.Method(faiths, "IsActive");
                 Patch(active, nameof(Alive));
                 bool Registered() => ((string[])AccessTools.Method(faiths, "Doors").Invoke(null, null)).Contains("pull:BellumCivile");
-                using (var integration = new CalradiaPolitics(null, faiths, null))
+                using (var integration = new CalradiaPolitics(traits, faiths, null))
+                {
+                    if (traits != null)
+                        check(((string[])AccessTools.Method(traits, "Doors").Invoke(null, null)).Contains("effects:BellumCivile"),
+                            "Traits and Faiths accept simultaneous Bellum registration");
                     check(integration.EnableChaplain(id => null) && Registered(), "Installed Faiths accepts Bellum's pull and devotion API bindings");
+                    check(integration.HasTaking && AccessTools.Field(typeof(CalradiaPolitics), "_heresyOf").GetValue(integration) != null
+                        && AccessTools.Field(typeof(CalradiaPolitics), "_siteInfo").GetValue(integration) != null,
+                        "Installed Faiths exposes the siege decision event, sanctuary details and heresy ancestry");
+                    check(integration.HasInvitations && integration.HasSites &&
+                        AccessTools.Field(typeof(CalradiaPolitics), "_invocation").GetValue(integration) != null,
+                        "Installed Faiths supplies conversion, holy site and invocation APIs");
+                }
                 check(!Registered(), "Installed Faiths removes the callback on campaign exit");
                 h.Unpatch(active, HarmonyPatchType.Prefix, h.Id);
                 Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(HeroHouse));
@@ -490,6 +548,13 @@ internal static partial class PlayerCourtAffiliationTests
                 Realms[_peer] = _temporary;
                 check(Identity() == "peer|home_rebels_test", "Unpatched Faiths observes a false realm transfer");
                 BellumCivile.Patches.FaithRealmTracking.Install(provider);
+                var recognition = AccessTools.Method(provider.GetType("Faiths.Heresies"), "Recognise");
+                if (recognition != null)
+                    check(Harmony.GetPatchInfo(recognition)?.Transpilers.Any(p => p.owner == "com.bellumcivile.faiths") == true
+                        && PatchProcessor.GetCurrentInstructions(recognition).Count(i =>
+                            i.Calls(AccessTools.Method(typeof(BellumCivile.Patches.FaithRealmTracking), "Seats"))) == 1
+                        && BellumCivile.Patches.FaithRealmTracking.Seats(new[] { _home, _temporary, Realm("bc_feud_test_claimant") }).Single() == _home,
+                        "Only genuine seats count towards Faiths recognition");
                 check(Identity() == "peer|home", "Rebellion retains parent identity in Faiths");
                 Realms[_peer] = Realm("bc_feud_test_claimant");
                 check(Identity() == "peer|home", "Private war retains parent identity in Faiths");

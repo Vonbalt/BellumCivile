@@ -153,6 +153,7 @@ namespace BellumCivile.Behaviors
         private void StartMandatePersuasion()
         {
             if (!MandatePersuasionClickable(out _)) return;
+            PoliticalContextBehavior.Parley();
             _mandateArguments.Clear();
             ConversationManager.StartPersuasion(2, 1, 0, 2, 1, 0, PersuasionDifficulty.Medium);
         }
@@ -178,6 +179,7 @@ namespace BellumCivile.Behaviors
         private void LaunchMandateBarter()
         {
             if (!MandateBribeClickable(out _)) return;
+            PoliticalContextBehavior.Parley();
             var item = new MandateVoteBribeBarterable(_mandateConversation, _mandateSpeaker, _mandateRequested);
             BarterManager.Instance.StartBarterOffer(Hero.MainHero, _mandateSpeaker, PartyBase.MainParty, _mandateSpeaker.PartyBelongedTo?.Party,
                 null, (Barterable barterable, BarterData data, object obj) => { data.AddBarterable<MandateVoteBribeBarterable>(item); return true; },

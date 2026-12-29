@@ -2563,6 +2563,7 @@ namespace BellumCivile.Behaviors
             var (executionChance, confiscateChance) = PoliticalPersonality.Tribunal(
                 winnerRuler.GetTraitLevel(DefaultTraits.Mercy), winnerRuler.GetTraitLevel(DefaultTraits.Generosity),
                 O.PostWarExecutionBase, O.PostWarConfiscationBase);
+            executionChance = PoliticalContextBehavior.For(winnerRuler).Judgment(executionChance);
 
             losingClans = FilterTribunalLosingClans(losingClans, winningKingdom, victorClan);
             if (losingClans.Count == 0) return;
@@ -2617,6 +2618,7 @@ namespace BellumCivile.Behaviors
         private static float PersonalConfiscationChance(float chance, Hero ruler, Hero offender)
         {
             var traits = PoliticalContextBehavior.For(ruler);
+            chance = traits.Judgment(chance);
             if (traits.Retribution == 0 || offender == null) return chance;
             return traits.Confiscation(chance, DynamicRelationBehavior.Instance?.HasLostFamilyTo(ruler, offender) == true);
         }
@@ -2636,6 +2638,7 @@ namespace BellumCivile.Behaviors
             var (executionChance, confiscateChance) = PoliticalPersonality.Tribunal(
                 victor.GetTraitLevel(DefaultTraits.Mercy), victor.GetTraitLevel(DefaultTraits.Generosity),
                 O.PostWarExecutionBase, O.PostWarConfiscationBase);
+            executionChance = PoliticalContextBehavior.For(victor).Judgment(executionChance);
 
             HashSet<Clan> defeatedClans = ResolveTribunalLosingClanSet(groupId, losingClan, rewardKingdom, victorClan);
             List<Clan> rewardCandidates = BuildRewardCandidates(rewardKingdom, victor, defeatedClans, civilWarStartFiefCounts);

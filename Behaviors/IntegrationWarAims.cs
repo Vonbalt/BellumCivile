@@ -75,6 +75,10 @@ namespace BellumCivile.Behaviors
             goal = MarshalCampaignPlan.CampaignGoal(war, realm.StringId, motive);
             switch (goal)
             {
+                case MarshalGoal.Sanctuary:
+                    if (PoliticalContextBehavior.CampaignSite(subject, declaration?.SiteFaithId, realm, enemy) == null)
+                        subject = null;
+                    return motive.Value.ToString();
                 case MarshalGoal.Defend: return "Defend";
                 case MarshalGoal.Reclaim: return "Reclaim";
                 case MarshalGoal.Ancestral: return "CulturalUnification";
@@ -90,6 +94,7 @@ namespace BellumCivile.Behaviors
         internal IReadOnlyList<Settlement> AimTargets(Kingdom realm, Kingdom enemy, WarScoreRecord war)
         {
             string type = DescribeAim(realm, enemy, war, out var goal, out var motive, out var subject);
+            if (goal == MarshalGoal.Sanctuary && subject == null) return Array.Empty<Settlement>();
             if (goal == MarshalGoal.Punish || (goal == MarshalGoal.Battle && type != "CrownTitleClaim" && type != "Independence"))
                 return Array.Empty<Settlement>();
 
@@ -100,7 +105,11 @@ namespace BellumCivile.Behaviors
                 || cached.Motive != motive || cached.TitleRevision != revision || cached.FiefCount != war.FiefSnapshots.Count)
             {
                 IEnumerable<Settlement> candidates;
-                if (type == "CrownTitleClaim")
+                if (goal == MarshalGoal.Sanctuary)
+                {
+                    candidates = new[] { Settlement.Find(subject) };
+                }
+                else if (type == "CrownTitleClaim")
                 {
                     candidates = BellumIntegration.TitleSettlements(new[] { subject }, FeudalHierarchyMode.DeJure)
                         .Where(s => s.MapFaction == realm || s.MapFaction == enemy);

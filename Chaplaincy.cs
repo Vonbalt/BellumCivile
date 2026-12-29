@@ -16,6 +16,7 @@ namespace BellumCivile
         private static CalradiaPolitics _api;
         private static bool _dirty;
         private static readonly Dictionary<string, string[]> Pulls = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        private static readonly HashSet<string> CachedOfficers = new HashSet<string>(StringComparer.Ordinal);
         private static Dictionary<Kingdom, float> _concord = new Dictionary<Kingdom, float>();
 
         internal static bool Enabled { get; private set; }
@@ -35,6 +36,7 @@ namespace BellumCivile
             campaign?.GetCampaignBehavior<PrivyCouncilBehavior>()?.InvalidateRuntimeCache();
             if (!enabled)
             {
+                CachedOfficers.Clear();
                 Pulls.Clear();
                 _concord.Clear();
                 campaign?.GetCampaignBehavior<DynamicRelationBehavior>()?.InvalidateBaselineCache();
@@ -45,6 +47,7 @@ namespace BellumCivile
         {
             _api = null;
             Enabled = _dirty = false;
+            CachedOfficers.Clear();
             Pulls.Clear();
             _concord.Clear();
         }
@@ -81,6 +84,11 @@ namespace BellumCivile
 
         internal static void MarkDirty() => _dirty = true;
 
+        internal static void QualificationChanged(string heroId)
+        {
+            if (Enabled && CachedOfficers.Contains(heroId)) MarkDirty();
+        }
+
         // Faiths queries every settlement. No council or world lookups during those callbacks.
         private static string[] PullFor(string id) =>
             Enabled && _api?.HasFaith == true && id != null && Pulls.TryGetValue(id, out var pull) ? pull : null;
@@ -93,6 +101,7 @@ namespace BellumCivile
             incidents?.EnsureAspectIndex((float)CampaignTime.Now.ToDays);
             if (!_dirty) return;
             _dirty = false;
+            CachedOfficers.Clear();
             Pulls.Clear();
             var concord = new Dictionary<Kingdom, float>();
             foreach (Kingdom realm in Kingdom.All)
@@ -101,8 +110,10 @@ namespace BellumCivile
                 if (record?.AssignmentId != Spread && record?.AssignmentId != Concord) continue;
                 if (realm.RulingClan?.Leader == null || !council.IsOfficeUnlocked(realm, Seat)) continue;
                 Clan holder = council.GetOfficeHolder(realm, Seat);
-                if (holder?.Kingdom != realm || holder == realm.RulingClan || Qualified(realm, holder) != true
-                    || !council.IsAssignmentActive(realm, Seat, record.AssignmentId)) continue;
+                if (holder?.Kingdom != realm || holder == realm.RulingClan || holder.Leader == null) continue;
+                // Watch both loss and recovery of eligibility until the council actually vacates the seat.
+                CachedOfficers.Add(holder.Leader.StringId);
+                if (Qualified(realm, holder) != true || !council.IsAssignmentActive(realm, Seat, record.AssignmentId)) continue;
                 float skill = council.GetOfficeCompetence(realm, Seat);
                 if (record.AssignmentId == Concord)
                 {

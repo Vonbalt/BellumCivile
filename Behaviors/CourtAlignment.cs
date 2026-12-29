@@ -12,6 +12,7 @@ namespace BellumCivile.Behaviors
         internal CourtSocialTieScore Social;
         // Disposition names follow the leader's nature, not the sign of its effect.
         internal CourtDisposition Nature, Traits;
+        internal PoliticalTraits Personality;
         internal FeudalTitleRecord Title;
         internal int Standing, Culture, Faith;
         internal float Training;

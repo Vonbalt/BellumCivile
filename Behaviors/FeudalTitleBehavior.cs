@@ -2388,6 +2388,7 @@ namespace BellumCivile.Behaviors
             BellumCivileLogger.Log(
                 $"Feudal title granted by ruler; grantor={grantorClan.StringId}; recipient={recipientClan.StringId}; title={title.TitleId}; type={title.TitleType}; independent={independentKingdom?.StringId ?? "no"}; recipient_old_kingdom={oldRecipientKingdom?.StringId ?? "none"}; de_jure={oldDeJure}->{title.DeJureHolderClanId}; de_facto={oldDeFacto}->{title.DeFactoHolderClanId}; repairs={politicalRepairs}.");
             TitleAcquisitionBehavior.Acquired(recipientClan, title, oldDeJure, oldDeFacto);
+            PoliticalContextBehavior.CrownFavor(grantorKingdom, recipientClan);
             return true;
         }
 

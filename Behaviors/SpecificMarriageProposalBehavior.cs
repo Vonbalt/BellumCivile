@@ -465,6 +465,7 @@ namespace BellumCivile.Behaviors
             if (!HasSelectedMarriagePair()) return;
             if (!CanChooseHousehold(matrilineal, out TextObject reason))
             { _termsFailure = reason; return; }
+            PoliticalContextBehavior.Parley();
             var destination = Household(matrilineal);
             bool pledge = NeedsBetrothal(_selectedPlayerHero, _selectedOtherHero);
             if (!pledge && MarriageParticipantPolicy.LacksCompanionSlot(_selectedPlayerHero, _selectedOtherHero, destination))

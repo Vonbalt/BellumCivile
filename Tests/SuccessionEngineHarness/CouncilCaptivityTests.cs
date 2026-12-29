@@ -6,6 +6,7 @@ using System.Runtime.Serialization;
 using System.Threading;
 using BellumCivile;
 using BellumCivile.Behaviors;
+using BellumCivile.WarPeace;
 using BellumCivile.UI.VanillaTabs.Kingdoms.Factions;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Election;
@@ -57,7 +58,38 @@ internal static partial class CouncilCaptivityTests
     {
         public static bool IsActive() => true;
         public static string HeroFaithId(string id) => id == "challenger" ? "other" : "crown";
-        public static string Devotion(string id) => id == "new_captive" ? "lukewarm" : "devout";
+        public static string[] HolySiteFaiths(string id) => id == "shared" ? new[] { "other", "crown" }
+            : id == "rival" ? new[] { "crown" } : new[] { "other" };
+        internal static bool Hostile, Schism;
+        public static bool FaithsAtOdds(string a, string b) => Hostile && a == "other" && b == "crown";
+        public static string[] HeresyOf(string id) => Schism && id == "crown" ? new[] { "other", "" } : null;
+        public static string[] FaithInfo(string id) => new[] { id, "Test faith" };
+        internal static int Invitations;
+        public static string CanConvertHero(string id, string faith, string source) =>
+            id == "challenger" && faith == "crown" && source == "BellumCivile" ? "ok:0.5" : "invalid";
+        public static string TryConvertHero(string id, string faith, string source, string reason)
+        {
+            Invitations++;
+            return "refused:devotion";
+        }
+        private static string _devotion = "devout";
+        private static bool _excommunicated;
+        public static string Devotion(string id) => id == "new_captive" ? "lukewarm" : id == "holder" ? _devotion : "devout";
+        public static IReadOnlyList<string> View(string id) =>
+            id == "holder" && _excommunicated ? new[] { "excommunicated" } : Array.Empty<string>();
+        public static event Action<string, string, string> DevotionChanged;
+        public static event Action<string, string, bool> Changed;
+        internal static void ChangeDevotion(string next)
+        {
+            var before = _devotion;
+            _devotion = next;
+            DevotionChanged?.Invoke("holder", before, next);
+        }
+        internal static void Excommunicate(bool value)
+        {
+            _excommunicated = value;
+            Changed?.Invoke("holder", "excommunicated", value);
+        }
         internal static Func<string, string[]> Pull;
         internal static readonly List<string> Deeds = new List<string>();
         public static bool RegisterPull(string name, Func<string, string[]> pull) { Pull = pull; return true; }
@@ -112,6 +144,8 @@ internal static partial class CouncilCaptivityTests
     private static bool PatrolFaction(ref IFaction __result) { __result = _realm; return false; }
     private static bool Crown(ref Clan __result) { __result = _crown; return false; }
     private static bool Player(ref Clan __result) { __result = _player; return false; }
+    private static bool Family(Hero __instance, ref Clan __result)
+    { __result = Heads.FirstOrDefault(pair => pair.Value == __instance).Key; return false; }
     private static bool MainHero(ref Hero __result) { __result = Heads[_player]; return false; }
     private static bool Leader(Clan __instance, ref Hero __result) { __result = Heads[__instance]; return false; }
     private static bool Resolve(string clanId, ref Clan __result)
@@ -184,7 +218,8 @@ internal static partial class CouncilCaptivityTests
     private static bool Notice() { _notices++; return false; }
     private static bool Log(string message)
     {
-        if (message.Contains("daily update failed") || message.Contains("Council invitation failed") || message.Contains("errand review failed"))
+        if (message.Contains("daily update failed") || message.Contains("Council invitation failed")
+            || message.Contains("errand review failed") || message.Contains("Council investigation failed"))
             throw new InvalidOperationException(message);
         return false;
     }
@@ -236,6 +271,12 @@ internal static partial class CouncilCaptivityTests
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Kingdom"), nameof(Realm));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Leader"), nameof(Leader));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), nameof(Player));
+            // Install before the first daily tick: the optimized JIT can inline the native getter.
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "MainHero"), nameof(MainHero));
+            Patch(AccessTools.PropertyGetter(typeof(QuestBase), "IsOngoing"), nameof(Yes));
+            Patch(AccessTools.Method(typeof(CouncilErrandQuest), "Record"), nameof(RecordInvestigation));
+            Patch(AccessTools.PropertyGetter(typeof(Fief), "FoodStocks"), nameof(Stock));
+            Patch(AccessTools.Method(typeof(Town), "FoodStocksUpperLimit"), nameof(Capacity));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Renown"), nameof(Zero));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "Name"), nameof(Name));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "IsPrisoner"), nameof(Captive));
@@ -372,7 +413,6 @@ internal static partial class CouncilCaptivityTests
                 && b.GetIntrigueSkillModifier(_realm, false) == -50, "Captured spymaster is unavailable for intrigue duties");
 
             Captives.Clear();
-            Patch(AccessTools.PropertyGetter(typeof(Hero), "MainHero"), nameof(MainHero));
             _player = _challenger;
             var plot = ProxyWarBehavior.NpcMissionId("York", CampaignTime.Days(30));
             var invitation = new CouncilBrief { PlotId = plot };
@@ -548,7 +588,10 @@ internal static partial class CouncilCaptivityTests
             foreach (var pair in Heads) pair.Value.StringId = pair.Key.StringId;
             _competence = 50;
             var sixth = Seat(Chaplaincy.Seat);
-            var api = new CalradiaPolitics(null, typeof(TestFaiths), null);
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Fiefs"), nameof(Fiefs));
+            Patch(AccessTools.PropertyGetter(typeof(SettlementComponent), "Settlement"), nameof(Place));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "BoundVillages"), nameof(Villages));
+            var api = new CalradiaPolitics(typeof(TestFaiths), typeof(TestFaiths), null);
             var political = typeof(PoliticalContextBehavior);
             AccessTools.Field(political, "_api").SetValue(null, api);
             AccessTools.PropertySetter(political, "Started").Invoke(null, new object[] { true });
@@ -567,15 +610,21 @@ internal static partial class CouncilCaptivityTests
             check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 3
                 && Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_crown]) == 0,
                 "Half relief rounds up for a five-point faith penalty and leaves shared faith alone");
+            TestFaiths.ChangeDevotion("lukewarm");
+            Chaplaincy.Refresh(b);
+            check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 0,
+                "Dropping below practising removes cached concord before daily office validation");
+            TestFaiths.ChangeDevotion("practising");
+            Chaplaincy.Refresh(b);
+            check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 3,
+                "Regaining devotion restores concord while still in office");
+            TestFaiths.ChangeDevotion("devout");
             Captives.Add(Heads[_holder]);
             Invalidate();
             Chaplaincy.Refresh(b);
             check(Chaplaincy.ReliefFor(_realm, Heads[_holder], Heads[_challenger]) == 0,
                 "A captive Chaplain cannot maintain religious concord");
             Captives.Clear();
-            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Fiefs"), nameof(Fiefs));
-            Patch(AccessTools.PropertyGetter(typeof(SettlementComponent), "Settlement"), nameof(Place));
-            Patch(AccessTools.PropertyGetter(typeof(Settlement), "BoundVillages"), nameof(Villages));
             _town = Blank<Town>(); _village = Blank<Village>();
             _seat = Blank<Settlement>(); _seat.StringId = "seat";
             _hamlet = Blank<Settlement>(); _hamlet.StringId = "hamlet";
@@ -585,6 +634,13 @@ internal static partial class CouncilCaptivityTests
             check(TestFaiths.Pull("seat").SequenceEqual(new[] { "crown", "5" })
                 && TestFaiths.Pull("hamlet").SequenceEqual(new[] { "crown", "5" })
                 && TestFaiths.Pull("foreign") == null, "Settlement pull includes bound villages but not foreign holdings");
+            TestFaiths.Excommunicate(true);
+            Chaplaincy.Refresh(b);
+            check(TestFaiths.Pull("seat") == null && TestFaiths.Pull("hamlet") == null,
+                "An excommunicated Chaplain cannot keep spreading the ruler's faith");
+            TestFaiths.Excommunicate(false);
+            Chaplaincy.Refresh(b);
+            check(TestFaiths.Pull("seat") != null, "Restoring the Chaplain also restores the cached settlement effect");
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Heroes"), nameof(Heroes));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "IsAlive"), nameof(Yes));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "IsChild"), nameof(No));
@@ -600,7 +656,51 @@ internal static partial class CouncilCaptivityTests
             check(TestFaiths.Deeds.Count == 3 && !TestFaiths.Deeds.Contains("challenger"),
                 "Fortnightly devotion credits each eligible noble once, excluding other faiths");
             Patch(AccessTools.Method(typeof(CouncilIncidentContext), "ChangeHolderRelation"), nameof(CaptureRelation));
+            var randomInt = AccessTools.Method(typeof(TaleWorlds.Core.MBRandom), "RandomInt", new[] { typeof(int) });
+            Patch(randomInt, nameof(Relation));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(Family));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsActive"), nameof(Yes));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "OwnerClan"), nameof(Crown));
+            var sanctuary = new SacredInterest(api, Heads[_challenger], "other");
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "Name"), nameof(Name));
+            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Leader"), nameof(PlotLeader));
+            var shared = Blank<Settlement>(); shared.StringId = "shared";
+            var shrines = new List<Settlement> { _seat, _hamlet };
+            check(sanctuary.Score(_realm, shrines) == 13 && sanctuary.Score(_realm, new List<Settlement> { shared }) == 0,
+                "A devout Tradition lord counts each interest once and respects shared sanctuaries");
+            check(new SacredInterest(api, Heads[_holder], null).Score(_realm, shrines) == 0 &&
+                new SacredInterest(api, Heads[_holder], "other").Score(_realm, shrines) == 5,
+                "A different personal religion does not override the court's sacred interests");
+            var shell = Blank<Kingdom>(); shell.StringId = "bc_feud_test_claimant";
+            check(sanctuary.Score(shell, shrines) == 0, "A temporary realm never attracts a sacred-site bonus");
+            var rival = Blank<Settlement>(); rival.StringId = "rival";
+            shrines.Add(rival);
+            var interest = new WarTargetScore();
+            TestFaiths.Hostile = TestFaiths.Schism = true;
+            sanctuary.Score(_realm, shrines, interest);
+            var motive = WarDeclarationReasonTextHelper.SelectPrimaryMotive(interest);
+            check(interest.Score == 25 && interest.Motives.Count == 2 && motive.Type == WarTargetMotiveType.WarAgainstHeresy &&
+                motive.Score == 15 && motive.SubjectId == "rival" && motive.SiteFaithId == "crown",
+                "One recovery and one schism cap at 25, with the stronger cause and enemy sanctuary preserved");
+            check(WarDeclarationReasonTextHelper.Build(interest, null).ToString().Contains("Test faith")
+                && WarDeclarationReasonTextHelper.BuildPublicJustification(motive.Type, motive.Subject).ToString().Contains("Test faith"),
+                "The vote and public declaration name the same faith");
+            TestFaiths.Schism = false;
+            interest = new WarTargetScore();
+            sanctuary.Score(_realm, shrines, interest);
+            motive = WarDeclarationReasonTextHelper.SelectPrimaryMotive(interest);
+            check(interest.Score == 23 && interest.Motives.Single(m => m.Type == WarTargetMotiveType.ReligiousEnmity).Score == 10 &&
+                motive.Type == WarTargetMotiveType.HolySiteRecovery && motive.SubjectId == "hamlet" && motive.SiteFaithId == "other",
+                "Hostility does not imply heresy; equally weighted recoveries use stable settlement IDs");
+            interest.Motives.Add(new WarTargetMotive { Type = WarTargetMotiveType.Liberation, Score = 1 });
+            check(WarDeclarationReasonTextHelper.SelectPrimaryMotive(interest).Type == WarTargetMotiveType.Liberation,
+                "Liberation retains precedence");
+            TestFaiths.Hostile = false;
+            h.Unpatch(AccessTools.PropertyGetter(typeof(Settlement), "OwnerClan"), HarmonyPatchType.Prefix, h.Id);
             RunChaplainIncidentChecks(check, b, sixth, manager, Invalidate, Daily);
+            h.Unpatch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), HarmonyPatchType.Prefix, h.Id);
+            h.Unpatch(AccessTools.PropertyGetter(typeof(Hero), "IsActive"), HarmonyPatchType.Prefix, h.Id);
+            h.Unpatch(randomInt, HarmonyPatchType.Prefix, h.Id);
             PoliticalContextBehavior.Clear();
             AccessTools.PropertySetter(political, "Started").Invoke(null, new object[] { true });
             b.ReconcileSixthSeat();
@@ -619,7 +719,6 @@ internal static partial class CouncilCaptivityTests
             Patch(AccessTools.PropertyGetter(typeof(Settlement), "OwnerClan"), nameof(Crown));
             Patch(AccessTools.PropertyGetter(typeof(Settlement), "IsUnderSiege"), nameof(No));
             Patch(AccessTools.PropertyGetter(typeof(Town), "Loyalty"), nameof(Loyalty));
-            Patch(AccessTools.PropertyGetter(typeof(QuestBase), "IsOngoing"), nameof(Yes));
             Patch(AccessTools.Method(typeof(CouncilErrandQuest), "Report"), nameof(Skip));
             Patch(AccessTools.Method(typeof(CouncilErrandQuest), "ReportStop"), nameof(Skip));
             Patch(AccessTools.Method(typeof(RelationMemoryService), "ApplyChangeWithDefaultDuration"), nameof(CouncilRelation));
@@ -671,8 +770,6 @@ internal static partial class CouncilCaptivityTests
             Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(Player));
             Patch(AccessTools.PropertyGetter(typeof(MobileParty), "MainParty"), nameof(Patrol));
             Patch(AccessTools.PropertyGetter(typeof(Settlement), "GatePosition"), nameof(Gate));
-            Patch(AccessTools.PropertyGetter(typeof(Fief), "FoodStocks"), nameof(Stock));
-            Patch(AccessTools.Method(typeof(Town), "FoodStocksUpperLimit"), nameof(Capacity));
             AccessTools.Field(typeof(MobileParty), "_position").SetValue(_patrol, new CampaignVec2(new Vec2(10, 10), true));
             Settlement AddSite(string id, float food)
             {
@@ -689,8 +786,6 @@ internal static partial class CouncilCaptivityTests
             var mid = AddSite("mid", 12);
             var last = AddSite("last", 28);
             var first = AddSite("first", 1);
-            Patch(AccessTools.PropertyGetter(typeof(Settlement), "Name"), nameof(Name));
-            Patch(AccessTools.Method(typeof(CouncilErrandQuest), "Record"), nameof(RecordInvestigation));
             CheckPersonalQuests(check, b, first, mid, Seat, Invalidate, Patch);
             AccessTools.Field(type, "_officeRecords").SetValue(b, new List<PrivyCouncilOfficeRecord> { relief });
             Invalidate();
@@ -799,7 +894,6 @@ internal static partial class CouncilCaptivityTests
             spy.BeginWork(Heads[_holder].StringId, _day, 50, .9f);
             h.Unpatch(AccessTools.PropertyGetter(typeof(Kingdom), "RulingClan"), HarmonyPatchType.Prefix, h.Id);
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "RulingClan"), nameof(PlotRuler));
-            Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Leader"), nameof(PlotLeader));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "Name"), nameof(Name));
             Patch(AccessTools.PropertyGetter(typeof(Kingdom), "IsMinorFaction"), nameof(No));
             Patch(AccessTools.Method(typeof(Kingdom), "IsAllyWith"), nameof(No));
@@ -1058,6 +1152,42 @@ internal static partial class CouncilCaptivityTests
         check(record.AccrueDevotion(0.5f) == 0, "A new appointment does not inherit fractional devotion");
         record.SetAssignment(Chaplaincy.Spread, _day);
         record.BeginWork(Heads[_holder].StringId, _day, 50, .60f);
+        invalidate();
+        var previousPlayer = _player;
+        _player = _crown;
+        var question = (CouncilIncidentDefinition)AccessTools.Field(typeof(CouncilIncidentBehavior), "Conscience").GetValue(null);
+        check(PoliticalContextBehavior.Invitations?.CanInvite("challenger", "crown") == true &&
+            Chaplaincy.Qualified(_realm, _holder) == true, "The faith provider and Chaplain are available");
+        check((bool)AccessTools.Method(typeof(CouncilIncidentBehavior), "AtCourt")
+            .Invoke(null, new object[] { _realm, _holder, Heads[_challenger] }), "Guest belongs to the court");
+        check(incidents.TryQueuePlayerCouncilIncident(question.Id, out string reason), "Eligible vassal gets a private audience: " + reason);
+        var audience = new Store();
+        incidents.SyncData(audience);
+        check(audience.Values["BC_Conscience_Guest"] == Heads[_challenger], "The named guest is saved");
+        audience.IsSaving = false;
+        void Reload() { Install(new CouncilIncidentBehavior()); incidents.SyncData(audience); }
+        Reload();
+        var court = Context(Chaplaincy.Spread, CouncilIncidentQuality.Neutral);
+        var choices = question.GetOptions(court);
+        check(choices.Count == 2 && !question.GetDescription(court).ToString().Contains("{"), "Reloaded petition keeps two personal choices");
+        choices[1].Apply(court);
+        choices[0].Apply(court);
+        check(TestFaiths.Invitations == 0, "Respecting conscience consumes the audience without conversion");
+        Reload();
+        court = Context(Chaplaincy.Spread, CouncilIncidentQuality.Neutral);
+        choices = question.GetOptions(court);
+        Captives.Add(Heads[_challenger]);
+        choices[0].Apply(court);
+        check(TestFaiths.Invitations == 0 && question.GetOptions(court).Count == 0, "Captivity cancels an invitation even after opening");
+        Captives.Clear();
+        Reload();
+        court = Context(Chaplaincy.Spread, CouncilIncidentQuality.Neutral);
+        choices = question.GetOptions(court);
+        choices[0].Apply(court);
+        choices[0].Apply(court);
+        check(TestFaiths.Invitations == 1 && record.Advice == CouncilAdvice.Ordinary, "One attempt per audience, no assignment modifier");
+        AccessTools.Method(typeof(CouncilIncidentBehavior), "CompletePendingIncident").Invoke(incidents, null);
+        _player = previousPlayer;
         record.Advise(CouncilAdvice.Endorse);
         _day = record.DueDay - 1;
         daily();

@@ -583,6 +583,14 @@ namespace BellumCivile.Behaviors
                     "+5 while the realm is free of civil and private wars.");
                 Add("BC_TraditionStrife", "Internal War", Math.Min(0, order), false,
                     "-10 during a civil war or private war.");
+                if (PoliticalContextBehavior.HasSites)
+                {
+                    float day = (float)CampaignTime.Now.ToDays;
+                    Add("BC_TraditionSacredFavor", "Guardians of the Faith", faction.SacredFavor(day), true,
+                        "+10 for 60 days when our faithful recover a sacred place, or +5 for 30 days when the ruler spares one.");
+                    Add("BC_TraditionSacredOffense", "Violated Sanctuaries", faction.SacredOffense(day), false,
+                        "-20 for 84 days when the ruler desecrates one of our holy places, or -10 for 60 days for plundering it.");
+                }
                 if (Chaplaincy.Enabled)
                 {
                     var chaplain = facts.Council?.GetOfficeHolder(kingdom, Chaplaincy.Seat)?.Leader;
@@ -778,7 +786,10 @@ namespace BellumCivile.Behaviors
             AddStanding(FactionType.Glory, Math.Max(0, Math.Min(8, 2 * (clan.Tier - 2))));
             AddStanding(FactionType.Liberty, 8 - rank * 2);
             var training = CourtAffiliationMath.Training(h);
-            foreach (var type in CourtFactionRoster.Types) scores[type] += training[type];
+            var personality = PoliticalContextBehavior.For(h);
+            foreach (var type in CourtFactionRoster.Types)
+                scores[type] += training[type] + personality.WarAlignment(type) + personality.CustomAlignment(type);
+            if (preview != null) preview.Personality = personality;
             if (preview != null) training.TryGetValue(preview.Allegiance, out preview.Training);
             if (PoliticalContextBehavior.HasFaith)
             {
@@ -790,7 +801,7 @@ namespace BellumCivile.Behaviors
                         : PoliticalContextBehavior.Compare(tradition.TraditionFaith, h);
                     bool local = h.Culture != null && h.Culture == clan.Kingdom.Culture;
                     var traits = TraditionRules.Disposition(honor, calculating, mercy,
-                        PoliticalContextBehavior.Devotion(h), PoliticalContextBehavior.For(h).Observance);
+                        PoliticalContextBehavior.Devotion(h), personality.Observance);
                     scores[FactionType.Tradition] = traits.Total + TraditionRules.Standing(rank, local, affinity,
                         out int peerage, out int culture, out int faith);
                     if (preview?.Allegiance == FactionType.Tradition)

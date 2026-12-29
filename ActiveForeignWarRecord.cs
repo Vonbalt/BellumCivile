@@ -24,6 +24,7 @@ namespace BellumCivile
         [SaveableField(14)] private bool _hasPublicDeclarationMotive;
         // Separate from diplomatic TargetTitleIds: a Marshal's orders must not change peace scoring.
         [SaveableField(15)] private string _publicDeclarationSubjectId;
+        [SaveableField(16)] private string _siteFaithId;
 
         public string WarKey => _warKey;
         public string AttackerKingdomId => _attackerKingdomId;
@@ -38,6 +39,7 @@ namespace BellumCivile
         public float ContextCreatedDay => _contextCreatedDay;
         internal bool HasPublicDeclarationMotive => _hasPublicDeclarationMotive;
         internal string PublicDeclarationSubjectId => _publicDeclarationSubjectId ?? string.Empty;
+        internal string SiteFaithId => _siteFaithId;
         internal WarTargetMotiveType PublicDeclarationMotiveType =>
             (WarTargetMotiveType)_publicDeclarationMotiveType;
         internal TextObject PublicDeclarationMotiveSubject =>
@@ -87,6 +89,7 @@ namespace BellumCivile
             _publicDeclarationMotiveType = (int)motive.Type;
             _publicDeclarationMotiveSubject = motive.Subject ?? TextObject.GetEmpty();
             _publicDeclarationSubjectId = motive.SubjectId;
+            _siteFaithId = motive.SiteFaithId;
             _hasPublicDeclarationMotive = true;
         }
     }

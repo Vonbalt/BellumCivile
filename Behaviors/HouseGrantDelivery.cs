@@ -179,6 +179,7 @@ namespace BellumCivile.Behaviors
                 memory.Source, memory.Years, memory.Scope, title.Name);
             if (r.Realm.RulingClan == r.EndowmentHouse && !retainer)
                 FeudalTitlePlayerActionService.ApplyGrantMoodFallout(r.Realm, r.Cadet, r.GrantRelation);
+            if (r.Realm.RulingClan == r.EndowmentHouse) PoliticalContextBehavior.CrownFavor(r.Realm, r.Cadet);
             NotificationHelper.ShowFeudalTitleGranted(r.EndowmentHouse, r.Cadet, title, false, r.GrantRelation);
         }
     }

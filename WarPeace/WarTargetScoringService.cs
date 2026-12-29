@@ -196,6 +196,8 @@ namespace BellumCivile.WarPeace
                 result.Motives.AddRange(claimMotives);
             }
 
+            if (!liberationTarget)
+                context.Sacred?.Score(targetKingdom, target.Fiefs, result);
             float cultureScore = CalculateSameCultureFiefScore(clan, target.Fiefs);
             if (cultureScore > 0f)
             {
@@ -585,6 +587,7 @@ namespace BellumCivile.WarPeace
 
             return new ScoringContext
             {
+                Sacred = PoliticalContextBehavior.SacredInterest(clan),
                 Clan = clan,
                 SourceKingdom = sourceKingdom,
                 ClientKingdoms = ClientKingdomBehavior.Instance,
@@ -898,6 +901,7 @@ namespace BellumCivile.WarPeace
 
         private sealed class ScoringContext
         {
+            public SacredInterest Sacred;
             public Clan Clan;
             public Kingdom SourceKingdom;
             public ClientKingdomBehavior ClientKingdoms;

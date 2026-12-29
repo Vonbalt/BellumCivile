@@ -96,6 +96,7 @@ namespace BellumCivile.Behaviors
         private void StartPersuasion()
         {
             if (!Persuadable(out _)) return;
+            PoliticalContextBehavior.Parley();
             _used = 0; _options.Clear(); _persuading = true;
             ConversationManager.StartPersuasion(C.FiefPersuasionGoal, C.FiefPersuasionSuccessValue, 0,
                 C.FiefPersuasionCriticalSuccessValue, C.FiefPersuasionCriticalFailValue, 0, PersuasionDifficulty.Medium);
@@ -155,6 +156,7 @@ namespace BellumCivile.Behaviors
         {
             BribeCommitted = false;
             if (!Bribable(out _)) return;
+            PoliticalContextBehavior.Parley();
             var record = Elections.Get(_realm);
             double share = record.TotalWeight > 0 ? 100 * Vote.Weight / record.TotalWeight : 0;
             int price = BellumCivileOptions.ApplyBribeCostMultiplier(ElectionLobbyingRules.Price(share, Gap, Relation,

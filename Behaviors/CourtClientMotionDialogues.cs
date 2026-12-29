@@ -231,6 +231,9 @@ namespace BellumCivile.Behaviors
                 case ClientMotionMotive.NewRivals: return "{=BC_ClientLobbyMotiveRivals}We have enough houses already contending for every fief and office.";
                 case ClientMotionMotive.MilitaryThreat: return "{=BC_ClientLobbyMotiveThreat}They can put a sizeable host in the field. We should not give them time to pick their ground.";
                 case ClientMotionMotive.OtherFronts: return "{=BC_ClientLobbyMotiveFronts}We have enemies enough already. I would not send my men to open another front.";
+                case ClientMotionMotive.Punishment: return approve
+                    ? "{=BC_ClientChastise}Let them hear our answer in the tramp of marching feet."
+                    : "{=BC_ClientSpare}I would have us send an envoy before we send an army.";
                 case ClientMotionMotive.CourtFaction: return integration
                     ? approve ? "{=BC_ClientLobbyMotiveLibertyIntegrate}Better to give their houses a voice at our court than keep them at the Crown's mercy."
                         : "{=BC_ClientLobbyMotiveNobility}Our houses have earned their place at court. I would not set newcomers beside them by decree."
@@ -263,6 +266,7 @@ namespace BellumCivile.Behaviors
         private void StartClientLobbyPersuasion()
         {
             if (!ClientLobbyPersuasionClickable(out _)) return;
+            PoliticalContextBehavior.Parley();
             Array.Clear(_clientLobbyArguments, 0, _clientLobbyArguments.Length);
             _clientLobbyResistance = ClientMotionResistance(_clientLobbyAgenda, _clientLobbySpeaker, _clientLobbyApprove);
             ConversationManager.StartPersuasion(2, 1, 0, 2, 1, 0, PersuasionDifficulty.Medium);
@@ -310,6 +314,7 @@ namespace BellumCivile.Behaviors
         private void LaunchClientLobbyBarter()
         {
             if (!ClientLobbyBribeClickable(out _)) return;
+            PoliticalContextBehavior.Parley();
             Hero speaker = _clientLobbySpeaker;
             var item = new ClientMotionVoteBribeBarterable(_clientLobbyAgenda, speaker, _clientLobbyApprove);
             ClearClientLobby();

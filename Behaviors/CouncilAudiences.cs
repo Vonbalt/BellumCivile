@@ -126,6 +126,7 @@ namespace BellumCivile.Behaviors
         {
             var task = TaskInHand;
             if (!CanNegotiate(task)) return;
+            PoliticalContextBehavior.Parley();
             var lines = new[] { honor, mercy, prudence };
             int relation = task.Contact.GetRelation(task.Officer);
             for (int i = 0; i < _appeals.Length; i++)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BellumCivile.Behaviors;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -85,19 +86,29 @@ namespace BellumCivile.UI
                 if (house != null) text.SetTextVariable("HOUSE", house);
                 rows.Add(new TooltipProperty(text.ToString(), (points > 0 ? "+" : "") + Number(points), 0));
             }
-            void Trait(int points, int level, string positive, string negative)
+            int hidden = 0;
+            void Trait(string id, int points, int level, string positive, string negative)
             {
-                Add(points, level > 0 ? positive : negative);
+                if (points == 0) return;
+                if (PoliticalContextBehavior.Known(leader, id)) Add(points, level > 0 ? positive : negative);
+                else hidden += points;
             }
 
             var traits = a.Traits;
-            Trait(traits.Honor, a.Nature.Honor, "{=BC_Alignment_Honor}Sense of honor", "{=BC_Alignment_Dishonor}Disregard for honor");
-            Trait(traits.Generosity, a.Nature.Generosity, "{=BC_Alignment_Generosity}Generosity", "{=BC_Alignment_Greed}Stinginess");
-            Trait(traits.Mercy, a.Nature.Mercy, "{=BC_Alignment_Mercy}Merciful nature", "{=BC_Alignment_Cruelty}Cruel nature");
-            Trait(traits.Valor, a.Nature.Valor, "{=BC_Alignment_Valor}Valor in battle", "{=BC_Alignment_Timid}Fear of battle");
-            Trait(traits.Calculating, a.Nature.Calculating, "{=BC_Alignment_Caution}Calculating nature", "{=BC_Alignment_Impulse}Impulsive nature");
+            Trait(DefaultTraits.Honor?.StringId, traits.Honor, a.Nature.Honor, "{=BC_Alignment_Honor}Sense of honor", "{=BC_Alignment_Dishonor}Disregard for honor");
+            Trait(DefaultTraits.Generosity?.StringId, traits.Generosity, a.Nature.Generosity, "{=BC_Alignment_Generosity}Generosity", "{=BC_Alignment_Greed}Stinginess");
+            Trait(DefaultTraits.Mercy?.StringId, traits.Mercy, a.Nature.Mercy, "{=BC_Alignment_Mercy}Merciful nature", "{=BC_Alignment_Cruelty}Cruel nature");
+            Trait(DefaultTraits.Valor?.StringId, traits.Valor, a.Nature.Valor, "{=BC_Alignment_Valor}Valor in battle", "{=BC_Alignment_Timid}Fear of battle");
+            Trait(DefaultTraits.Calculating?.StringId, traits.Calculating, a.Nature.Calculating, "{=BC_Alignment_Caution}Calculating nature", "{=BC_Alignment_Impulse}Impulsive nature");
             Add(traits.Devotion, traits.Devotion > 0 ? "{=BC_Alignment_Devotion}Religious devotion" : "{=BC_Alignment_Doubt}Doubts about the faith");
-            Add(traits.Observance, traits.Observance > 0 ? "{=BC_Alignment_Observance}Pious habits" : "{=BC_Alignment_Lax}Neglect of religious duties");
+            Trait(traits.Observance == 3 ? "zealous" : "pilgrim", traits.Observance, traits.Observance,
+                "{=BC_Alignment_Observance}Pious habits", "{=BC_Alignment_Lax}Neglect of religious duties");
+            var p = a.Personality;
+            Trait(p.WarLean > 0 ? "bellicose" : "pacifist", p.WarAlignment(a.Allegiance), p.WarLean,
+                "{=BC_PersonalityGlory}Hunger for battle", "{=BC_PersonalityPeace}Distaste for war");
+            Trait(p.Custom > 0 ? "civilized" : "wild", p.CustomAlignment(a.Allegiance), p.Custom,
+                "{=BC_PersonalityOrder}Respect for rank", "{=BC_PersonalityFreedom}Love of freedom");
+            Add(hidden, PoliticalContextBehavior.PrivateInclinations);
             Add(a.Culture, "{=BC_Alignment_Culture}Ties to the realm's culture");
             Add(a.Faith, a.Faith > 0 ? "{=BC_Alignment_Faith}Shared faith" : "{=BC_Alignment_Difference}Religious differences");
             if (a.Allegiance == FactionType.Glory)

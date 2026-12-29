@@ -1481,7 +1481,8 @@ namespace BellumCivile.Behaviors
             float opposingPower)
         {
             Hero leader = side?.Leader;
-            float threshold = RebellionPowerHelper.CalculateRebellionPowerThreshold(leader);
+            float threshold = RebellionPowerHelper.CalculateRebellionPowerThreshold(leader)
+                + PoliticalContextBehavior.For(leader).DefianceThreshold;
             List<string> factors = new List<string>();
             bool legalPosition = false;
 
@@ -2868,6 +2869,7 @@ namespace BellumCivile.Behaviors
         private static bool IsSideReadyToDefy(Clan sideLeader, float sidePower, float opposingPower)
         {
             float threshold = RebellionPowerHelper.CalculateRebellionPowerThreshold(sideLeader?.Leader);
+            threshold += PoliticalContextBehavior.For(sideLeader?.Leader).DefianceThreshold;
             return sidePower >= Math.Max(1f, opposingPower) * threshold;
         }
 

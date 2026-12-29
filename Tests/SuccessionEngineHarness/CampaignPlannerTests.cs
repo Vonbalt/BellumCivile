@@ -17,6 +17,13 @@ using TaleWorlds.Localization;
 
 internal static class CampaignPlannerTests
 {
+    private static class Shrines
+    {
+        public static bool IsActive() => true;
+        public static string HeroFaithId(string id) => "faith";
+        public static string[] HolySiteFaiths(string id) => id == "fort" ? new[] { "faith" } : null;
+    }
+
     private sealed class PriceOnly : DefaultArmyManagementCalculationModel
     {
         public override int CalculatePartyInfluenceCost(MobileParty leader, MobileParty party) => 35;
@@ -85,9 +92,6 @@ internal static class CampaignPlannerTests
         starter.AddModel(preceding);
         starter.AddModel(Blank<DynamicArmyManagementModel>());
         var model = starter.GetModel<ArmyManagementCalculationModel>();
-        check(model.MaximumDistanceToCallToArmy == 432 && model.CalculateTotalInfluenceCost(null, 42) == 345
-            && model.GetCohesionBoostInfluenceCost(null, 10) == 11 && model.CalculateDailyCohesionChange(null).ResultNumber == 4,
-            "Registration preserves custom thresholds, totals, cohesion and boost cost");
         check(!model.CheckPartyEligibility(target, out var why) && why.ToString() == "Custom refusal"
             && !model.CanLordCreateArmy(ruler, out _), "Previous model retains its veto and explanation");
         preceding.Allow = true;
@@ -137,6 +141,10 @@ internal static class CampaignPlannerTests
                 patches.Patch(method, prefix: new HarmonyMethod(typeof(CampaignPlannerTests), prefix));
             Patch(AccessTools.Method(typeof(DefaultArmyManagementCalculationModel), "CalculateTotalInfluenceCost"), nameof(Aggregate));
             Patch(AccessTools.Method(typeof(DefaultArmyManagementCalculationModel), "GetCohesionBoostInfluenceCost"), nameof(Aggregate));
+            // Install both prefixes before Release can inline the native wrappers on first use.
+            check(model.MaximumDistanceToCallToArmy == 432 && model.CalculateTotalInfluenceCost(null, 42) == 345
+                && model.GetCohesionBoostInfluenceCost(null, 10) == 11 && model.CalculateDailyCohesionChange(null).ResultNumber == 4,
+                "Registration preserves custom thresholds, totals, cohesion and boost cost");
             var prices = new CampaignGameStarter(null, null);
             prices.AddModel(Blank<PriceOnly>());
             prices.AddModel(Blank<DynamicArmyManagementModel>());
@@ -178,6 +186,63 @@ internal static class CampaignPlannerTests
             "A war without a territorial aim has no arbitrary target");
         var declaration = new ActiveForeignWarRecord(key, realm.StringId, enemy.StringId, default, null, null, null, 0, 0, 0, 0);
         Field<List<ActiveForeignWarRecord>>(policy, "_activeWars").Add(declaration);
+        var api = AccessTools.Field(typeof(PoliticalContextBehavior), "_api");
+        var previous = api.GetValue(null);
+        try
+        {
+            using (var faith = new CalradiaPolitics(null, typeof(Shrines), null))
+            {
+                api.SetValue(null, faith);
+                declaration.SetPublicDeclarationMotive(new WarTargetMotive
+                    { Type = WarTargetMotiveType.HolySiteRecovery, SubjectId = "fort", SiteFaithId = "faith" });
+                MarshalCampaignPlan Plan() => MarshalCampaignPlan.Choose(realm, enemy, war,
+                    declaration.PublicDeclarationMotiveType, declaration.PublicDeclarationSubjectId, declaration.SiteFaithId);
+                var recovery = Plan();
+                check(recovery.Goal == MarshalGoal.Sanctuary && recovery.Order == SanctuaryOrder.Recover &&
+                    recovery.Targets.Single() == "fort" && recovery.Required == 1 &&
+                    BellumIntegration.GetWarAimType(realm, enemy) == "HolySiteRecovery" &&
+                    BellumIntegration.GetWarAimType(enemy, realm) == "Defend" &&
+                    BellumIntegration.GetWarAimTargets(realm, enemy).Single() == _fort,
+                    "A saved recovery names the same objective for the Marshal and campaign AI");
+                _owner = realm;
+                check(Plan().Order == SanctuaryOrder.Hold, "A new Marshal is not accountable for a previous capture");
+                var quest = Blank<MarshalCampaignQuest>();
+                quest.Realm = realm;
+                quest.Enemy = enemy;
+                Set(quest, "_targets", recovery.Targets);
+                Set(quest, "_required", recovery.Required);
+                Set(quest, "_goal", (int)recovery.Goal);
+                Set(quest, "_siteFaithId", recovery.SiteFaithId);
+                Set(quest, "_sanctuaryOrder", (int)recovery.Order);
+                check(quest.Achieved && !quest.SanctuaryWithdrawn, "Any allied commander of our realm may recover the sanctuary");
+                Set(quest, "_sanctuaryOrder", (int)SanctuaryOrder.Protect);
+                check(!quest.Achieved && quest.SanctuaryWithdrawn, "Peace before the shrine choice cannot grant credit or blame");
+                Set(quest, "_credit", (int)SanctuaryDeed.Overruled);
+                check(!quest.Achieved && quest.SanctuaryWithdrawn && !quest.Disobeyed,
+                    "Another lord acting against orders cannot cost the Marshal a campaign at peace");
+                Set(quest, "_credit", (int)SanctuaryDeed.Disobeyed);
+                check(!quest.Achieved && !quest.SanctuaryWithdrawn && quest.Disobeyed, "Personal defiance survives the treaty snapshot");
+                Set(quest, "_credit", (int)SanctuaryDeed.Obeyed);
+                check(quest.Achieved && !quest.SanctuaryWithdrawn, "The sanctuary was spared and the town is still held");
+                _owner = enemy;
+                check(!quest.Achieved && !quest.SanctuaryWithdrawn, "A respected shrine cannot substitute for holding the town");
+                _owner = Realm("third");
+                check(Plan().Goal == MarshalGoal.Battle && quest.SanctuaryWithdrawn && !BellumIntegration.GetWarAimTargets(realm, enemy).Any(),
+                    "A third party taking the site invalidates even a cached aim");
+                _owner = enemy;
+                declaration.SetPublicDeclarationMotive(new WarTargetMotive
+                    { Type = WarTargetMotiveType.WarAgainstHeresy, SubjectId = "fort", SiteFaithId = "changed" });
+                check(Plan().Goal == MarshalGoal.Battle && BellumIntegration.GetWarAimType(realm, enemy) == "WarAgainstHeresy"
+                    && !BellumIntegration.GetWarAimTargets(realm, enemy).Any(), "A changed site cannot redirect the saved faith");
+                declaration.SetPublicDeclarationMotive(new WarTargetMotive { Type = WarTargetMotiveType.ReligiousEnmity });
+                check(Plan().Required == 3 && BellumIntegration.GetWarAimType(realm, enemy) == "ReligiousEnmity"
+                    && !BellumIntegration.GetWarAimTargets(realm, enemy).Any(), "No sanctuary means a field campaign");
+                api.SetValue(null, null);
+                check(MarshalCampaignPlan.Choose(realm, enemy, war, WarTargetMotiveType.HolySiteRecovery, "fort", "faith")
+                    .Goal == MarshalGoal.Battle, "Removing Faiths leaves a playable wartime fallback");
+            }
+        }
+        finally { api.SetValue(null, previous); _owner = enemy; }
         declaration.SetPublicDeclarationMotive(new WarTargetMotive { Type = WarTargetMotiveType.RichFrontierPrize, SubjectId = "fort" });
         var targets = BellumIntegration.GetWarAimTargets(realm, enemy);
         check(BellumIntegration.GetWarAimType(realm, enemy) == "Conquest" && BellumIntegration.GetWarAimType(enemy, realm) == "Defend"

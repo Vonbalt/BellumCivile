@@ -151,11 +151,13 @@ namespace BellumCivile
                     Add(ref score, reasons, C.DynamicRelationSpouseBonus, "{=BC_Relation_Spouse}Bond of marriage: {DELTA}"); break;
             }
 
-            AddTraitScore(ref score, reasons, firstHero, secondHero, DefaultTraits.Calculating, "{=BC_Relation_TraitCalculating}Calculating");
-            AddTraitScore(ref score, reasons, firstHero, secondHero, DefaultTraits.Generosity, "{=BC_Relation_TraitGenerosity}Generosity");
-            AddTraitScore(ref score, reasons, firstHero, secondHero, DefaultTraits.Honor, "{=BC_Relation_TraitHonor}Honor");
-            AddTraitScore(ref score, reasons, firstHero, secondHero, DefaultTraits.Mercy, "{=BC_Relation_TraitMercy}Mercy");
-            AddTraitScore(ref score, reasons, firstHero, secondHero, DefaultTraits.Valor, "{=BC_Relation_TraitValor}Valor");
+            int hidden = 0;
+            AddTraitScore(ref score, ref hidden, reasons, firstHero, secondHero, DefaultTraits.Calculating, "{=BC_Relation_TraitCalculating}Calculating");
+            AddTraitScore(ref score, ref hidden, reasons, firstHero, secondHero, DefaultTraits.Generosity, "{=BC_Relation_TraitGenerosity}Generosity");
+            AddTraitScore(ref score, ref hidden, reasons, firstHero, secondHero, DefaultTraits.Honor, "{=BC_Relation_TraitHonor}Honor");
+            AddTraitScore(ref score, ref hidden, reasons, firstHero, secondHero, DefaultTraits.Mercy, "{=BC_Relation_TraitMercy}Mercy");
+            AddTraitScore(ref score, ref hidden, reasons, firstHero, secondHero, DefaultTraits.Valor, "{=BC_Relation_TraitValor}Valor");
+            Add(ref score, reasons, hidden, "{=BC_PrivateAffinity}Private inclinations: {DELTA}");
 
             if (firstHero.Culture != null && firstHero.Culture == secondHero.Culture)
                 Add(ref score, reasons, C.DynamicRelationSameCultureBonus, "{=BC_Relation_SameCulture}Same culture: {DELTA}");
@@ -838,7 +840,7 @@ namespace BellumCivile
             }
         }
 
-        private static void AddTraitScore(ref int score, List<string> reasons, Hero firstHero, Hero secondHero, TraitObject trait, string label)
+        private static void AddTraitScore(ref int score, ref int hidden, List<string> reasons, Hero firstHero, Hero secondHero, TraitObject trait, string label)
         {
             int first = firstHero.GetTraitLevel(trait);
             int second = secondHero.GetTraitLevel(trait);
@@ -853,6 +855,11 @@ namespace BellumCivile
                 return;
             }
 
+            if (!PoliticalContextBehavior.Known(firstHero, trait.StringId) || !PoliticalContextBehavior.Known(secondHero, trait.StringId))
+            {
+                hidden += delta;
+                return;
+            }
             TextObject reason = new TextObject("{=BC_Relation_TraitAffinity}{TRAIT} affinity: {DELTA}");
             reason.SetTextVariable("TRAIT", new TextObject(label));
             Add(ref score, reasons, delta, reason);

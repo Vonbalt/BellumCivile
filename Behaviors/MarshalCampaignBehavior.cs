@@ -20,6 +20,7 @@ namespace BellumCivile.Behaviors
         [SaveableField(4)] internal double Arrival;
         [SaveableField(5)] internal Kingdom Realm;
         internal bool? BeforeTreaty;
+        internal bool SanctuaryWithdrawn;
         internal bool PoliticalPeace;
     }
 
@@ -80,11 +81,23 @@ namespace BellumCivile.Behaviors
                     {
                         var q = front.Quest;
                         if (front.BeforeTreaty.HasValue || q == null || q.AwaitingLetter) continue;
+                        if (detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege)
+                            q.SanctuaryTransferred(s, capturer ?? owner);
                         if (detail == ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail.BySiege &&
                             old?.Clan?.Kingdom == q.Enemy && capturer == Hero.MainHero) q.PersonalSiege(s);
                         q.Refresh();
                     }
                 });
+        }
+
+        internal void SanctuaryTaken(Kingdom realm, string settlement, string by, string choice)
+        {
+            foreach (var front in _fronts)
+            {
+                var q = front.Quest;
+                if (q?.Goal == MarshalGoal.Sanctuary && q.Realm == realm && !front.BeforeTreaty.HasValue
+                    && !q.AwaitingLetter && Serving(q)) q.SanctuaryTaken(settlement, by, choice);
+            }
         }
 
         private static PrivyCouncilOfficeRecord Office(Kingdom realm)
@@ -176,7 +189,7 @@ namespace BellumCivile.Behaviors
                 { Cancel(f); continue; }
                 if (q == null) continue;
                 q.MaintainTask();
-                if (!f.War.ParleyPending && !f.War.TerminalResolutionQueued && Now >= _nextLetter && q.ReviewObjective()) SpaceLetters();
+                if (!f.War.ParleyPending && !f.War.TerminalResolutionQueued && Now >= _nextLetter && q.ReviewObjective(this, f.War)) SpaceLetters();
             }
 
             if (realm.FactionsAtWarWith.Count != 0)
@@ -215,10 +228,12 @@ namespace BellumCivile.Behaviors
 
         internal void DeferReview(double day) => _nextReview = day;
 
+        internal bool HasPersonalCommitment => _fronts.Any(other => other.Quest?.PersonalCommitment == true);
+
         private void Issue(MarshalCampaignEntry f, Kingdom realm)
         {
             var enemy = Scores.GetOpposingKingdom(f.War, realm);
-            bool busy = _fronts.Any(other => other.Quest?.PersonalCommitment == true);
+            bool busy = HasPersonalCommitment;
             MarshalCampaignPlan plan;
             if (f.War.ConflictType == WarScoreConflictType.CivilWar)
                 plan = MarshalCampaignPlan.Civil(realm, enemy, f.War, Rebellion(enemy), busy);
@@ -226,7 +241,8 @@ namespace BellumCivile.Behaviors
             {
                 var record = Campaign.Current.GetCampaignBehavior<ForeignPolicyBehavior>()?.GetActiveWar(realm, enemy);
                 if (record?.HasPublicDeclarationMotive != true || record.AttackerKingdomId != realm.StringId) record = null;
-                plan = MarshalCampaignPlan.Choose(realm, enemy, f.War, record?.PublicDeclarationMotiveType, record?.PublicDeclarationSubjectId);
+                plan = MarshalCampaignPlan.Choose(realm, enemy, f.War, record?.PublicDeclarationMotiveType,
+                    record?.PublicDeclarationSubjectId, record?.SiteFaithId);
                 if (busy && plan.Goal == MarshalGoal.Battle)
                     plan = MarshalCampaignPlan.Delegable(enemy, f.War) ?? plan;
             }
@@ -290,6 +306,7 @@ namespace BellumCivile.Behaviors
             if (f == null) return;
             f.Quest.Refresh();
             f.BeforeTreaty = f.Quest.Achieved;
+            f.SanctuaryWithdrawn = f.Quest.SanctuaryWithdrawn;
         }
 
         internal void AfterTreaty(WarScoreRecord war, bool absorbed)
@@ -319,6 +336,7 @@ namespace BellumCivile.Behaviors
             if (f == null || f.Quest.Civil) return;
             var q = f.Quest;
             if (q.Political && f.BeforeTreaty.HasValue) { f.PoliticalPeace = true; return; }
+            if (f.BeforeTreaty.HasValue ? f.SanctuaryWithdrawn : q.SanctuaryWithdrawn) { Cancel(f); return; }
             FinishCampaign(f, q.Political ? PoliticalResult(q, false) : f.BeforeTreaty ?? q.Achieved);
         }
 
@@ -341,7 +359,7 @@ namespace BellumCivile.Behaviors
         private void FinishCampaign(MarshalCampaignEntry f, bool success)
         {
             var q = f.Quest;
-            if (!success && Now - q.Issued < 3) { Cancel(f); return; }
+            if (!success && !q.Disobeyed && Now - q.Issued < 3) { Cancel(f); return; }
             q.Seal(success, Now + RoyalMessenger.TravelDays(q.Realm.Leader));
             if (q.Political) q.Refresh();
         }

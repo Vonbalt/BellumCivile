@@ -48,7 +48,8 @@ namespace BellumCivile.Behaviors
             var ruler = realm.RulingClan.Leader;
             return CourtRoyalPeaceRules.RealmChance(preview.Wartime, preview.FeudCount, preview.WarCount, oldest,
                 realm.CurrentTotalStrength, enemy, diverted, ruler.GetTraitLevel(DefaultTraits.Mercy),
-                ruler.GetTraitLevel(DefaultTraits.Calculating), ruler.GetTraitLevel(DefaultTraits.Valor));
+                ruler.GetTraitLevel(DefaultTraits.Calculating), ruler.GetTraitLevel(DefaultTraits.Valor),
+                PoliticalContextBehavior.For(ruler).RoyalPeace);
         }
 
         private void ReviewWartimeRoyalPeace(Kingdom realm)

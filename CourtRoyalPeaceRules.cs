@@ -25,11 +25,11 @@ namespace BellumCivile
         internal static bool QuoteStillValid(bool quotedWartime, int quotedCost, bool wartime, int cost)
         { return quotedWartime == wartime && cost <= quotedCost; }
         internal static double RealmChance(bool wartime, int feuds, int wars, double oldestWarDays,
-            double available, double enemy, double diverted, int mercy, int calculating, int valor)
+            double available, double enemy, double diverted, int mercy, int calculating, int valor, int inclination = 0)
         {
             if (feuds + wars <= 0 || !Finite(available) || !Finite(enemy) || !Finite(diverted)) return 0;
             double share = Math.Max(0, diverted) / Math.Max(1, Math.Max(0, available) + Math.Max(0, diverted));
-            double traits = 5 * mercy + 5 * calculating - 5 * valor;
+            double traits = 5 * mercy + 5 * calculating - 5 * valor + inclination;
             if (!wartime)
             {
                 if (wars < 2 && !(wars == 1 && oldestWarDays >= 14 && share >= .25) && !(wars == 0 && feuds >= 3)) return 0;

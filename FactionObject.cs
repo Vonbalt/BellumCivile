@@ -81,12 +81,37 @@ namespace BellumCivile
         // Original private-war save slot; both kinds of court absence use the same return rules.
         [SaveableField(50)] private List<Clan> _awayAtPrivateWar;
         [SaveableField(51)] private Clan _absentCourtLeader;
+        [SaveableField(52)] private float _holyRespectUntil;
+        [SaveableField(53)] private float _holyRestoredUntil;
+        [SaveableField(54)] private float _holyPlunderUntil;
+        [SaveableField(55)] private float _holyProfanedUntil;
+
+        internal void SacredDeed(string deed, float day)
+        {
+            if (Type != FactionType.Tradition) return;
+            switch (deed)
+            {
+                case "respect": _holyRespectUntil = day + 30; break;
+                case "restored": _holyRestoredUntil = day + 60; break;
+                case "sack": _holyPlunderUntil = day + 60; break;
+                case "profane": _holyProfanedUntil = day + 84; break;
+            }
+        }
+
+        // Only the strongest living memory of each kind counts, regardless of the number of sites.
+        internal int SacredFavor(float day) => day < _holyRestoredUntil ? 10 : day < _holyRespectUntil ? 5 : 0;
+        internal int SacredOffense(float day) => day < _holyProfanedUntil ? -20 : day < _holyPlunderUntil ? -10 : 0;
         internal string TraditionFaith => _faithProvider == CalradiaPolitics.FaithApi ? _traditionFaith : null;
 
         internal void ReviewTraditionFaith(IEnumerable<string> houseFaiths)
         {
             if (Type == FactionType.Tradition && !string.IsNullOrEmpty(TraditionFaith))
-                _traditionFaith = TraditionRules.TermFaith(_traditionFaith, houseFaiths);
+            {
+                var next = TraditionRules.TermFaith(_traditionFaith, houseFaiths);
+                if (next != _traditionFaith)
+                    _holyRespectUntil = _holyRestoredUntil = _holyPlunderUntil = _holyProfanedUntil = 0;
+                _traditionFaith = next;
+            }
         }
         internal void MarkCommittedCourtChallenge() => _committedCourtChallenge = true;
         internal bool IsJudgmentResistance => _judgmentResistance;

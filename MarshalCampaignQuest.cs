@@ -67,6 +67,8 @@ namespace BellumCivile
             Wanted = plan.Wanted;
             _disputed = plan.Disputed;
             _goal = (int)plan.Goal;
+            _siteFaithId = plan.SiteFaithId;
+            _sanctuaryOrder = (int)plan.Order;
             _targets = plan.Targets;
             _plunderSite = plan.PlunderSite;
             _required = plan.Required;
@@ -80,6 +82,7 @@ namespace BellumCivile
 
         private TextObject Instructions()
         {
+            if (Goal == MarshalGoal.Sanctuary) return SanctuaryText(false);
             TextObject text;
             if (!Civil && Goal == MarshalGoal.Occupy)
                 return new TextObject("{=BC_MarshalQuest_Delegate}While you attend to the other fronts, send one of our commanders to seize a foothold in enemy lands.");
@@ -162,6 +165,7 @@ namespace BellumCivile
 
         private TextObject Objective()
         {
+            if (Goal == MarshalGoal.Sanctuary) return SanctuaryText(true);
             if (Goal == MarshalGoal.Capture)
                 return new TextObject("{=BC_MarshalQuest_CaptureGoal}Have any loyalist force capture {REBEL}.").SetTextVariable("REBEL", Wanted.Name);
             if (!Civil && Goal == MarshalGoal.Occupy)
@@ -220,6 +224,7 @@ namespace BellumCivile
 
         internal int Progress()
         {
+            if (Goal == MarshalGoal.Sanctuary && NeedsDeed && Deed != SanctuaryDeed.Obeyed) return 0;
             if (Goal == MarshalGoal.Capture) return _credit;
             if (Political) return AwaitingLetter && Successful ? 1 : 0;
             if (Goal == MarshalGoal.Punish)
@@ -285,9 +290,10 @@ namespace BellumCivile
         }
 
         // Wait for the siege aftermath before replacing an order on ownership change.
-        internal bool ReviewObjective()
+        internal bool ReviewObjective(MarshalCampaignBehavior campaigns, WarScoreRecord war)
         {
             if (CivilSnapshot.HasValue) return false;
+            if (Goal == MarshalGoal.Sanctuary) return ReviewSanctuary(campaigns, war);
             if (Goal == MarshalGoal.Capture && !Achieved)
             {
                 if (Wanted?.IsPrisoner == true && RetainedTreatyPrisonerBehavior.GetCaptorKingdom(Wanted) == Realm)
@@ -335,6 +341,8 @@ namespace BellumCivile
             var verdict = Successful
                 ? new TextObject("{=BC_MarshalQuest_Won}You have done all I asked of you in the war against {ENEMY}. Before the assembled court I gave you command of our armies, and before that same court I shall speak of your service with pride. You have my gratitude.")
                 : new TextObject("{=BC_MarshalQuest_Lost}Peace has been made with {ENEMY}, yet the task I entrusted to you remains unfinished. I expected better of my Marshal, as did many of the lords of this realm. I trust you will give us greater cause for satisfaction when next we go to war.");
+            if (Disobeyed)
+                verdict = new TextObject("{=BC_Shrine_Blame}The war with {ENEMY} is over, yet I have not forgotten how you set my word aside at the sanctuary. What worth is a Marshal who will not heed the Crown?");
             verdict.SetTextVariable("ENEMY", Enemy.InformalName ?? Enemy.Name);
             var text = new TextObject("{=BC_MarshalQuest_Close}A sealed message arrives from {RULER}:\n\n\"My {MARSHAL},\n\n{VERDICT}\"\n\nRelations with {RULER}: {RELATION}\nMarshal controversy: {CHANGE}\nInfluence: {INFLUENCE}")
                 .SetTextVariable("RULER", ruler.Name).SetTextVariable("MARSHAL", Marshal.Name).SetTextVariable("VERDICT", verdict)

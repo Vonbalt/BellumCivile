@@ -600,8 +600,9 @@ internal static class Program
             else if (args.Contains("--council-captivity"))
             {
                 CouncilCommissionTests.Run(Check);
-                CouncilCaptivityTests.Run(Check);
+                // Payroll must intercept GetOfficeHolder before Release can inline it into GetDailySalary.
                 CouncilPayrollTests.Run(Check);
+                CouncilCaptivityTests.Run(Check);
                 CouncilRecoveryTests.Run(Check);
                 CouncilSchedulingCleanupTests.Run(Check);
                 Console.WriteLine($"{_checks} council captivity checks passed.");

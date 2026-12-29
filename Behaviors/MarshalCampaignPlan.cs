@@ -10,11 +10,13 @@ using TaleWorlds.CampaignSystem.Settlements;
 
 namespace BellumCivile.Behaviors
 {
-    internal enum MarshalGoal { Battle = 0, Defend = 1, Liberation = 2, Take = 3, Reclaim = 4, Raid = 5, Ancestral = 6, Punish = 7, Restore = 8, Capture = 9, Occupy = 10, Guard = 11 }
+    internal enum MarshalGoal { Battle = 0, Defend = 1, Liberation = 2, Take = 3, Reclaim = 4, Raid = 5, Ancestral = 6, Punish = 7, Restore = 8, Capture = 9, Occupy = 10, Guard = 11, Sanctuary = 12 }
 
     internal sealed class MarshalCampaignPlan
     {
         internal MarshalGoal Goal;
+        internal SanctuaryOrder Order;
+        internal string SiteFaithId;
         internal Settlement PlunderSite;
         internal int Required;
         internal List<string> Targets = new List<string>();
@@ -128,6 +130,9 @@ namespace BellumCivile.Behaviors
             {
                 case WarTargetMotiveType.Liberation: return MarshalGoal.Liberation;
                 case WarTargetMotiveType.PunitiveExpedition: return MarshalGoal.Punish;
+                case WarTargetMotiveType.HolySiteRecovery:
+                case WarTargetMotiveType.WarAgainstHeresy:
+                case WarTargetMotiveType.ReligiousEnmity: return MarshalGoal.Sanctuary;
                 case WarTargetMotiveType.StrongClaim:
                 case WarTargetMotiveType.WeakClaim:
                 case WarTargetMotiveType.DeJureReclamation: return MarshalGoal.Reclaim;
@@ -154,11 +159,21 @@ namespace BellumCivile.Behaviors
         }
 
         internal static MarshalCampaignPlan Choose(Kingdom realm, Kingdom enemy, WarScoreRecord war,
-            WarTargetMotiveType? motive, string subject)
+            WarTargetMotiveType? motive, string subject, string siteFaithId = null)
         {
             var plan = new MarshalCampaignPlan { Goal = CampaignGoal(war, realm.StringId, motive) };
             var battle = new MarshalCampaignPlan { Goal = MarshalGoal.Battle, Required = RequiredCount(MarshalGoal.Battle, 0) };
             if (plan.Goal == MarshalGoal.Battle) return battle;
+            if (plan.Goal == MarshalGoal.Sanctuary)
+            {
+                var site = PoliticalContextBehavior.CampaignSite(subject, siteFaithId, realm, enemy);
+                if (site == null) return battle;
+                plan.Targets.Add(site.StringId);
+                plan.SiteFaithId = siteFaithId;
+                plan.Required = 1;
+                plan.Order = PoliticalContextBehavior.OrdersFor(site, realm, motive);
+                return plan;
+            }
             if (plan.Goal == MarshalGoal.Liberation || plan.Goal == MarshalGoal.Restore)
             {
                 string client = plan.Goal == MarshalGoal.Liberation ? realm.StringId : enemy.StringId;

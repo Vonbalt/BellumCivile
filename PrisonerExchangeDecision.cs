@@ -81,11 +81,13 @@ namespace BellumCivile
             var faction = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.GetIdeologicalFaction(voter);
             float? score = plan.War == null ? (float?)null :
                 plan.War.AttackerKingdomId == plan.Realm.StringId ? plan.War.Score : -plan.War.Score;
-            return Weights(faction?.Type, voter.Leader.GetTraitLevel(DefaultTraits.Mercy), score,
+            var opinion = Weights(faction?.Type, voter.Leader.GetTraitLevel(DefaultTraits.Mercy), score,
                 plan.Returning.Any(h => h.Clan == voter && HouseholdMembership.IsFamily(h)),
                 plan.Returning.Any(h => h != voter.Leader && voter.Leader.GetRelation(h) >= 60),
                 plan.Released.Any(h => RetainedTreatyPrisonerBehavior.GetHoldingSettlement(h)?.OwnerClan == voter
                     || h.PartyBelongedToAsPrisoner?.MobileParty?.ActualClan == voter));
+            opinion.Add(PoliticalContextBehavior.For(voter.Leader).ExchangeSupport, ClientMotionMotive.ExchangeMercy);
+            return opinion;
         }
 
         internal static CourtClientMotionOpinion Weights(FactionType? faction, int mercy, float? score, bool family, bool friend, bool custodian)

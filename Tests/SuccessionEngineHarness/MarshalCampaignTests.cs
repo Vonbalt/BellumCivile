@@ -44,6 +44,7 @@ internal static class MarshalCampaignTests
             "Reclaim StrongClaim WeakClaim DeJureReclamation",
             "Take LocalLandFrontier RealmLandFrontier LocalMaritimeFrontier RealmMaritimeReach RichFrontierPrize",
             "Ancestral CulturalUnification", "Raid RealmPlunderOpportunity", "Liberation Liberation",
+            "Sanctuary HolySiteRecovery WarAgainstHeresy ReligiousEnmity",
             "Battle MilitaryVulnerability HostileRuler ForeignRival" })
         {
             var parts = group.Split(' ');
@@ -68,6 +69,20 @@ internal static class MarshalCampaignTests
                 && Price(new WarScoreRecord("a|b", "a", "b", 50, null), "b", "a", 135) == 135,
                 "No discount for reverse, unrelated or later wars");
         }
+        var zealous = new PoliticalTraits { Observance = 3, Severity = 1 };
+        check(PoliticalContextBehavior.ChooseTreatment(default, 0, 0, false, 0) == SanctuaryOrder.Hold &&
+            PoliticalContextBehavior.ChooseTreatment(zealous, 1, -1, true, 0) == SanctuaryOrder.Protect &&
+            PoliticalContextBehavior.ChooseTreatment(zealous, 0, 0, false, .8f) == SanctuaryOrder.Profane &&
+            PoliticalContextBehavior.ChooseTreatment(new PoliticalTraits { Plunder = 2 }, 0, 0, false, 0) == SanctuaryOrder.Sack,
+            "The ruler's personality changes sanctuary orders; mercy takes precedence over zeal and greed");
+        check(MarshalCampaignQuest.DeedCredit(SanctuaryOrder.Protect, "respect", false) == SanctuaryDeed.Obeyed &&
+            MarshalCampaignQuest.DeedCredit(SanctuaryOrder.Sack, "sack", false) == SanctuaryDeed.Obeyed &&
+            MarshalCampaignQuest.DeedCredit(SanctuaryOrder.Sack, "profane", true) == SanctuaryDeed.Obeyed &&
+            MarshalCampaignQuest.DeedCredit(SanctuaryOrder.Profane, "profane", true) == SanctuaryDeed.Obeyed &&
+            MarshalCampaignQuest.DeedCredit(SanctuaryOrder.Profane, "sack", true) == SanctuaryDeed.Disobeyed &&
+            MarshalCampaignQuest.DeedCredit(SanctuaryOrder.Profane, "sack", false) == SanctuaryDeed.Overruled &&
+            MarshalCampaignQuest.DeedCredit(SanctuaryOrder.Protect, "other", true) == SanctuaryDeed.Pending,
+            "Only the Marshal's own contrary choice is disobedience; unknown events are ignored");
         int Required(string name, int count) => (int)Call(plan, "RequiredCount", Enum.Parse(goal, name), count);
         check(Required("Reclaim", 1) == 1 && Required("Reclaim", 2) == 2 && Required("Reclaim", 3) == 2
             && Required("Reclaim", 20) == 3, "Majority of disputed territory capped at three");

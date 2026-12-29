@@ -96,7 +96,7 @@ namespace BellumCivile.UI
                 return properties;
             }
 
-            RebellionIntentAssessment assessment = RebellionIntentCalculator.Assess(clan);
+            RebellionIntentAssessment assessment = RebellionIntentCalculator.Assess(clan, explain: true);
             if (!assessment.IsValid)
             {
                 AddMessage(properties, new TextObject("{=BC_Score_DataUnavail}Data unavailable."));
@@ -130,7 +130,7 @@ namespace BellumCivile.UI
             if (clan == clan.Kingdom.RulingClan)
                 return new TextObject("{=BC_Score_LiegeReasons}Your liege lord. The crown harbors no rebellious intent against itself.").ToString();
 
-            RebellionIntentAssessment assessment = RebellionIntentCalculator.Assess(clan);
+            RebellionIntentAssessment assessment = RebellionIntentCalculator.Assess(clan, explain: true);
             if (!assessment.IsValid)
                 return new TextObject("{=BC_Score_DataUnavail}Data unavailable.").ToString();
 

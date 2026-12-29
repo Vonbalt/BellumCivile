@@ -197,6 +197,7 @@ namespace BellumCivile.Behaviors
                 "{=BC_Submit_Propose}I would swear fealty to you, provided I keep my crown and the right to govern my own people.", null,
                 () =>
                 {
+                    PoliticalContextBehavior.Parley();
                     var refusal = SubmissionRefusal(_submission, out _);
                     if (_submission != null) _submission.Accepted = refusal == null;
                     if (refusal != null) MBTextManager.SetTextVariable("BC_SUBMIT_REPLY", refusal);

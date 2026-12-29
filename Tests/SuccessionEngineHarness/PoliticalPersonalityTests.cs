@@ -1,5 +1,6 @@
 using System;
 using BellumCivile;
+using BellumCivile.WarPeace;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Linq;
@@ -14,11 +15,36 @@ internal static class PoliticalPersonalityTests
         internal static string[] Traits;
         internal static int Reads, IdentityReads;
         internal static string HeroFaith;
+        internal static bool Recognized;
+        internal static Func<string, string> Effects;
+        internal static int Meetings;
+        public static bool RegisterEffects(string mod, Func<string, string> describe) { Effects = describe; return true; }
+        public static bool UnregisterEffects(string mod) { Effects = null; return true; }
+        public static bool Together(string hero, string occasion, float weight) { Meetings++; return true; }
+        public static bool IsKnown(string id, string trait) => trait == "loyal";
         public static bool IsActive() => Ready;
         public static IReadOnlyList<string> View(string id) { Reads++; return Traits; }
-        public static string HeroFaithId(string id) { IdentityReads++; return HeroFaith; }
+        internal static string Unreadable;
+        public static string HeroFaithId(string id)
+        {
+            IdentityReads++;
+            if (id == Unreadable) throw new InvalidOperationException("Hero unavailable");
+            return HeroFaith;
+        }
         public static string[] FaithInfo(string id) => new[] { id, "Test faith" };
         public static string Devotion(string id) => "devout";
+        internal static string ConversionCheck, Response;
+        internal static int Requests, SiteReads;
+        public static string[] Invocation(string id) => new[] { "a", "", "the Four", "By the Four", "1" };
+        public static string CanConvertHero(string id, string faith, string source) => ConversionCheck;
+        public static string TryConvertHero(string id, string faith, string source, string why)
+        {
+            Requests++;
+            return Response;
+        }
+        public static string[] HolySiteFaiths(string id) { SiteReads++; return new[] { "a", "b" }; }
+        public static event Action<string, string, string, string, string> HolySiteChanged;
+        internal static void NewSite() => HolySiteChanged?.Invoke("seat", "Seat", "a", "arose", "");
         internal static int Registrations, Blessings;
         internal static Func<string, string[]> Pull;
         public static bool RegisterPull(string key, Func<string, string[]> get)
@@ -30,9 +56,11 @@ internal static class PoliticalPersonalityTests
         public static bool UnregisterPull(string key) { Pull = null; return true; }
         public static bool AddDevotion(string id, int points, string why) { Blessings += points; return true; }
         public static bool InCommunion(string a, string b) => a + b == "ab";
-        public static bool FaithsAtOdds(string a, string b) => a + b == "ac";
+        public static bool FaithsAtOdds(string a, string b) => a + b == "ac" && !Recognized;
+        public static string[] HeresyOf(string id) => id == "c" ? new[] { "a", "" } : null;
         public static event Action<string, string, bool> Changed;
         public static event Action<string, string, string> HeroFaithChanged;
+        public static event Action<string, string, string> DevotionChanged;
         public static event Action<string, string, string, string> PlayerFaithChanged;
         internal static void Update() => Changed?.Invoke("hero", "loyal", true);
         internal static void Convert(bool player)
@@ -40,7 +68,8 @@ internal static class PoliticalPersonalityTests
             if (player) PlayerFaithChanged?.Invoke("hero", "b", "c", "chosen");
             else HeroFaithChanged?.Invoke("hero", "a", "b");
         }
-        internal static bool Detached => Changed == null && HeroFaithChanged == null && PlayerFaithChanged == null;
+        internal static bool Detached => Changed == null && HeroFaithChanged == null && PlayerFaithChanged == null
+            && HolySiteChanged == null && DevotionChanged == null;
     }
 
     private static void Tradition(Action<bool, string> check)
@@ -61,6 +90,25 @@ internal static class PoliticalPersonalityTests
             && faction.IsIdeology, "Saved Tradition is always a court faction, even without the provider");
         faction.NormalizeCourtFactionLegacyState();
         check(faction.Type == FactionType.Tradition, "Legacy royalist migration does not change Tradition");
+        check(slots["_holyRespectUntil"] == 52 && slots["_holyProfanedUntil"] == 55, "Sacred sites append new save slots");
+        faction.SacredDeed("respect", 10);
+        faction.SacredDeed("sack", 10);
+        check(faction.SacredFavor(39) == 5 && faction.SacredFavor(40) == 0 &&
+            faction.SacredOffense(69) == -10 && faction.SacredOffense(70) == 0, "Respect and plunder have distinct lifetimes");
+        faction.SacredDeed("restored", 70);
+        faction.SacredDeed("respect", 120);
+        faction.SacredDeed("profane", 70);
+        faction.SacredDeed("sack", 120);
+        check(faction.SacredFavor(129) == 10 && faction.SacredFavor(130) == 5 &&
+            faction.SacredOffense(153) == -20 && faction.SacredOffense(154) == -10, "The strongest deed on each side counts once");
+        typeof(FactionObject).GetField("_faithProvider", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(faction, CalradiaPolitics.FaithApi);
+        typeof(FactionObject).GetField("_traditionFaith", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(faction, "a");
+        faction.ReviewTraditionFaith(new[] { "b", "b", "b" });
+        check(faction.TraditionFaith == "b" && faction.SacredFavor(121) == 0 && faction.SacredOffense(121) == 0,
+            "New court faith does not inherit another faith's grievances");
+        check(SacredInterest.Weight(true, false, false, false) == 5 && SacredInterest.Weight(true, true, false, false) == 8
+            && SacredInterest.Weight(true, true, true, true) == 15 && SacredInterest.Weight(false, true, true, true) == 5
+            && SacredInterest.Weight(false, true, true, false) == 0, "A sacred interest is specific to the faith and capped");
         type.SetValue(faction, FactionType.CrownTitleClaim);
         check(!faction.IsIdeology, "Crown title rebels are still armed factions");
 
@@ -103,7 +151,10 @@ internal static class PoliticalPersonalityTests
         using (var api = new CalradiaPolitics(null, typeof(Provider), null))
         {
             check(!api.FaithInactive, "Do not dissolve a saved faction while the provider starts");
-            for (int i = 0; i < 24; i++) api.Refresh();
+            api.Refresh(hourly: false);
+            for (int i = 0; i < 23; i++) api.Refresh();
+            check(!api.FaithInactive, "Launch readiness probes do not count against the 24 campaign hours");
+            api.Refresh();
             check(api.FaithInactive, "Persistent provider inactivity can retire a faction");
             Provider.Ready = true;
             api.Refresh();
@@ -208,6 +259,10 @@ internal static class PoliticalPersonalityTests
             Provider.Traits = new[] { "disloyal" };
             Provider.Update();
             check(api.Traits("hero", 1).Fidelity == -2 && Provider.Reads == 2, "Trait event invalidates only the hero");
+            check(!api.Known("hero", "disloyal") && api.Known("hero", "loyal") && api.Traits("hero", 1).RevoltIntent == 8,
+                "A false reputation never replaces the real personality");
+            api.Parley("hero");
+            check(Provider.Meetings == 1 && Provider.Effects != null && Provider.Effects("unused") == "", "Optional discoveries and effect annotations");
             Provider.Traits = new string[0];
             check(api.Traits("hero", 2).Fidelity == 0, "Silent changes refreshed on next evaluation day");
             check(Task.Run(() => api.Traits("worker", 2).Fidelity == 0 && !api.HasFaith).Result && Provider.Reads == 3,
@@ -216,6 +271,12 @@ internal static class PoliticalPersonalityTests
                 && api.Compare("a", "b") == FaithAffinity.Communion && api.Compare("a", "c") == FaithAffinity.Hostile
                 && api.Compare("a", "d") == FaithAffinity.Different, "Five faith outcomes");
             Provider.HeroFaith = "a";
+            check(api.ReligiousDispute("a", "c") == WarTargetMotiveType.WarAgainstHeresy &&
+                api.ReligiousDispute("a", "d") == null && api.ReligiousDispute("a", "b") == null
+                && api.ReligiousDispute("a", "") == null, "Only an active schism, not a different or unknown faith, justifies war");
+            check(SacredInterest.DisputeWeight(WarTargetMotiveType.WarAgainstHeresy, true, true, true) == 20
+                && SacredInterest.DisputeWeight(WarTargetMotiveType.ReligiousEnmity, true, true, true) == 15
+                && SacredInterest.DisputeWeight(null, true, true, true) == 0, "Religious motives have independent ceilings");
             int Opinion() => DynamicRelationBaselineHelper.FaithOpinion(api.Compare("a", api.Faith("hero")), null);
             check(Opinion() == 10 && DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Different, null) == -5
                 && DynamicRelationBaselineHelper.FaithOpinion(FaithAffinity.Unknown, null) == 0, "Known and unknown starting faith");
@@ -226,11 +287,42 @@ internal static class PoliticalPersonalityTests
             check(Opinion() == -10 && dirty.Count == 2, "Player conversion replaces previous bonus with hostility");
             api.Refresh();
             check(api.Faith("hero") == "a" && dirty.Count == 3, "Bounded silent identity refresh");
+            Provider.Recognized = true;
+            check(api.ReligiousDispute("a", "c") == null, "Permanent ancestry alone cannot sustain a recognized schism");
+            dirty.Clear();
+            for (int hour = 0; hour < 48; hour++) api.Refresh();
+            check(dirty.Count == 1 && dirty[0] == null && api.Compare("a", "c") == FaithAffinity.Different,
+                "Recognition without conversion refreshes relations once");
+            Provider.Recognized = false;
+            check(api.Worshippers("seat").Length == 2 && api.Worshippers("seat")[1] == "b" && Provider.SiteReads == 1,
+                "A shared site is read only once");
+            Provider.NewSite();
+            check(api.Worshippers("seat").Length == 2 && Provider.SiteReads == 2, "An emerging site invalidates its own entry");
+            check(api.Divinity("hero", "a") == "the Four" && api.Divinity("hero", "b") == null,
+                "Prayer uses the speaker's faith, never a different court faith");
+            Provider.Response = "converted";
+            foreach (string block in new[] { null, "ok:0", "ok:NaN", "ok:2", "refused:kingdom_cap", "refused:veto:quest", "refused:too_soon" })
+            {
+                Provider.ConversionCheck = block;
+                check(api.Invite("hero", "a", "b", "test") == InvitationResult.Unavailable && Provider.Requests == 0,
+                    "Conversion restrictions honored: " + block);
+            }
+            Provider.ConversionCheck = "ok:0.5";
+            check(!Task.Run(() => api.CanInvite("hero", "b") || api.HasSites).Result &&
+                api.Invite("hero", "c", "b", "test") == InvitationResult.Unavailable && Provider.Requests == 0,
+                "No off-thread or stale-faith invitation");
+            Provider.Response = "refused:devotion";
+            check(api.Invite("hero", "a", "b", "test") == InvitationResult.Declined && api.Faith("hero") == "a",
+                "The provider may decline a valid request");
+            Provider.Response = "converted";
+            check(api.Invite("hero", "a", "b", "test") == InvitationResult.Converted && api.Faith("hero") == "b" && Provider.Requests == 2,
+                "Only successful conversions update the cached identity");
         }
-        check(Provider.Detached, "Listeners detached when leaving campaign");
+        check(Provider.Detached && Provider.Effects == null, "Listeners and effects detached when leaving campaign");
         using (var missing = new CalradiaPolitics(null, null, null))
             check(!missing.HasTraits && !missing.HasFaith && missing.Traits("hero", 1).RevoltIntent == 0
-                && missing.Faith("hero") == "", "Missing providers leave all adjustments neutral");
+                && missing.Faith("hero") == "" && missing.Divinity("hero") == null && !missing.HasSites && !missing.HasInvitations,
+                "Missing providers leave all adjustments neutral");
         using (var bulk = new CalradiaPolitics(null, typeof(Provider), null))
         {
             Provider.IdentityReads = 0;
@@ -245,12 +337,44 @@ internal static class PoliticalPersonalityTests
         }
         using (var traits = new CalradiaPolitics(typeof(Provider), null, null))
         using (var faith = new CalradiaPolitics(null, typeof(Provider), null))
+        {
             check(!traits.HasFaith && traits.HasTraits && faith.HasFaith && !faith.HasTraits, "Independent providers");
+            Provider.HeroFaith = "a";
+            faith.Faith("missing");
+            faith.Faith("other");
+            Provider.HeroFaith = "b";
+            Provider.Unreadable = "missing";
+            faith.Refresh();
+            check(faith.HasFaith && faith.Faith("missing") == "a" && faith.Faith("other") == "b",
+                "A broken hero lookup does not disable other faiths or discard the last known identity");
+            Provider.Unreadable = null;
+            faith.Refresh();
+            check(faith.Faith("missing") == "b", "A failed hero lookup is retried within the normal refresh budget");
+        }
     }
 
     private static void ExpandedPreferences(Action<bool, string> check)
     {
         PoliticalTraits Profile(params string[] names) => PoliticalTraits.Read(names);
+        foreach (var priest in new[] { ("crusader","four"), ("vindicator","three"), ("justiciar","heavens"),
+            ("mist_weaver","old_ways"), ("alp_eren","eternal_sky"), ("water_dervish","wells_stars"),
+            ("vodarsworn","thunder_root"), ("galdr_singer","north") })
+            check(Profile(priest.Item1).AppointmentMerit(Chaplaincy.Seat, true, priest.Item2) == 5 &&
+                Profile(priest.Item1).AppointmentMerit(Chaplaincy.Seat, true, "other") == 0 &&
+                Profile(priest.Item1).AppointmentMerit(Chaplaincy.Seat, false, priest.Item2) == 0 &&
+                Profile(priest.Item1, "zealous").AppointmentMerit(Chaplaincy.Seat, true, priest.Item2) == 5,
+                "Non-stacking preacher merit: " + priest.Item1);
+        var dove = Profile("pacifist", "gentle", "wild");
+        var hawk = Profile("bellicose", "violent", "civilized");
+        check(dove.ExchangeSupport == 9 && dove.RoyalPeace == 8 && hawk.PunitiveSupport == 9 &&
+            dove.RaidPreference == 0 && hawk.RaidPreference == 0, "New personalities do not duplicate external war votes");
+        check(dove.WarAlignment(FactionType.Liberty) == 5 && hawk.WarAlignment(FactionType.Glory) == 5 &&
+            hawk.CustomAlignment(FactionType.Nobility) == 3 && dove.CustomAlignment(FactionType.Liberty) == 3,
+            "Optional personalities pull toward distinct courts");
+        check(dove.Judgment(.5f) < .5f && hawk.Judgment(.5f) > .5f && hawk.Judgment(0) == 0 && dove.Judgment(1) == 1,
+            "Personal judgment cannot undo fixed outcomes");
+        check(dove.DefianceThreshold == .05f && hawk.DefianceThreshold == -.05f &&
+            Profile("gentle", "violent").DefianceThreshold == 0, "Defiance adjusts the power required, not its outcome");
         var ambitious = Profile("ambitious", "vengeful", "zealous", "raider");
         var content = Profile("content", "forgiving", "pilgrim", "peaceable");
         var neutral = Profile("unmapped");

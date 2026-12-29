@@ -37,7 +37,7 @@ namespace BellumCivile
 
     internal static class RebellionIntentCalculator
     {
-        public static RebellionIntentAssessment Assess(Clan clan)
+        public static RebellionIntentAssessment Assess(Clan clan, bool explain = false)
         {
             List<RebellionIntentComponent> components = new List<RebellionIntentComponent>();
             if (clan?.Kingdom?.RulingClan?.Leader == null || clan.Leader == null)
@@ -74,40 +74,48 @@ namespace BellumCivile
                 new TextObject("{=BC_Score_Label_HoardingFiefs}Ruler Hoarding Fiefs"),
                 ClanFiefDesireHelper.CalculateRulerHoardingPressure(clan));
 
+            float hidden = 0f;
+            void Inclination(string id, TextObject name, float value)
+            {
+                if (explain && !PoliticalContextBehavior.Known(clan.Leader, id)) hidden += value;
+                else Add(components, ref total, name, value);
+            }
+
             int fidelity = PoliticalContextBehavior.For(clan.Leader).RevoltIntent;
             if (fidelity != 0)
-                Add(components, ref total, new TextObject(fidelity < 0 ? "{=BC_Trait_Steadfast}Steadfast"
+                Inclination(fidelity < 0 ? "loyal" : "disloyal", new TextObject(fidelity < 0 ? "{=BC_Trait_Steadfast}Steadfast"
                     : "{=BC_Trait_Turncoat}Turncoat"), fidelity);
 
             int calculating = clan.Leader.GetTraitLevel(DefaultTraits.Calculating);
             if (calculating <= -2)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Hotheaded}Hotheaded"), 20f);
+                Inclination(DefaultTraits.Calculating?.StringId, new TextObject("{=BC_Score_Label_Hotheaded}Hotheaded"), 20f);
             else if (calculating == -1)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Impulsive}Impulsive"), 10f);
+                Inclination(DefaultTraits.Calculating?.StringId, new TextObject("{=BC_Score_Label_Impulsive}Impulsive"), 10f);
             else if (calculating == 1)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Calculating}Calculating"), -10f);
+                Inclination(DefaultTraits.Calculating?.StringId, new TextObject("{=BC_Score_Label_Calculating}Calculating"), -10f);
             else if (calculating >= 2)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Cerebral}Cerebral"), -20f);
+                Inclination(DefaultTraits.Calculating?.StringId, new TextObject("{=BC_Score_Label_Cerebral}Cerebral"), -20f);
 
             int honor = clan.Leader.GetTraitLevel(DefaultTraits.Honor);
             if (honor <= -2)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Deceitful}Deceitful"), 20f);
+                Inclination(DefaultTraits.Honor?.StringId, new TextObject("{=BC_Score_Label_Deceitful}Deceitful"), 20f);
             else if (honor == -1)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Devious}Devious"), 10f);
+                Inclination(DefaultTraits.Honor?.StringId, new TextObject("{=BC_Score_Label_Devious}Devious"), 10f);
             else if (honor == 1)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Honest}Honest"), -10f);
+                Inclination(DefaultTraits.Honor?.StringId, new TextObject("{=BC_Score_Label_Honest}Honest"), -10f);
             else if (honor >= 2)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Honorable}Honorable"), -20f);
+                Inclination(DefaultTraits.Honor?.StringId, new TextObject("{=BC_Score_Label_Honorable}Honorable"), -20f);
 
             int valor = clan.Leader.GetTraitLevel(DefaultTraits.Valor);
             if (valor <= -2)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Craven}Craven"), -20f);
+                Inclination(DefaultTraits.Valor?.StringId, new TextObject("{=BC_Score_Label_Craven}Craven"), -20f);
             else if (valor == -1)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Cautious}Cautious"), -10f);
+                Inclination(DefaultTraits.Valor?.StringId, new TextObject("{=BC_Score_Label_Cautious}Cautious"), -10f);
             else if (valor == 1)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Brave}Brave"), 10f);
+                Inclination(DefaultTraits.Valor?.StringId, new TextObject("{=BC_Score_Label_Brave}Brave"), 10f);
             else if (valor >= 2)
-                Add(components, ref total, new TextObject("{=BC_Score_Label_Fearless}Fearless"), 20f);
+                Inclination(DefaultTraits.Valor?.StringId, new TextObject("{=BC_Score_Label_Fearless}Fearless"), 20f);
+            if (hidden != 0) Add(components, ref total, new TextObject(PoliticalContextBehavior.PrivateInclinations), hidden);
 
             if (MarriageAllianceHelper.HasMarriageAlliance(clan, clan.Kingdom.RulingClan))
             {

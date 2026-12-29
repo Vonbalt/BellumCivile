@@ -2367,6 +2367,7 @@ namespace BellumCivile.Behaviors
 
         private void StartFiefVotePersuasion()
         {
+            PoliticalContextBehavior.Parley();
             _fiefPersuasionOptions.Clear();
             ConversationManager.StartPersuasion(
                 goalValue: C.FiefPersuasionGoal,
@@ -2818,6 +2819,7 @@ namespace BellumCivile.Behaviors
             Clan selectedCandidate = ResolveClan(_selectedBribeCandidateClanId);
             if (selectedCandidate?.Leader == null || selectedCandidate.Kingdom != kingdom)
                 return;
+            PoliticalContextBehavior.Parley();
 
             float resistanceScore;
             if (_currentQueryNominee == selectedCandidate)

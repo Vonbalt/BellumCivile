@@ -9911,5 +9911,94 @@
     <string id="BC_Renown_Lost" text="Your house lost {AMOUNT} renown." />
     <string id="BC_Renown_Standing" text="{REPORT} Renown: {TOTAL}." />
     <string id="BC_Renown_TierReduced" text="{CLAN} has fallen to Clan Tier {TIER} as its renown has waned." />
+    <string id="BC_CourtAppeal_TraditionFaith" text="I swore before {DIVINITY} to keep the customs of our forebears. Will you stand with me when they are challenged at court?" />
+    <string id="BC_ClientChastise" text="Let them hear our answer in the tramp of marching feet." />
+    <string id="BC_ClientSpare" text="I would have us send an envoy before we send an army." />
+    <string id="BC_PersonalPrivate" text="Private inclinations" />
+    <string id="BC_TaskSacredVows" text="Many a noble made promises to {DIVINITY} when the enemy drew near. Now that the danger has passed, few remember them. Visit {PLACE} and see those vows honored." />
+    <string id="BC_TaskSacredVow" text="Before the battle, {LORD} swore before {DIVINITY} that the families of the fallen would never lack bread. Hear the widows at {PLACE}, then remind {LORD} of that vow." />
+    <string id="BC_PrivateAffinity" text="Private inclinations: {DELTA}" />
+    <string id="BC_Effect_preacher" text="Experience preaching the faith favors appointment as Chaplain among its faithful." />
+    <string id="BC_Effect_loyal" text="Less inclined to take up arms against a liege." />
+    <string id="BC_Effect_disloyal" text="More inclined to take up arms against a liege." />
+    <string id="BC_Effect_ambitious" text="Pursues claims and is more likely to challenge a succession." />
+    <string id="BC_Effect_content" text="Less likely to pursue claims or contest a succession." />
+    <string id="BC_Effect_adventurous" text="More willing to leave home in search of fortune." />
+    <string id="BC_Effect_homebody" text="Less willing to leave home in search of fortune." />
+    <string id="BC_Effect_paranoid" text="More likely to uncover foreign plots." />
+    <string id="BC_Effect_trusting" text="Less likely to uncover foreign plots." />
+    <string id="BC_Effect_vengeful" text="Personal grievances hasten feuds and make confiscation more likely." />
+    <string id="BC_Effect_forgiving" text="Personal grievances weigh less in feuds and judgments." />
+    <string id="BC_Effect_stubborn" text="Harder to sway once committed to a vote." />
+    <string id="BC_Effect_fickle" text="Easier to sway after taking a side in a vote." />
+    <string id="BC_Effect_manipulator" text="Favors intrigue abroad and is a strong candidate for Spymaster." />
+    <string id="BC_Effect_raider" text="Favors wars of plunder and orders to raid." />
+    <string id="BC_Effect_peaceable" text="Opposes plunder and favors peace." />
+    <string id="BC_Effect_pilgrim" text="Favors Tradition and the Chaplain's office. Reluctant to fight fellow believers." />
+    <string id="BC_Effect_zealous" text="Favors Tradition, marriage within the faith and war against its enemies." />
+    <string id="BC_Effect_excommunicated" text="Cannot serve as Chaplain. As ruler, angers fellow believers at court." />
+    <string id="BC_Effect_diligent" text="More likely to receive a council office." />
+    <string id="BC_Effect_lazy" text="Less likely to receive a council office." />
+    <string id="BC_Effect_professional_commander" text="A strong candidate for Marshal." />
+    <string id="BC_Effect_able_governor" text="A promising candidate for Seneschal." />
+    <string id="BC_Effect_wise_governor" text="A strong candidate for Seneschal." />
+    <string id="BC_Effect_beloved_governor" text="An outstanding candidate for Seneschal." />
+    <string id="BC_Effect_sociable" text="A strong candidate for Chancellor." />
+    <string id="BC_Effect_scholar" text="Well suited to advise the Crown." />
+    <string id="BC_Effect_pacifist" text="Drawn to Liberty. Favors exchanging prisoners and imposing peace at home." />
+    <string id="BC_Effect_bellicose" text="Drawn to Glory. Favors punitive expeditions." />
+    <string id="BC_Effect_gentle" text="Favors pardons, reconciliation and prisoner exchanges." />
+    <string id="BC_Effect_violent" text="Favors harsh judgments and punitive expeditions." />
+    <string id="BC_Effect_restless" text="More inclined to pursue claims and seek fortune abroad." />
+    <string id="BC_Effect_jealous" text="Resents honors bestowed on a rival house." />
+    <string id="BC_Effect_civilized" text="Drawn to the established order of the nobility." />
+    <string id="BC_Effect_wild" text="Values the liberties of the great houses." />
+    <string id="BC_FavoredRival" text="Favored a rival house" />
+    <string id="BC_PersonalityGlory" text="Hunger for battle" />
+    <string id="BC_PersonalityPeace" text="Distaste for war" />
+    <string id="BC_PersonalityOrder" text="Respect for rank" />
+    <string id="BC_PersonalityFreedom" text="Love of freedom" />
+    <string id="BC_ConscienceTitle" text="A Question of Conscience" />
+    <string id="BC_ConscienceQuery" text="what it means to keep our faith" />
+    <string id="BC_ConsciencePrayer" text="how we pray to {DIVINITY}" />
+    <string id="BC_ConsciencePetition" text="After supper your Chaplain, {CHAPLAIN}, draws you aside.&#xA;&#xA;&quot;{GUEST} stayed behind when the others left and asked me {QUESTION}. With your blessing I shall invite our guest to hear the preachers in private. Let no one at court mistake an honest question for a pledge.&quot;" />
+    <string id="BC_ConscienceLeave" text="Your Chaplain agrees to let the matter rest." />
+    <string id="BC_ConscienceReason" text="after a private audience with the Chaplain" />
+    <string id="BC_ConscienceAccepted" text="After hearing the preachers, {GUEST} has embraced your faith." />
+    <string id="BC_ConscienceDeclined" text="{GUEST} listened with courtesy but chose to keep the old faith." />
+    <string id="BC_ConscienceAbsent" text="The opportunity for a private audience with {GUEST} has passed." />
+    <string id="BC_ConscienceInvite" text="Invite {GUEST}. Ask for no oath." />
+    <string id="BC_ConscienceInviteHint" text="Your guest may freely embrace your faith or decline." />
+    <string id="BC_ConsciencePass" text="Leave such matters to the conscience of each house." />
+    <string id="BC_ConsciencePassHint" text="No invitation will be sent." />
+    <string id="BC_TraditionSacredFavor" text="Guardians of the Faith" />
+    <string id="BC_TraditionSacredFavor_Rule" text="+10 for 60 days when our faithful recover a sacred place, or +5 for 30 days when the ruler spares one." />
+    <string id="BC_TraditionSacredOffense" text="Violated Sanctuaries" />
+    <string id="BC_TraditionSacredOffense_Rule" text="-20 for 84 days when the ruler desecrates one of our holy places, or -10 for 60 days for plundering it." />
+    <string id="BC_MoodName_BC_TraditionSacredFavor" text="Guardians of the Faith" />
+    <string id="BC_MoodHint_BC_TraditionSacredFavor" text="The faithful give thanks when a sanctuary is restored to their keeping, or when the ruler stays the hands of those who would plunder it." />
+    <string id="BC_MoodName_BC_TraditionSacredOffense" text="Violated Sanctuaries" />
+    <string id="BC_MoodHint_BC_TraditionSacredOffense" text="The faithful have not forgotten what was done in the Crown's name. To plunder a holy place is a grave offense. To desecrate it is worse." />
+    <string id="BC_Shrine_Blame" text="The war with {ENEMY} is over, yet I have not forgotten how you set my word aside at the sanctuary. What worth is a Marshal who will not heed the Crown?" />
+    <string id="BC_WarDeclaration_Shrine" text="The Crown has vowed to restore the sanctuary at {SUBJECT} to the keeping of the faithful." />
+    <string id="BC_WarDeclaration_Heresy" text="The Crown has denounced the teachings of {SUBJECT} as heresy and taken up arms against their patrons." />
+    <string id="BC_WarDeclaration_Enmity" text="The Crown invokes a long quarrel with the followers of {SUBJECT} as cause for war." />
+    <string id="BC_WarVote_Shrine" text="Our pilgrims must bow to a foreign lord at the gates of {SUBJECT}. Let us restore its sanctuary to the keeping of the faithful." />
+    <string id="BC_WarVote_Heresy" text="The ruler of {TARGET_REALM} has embraced the heresy of {SUBJECT}. Shall we stand idle while it takes root on our borders?" />
+    <string id="BC_WarVote_Enmity" text="The followers of {SUBJECT} hold our faith in contempt. Let us take up arms against their champion in {TARGET_REALM}." />
+    <string id="BC_ShrineGoal_Recover" text="Recover the sanctuary at {TOWN} and hold the stronghold until peace." />
+    <string id="BC_ShrineLetter_Recover" text="For too long have pilgrims come to {SITE} under foreign banners. March on {TOWN} and see that our standard flies above its walls when peace is made." />
+    <string id="BC_ShrineGoal_Protect" text="Spare the sanctuary at {TOWN} and hold the stronghold until peace." />
+    <string id="BC_ShrineLetter_Protect" text="Our quarrel is with the lords of {ENEMY}, not the pilgrims who come to {SITE}. Take {TOWN} and hold it, but leave the sanctuary and its treasures untouched." />
+    <string id="BC_ShrineGoal_Sack" text="Sack or profane the sanctuary at {TOWN} and hold the stronghold until peace." />
+    <string id="BC_ShrineLetter_Sack" text="They say great riches lie within {SITE}. Let those who fill its coffers pay for this war. Take and hold {TOWN}, and strip the sanctuary of its treasures." />
+    <string id="BC_ShrineGoal_Profane" text="Profane the sanctuary at {TOWN} and hold the stronghold until peace." />
+    <string id="BC_ShrineLetter_Profane" text="At {SITE} our enemies preach contempt for all we hold sacred. Take {TOWN}, cast down their altar and hold the stronghold in my name." />
+    <string id="BC_ShrineGoal_Hold" text="Hold {TOWN} until peace is made." />
+    <string id="BC_ShrineLetter_Hold" text="The road to {SITE} lies through {TOWN}. See that the stronghold is in our hands when the time comes to treat for peace." />
+    <string id="BC_Shrine_Obeyed" text="The Crown's orders concerning the sanctuary have been carried out. We must still hold {TOWN} when peace is made." />
+    <string id="BC_Shrine_Disobeyed" text="You defied the Crown's orders at the sanctuary. Your campaign has failed." />
+    <string id="BC_Shrine_Change" text="Word comes from the Crown: &quot;Set aside my former orders concerning the sanctuary. {ORDERS}&quot;" />
+    <string id="BC_RivalFaith" text="the rival faith" />
   </strings>
 </base>

@@ -1318,6 +1318,7 @@ namespace BellumCivile.Behaviors
 
         private void StartPolicyVotePersuasion()
         {
+            PoliticalContextBehavior.Parley();
             _policyPersuasionOptions.Clear();
             ConversationManager.StartPersuasion(
                 goalValue: C.FiefPersuasionGoal,
@@ -1535,6 +1536,7 @@ namespace BellumCivile.Behaviors
             Hero    target  = Hero.OneToOneConversationHero;
             Kingdom kingdom = Clan.PlayerClan.Kingdom;
             if (target?.Clan == null || kingdom == null || _currentQueryPolicy == null) return;
+            PoliticalContextBehavior.Parley();
 
             var bribeItem = new PolicyVoteBribeBarterable(
                 target.Clan, kingdom, _currentQueryPolicy, _swayToSupport, _queriedScore, Hero.MainHero);

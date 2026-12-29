@@ -169,6 +169,7 @@ namespace BellumCivile.Behaviors
         private void Begin()
         {
             if (!CanPersuade(out _)) return;
+            PoliticalContextBehavior.Parley();
             _arguments = FactionAppeals.Prepare(_meeting, _interest);
             ConversationManager.StartPersuasion(_meeting.Disbanding ? 3 : 2, 1, 0, 2, 1, 0, PersuasionDifficulty.Medium);
         }
@@ -230,6 +231,7 @@ namespace BellumCivile.Behaviors
         private void Barter()
         {
             if (!Live()) { Clear(); return; }
+            PoliticalContextBehavior.Parley();
             Hero speaker = _meeting.Speaker;
             Barterable offer = _meeting.Recruiting
                 ? (Barterable)new JoinFactionBarterable(_meeting.Faction, speaker, Hero.MainHero)

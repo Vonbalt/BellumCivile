@@ -20,7 +20,10 @@ namespace BellumCivile.WarPeace
         MilitaryVulnerability,
         HostileRuler,
         ForeignRival,
-        PunitiveExpedition
+        PunitiveExpedition,
+        HolySiteRecovery,
+        WarAgainstHeresy,
+        ReligiousEnmity
     }
 
     internal sealed class WarTargetMotive
@@ -30,6 +33,7 @@ namespace BellumCivile.WarPeace
         public TextObject Subject { get; set; }
         // Title, settlement or culture ID, according to the motive. Never resolve a translated name back to an object.
         public string SubjectId { get; set; }
+        public string SiteFaithId { get; set; }
     }
 
     internal sealed class WarTargetScore

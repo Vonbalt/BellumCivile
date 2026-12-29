@@ -20,6 +20,8 @@ namespace BellumCivile
                 ["BC_TraditionOrder"] = ("The Crown's Peace", "The houses may quarrel over land and inheritance, but their disputes have not broken the peace. Oaths still bind them to one another."),
                 ["BC_TraditionRoyalLaws"] = ("Royal Authority", "A strong Crown can uphold the laws and customs of our forebears. Each royal law we favor strengthens our confidence in the throne."),
                 ["BC_TraditionStrife"] = ("Civil Strife", "The lords of the realm have taken up arms against one another. Every broken oath weakens the authority of the Crown."),
+                ["BC_TraditionSacredFavor"] = ("Guardians of the Faith", "The faithful give thanks when a sanctuary is restored to their keeping, or when the ruler stays the hands of those who would plunder it."),
+                ["BC_TraditionSacredOffense"] = ("Violated Sanctuaries", "The faithful have not forgotten what was done in the Crown's name. To plunder a holy place is a grave offense. To desecrate it is worse."),
                 ["BC_Ag_FiefHumiliation_Tradition"] = ("An Inheritance Lost", "One of the houses has been stripped of its land. Its fellows fear that the patrimony they hope to leave their children is no longer secure."),
                 ["BC_CourtSupportedPolicies"] = ("Laws in Our Favor", "The laws of the realm give weight to the causes this faction champions. Its members see their counsel reflected in the government of the realm."),
                 ["BC_CourtOpposedPolicies"] = ("Laws Against Our Interests", "The realm is governed by measures this faction regards as harmful to its rights or ambitions. Each such law remains a source of grievance."),

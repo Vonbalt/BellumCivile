@@ -1149,6 +1149,7 @@ namespace BellumCivile.Behaviors
 
         private void StartExpulsionPersuasion()
         {
+            PoliticalContextBehavior.Parley();
             _expelPersuasionOptions.Clear();
             ConversationManager.StartPersuasion(
                 goalValue: C.FiefPersuasionGoal,
@@ -1394,6 +1395,7 @@ namespace BellumCivile.Behaviors
             Hero    target  = Hero.OneToOneConversationHero;
             Kingdom kingdom = Clan.PlayerClan.Kingdom;
             if (target?.Clan == null || kingdom == null || _currentQueryTargetClan == null) return;
+            PoliticalContextBehavior.Parley();
 
             var bribeItem = new ExpulsionVoteBribeBarterable(
                 target.Clan, kingdom, _currentQueryTargetClan, _swayToExpel, _queriedScore, Hero.MainHero);

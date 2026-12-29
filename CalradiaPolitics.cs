@@ -8,7 +8,7 @@ namespace BellumCivile
     internal enum FaithAffinity { Unknown, Same, Communion, Different, Hostile }
 
     // Bind the public APIs once, without loading third-party assemblies or storing their objects in saves.
-    internal sealed class CalradiaPolitics : IDisposable
+    internal sealed partial class CalradiaPolitics : IDisposable
     {
         internal const string TraitsApi = "TraitsOfCalradia.TraitsApi";
         internal const string FaithApi = "Faiths.FaithsApi";
@@ -25,6 +25,9 @@ namespace BellumCivile
         private readonly HashSet<string> _errors = new HashSet<string>();
         private readonly Func<bool> _traitsActive, _faithActive;
         private readonly Func<string, IReadOnlyList<string>> _view;
+        private readonly Func<string, string, bool> _known;
+        private readonly Func<string, string, float, bool> _together;
+        private readonly HashSet<(string, string)> _rivalries = new HashSet<(string, string)>();
         private readonly Func<string, string> _faith, _devotion;
         private readonly Func<string, string[]> _faithInfo;
         private readonly Func<string, string, bool> _communion, _hostile;
@@ -48,11 +51,36 @@ namespace BellumCivile
             {
                 _traitsActive = Bind<Func<bool>>(traits, "IsActive");
                 _view = Bind<Func<string, IReadOnlyList<string>>>(traits, "View");
+                _known = Bind<Func<string, string, bool>>(traits, "IsKnown");
+                _together = Bind<Func<string, string, float, bool>>(traits, "Together");
+                var register = Bind<Func<string, Func<string, string>, bool>>(traits, "RegisterEffects");
+                var unregister = Bind<Func<string, bool>>(traits, "UnregisterEffects");
+                if (_view != null && register != null && unregister != null)
+                {
+                    try
+                    {
+                        if (register(PullOwner, PoliticalTraits.Effects))
+                            _unsubscribe.Add(() => unregister(PullOwner));
+                    }
+                    catch (Exception ex) { Warn("Trait descriptions", ex); }
+                }
                 if (_view == null || _traitsActive == null) Warn("Unsupported Traits of Calradia API");
                 else Listen(traits, "Changed", (Action<string, string, bool>)TraitChanged);
             }
             if (faiths != null)
             {
+                _invocation = Bind<Func<string, string[]>>(faiths, "Invocation");
+                _canConvert = Bind<Func<string, string, string, string>>(faiths, "CanConvertHero");
+                _convert = Bind<Func<string, string, string, string, string>>(faiths, "TryConvertHero");
+                _holySites = Bind<Func<string, string[]>>(faiths, "HolySiteFaiths");
+                _siteInfo = Bind<Func<string, string[]>>(faiths, "HolySite");
+                _heresyOf = Bind<Func<string, string[]>>(faiths, "HeresyOf");
+                if (_holySites != null)
+                {
+                    Listen(faiths, "HolySiteChanged", (Action<string, string, string, string, string>)SiteChanged);
+                    var taking = faiths.Assembly.GetType("Faiths.HolyTaking");
+                    HasTaking = taking != null && Listen(taking, "Taken", (Action<string, string, string>)Taken);
+                }
                 _faithActive = Bind<Func<bool>>(faiths, "IsActive");
                 _faith = Bind<Func<string, string>>(faiths, "HeroFaithId");
                 _devotion = Bind<Func<string, string>>(faiths, "Devotion");
@@ -67,9 +95,10 @@ namespace BellumCivile
                 {
                     Listen(faiths, "HeroFaithChanged", (Action<string, string, string>)FaithChanged);
                     Listen(faiths, "PlayerFaithChanged", (Action<string, string, string, string>)PlayerChanged);
+                    Listen(faiths, "DevotionChanged", (Action<string, string, string>)DevotionChanged);
                 }
             }
-            Refresh();
+            Refresh(hourly: false);
         }
 
         private T Bind<T>(Type type, string name) where T : class
@@ -84,16 +113,17 @@ namespace BellumCivile
             return null;
         }
 
-        private void Listen(Type type, string name, Delegate handler)
+        private bool Listen(Type type, string name, Delegate handler)
         {
             try
             {
                 var signal = type.GetEvent(name, BindingFlags.Public | BindingFlags.Static);
-                if (signal?.EventHandlerType != handler.GetType()) return;
+                if (signal?.EventHandlerType != handler.GetType()) return false;
                 signal.AddEventHandler(null, handler);
                 _unsubscribe.Add(() => signal.RemoveEventHandler(null, handler));
+                return true;
             }
-            catch (Exception ex) { Warn(name, ex); }
+            catch (Exception ex) { Warn(name, ex); return false; }
         }
 
         private void Warn(string operation, Exception ex = null)
@@ -103,7 +133,15 @@ namespace BellumCivile
 
         private void TraitChanged(string id, string trait, bool added)
         {
-            if (OnThread && !string.IsNullOrEmpty(id)) _traits.Remove(id);
+            if (!OnThread || string.IsNullOrEmpty(id)) return;
+            _traits.Remove(id);
+            if (string.Equals(trait, "excommunicated", StringComparison.OrdinalIgnoreCase))
+                Chaplaincy.QualificationChanged(id);
+        }
+
+        private void DevotionChanged(string id, string before, string after)
+        {
+            if (HasFaith && before != after) Chaplaincy.QualificationChanged(id);
         }
 
         private void PlayerChanged(string id, string before, string after, string reason) =>
@@ -125,7 +163,7 @@ namespace BellumCivile
 
         // Eventless changes (initial deals, inherited faith and settlement conversions) are checked
         // only for previously requested heroes, with a fixed hourly budget.
-        internal void Refresh()
+        internal void Refresh(bool hourly = true)
         {
             if (!OnThread) return;
             try
@@ -137,16 +175,30 @@ namespace BellumCivile
             try
             {
                 bool ready = _faith != null && _faithActive?.Invoke() == true;
-                _inactiveHours = ready ? 0 : Math.Min(24, _inactiveHours + 1);
+                if (ready) _inactiveHours = 0;
+                else if (hourly) _inactiveHours = Math.Min(24, _inactiveHours + 1);
                 if (ready != _faithReady)
                 {
                     _faithReady = ready;
+                    _rivalries.Clear();
+                    _sites.Clear();
                     _faiths.Clear();
                     _review.Clear();
                     _invalidate?.Invoke(null);
                 }
-                if (!ready) return;
+                if (!ready || !hourly) return;
                 _hour++;
+                if (_hour % 24 == 0) _sites.Clear();
+                // Recognition can end a schism without changing either hero's faith.
+                if (_hour % 24 == 0 && _rivalries.Count != 0)
+                {
+                    try
+                    {
+                        if (_rivalries.RemoveWhere(pair => !_hostile(pair.Item1, pair.Item2)) != 0)
+                            _invalidate?.Invoke(null);
+                    }
+                    catch (Exception ex) { Warn("Heresy recognition", ex); }
+                }
                 int budget = Math.Min(ReviewBudget, _review.Count);
                 for (int i = 0; i < budget; i++)
                 {
@@ -158,7 +210,11 @@ namespace BellumCivile
                         continue;
                     }
                     _review.Enqueue(hero);
-                    SetFaith(hero, _faith(hero) ?? "");
+                    // A failed read for one hero must not disable religion for every realm.
+                    string faith;
+                    try { faith = _faith(hero); }
+                    catch (Exception ex) { Warn("Faith lookup", ex); continue; }
+                    SetFaith(hero, faith ?? "");
                 }
             }
             catch (Exception ex)
@@ -171,6 +227,21 @@ namespace BellumCivile
                 }
                 Warn("Faith refresh", ex);
             }
+        }
+
+        internal bool Known(string hero, string trait)
+        {
+            if (!HasTraits || _known == null) return true;
+            try { return _known(hero, trait); }
+            catch (Exception ex) { Warn("Trait discovery", ex); return false; }
+        }
+
+        internal void Parley(string hero)
+        {
+            if (!HasTraits || _together == null || string.IsNullOrEmpty(hero)) return;
+            // One shared occasion: renegotiating terms or trying a bribe isn't another day together.
+            try { _together(hero, "bellum:court", 1f); }
+            catch (Exception ex) { Warn("Political conversation", ex); }
         }
 
         internal PoliticalTraits Traits(string id, int day)
@@ -234,7 +305,11 @@ namespace BellumCivile
             try
             {
                 if (_communion?.Invoke(a, b) == true) return FaithAffinity.Communion;
-                if (_hostile?.Invoke(a, b) == true) return FaithAffinity.Hostile;
+                if (_hostile?.Invoke(a, b) == true)
+                {
+                    _rivalries.Add(string.CompareOrdinal(a, b) < 0 ? (a, b) : (b, a));
+                    return FaithAffinity.Hostile;
+                }
                 return FaithAffinity.Different;
             }
             catch (Exception ex) { Warn("Faith comparison", ex); return FaithAffinity.Unknown; }
@@ -271,6 +346,8 @@ namespace BellumCivile
             _traits.Clear();
             _faiths.Clear();
             _review.Clear();
+            _rivalries.Clear();
+            _sites.Clear();
         }
     }
 }

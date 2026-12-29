@@ -37,7 +37,7 @@ namespace BellumCivile.Behaviors
         public float RemainingDays { get; }
     }
 
-    public sealed class CouncilIncidentBehavior : CampaignBehaviorBase
+    public sealed partial class CouncilIncidentBehavior : CampaignBehaviorBase
     {
         internal const string RuntimeIncidentIdPrefix = "bc_council_incident_runtime_";
 
@@ -139,6 +139,9 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_CouncilIncident_AspectExpiryDays", ref _aspectExpiryDayByKey);
             dataStore.SyncData("BellumCivile_CouncilIncident_NextCheckDay", ref _nextIncidentCheckDay);
             dataStore.SyncData("BC_CouncilIncident_Work", ref _pendingWork);
+            dataStore.SyncData("BC_Conscience_Guest", ref _guest);
+            dataStore.SyncData("BC_Conscience_From", ref _guestFaith);
+            dataStore.SyncData("BC_Conscience_To", ref _crownFaith);
             dataStore.SyncData("BellumCivile_CouncilIncident_ScheduleKingdom", ref _incidentScheduleKingdomId);
             dataStore.SyncData("BellumCivile_CouncilIncident_Serial", ref _incidentSerial);
             dataStore.SyncData("BellumCivile_CouncilIncident_PendingEvent", ref _pendingEventId);
@@ -405,7 +408,7 @@ namespace BellumCivile.Behaviors
 
             CouncilIncidentDefinition definition = string.IsNullOrWhiteSpace(eventId)
                 ? FindFirstEligibleDefinition(kingdom, council)
-                : CouncilIncidentRegistry.GetDefinition(eventId);
+                : eventId == Conscience.Id ? Conscience : CouncilIncidentRegistry.GetDefinition(eventId);
             if (definition == null)
             {
                 result = "No eligible council incident was found.";
@@ -421,6 +424,11 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
+            if (definition == Conscience && !FindGuest(kingdom, council))
+            {
+                result = "No eligible vassal. Requires Faiths of Calradia, a qualified Chaplain and a vassal open to conversion.";
+                return false;
+            }
             QueueIncident(kingdom, council, definition);
             result = "Council incident queued: " + definition.Id;
             return true;
@@ -441,6 +449,13 @@ namespace BellumCivile.Behaviors
             if (HasPendingIncident || !seat.CheckPetition(day)) return;
             seat.MarkPetitionChecked();
             if (MBRandom.RandomFloat >= 0.25f) return;
+            if (seat.AssignmentId == Chaplaincy.Spread && PoliticalContextBehavior.Invitations != null
+                && !IsIncidentOnCooldown(realm, Conscience, day) && MBRandom.RandomInt(3) == 0
+                && FindGuest(realm, council))
+            {
+                QueueIncident(realm, council, Conscience);
+                return;
+            }
             var choices = CouncilIncidentRegistry.GetEligibleDefinitions(seat.Office, seat.AssignmentId)
                 .Where(d => !IsIncidentOnCooldown(realm, d, day)).ToList();
             if (choices.Count > 0) QueueIncident(realm, council, SelectWeightedDefinition(choices));
@@ -530,7 +545,8 @@ namespace BellumCivile.Behaviors
                 return;
 
             CouncilIncidentContext context = ResolvePendingContext();
-            CouncilIncidentDefinition definition = CouncilIncidentRegistry.GetDefinition(_pendingEventId);
+            CouncilIncidentDefinition definition = _pendingEventId == Conscience.Id
+                ? Conscience : CouncilIncidentRegistry.GetDefinition(_pendingEventId);
             if (context == null || definition == null)
             {
                 CancelPendingIncident("pending council incident context became invalid");
@@ -583,7 +599,7 @@ namespace BellumCivile.Behaviors
             CouncilIncidentContext context)
         {
             List<CouncilIncidentOptionDefinition> options = definition.GetOptions(context);
-            if (_pendingWork != 0)
+            if (_pendingWork != 0 && definition != Conscience)
                 options = CommissionOptions(context, options, _pendingWork);
             if (options.Count == 0)
                 return null;
@@ -750,6 +766,8 @@ namespace BellumCivile.Behaviors
 
         private void ClearPendingFields()
         {
+            _guest = null;
+            _guestFaith = _crownFaith = null;
             _pendingEventId = string.Empty;
             _pendingKingdomId = string.Empty;
             _pendingAssignmentId = string.Empty;
