@@ -105,6 +105,13 @@ internal static class MarriageProposalDialogueTests
             var playerLine = Lines["bc_specific_marriage_choose_player_relative"];
             var npcLine = Lines["bc_specific_marriage_choose_other_relative"];
             var ownHand = Lines["bc_specific_marriage_choose_player_self"];
+            check(Lines["bc_woo_terms"].Output == npcLine.Output && Lines["bc_woo_family"].Output == npcLine.Output
+                && Lines["bc_woo_reaction"].Input == npcLine.Output,
+                "Both courtship shortcuts reach the normal household choice, not a barter");
+            check(Lines["bc_home_woo"].Input == "hero_main_options" && Lines["bc_home_woo_ask_early"].Output == "hero_main_options"
+                && Lines["bc_home_woo_answer_consent"].Output == "bc_home_woo_vow" && Lines["bc_home_woo_vow"].Clickable != null
+                && Lines.Count(pair => pair.Value.Input == "bc_home_woo_argue" && pair.Value.Clickable != null) == 4,
+                "Personal proposals have an early answer, four persuasion options and a separate wedding confirmation");
             check(!Lines.ContainsKey("bc_betrothal_propose") && Lines.Count(pair => pair.Value.Input == "lord_talk_speak_diplomacy_2") == 1,
                 "Both ages start from a single proposal entry");
             check(Lines.ContainsKey("bc_marriage_estates_cancel")

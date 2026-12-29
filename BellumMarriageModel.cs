@@ -63,6 +63,7 @@ namespace BellumCivile
 
             var agreement = PlayerMarriageAgreementBehavior.Instance?.Find(firstHero, secondHero);
             if (!MarriageParticipantPolicy.SameMarriageStanding(firstHero, secondHero)
+                && !HouseholdWedding.Allows(firstHero, secondHero)
                 && !BetrothalBehavior.AllowsRetainerWedding(firstHero, secondHero)
                 && PlayerMarriageValidationScope.Current?.AllowsRetainerElevation(firstHero, secondHero) != true
                 && !(agreement?.Accepted == true && !agreement.StandingRequired)

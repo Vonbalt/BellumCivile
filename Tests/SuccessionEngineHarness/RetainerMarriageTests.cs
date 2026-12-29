@@ -417,6 +417,9 @@ internal static partial class RetainerMarriageTests
             Invalidate();
             CheckRetainerRoster(check, h, son, elevated, hired, wife, child);
             CheckRetainerClaims(check, h, titles, other, mother, wife, child, ancestral);
+            var courted = Person(other, "courted", true);
+            courted.Father = head;
+            CheckCourtship(check, h, proposal, Person(_player, "bride", true, true), Person(_player, "born", true), courted);
         }
         finally
         {

@@ -17,7 +17,7 @@ namespace BellumCivile.Behaviors
     /// Adds a player-controlled marriage proposal branch that lets the player pick
     /// both their own clan member and the specific bride/groom from the other clan.
     /// </summary>
-    public class SpecificMarriageProposalBehavior : CampaignBehaviorBase
+    public partial class SpecificMarriageProposalBehavior : CampaignBehaviorBase
     {
         private Hero _selectedPlayerHero;
         private Hero _selectedOtherHero;
@@ -35,10 +35,13 @@ namespace BellumCivile.Behaviors
         public override void RegisterEvents()
         {
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
+            CampaignEvents.BeforeHeroesMarried.AddNonSerializedListener(this, RewardCourtship);
+            RegisterServiceEvents();
         }
 
         public override void SyncData(IDataStore dataStore)
         {
+            SyncPersonalProposals(dataStore);
         }
 
         private void OnSessionLaunched(CampaignGameStarter starter)
@@ -48,6 +51,8 @@ namespace BellumCivile.Behaviors
             const string household = "bc_specific_marriage_household", terms = "bc_specific_marriage_confirm";
             const string done = "bc_specific_marriage_barter_result";
             const string reply = "{=BC_Marriage_SpokenReply}{BC_MARRIAGE_REPLY}";
+            RegisterCourtship(starter, household);
+            RegisterHouseholdCourtship(starter);
             void Cancel(string token) => starter.AddPlayerLine(token + "_cancel", token, "lord_pretalk",
                 "{=BC_Marriage_NeverMind}Actually, never mind.", null, ClearSelection, 90);
 
@@ -472,6 +477,7 @@ namespace BellumCivile.Behaviors
             { _householdFull = true; return; }
             int threshold = BellumCivileOptions.MarriageAcceptanceThreshold;
             float score = BellumMarriageStrategyHelper.DirectProposalScore(_selectedOtherHero, _selectedPlayerHero, destination, pledge);
+            if (PlayerIsSpouse && !pledge) score += CourtshipInterest(_selectedOtherHero, threshold);
             MarriageInterest interest = DirectMarriageNegotiation.Interest(score, threshold);
             if (interest == MarriageInterest.Unacceptable) { _termsRefused = true; return; }
 

@@ -1021,3 +1021,5 @@ Added a dynamic renown system allowing clans to gain and lose renown through mil
 Added lifetime village lordships as marriage settlements, allowing noble houses to strengthen marriage and betrothal proposals through guaranteed income.
 Updated and expanded optional integration with Traits of Calradia 1.0.189 and Faiths of Calradia 1.0.166.
 Added immersive messenger reports announcing royal deaths, changes of sovereign and the political climate surrounding each new reign.
+Integrated vanilla courtship with Bellum’s marriage negotiations, with successful or failed persuasion influencing marriage acceptance and dowry demands.
+Added the ability to marry companions and retainers through personal courtship, featuring unique backstory-based dialogue, relationship and service requirements, persuasion challenges and renown penalties based on clan tier.
