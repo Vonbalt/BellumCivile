@@ -116,14 +116,20 @@ internal static partial class RetainerMarriageTests
             && family.Select(r => r.GetHero()).SequenceEqual(new[] { _main, son, elevated })
             && staff.Select(r => r.GetHero()).SequenceEqual(new[] { hired, wife, child }),
             "The Clan menu groups the hired retainer, lord spouse and child together and elevates the son's spouse");
-        check(vm.CurrentSelectedMember == selected && vm.CompanionsText == "Retainers (3)" && vm.FamilyText.Contains("(3)")
+        check(vm.CurrentSelectedMember == selected && vm.CompanionsText == $"Retainers ({slots}/{_limit}) +2" && vm.FamilyText.Contains("(3)")
             && _player.Companions.Count == slots && wife.IsLord && child.IsLord && hired.IsWanderer,
             "Selection, occupations and the native recruitment count survive the roster correction");
-        var hint = ClanRetainerLimitMixin.LimitText(_player).ToString();
-        check(hint.StartsWith($"Companion Limit: {slots}/{_limit}\n") && hint.Contains("Children born to your retainers"),
-            "The retainer header explains native companion capacity separately from the household count");
+        var hint = ClanRetainerLimitMixin.LimitText(_player, vm).ToString();
+        check(hint.StartsWith($"Companion slots used: {slots}/{_limit}\nOutside the companion limit: 2\n") && hint.Contains("Children born to your retainers"),
+            "The retainer tooltip separates native companion slots from the two household members outside the limit");
         vm.SelectMember(child);
         check(vm.CurrentSelectedMember.GetHero() == child, "Native selection can still find a retainer's child");
+        staff.RemoveAt(2);
+        staff.RemoveAt(1);
+        ClanMemberHouseholdPatch.Refresh(vm);
+        check(vm.CompanionsText == $"Retainers ({slots}/{_limit})"
+            && ClanRetainerLimitMixin.LimitText(_player, vm).ToString().Contains("Outside the companion limit: 0"),
+            "The retainer heading omits +0 when all visible retainers occupy companion slots");
     }
 
     private static bool NoOrigin(ref Clan __result) { __result = null; return false; }

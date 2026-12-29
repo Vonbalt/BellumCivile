@@ -9,6 +9,9 @@ namespace BellumCivile.Patches
     [HarmonyPatch(typeof(ClanMembersVM), nameof(ClanMembersVM.RefreshMembersList))]
     internal static class ClanMemberHouseholdPatch
     {
+        internal static int OutsideLimit(Clan clan, ClanMembersVM roster) =>
+            roster.Companions.Count(row => row.GetHero() is Hero hero && !clan.Companions.Contains(hero));
+
         [HarmonyPostfix]
         internal static void Refresh(ClanMembersVM __instance)
         {
@@ -36,8 +39,13 @@ namespace BellumCivile.Patches
 
             __instance.FamilyText = new TextObject("{=BC_ClanRoster_Family}Family ({COUNT})")
                 .SetTextVariable("COUNT", family.Count).ToString();
-            __instance.CompanionsText = new TextObject("{=BC_ClanRoster_RetainerHeading}Retainers ({COUNT})")
-                .SetTextVariable("COUNT", retainers.Count).ToString();
+            int extra = OutsideLimit(clan, __instance);
+            __instance.CompanionsText = new TextObject(extra > 0
+                ? "{=BC_ClanRoster_RetainersExtra}Retainers ({USED}/{LIMIT}) +{EXTRA}"
+                : "{=BC_ClanRoster_Retainers}Retainers ({USED}/{LIMIT})")
+                .SetTextVariable("USED", clan.Companions.Count)
+                .SetTextVariable("LIMIT", clan.CompanionLimit)
+                .SetTextVariable("EXTRA", extra).ToString();
         }
     }
 }

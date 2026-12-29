@@ -19,7 +19,7 @@ namespace BellumCivile.UI
                 if (!stances.TryGetValue(policy.StringId, out var stance)) continue;
                 bool supported = stance == CourtPolicyStance.Support;
                 var hint = new TaleWorlds.Localization.TextObject("{=BC_PolicyLastingInterest}This law's lasting effects on the faction's interests determine its contribution to mood. Willingness to grant further royal authority may change with confidence in the Crown; consult the policy card for the current political stance.");
-                var item = new AgendaItemVM(policy.Name.ToString(), Color.ConvertStringToColor(supported ? "#82E06AFF" : "#FF6B6BFF"), hint.ToString());
+                var item = new AgendaItemVM(policy.Name.ToString(), supported ? Color.ConvertStringToColor("#82E06AFF") : Colors.Red, hint.ToString());
                 (supported ? support : oppose).Add(item);
             }
         }

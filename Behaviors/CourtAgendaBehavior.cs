@@ -318,8 +318,13 @@ namespace BellumCivile.Behaviors
             }
             else status = StatusLabel(agenda.State);
             if (compact)
+            {
                 status = new TextObject(CourtAgendaPresentation.Status(agenda?.State, agenda?.CrisisInterventionPending == true,
                     IsCampaignObjective(agenda), IsSubjugationObjective(agenda), IsClaimObjective(agenda), IsDynastic(agenda), IsProtection(agenda), IsTrade(agenda), IsTitleGrant(agenda), IsRally(agenda), IsLiberation(agenda)));
+                if (realm?.StringId != null && (agenda == null || (!agenda.Manual && !agenda.CrisisInterventionPending
+                    && !agenda.IsUnopened && !agenda.IsFiled && !agenda.IsOngoingObjective)))
+                    status = NextTermStatus(realm, agenda == null || agenda.State == CourtAgendaState.NotProposed ? null : status);
+            }
             if (agenda != null && (agenda.CrisisInterventionPending || agenda.State == CourtAgendaState.Crisis)
                 && CourtChallengeGraceBlock(agenda) is TextObject grace)
                 status = grace;
@@ -336,6 +341,24 @@ namespace BellumCivile.Behaviors
                     .SetTextVariable("AGENDA", text).SetTextVariable("DEADLINE", dateText);
             }
             return text.ToString();
+        }
+
+        private TextObject NextTermStatus(Kingdom realm, TextObject result)
+        {
+            // Reading the agenda must not start a term or reset its saved boundary.
+            double now = CampaignTime.Now.ToDays;
+            double next = _nextTerms.TryGetValue(realm.StringId, out var date)
+                ? date.ToDays : CourtAgendaRules.NextBoundary(now, BellumCivileOptions.CourtTermDays);
+            int days = (int)Math.Ceiling(next - now);
+            if (result == null)
+                return days <= 0 ? new TextObject("{=BC_AgendaTermDue}next term due today")
+                    : days == 1 ? new TextObject("{=BC_AgendaTermTomorrow}awaiting next term in 1 day")
+                    : new TextObject("{=BC_AgendaTermDays}awaiting next term in {DAYS} days").SetTextVariable("DAYS", days);
+
+            return new TextObject(days <= 0 ? "{=BC_AgendaResultTermDue}{RESULT}, next term due today"
+                : days == 1 ? "{=BC_AgendaResultTermTomorrow}{RESULT}, next term in 1 day"
+                : "{=BC_AgendaResultTermDays}{RESULT}, next term in {DAYS} days")
+                .SetTextVariable("RESULT", result).SetTextVariable("DAYS", days);
         }
 
         private static TextObject StatusLabel(CourtAgendaState state)

@@ -49,6 +49,14 @@ internal static class CourtTermPreparationTests
     private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Days((float)_day); return false; }
     private static bool All(ref MBReadOnlyList<Kingdom> __result) { __result = new MBReadOnlyList<Kingdom>(Realms); return false; }
     private static bool DateLabel(ref string __result) { __result = "Winter 6, 1085"; return false; }
+    private static bool Policies(ref MBReadOnlyList<PolicyObject> __result)
+    {
+        var senate = Blank<PolicyObject>();
+        senate.StringId = "senate";
+        __result = new MBList<PolicyObject> { senate };
+        return false;
+    }
+    private static bool PolicyName(ref TextObject __result) { __result = new TextObject("Senate"); return false; }
     private static bool Term(ref float __result) { __result = _term; return false; }
     private static bool Deliberation(ref int __result) { __result = _deliberation; return false; }
     private static bool Player(ref Clan __result) { __result = _player; return false; }
@@ -144,6 +152,39 @@ internal static class CourtTermPreparationTests
                 check(!Pending(new CourtAgendaRecord { State = state }), "Live court business remains visible while the next term is queued: " + state);
             check((string)Call(restored, "DescribeAgendaEntry", waiting, faction, true, null)
                 == "Current agenda: To be announced in the following days.", "The waiting announcement uses its localized display text");
+            double beforeCountdown = _day;
+            string Agenda() => restored.DescribeAgenda(_playerRealm, faction, compact: true);
+            Patch(typeof(PolicyObject), "All", nameof(Policies), true);
+            Patch(typeof(TaleWorlds.Core.PropertyObject), "Name", nameof(PolicyName), true);
+            Patch(typeof(CampaignTime), nameof(CampaignTime.ToString), nameof(DateLabel));
+            var motion = new CourtAgendaRecord { Realm = _playerRealm, Faction = faction, PolicyId = "senate" };
+            string Motion(CourtAgendaState state)
+            {
+                motion.State = state;
+                return (string)Call(restored, "DescribeAgendaEntry", _playerRealm, faction, true, motion);
+            }
+            _day = 138.5;
+            check(Agenda() == "Current agenda: No motion proposed (awaiting next term in 30 days)",
+                "The countdown rounds up to the saved term boundary despite changed timing settings");
+            check(Motion(CourtAgendaState.Passed) == "Current agenda: Enact Senate (passed, next term in 30 days)"
+                && Motion(CourtAgendaState.Defeated).EndsWith("(rejected, next term in 30 days)")
+                && Motion(CourtAgendaState.Completed).EndsWith("(completed, next term in 30 days)")
+                && Motion(CourtAgendaState.Cancelled).EndsWith("(cancelled, next term in 30 days)"),
+                "Finished motions retain their result alongside the next term countdown");
+            check(Motion(CourtAgendaState.Voting).EndsWith("(voting)")
+                && Motion(CourtAgendaState.Deliberating).EndsWith("(deliberating)\nCourt session: Winter 6, 1085")
+                && !Motion(CourtAgendaState.PursuingObjective).Contains("next term"),
+                "Active ballots, deliberations and ongoing objectives retain their own status and dates");
+            motion.Manual = true;
+            check(Motion(CourtAgendaState.Passed).EndsWith("(passed)"), "Manual business does not imply a wait for another term");
+            motion.Manual = false;
+            _day = 167.5;
+            check(Agenda().EndsWith("(awaiting next term in 1 day)") && Motion(CourtAgendaState.Passed).EndsWith("(passed, next term in 1 day)"),
+                "The final day uses singular wording");
+            _day = 168;
+            check(Agenda().EndsWith("(next term due today)") && Motion(CourtAgendaState.Defeated).EndsWith("(rejected, next term due today)"),
+                "A due term never displays zero days");
+            _day = beforeCountdown;
             var originalRuler = Rulers[waiting]; Rulers[waiting] = _player;
             check(!Pending(null) && Pending(null, faction), "Player Crown actions are not replaced by an automatic agenda placeholder");
             Rulers[waiting] = originalRuler;
@@ -165,7 +206,6 @@ internal static class CourtTermPreparationTests
             foreach (var field in typeof(CourtTermPreparationRecord).GetFields())
                 check(field.IsDefined(typeof(TaleWorlds.SaveSystem.SaveableFieldAttribute), false), "Pending term field is saveable: " + field.Name);
 
-            Patch(typeof(CampaignTime), nameof(CampaignTime.ToString), nameof(DateLabel));
             Kingdom NamedRealm(string name)
             {
                 var realm = Blank<Kingdom>();

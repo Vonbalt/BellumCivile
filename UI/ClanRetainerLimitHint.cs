@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Bannerlord.UIExtenderEx.Attributes;
 using Bannerlord.UIExtenderEx.Prefabs2;
 using Bannerlord.UIExtenderEx.ViewModels;
+using BellumCivile.Patches;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ViewModelCollection.ClanManagement.Categories;
 using TaleWorlds.Core.ViewModelCollection.Information;
@@ -17,10 +18,11 @@ namespace BellumCivile.ViewModelMixin
 
         public ClanRetainerLimitMixin(ClanMembersVM vm) : base(vm) { }
 
-        internal static TextObject LimitText(Clan clan) =>
-            new TextObject("{=BC_ClanRoster_CompanionLimit}Companion Limit: {USED}/{LIMIT}{newline}Children born to your retainers do not count towards your companion limit.")
+        internal static TextObject LimitText(Clan clan, ClanMembersVM roster) =>
+            new TextObject("{=BC_ClanRoster_CompanionLimit}Companion slots used: {USED}/{LIMIT}{newline}Outside the companion limit: {EXTRA}{newline}{newline}Children born to your retainers do not use companion slots.")
                 .SetTextVariable("USED", clan.Companions.Count)
                 .SetTextVariable("LIMIT", clan.CompanionLimit)
+                .SetTextVariable("EXTRA", ClanMemberHouseholdPatch.OutsideLimit(clan, roster))
                 .SetTextVariable("newline", "\n");
 
         [DataSourceMethod]
@@ -28,7 +30,7 @@ namespace BellumCivile.ViewModelMixin
         {
             var clan = Clan.PlayerClan;
             if (!HouseholdMembership.Supports(clan)) return;
-            _hint = new HintViewModel(LimitText(clan));
+            _hint = new HintViewModel(LimitText(clan, ViewModel));
             _hint.ExecuteBeginHint();
         }
 
