@@ -20,6 +20,7 @@ namespace BellumCivile.Behaviors
         Hunger, Pay, Spirits, Favor, Quarrel, Fellowship, Rescue, FieldAttack, SiegeWorks, ForeignTown
     }
 
+    // FamilyBond is reserved for saves in which an adult was due to follow a departing parent.
     internal enum ServiceNotice { None, Objection, Praise, Warning, Resignation, Audience, Bound, Leaving, FamilyBond }
     internal enum Parting { None, Peaceful, Dismissed, Hostile, BrokenWord }
 
@@ -105,6 +106,12 @@ namespace BellumCivile.Behaviors
             if (!store.IsLoading) return;
             _company = _company ?? new List<CompanionService>();
             _released = _released ?? new Dictionary<Hero, double>();
+            foreach (var s in _company)
+                if (s?.Notice == ServiceNotice.FamilyBond)
+                {
+                    s.Notice = ServiceNotice.None;
+                    s.Subject = CampIssue.None;
+                }
         }
 
         public override void RegisterEvents()
@@ -154,7 +161,8 @@ namespace BellumCivile.Behaviors
             });
         }
 
-        internal static bool Retainer(Hero h) => h?.Clan != null && h.Clan == Clan.PlayerClan && h.IsAlive && !h.IsDisabled && h.CharacterObject != null
+        internal static bool Retainer(Hero h) => h?.Clan == Clan.PlayerClan && ServiceMember(h);
+        private static bool ServiceMember(Hero h) => h?.Clan != null && h.IsAlive && !h.IsDisabled && h.CharacterObject != null
             && !h.IsTemplate && !h.IsSpecial && h != Hero.MainHero && h != h.Clan?.Leader && HouseholdMembership.IsRetainer(h)
             && RegencyBehavior.Instance?.IsGeneratedRegent(h) != true;
         private static bool InCamp(Hero h) => Retainer(h) && !h.IsChild && h.IsActive && !h.IsPrisoner
@@ -303,7 +311,9 @@ namespace BellumCivile.Behaviors
         {
             Reconcile();
             if (!Enabled || _captain == null || MobileParty.MainParty == null) return;
-            foreach (var h in _released.Keys.Where(h => !h.IsAlive || h.Clan != null).ToList()) _released.Remove(h);
+            // A brief spell with another captain must not reset the player's waiting period.
+            foreach (var h in _released.Keys.Where(h => !h.IsAlive || h.Clan == Clan.PlayerClan
+                || h.Clan != null && !Refuses(h)).ToList()) _released.Remove(h);
             if (PartyBase.MainParty.IsStarving) Witness(CampIssue.Hunger);
             if (MobileParty.MainParty.HasUnpaidWages > 0) Witness(CampIssue.Pay);
             bool weekly = Now >= _nextMorale;

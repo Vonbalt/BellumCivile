@@ -34,6 +34,8 @@ internal static class CompanionOffspringTests
     private static bool PlayerHouse(ref Clan __result) { __result = _playerHouse; return false; }
     private static bool Dispatcher(ref CampaignEventDispatcher __result) { __result = _dispatcher; return false; }
     private static bool Skip() => false;
+    private static int _weaponSkill;
+    private static bool WeaponSkill(ref int __result) { __result = _weaponSkill; return false; }
     private static bool BirthDates(ref ValueTuple<CampaignTime, CampaignTime> __result)
     { __result = default; return false; }
     private static bool CreateBaby(CharacterObject character, ref Hero __result)
@@ -264,6 +266,27 @@ internal static class CompanionOffspringTests
             beforeNaming.Invoke(null, new object[] { ordinaryWanderer, true, Occupation.Wanderer });
             check(ordinaryWanderer.IsWanderer && oldNamedChild.Name.ToString() == "Edward the Robber",
                 "Non-birth creation, unchanged occupations, and characters already named are left alone");
+
+            // Characterize the unmodified native handler before allowing unemployed households.
+            // A real player clan is needed: otherwise the native null == null shortcut hides the fault.
+            _playerHouse = house;
+            foreach (string skill in new[] { "OneHanded", "TwoHanded", "Polearm", "Throwing", "Crossbow", "Bow" })
+                Patch(AccessTools.PropertyGetter(typeof(DefaultSkills), skill), nameof(Skip));
+            Patch(AccessTools.Method(typeof(Hero), nameof(Hero.GetSkillValue)), nameof(WeaponSkill));
+            var travel = Blank<TeleportationCampaignBehavior>();
+            var mature = AccessTools.Method(typeof(TeleportationCampaignBehavior), "OnHeroComesOfAge");
+            var displaced = Person(null, Occupation.Wanderer);
+            _weaponSkill = 99;
+            mature.Invoke(travel, new object[] { displaced });
+            check(displaced.IsNoncombatant, "Native coming of age skips a clanless noncombatant below 100 weapon skill");
+            _weaponSkill = 100;
+            mature.Invoke(travel, new object[] { Person(house) });
+            bool missingClan = false;
+            try { mature.Invoke(travel, new object[] { displaced }); }
+            catch (TargetInvocationException ex) when (ex.InnerException is NullReferenceException
+                && ex.InnerException.TargetSite == mature) { missingClan = true; }
+            check(!displaced.IsNoncombatant && missingClan,
+                "Native teleportation dereferences a missing clan for a combatant at 100; keep clanless minors out of the fallback");
         }
         finally
         {

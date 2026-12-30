@@ -30,7 +30,7 @@ namespace BellumCivile.Behaviors
             foreach (var s in _company)
             {
                 if (s.Word != CampIssue.None && Now >= s.Deadline && Retainer(s.Member)) SettleWord(s, Kept(s, s.Word));
-                if (s.Notice == ServiceNotice.None || s.Notice == ServiceNotice.Bound || s.Notice == ServiceNotice.FamilyBond
+                if (s.Notice == ServiceNotice.None || s.Notice == ServiceNotice.Bound
                     || !Retainer(s.Member)) continue;
                 ready = ready ?? ReadyToSpeak();
                 if (!ready.Value) continue;

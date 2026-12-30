@@ -27,40 +27,40 @@ namespace BellumCivile.Behaviors
     public sealed partial class CompanionLoyaltyBehavior
     {
         private bool _recruitment;
-        internal static bool Follows(bool child, bool married, bool landed, bool bound, bool independent) =>
-            child || !(married || landed || bound || independent);
+        private static bool SameService(Hero h, Hero other) => other?.Clan == h.Clan && ServiceMember(other);
 
-        private static bool Follows(Hero h) => Follows(h.IsChild, h.Spouse != null,
-            LordshipBehavior.Instance?.GetGrant(h) != null, LordshipBehavior.Instance?.GetIndenture(h) != null,
-            h.Children.Any(c => c.IsAlive) || BetrothalBehavior.IsReserved(h));
-
-        // Only the two parents and their own dependants. Never recurse through siblings or in-laws.
+        // Both parents' children, including stepchildren, but never another house's retainers.
         private static IEnumerable<Hero> Children(Hero h) => h.Children
-            .Concat(Retainer(h.Spouse) ? h.Spouse.Children : Enumerable.Empty<Hero>()).Distinct().Where(Retainer);
+            .Concat(SameService(h, h.Spouse) ? h.Spouse.Children : Enumerable.Empty<Hero>())
+            .Distinct().Where(child => SameService(h, child));
 
-        internal static IEnumerable<Hero> Household(Hero h)
+        internal static IEnumerable<Hero> Household(Hero h, bool includeChildren = true)
         {
-            if (!Retainer(h)) yield break;
+            if (!ServiceMember(h) || h.IsChild) yield break;
             yield return h;
-            if (Retainer(h.Spouse)) yield return h.Spouse;
-            foreach (var child in Children(h).Where(Follows)) yield return child;
+            if (SameService(h, h.Spouse)) yield return h.Spouse;
+            if (!includeChildren) yield break;
+            foreach (var child in Children(h))
+                if (child.IsChild) yield return child;
         }
 
         private static RetainerIndentureRecord Contract(Hero h) => LordshipBehavior.Instance?.GetIndenture(h)
-            ?? (Retainer(h.Spouse) ? LordshipBehavior.Instance?.GetIndenture(h.Spouse) : null);
+            ?? (SameService(h, h.Spouse) ? LordshipBehavior.Instance?.GetIndenture(h.Spouse) : null);
 
         private static bool ProtectedEstate(Hero h) => LordshipBehavior.Instance?.GetGrant(h)?.IsMarriageSettlement == true
-            || Retainer(h.Spouse) && LordshipBehavior.Instance?.GetGrant(h.Spouse)?.IsMarriageSettlement == true;
+            || SameService(h, h.Spouse) && LordshipBehavior.Instance?.GetGrant(h.Spouse)?.IsMarriageSettlement == true;
 
-        internal bool Pending(Hero h) => h != null && _company.Any(s => (s.Negotiating || s.Final)
-            && (s.Member == h || s.Member?.Spouse == h || h.Father == s.Member || h.Mother == s.Member));
+        internal bool Pending(Hero h) => h != null && h.Clan == Clan.PlayerClan
+            && _company.Any(s => (s.Negotiating || s.Final) && Household(s.Member, h.IsChild).Contains(h));
 
-        internal bool Refuses(Hero h) => h != null && _released.TryGetValue(h, out double until)
-            && (until > Now || h.GetRelationWithPlayer() < 0);
+        internal static int RehireDelay(Parting reason, int daysInYear) =>
+            reason == Parting.Hostile || reason == Parting.BrokenWord ? Math.Max(1, daysInYear) : 30;
+
+        internal bool Refuses(Hero h) => h != null && _released.TryGetValue(h, out double until) && Now < until;
 
         private static bool Safe(Hero h)
         {
-            if (!Retainer(h) || !h.IsActive && !h.IsChild || h.IsPrisoner || h.IsTraveling || h.IsPregnant
+            if (!ServiceMember(h) || !h.IsActive && !h.IsChild || h.IsPrisoner || h.IsTraveling || h.IsPregnant
                 || h.DeathMark != KillCharacterAction.KillCharacterActionDetail.None || h.PartyBelongedToAsPrisoner != null
                 || h.CurrentSettlement?.IsUnderSiege == true || h.CurrentSettlement?.IsUnderRaid == true
                 || h.GovernorOf?.Settlement?.IsUnderSiege == true || HostageCustodyGuard.IsProtected(h)
@@ -72,15 +72,19 @@ namespace BellumCivile.Behaviors
             var p = h.PartyBelongedTo;
             if (OwnsDepartingParty(h)) return false;
             return p == null || (p.IsActive && p.MapEvent == null && p.SiegeEvent == null && !p.IsCurrentlyAtSea
-                && !p.IsTransitionInProgress && !p.IsInNavalAutoTravel && p.ActualClan == Clan.PlayerClan && (p.LeaderHero != h ||
+                && !p.IsTransitionInProgress && !p.IsInNavalAutoTravel && p.ActualClan == h.Clan && (p.LeaderHero != h ||
                     !p.IsMainParty && p.Army == null && (p.IsLordParty || p.IsCaravan)));
         }
 
         // RemovePartyLeader clears Leader, but a lord party retains Owner until disband or replacement.
-        private static bool OwnsDepartingParty(Hero h) => Clan.PlayerClan.WarPartyComponents.Any(c =>
+        private static bool OwnsDepartingParty(Hero h) => h.Clan.WarPartyComponents.Any(c =>
             c?.MobileParty?.IsActive == true && c.MobileParty.Owner == h && c.MobileParty.LeaderHero != h);
 
-        internal static bool CanLeave(Hero h) => Retainer(h) && !h.IsChild && Contract(h) == null && Household(h).All(Safe);
+        internal static bool HasHouseholdIndenture(Hero h) => LordshipBehavior.Instance?.Ready == true
+            && ServiceMember(h) && !h.IsChild && Contract(h) != null;
+
+        internal static bool CanLeave(Hero h) => Campaign.Current != null && LordshipBehavior.Instance?.Ready == true
+            && ServiceMember(h) && !h.IsChild && Contract(h) == null && Household(h).All(Safe);
 
         private static void Leave(CompanionService s, Parting reason)
         {
@@ -99,15 +103,16 @@ namespace BellumCivile.Behaviors
                 .OrderBy(t => t.GatePosition.DistanceSquared(position)).FirstOrDefault();
         }
 
-        private bool CanSeekWork(Hero h) => _recruitment && h.IsWanderer && h.Spouse == null
-            && !h.Children.Any(c => c.IsAlive) && !Retainer(h.Mother) && !Retainer(h.Father);
+        // The fallback can place one adult in town, never split a couple or strand a minor.
+        internal bool CanSeekWork(Hero h) => _recruitment && h.IsWanderer && !h.IsChild && h.Spouse?.IsAlive != true
+            && !h.Children.Any(c => c.IsAlive && c.IsChild);
 
         private void Depart(CompanionService s)
         {
             Hero head = s.Member;
             if (!Retainer(head) || !_company.Contains(s)) return;
             var movers = Household(head).ToList();
-            var stays = Children(head).Except(movers).ToList();
+            var stays = Children(head).Where(child => !child.IsChild).ToList();
             // Do not leave a half-retired household if any one of its members is temporarily unavailable.
             if (!movers.All(Safe))
             {
@@ -116,8 +121,9 @@ namespace BellumCivile.Behaviors
                 s.Deferred = true;
                 return;
             }
-            Settlement town = CanSeekWork(head) ? SeekWork(head) : null;
-            if (CanSeekWork(head) && town == null) { s.NextCheck = Now + 1; return; }
+            bool seekWork = movers.Count == 1 && CanSeekWork(head);
+            Settlement town = seekWork ? SeekWork(head) : null;
+            if (seekWork && town == null) { s.NextCheck = Now + 1; return; }
             foreach (var h in movers)
             {
                 var party = h.PartyBelongedTo;
@@ -142,7 +148,6 @@ namespace BellumCivile.Behaviors
                 var child = Entry(h);
                 child.Parent = head;
                 child.Stayed = s.Exit;
-                if (OnlyBound(h)) child.Notice = ServiceNotice.FamilyBond;
                 Remember(h, s.Exit == Parting.BrokenWord ? -15 : s.Exit == Parting.Hostile ? -10 :
                     s.Exit == Parting.Dismissed ? -5 : -3, "family",
                     s.Exit == Parting.Peaceful ? 2 : s.Exit == Parting.Dismissed ? 3 : 5);
@@ -157,7 +162,7 @@ namespace BellumCivile.Behaviors
                     if (h.CurrentSettlement != null) LeaveSettlementAction.ApplyForCharacterOnly(h);
                     if (!h.IsActive) h.ChangeState(Hero.CharacterStates.Active);
                     EnterSettlementAction.ApplyForCharacterOnly(h, town);
-                    _released[h] = Now + 84;
+                    _released[h] = Now + RehireDelay(s.Exit, CampaignTime.DaysInYear);
                 }
                 else
                 {
@@ -176,10 +181,6 @@ namespace BellumCivile.Behaviors
                 : movers.Count > 1 ? "{=BC_CL_FamilyGone}{NAME} and family have left your service."
                 : "{=BC_CL_Left}{NAME} has left your service.");
         }
-
-        private static bool OnlyBound(Hero h) => LordshipBehavior.Instance?.GetIndenture(h) != null
-            && h.Spouse == null && LordshipBehavior.Instance?.GetGrant(h) == null && !h.Children.Any(c => c.IsAlive)
-            && !BetrothalBehavior.IsReserved(h);
     }
 }
 
@@ -193,9 +194,12 @@ namespace BellumCivile
         public static bool IsRulingFamilyMember(Hero hero) => hero?.Clan != null && HouseholdMembership.IsFamily(hero);
         public static bool HasActiveIndenture(Hero hero) => LordshipBehavior.Instance?.GetIndenture(hero) != null;
         public static bool HoldsLordship(Hero hero) => LordshipBehavior.Instance?.GetGrant(hero) != null;
-        // Departure policy is only defined for the player household.
+        // Queries take an employed adult. They never move anyone or initiate a loyalty review.
         public static Hero[] GetRetainerHousehold(Hero hero) => CompanionLoyaltyBehavior.Household(hero).ToArray();
-        public static bool CanLeaveService(Hero hero) => CompanionLoyaltyBehavior.Enabled && CompanionLoyaltyBehavior.CanLeave(hero);
+        public static Hero[] GetRetainerHouseholdAdults(Hero hero) => CompanionLoyaltyBehavior.Household(hero, includeChildren: false).ToArray();
+        public static Hero[] GetRetainerDependents(Hero hero) => CompanionLoyaltyBehavior.Household(hero).Where(h => h.IsChild).ToArray();
+        public static bool HasHouseholdIndenture(Hero hero) => CompanionLoyaltyBehavior.HasHouseholdIndenture(hero);
+        public static bool CanLeaveService(Hero hero) => CompanionLoyaltyBehavior.CanLeave(hero);
         public static bool IsPendingHouseholdDeparture(Hero hero) => CompanionLoyaltyBehavior.Enabled && CompanionLoyaltyBehavior.Current.Pending(hero);
     }
 }

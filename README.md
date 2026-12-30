@@ -509,7 +509,11 @@ The service keeps localized `TextObject` roots and formats intact, caches full/s
 
 With Traits of Calradia active, companions can also react to ordinary offensive victories over lords, building siege engines as the besieger and visiting towns of a different culture. These memories are worth +/-2 each, capped at 6 per source for 42 days. Per-witness cooldowns are 7, 14 and 21 days respectively; repeat visits to the same town do not qualify. Exceptional battles take precedence, and a siege aftermath can replace a queued comment about the works. Personality affects compatibility, friendship thresholds and mediation, not the minimum relation for leaving. Keep saved `CampIssue` values append-only.
 
-At -25 or worse a retainer warns the captain. After warning, seven days at -40 or worse allow a weekly departure roll. Persuasion or payment buys 30 days. Breaking a last promise, ignoring a requested meeting for 14 days or enforcing a bond without repairing relations can lead to departure without another appeal. Only relinquished village grants return; never revoke a life settlement. Revalidate the entire household before moving anyone. Retire dependants as living, disabled heroes. When Wanderers in AI Parties is registered, a lone eligible wanderer instead enters a safe town and is unavailable for rehire by the player for at least 84 days. Do not send families through single-hero recruitment.
+At -25 or worse a retainer warns the captain. After warning, seven days at -40 or worse allow a weekly departure roll. Persuasion or payment buys 30 days. Breaking a last promise, ignoring a requested meeting for 14 days or enforcing a bond without repairing relations can lead to departure without another appeal. Only relinquished village grants return; never revoke a life settlement.
+
+Recheck the departing couple and their minor children in the same service before moving anyone. Grown children stay, keep their own contracts and receive the parting memory and greeting. Loading clears the obsolete `FamilyBond` notice, not a personal bond or resignation. Promotion to a noble house uses separate family rules.
+
+Ordinary departures retire the movers as living, disabled heroes. When Wanderers in AI Parties is registered, an individual wanderer without a living spouse or minor children can instead seek work in a safe town. Parents and adult children do not prevent this. Bellum blocks player rehiring for 30 days after a peaceful departure or dismissal, or one campaign year after expulsion or a broken last promise. Existing deadlines are preserved. Do not send families through single-hero recruitment.
 
 On disposable saves with cheats enabled, use `civilwars.test_companion list`, then `civilwars.test_companion raid|quarrel|warning|leave <ID>` (choose one action). These are real conversations and consequences. Test both a party member and a remote retainer; save and reload during a promise or a messenger's journey. Run the harness with `--companion-loyalty` and `--household-membership`.
 
@@ -1304,6 +1308,17 @@ rebel holdings), `CrownTitleClaim` (disputed territory), `InstallRuler`, `Abdica
 (unclassified). Check current ownership and diplomacy before acting: a target is not authorization to attack.
 Territorial snapshots are session-only, shared across planners and invalidated by changes of ownership,
 allegiance, peace, the declaration or the relevant title hierarchy. Siege status is checked on each read.
+
+**Retainer households.** Query `BellumIntegration` on the campaign thread after session setup. Pass an adult retainer in a supported player or NPC clan. Roster calls return fresh `Hero[]` snapshots, empty for invalid heads. Recheck after changes in age, marriage or employment. These reads neither reserve nor transfer anyone.
+
+| Query | Meaning |
+| --- | --- |
+| `GetRetainerHousehold(hero)` | The adult, a spouse serving the same clan and their minor dependents. |
+| `GetRetainerHouseholdAdults(hero)` | The adult and any qualifying spouse, including the caller's subject first. |
+| `GetRetainerDependents(hero)` | Both adults' minor children in the same service, including stepchildren, without duplicates. |
+| `HasHouseholdIndenture(hero)` | Either adult has a live indenture. `HasActiveIndenture(hero)` checks only that hero. |
+| `CanLeaveService(hero)` | The registry is ready, neither adult is bound and all movers pass the current departure checks. This does not perform any required handover of duties. |
+| `IsPendingHouseholdDeparture(hero)` | The player loyalty system has a negotiation or departure pending for this member. Check separately from physical availability. |
 
 The lordship queries are available by reflection on `BellumCivile.BellumIntegration, BellumCivile`.
 `GetPlayerNominalFiefIds()` is public, static and parameterless, returning `IReadOnlyList<string>`.

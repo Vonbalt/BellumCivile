@@ -140,15 +140,6 @@ namespace BellumCivile.Behaviors
         private void Review(CompanionService s, int opinion)
         {
             var h = s.Member;
-            if (s.Notice == ServiceNotice.FamilyBond)
-            {
-                if (LordshipBehavior.Instance?.GetIndenture(h) == null)
-                {
-                    if (Follows(h)) Leave(s, Parting.Peaceful);
-                    else Clear(s);
-                }
-                return;
-            }
             if (s.Notice == ServiceNotice.Bound)
             {
                 if (Contract(h) == null)

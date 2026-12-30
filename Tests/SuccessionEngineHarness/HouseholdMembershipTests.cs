@@ -13,6 +13,8 @@ using TaleWorlds.Library;
 internal static class HouseholdMembershipTests
 {
     private static Hero _player;
+    private static Hero _unavailable;
+    private static bool Available(Hero __0, ref bool __result) { __result = __0 != _unavailable; return false; }
     private static Clan _house;
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static bool MainHero(ref Hero __result) { __result = _player; return false; }
@@ -60,6 +62,7 @@ internal static class HouseholdMembershipTests
         {
             harmony.Patch(AccessTools.PropertyGetter(typeof(Hero), "MainHero"), prefix: new HarmonyMethod(typeof(HouseholdMembershipTests), nameof(MainHero)));
             harmony.Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), prefix: new HarmonyMethod(typeof(HouseholdMembershipTests), nameof(PlayerClan)));
+            harmony.Patch(AccessTools.PropertyGetter(typeof(Hero), "IsChild"), prefix: new HarmonyMethod(typeof(HouseholdMembershipTests), nameof(Child)));
             var campaign = Blank<Campaign>(); AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { campaign });
             _house = House("household_player");
             _player = Person(_house, "household_head"); AccessTools.Field(typeof(Clan), "_leader").SetValue(_house, _player);
@@ -139,7 +142,6 @@ internal static class HouseholdMembershipTests
             check(Flag("IsRetainer", otherRetainer) && !Blood(otherRetainer, _player),
                 "Unrelated retainers and their bloodline rules remain unchanged");
             check(!Flag("IsFamily", null) && !Flag("IsRetainer", null), "Missing heroes remain safely unclassified");
-            harmony.Patch(AccessTools.PropertyGetter(typeof(Hero), "IsChild"), prefix: new HarmonyMethod(typeof(HouseholdMembershipTests), nameof(Child)));
             var parent = Person(_house, "parent");
             var mate = Person(_house, "mate");
             var child = Person(_house, "dependent");
@@ -151,15 +153,71 @@ internal static class HouseholdMembershipTests
             married.Father = parent;
             married.Spouse = Person(_house, "other_household");
             Invalidate();
-            check(new HashSet<Hero>(BellumIntegration.GetRetainerHousehold(parent)).SetEquals(new[] { parent, mate, child, grown }),
-                "The spouse's child and an unattached adult follow; an independent household stays intact");
+            check(new HashSet<Hero>(BellumIntegration.GetRetainerHousehold(parent)).SetEquals(new[] { parent, mate, child }),
+                "Only the couple and minor stepchild go; both married and unmarried adults stay");
+            check(BellumIntegration.GetRetainerHouseholdAdults(mate).SequenceEqual(new[] { mate, parent })
+                && BellumIntegration.GetRetainerDependents(parent).SequenceEqual(new[] { child })
+                && BellumIntegration.GetRetainerHousehold(grown).SequenceEqual(new[] { grown }),
+                "Adult and dependent queries agree from either spouse, grown children form their own unit");
+            check(!BellumIntegration.GetRetainerHousehold(child).Any() && !BellumIntegration.GetRetainerHousehold(null).Any()
+                && !BellumIntegration.CanLeaveService(child) && !BellumIntegration.CanLeaveService(null),
+                "Missing heroes and minors cannot initiate a departure");
+            var loyalty = new CompanionLoyaltyBehavior();
+            var company = (List<CompanionService>)AccessTools.Field(typeof(CompanionLoyaltyBehavior), "_company").GetValue(loyalty);
+            company.Add(new CompanionService { Member = parent, Notice = ServiceNotice.Leaving });
+            check(loyalty.Pending(parent) && loyalty.Pending(mate) && loyalty.Pending(child)
+                && !loyalty.Pending(grown) && !loyalty.Pending(married),
+                "A parent's departure reserves the couple and minor stepchild but not adults or their contracts");
+            child.StringId = "grown_up";
+            check(!loyalty.Pending(child) && !BellumIntegration.GetRetainerDependents(parent).Any(),
+                "A dependent coming of age before departure remains in service");
+
+            var hired = Person(abroad, "hired");
+            var partner = Person(abroad, "partner");
+            var infant = Person(abroad, "dependent");
+            var adult = Person(abroad, "adult_child");
+            hired.Spouse = partner;
+            infant.Mother = partner;
+            infant.Father = hired;
+            adult.Father = hired;
+            Invalidate();
+            check(BellumIntegration.GetRetainerHousehold(hired).SequenceEqual(new[] { hired, partner, infant })
+                && BellumIntegration.GetRetainerHouseholdAdults(partner).SequenceEqual(new[] { partner, hired })
+                && BellumIntegration.GetRetainerDependents(hired).Single() == infant
+                && !CompanionLoyaltyBehavior.Retainer(hired) && !loyalty.Pending(hired),
+                "NPC households use the same rules without starting player loyalty or duplicating a shared child");
+            check(!BellumIntegration.GetRetainerHousehold(foreignSpouse).Contains(_player),
+                "No cross-clan household transfer");
+            harmony.Patch(AccessTools.Method(typeof(CompanionLoyaltyBehavior), "Safe"),
+                prefix: new HarmonyMethod(typeof(HouseholdMembershipTests), nameof(Available)));
+            _unavailable = partner;
+            check(!BellumIntegration.CanLeaveService(hired), "One unavailable spouse blocks a household transfer");
+            _unavailable = infant;
+            check(!BellumIntegration.CanLeaveService(partner), "An unavailable minor blocks either parent");
+            _unavailable = adult;
+            check(BellumIntegration.CanLeaveService(hired) && BellumIntegration.CanLeaveService(partner),
+                "An unavailable grown child does not block either NPC parent");
+            var widowed = Person(_house, "widowed");
+            AccessTools.PropertySetter(typeof(Hero), "Occupation").Invoke(widowed, new object[] { Occupation.Wanderer });
+            var offspring = Person(_house, "independent");
+            offspring.Mother = widowed;
+            widowed.Father = parent;
+            Invalidate();
+            check(!loyalty.CanSeekWork(widowed), "No fallback when the recruitment mod is absent");
+            AccessTools.Field(typeof(CompanionLoyaltyBehavior), "_recruitment").SetValue(loyalty, true);
+            check(loyalty.CanSeekWork(widowed), "An adult parent and adult child do not prevent a lone wanderer seeking work");
+            offspring.StringId = "dependent";
+            check(!loyalty.CanSeekWork(widowed), "A minor cannot be abandoned for individual hiring");
+            offspring.StringId = "independent";
+            widowed.Spouse = otherRetainer;
+            check(!loyalty.CanSeekWork(widowed), "A living spouse cannot be abandoned for individual hiring");
         }
         finally
         {
             Invalidate(); harmony.UnpatchAll(harmony.Id);
             AccessTools.PropertySetter(typeof(LordshipBehavior), "Instance").Invoke(null, new object[] { oldRegistry });
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { oldCampaign });
-            _player = null; _house = null;
+            _player = _unavailable = null; _house = null;
         }
     }
 

@@ -187,19 +187,16 @@ namespace BellumCivile.Behaviors
         {
             var h = s.Member;
             var going = Household(h).Skip(1).ToList();
-            var staying = Children(h).Except(going).Where(x => !OnlyBound(x)).ToList();
-            var bound = Children(h).Where(OnlyBound).ToList();
+            var staying = Children(h).Where(child => !child.IsChild).ToList();
             string Names(System.Collections.Generic.IEnumerable<Hero> people) => string.Join(", ", people.Select(x => x.Name.ToString()));
             string terms = going.Count == 0 ? string.Empty : new TextObject("{=BC_CL_GoWith}Leaving with me: {KIN}.")
                 .SetTextVariable("KIN", Names(going)).ToString();
             if (staying.Count > 0) terms += "\n" + new TextObject("{=BC_CL_StayWith}Remaining in your service: {KIN}.")
                 .SetTextVariable("KIN", Names(staying));
-            if (bound.Count > 0) terms += "\n" + new TextObject("{=BC_CL_JoinLater}Following at the end of their indenture: {KIN}.")
-                .SetTextVariable("KIN", Names(bound));
             if (Household(h).Any(x => LordshipBehavior.Instance?.GetGrant(x) != null))
                 terms += "\n" + new TextObject("{=BC_CL_ReturnLand}Our lordships will be returned.");
             if (Contract(h) != null) terms += "\n" + new TextObject("{=BC_CL_ReleaseBond}Parting now will end our indentures.");
-            terms += "\n" + new TextObject(CanSeekWork(h) ? "{=BC_CL_SeekWork}I shall seek my fortune with another company."
+            terms += "\n" + new TextObject(going.Count == 0 && CanSeekWork(h) ? "{=BC_CL_SeekWork}I shall seek my fortune with another company."
                 : going.Count == 0 ? "{=BC_CL_Retire}Once I go, I shan't be coming back."
                 : "{=BC_CL_RetireKin}Once we leave, we shan't be coming back.");
             return terms.Trim();

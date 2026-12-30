@@ -13,6 +13,18 @@ using static BellumCivile.Behaviors.CompanionLoyaltyBehavior;
 
 internal static class CompanionLoyaltyTests
 {
+    private sealed class SavedCompany : IDataStore
+    {
+        internal List<CompanionService> Members = new List<CompanionService>();
+        public bool IsLoading => true;
+        public bool IsSaving => false;
+        public bool SyncData<T>(string key, ref T value)
+        {
+            if (key != "BC_Company") return false;
+            value = (T)(object)Members;
+            return true;
+        }
+    }
     private static readonly Dictionary<string, (string From, string To, bool Player)> Lines =
         new Dictionary<string, (string, string, bool)>();
     private static double _day;
@@ -108,9 +120,21 @@ internal static class CompanionLoyaltyTests
         check(DepartureChance(-40,0,0,0,false,false,false,false,0,0) == 40 &&
             DepartureChance(-100,-1,2,2,true,false,true,false,0,-100) == 90 &&
             DepartureChance(-40,1,-1,0,false,true,false,true,9,100) == 10, "Loyalty, home ties, grudges and chance bounds");
-        for (int mask = 0; mask < 16; mask++)
-            check(Follows(true,(mask&1)>0,(mask&2)>0,(mask&4)>0,(mask&8)>0)
-                && Follows(false,(mask&1)>0,(mask&2)>0,(mask&4)>0,(mask&8)>0) == (mask==0), "Dependants and independent adults " + mask);
+        foreach (int year in new[] { 24, 84, 365 })
+        {
+            check(RehireDelay(Parting.Peaceful, year) == 30 && RehireDelay(Parting.Dismissed, year) == 30,
+                "Ordinary departures use thirty days in a year of " + year);
+            check(RehireDelay(Parting.Hostile, year) == year && RehireDelay(Parting.BrokenWord, year) == year,
+                "Hostile departures and broken promises use a campaign year of " + year);
+        }
+        var legacy = new CompanionService { Notice = ServiceNotice.FamilyBond, Stayed = Parting.Hostile, Grudge = CampIssue.Raid };
+        var ownBond = new CompanionService { Notice = ServiceNotice.Bound };
+        var voluntary = new CompanionService { Notice = ServiceNotice.Leaving, Exit = Parting.Peaceful };
+        new CompanionLoyaltyBehavior().SyncData(new SavedCompany { Members = { legacy, ownBond, voluntary } });
+        check(!legacy.Negotiating && legacy.Notice == ServiceNotice.None && legacy.Stayed == Parting.Hostile
+            && legacy.Grudge == CampIssue.Raid, "Old family bond is cleared, preserving the adult's greeting and grievance");
+        check(ownBond.Notice == ServiceNotice.Bound && voluntary.Notice == ServiceNotice.Leaving,
+            "Personal obligations and voluntary departures survive the migration");
 
         var harmony = new Harmony("bellum.tests.loyalty");
         try
@@ -142,6 +166,14 @@ internal static class CompanionLoyaltyTests
             Patch(AccessTools.Method(type, "News"), nameof(Skip));
             var pledge = AccessTools.Method(type, "Pledge");
             var settle = AccessTools.Method(type, "SettleWord");
+            _day = 100;
+            var wanderer = (Hero)FormatterServices.GetUninitializedObject(typeof(Hero));
+            var cooldowns = (Dictionary<Hero, double>)AccessTools.Field(type, "_released").GetValue(b);
+            cooldowns[wanderer] = _day + RehireDelay(Parting.Peaceful, 84);
+            _day = 129.99;
+            check(b.Refuses(wanderer), "A former retainer cannot return early");
+            _day = 130;
+            check(!b.Refuses(wanderer), "Bellum's rehire block ends on the recorded deadline");
             _day = 100;
             _opinion = 0;
             s = new CompanionService { Subject = CampIssue.Raid, Notice = ServiceNotice.Objection };

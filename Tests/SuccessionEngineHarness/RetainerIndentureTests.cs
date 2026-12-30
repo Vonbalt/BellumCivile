@@ -8,6 +8,7 @@ using BellumCivile.Behaviors;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.CampaignSystem.Conversation;
 using TaleWorlds.Core;
@@ -95,6 +96,10 @@ internal static class RetainerIndentureTests
         {
             GameTexts.Initialize(new GameTextManager());
             var campaign = Blank<Campaign>();
+            var loyalty = new CompanionLoyaltyBehavior();
+            var manager = Blank<CampaignBehaviorManager>();
+            Set(manager, "_campaignBehaviors", new List<CampaignBehaviorBase> { loyalty });
+            campaign.AddCampaignBehaviorManager(manager);
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { campaign });
             ticks.SetValue(null, 24000L); _day = 10; _year = 84; _payments = _paid = 0;
             Patch(typeof(Clan), "PlayerClan", nameof(Player)); Patch(typeof(Hero), "MainHero", nameof(Head));
@@ -114,6 +119,10 @@ internal static class RetainerIndentureTests
             _head = Person(_player, "head"); Set(_player, "_leader", _head);
             var otherHead = Person(_other, "other_head"); Set(_other, "_leader", otherHead);
             var retainer = Person(_player, "retainer"); var foreign = Person(_other, "foreign");
+            var parent = Person(_player, "parent");
+            retainer.Father = parent;
+            var pending = (List<CompanionService>)AccessTools.Field(typeof(CompanionLoyaltyBehavior), "_company").GetValue(loyalty);
+            pending.Add(new CompanionService { Member = parent, Notice = ServiceNotice.Leaving });
             var kin = Person(_player, "kin"); kin.Father = _head;
             _minor = Person(_player, "minor");
             void Invalidate() => AccessTools.Method(Membership, "Invalidate").Invoke(null, new object[] { null });
@@ -130,6 +139,8 @@ internal static class RetainerIndentureTests
             RetainerIndentureRecord Contract(LordshipBehavior registry, Hero hero) => (RetainerIndentureRecord)Call(registry, "GetIndenture", hero);
             bool Support(LordshipBehavior registry, Hero hero) => (bool)Call(registry, "HasServiceSupport", hero);
             var behavior = Fresh();
+            check(BellumIntegration.IsPendingHouseholdDeparture(parent) && !BellumIntegration.IsPendingHouseholdDeparture(retainer),
+                "A departing parent does not block an adult retainer signing or renewing an indenture");
             foreach (Hero invalid in new[] { _head, kin, _minor, foreign, null })
                 check(!Sign(behavior, invalid, 1), "Indentures exclude family, minors, foreign members and missing recipients: " + invalid?.StringId);
             foreach (int invalid in new[] { -1, 0, 4, int.MaxValue })
@@ -143,6 +154,9 @@ internal static class RetainerIndentureTests
                 check(Sign(behavior, retainer, term.years) && _head.Gold == 100000 - term.fee && retainer.Gold == 100 + term.fee,
                     "The full fee goes to the retainer exactly once: " + term.years);
                 var contract = Contract(behavior, retainer);
+                check(BellumIntegration.HasHouseholdIndenture(retainer) && !BellumIntegration.HasHouseholdIndenture(parent)
+                    && !BellumIntegration.CanLeaveService(retainer),
+                    "An active indenture prevents outside employment");
                 check(contract.Employer == _player && contract.Holder == retainer && contract.EndDay == 10 + term.years * 84
                     && Support(behavior, retainer), "The selected term grants service support for actual campaign years: " + term.years);
                 check(behavior.GetGrant(retainer) == null && !(bool)AccessTools.Method(Membership, "IsFamily").Invoke(null, new object[] { retainer }),
