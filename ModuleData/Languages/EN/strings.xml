@@ -8868,6 +8868,12 @@
     <string id="BC_Woo_Blessing" text="Were the choice mine alone, you would have my answer already. Speak with {BC_WOO_HEAD}. I shall make my wishes known." />
     <string id="BC_Woo_Terms" text="We have spoken of our wishes. Shall we now settle the terms of our marriage?" />
     <string id="BC_Woo_Family" text="I have spoken with {BC_COURTED}, and we are of one mind concerning our marriage. I have come to seek your blessing." />
+    <string id="BC_Woo_AskHead" text="You have agreed to wed. Seek the blessing of {HEAD}, who speaks for the house." />
+    <string id="BC_Woo_War" text="Courtship must wait until your houses are at peace." />
+    <string id="BC_Woo_RetrySoon" text="Give {HERO} time to reconsider. You may ask again tomorrow." />
+    <string id="BC_Woo_RetryDays" text="Give {HERO} time to reconsider. You may ask again in {DAYS} days." />
+    <string id="BC_Woo_NextVisit" text="Let a full day pass before you speak of your future together again." />
+    <string id="BC_Woo_Restricted" text="You cannot pursue this courtship at present." />
     <string id="BC_Woo_MyTerms" text="You know my heart. Now tell me what you propose for our two houses." />
     <string id="BC_Woo_MyRebuff" text="I have not forgotten our last conversation. You had best have a very good reason for asking me again." />
     <string id="BC_Woo_MyDoubts" text="You know my reservations. Still, I owe it to my house to hear your terms." />

@@ -156,7 +156,7 @@ namespace BellumCivile.Behaviors
             && (Romance.GetCourtedHeroInOtherClan(second, first) is Hero secondChoice ? secondChoice == first : true);
 
         // Mirror the native three-generation kinship gate without bypassing its adulthood check.
-        private static bool KinWithin(Hero first, Hero second, int depth)
+        internal static bool KinWithin(Hero first, Hero second, int depth)
         {
             bool Contains(Hero ancestor, Hero descendant, int left) => descendant != null && (ancestor == descendant
                 || left > 0 && (Contains(ancestor, descendant.Father, left - 1) || Contains(ancestor, descendant.Mother, left - 1)));

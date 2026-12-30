@@ -74,6 +74,7 @@ internal static partial class RetainerMarriageTests
                 "Disabling the overhaul restores the native final barter");
             _marriageEnabled = true;
             _conversationHero = noble;
+            CheckCourtshipOptions(check, proposal, state, noble);
             var leader = AccessTools.Field(typeof(Clan), "_leader");
             var former = noble.Clan.Leader;
             leader.SetValue(noble.Clan, noble);

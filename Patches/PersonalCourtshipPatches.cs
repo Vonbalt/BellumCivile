@@ -44,19 +44,28 @@ namespace BellumCivile.Patches
             if (BellumCivileOptions.EnableBellumStrategicMarriageLogic) __1 = Hero.MainHero;
         }
 
-        // Native tests for leadership before temporary military obligations, then
-        // permanently rejects an otherwise viable pair just by opening the menu.
-        [HarmonyPrefix, HarmonyPatch("conversation_romance_blocked_on_condition")]
-        private static bool BusyLeader(ref bool __result)
+        // Attach hints to the existing lines once, keeping their native consequences and persuasion tasks.
+        [HarmonyPostfix, HarmonyPatch("AddDialogs")]
+        private static void CourtshipOptions(RomanceCampaignBehavior __instance)
         {
+            var manager = Campaign.Current?.ConversationManager;
+            if (manager == null || !(AccessTools.Field(typeof(ConversationManager), "_sentences")?.GetValue(manager)
+                is List<ConversationSentence> sentences)) return;
+            foreach (var line in sentences)
+                if (line.OnCondition?.Target == __instance)
+                    SpecificMarriageProposalBehavior.AttachCourtshipHint(line, __instance);
+        }
+
+        // Older saves may contain a rejection caused by merely viewing a blocked courtship.
+        // Without any rolls vanilla has neither a cooldown nor a valid reply to a retry.
+        [HarmonyPostfix, HarmonyPatch("conversation_courtship_cooldown_expired_on_condition")]
+        private static void AllowUnrecordedRetry(List<PersuasionAttempt> ____previousRomancePersuasionAttempts, ref bool __result)
+        {
+            if (__result || !BellumCivileOptions.EnableBellumStrategicMarriageLogic) return;
             var partner = Hero.OneToOneConversationHero;
-            if (!BellumCivileOptions.EnableBellumStrategicMarriageLogic || partner?.Clan == null
-                || partner.Clan.Leader != partner || Hero.MainHero?.Clan == null || Hero.MainHero.Clan.Leader != Hero.MainHero
-                || !(partner.IsPrisoner || partner.PartyBelongedTo?.Army != null || partner.PartyBelongedTo?.MapEvent != null
-                    || Hero.MainHero.PartyBelongedTo?.Army != null || Hero.MainHero.PartyBelongedTo?.MapEvent != null)
-                || FactionManager.IsAtWarAgainstFaction(Hero.MainHero.MapFaction, partner.MapFaction)) return true;
-            __result = false;
-            return false;
+            if (partner != null && SpecificMarriageProposalBehavior.IsRetry(Romance.GetRomanticLevel(Hero.MainHero, partner))
+                && !____previousRomancePersuasionAttempts.Any(a => a.PersuadedHero == partner))
+                __result = true;
         }
 
         [HarmonyPrefix, HarmonyPatch("conversation_fail_courtship_on_consequence")]

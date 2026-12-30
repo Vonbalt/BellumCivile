@@ -620,6 +620,16 @@ namespace BellumCivile.Behaviors
 
         private static TextObject CandidateReason(Hero hero)
         {
+            var reason = CandidateCircumstances(hero);
+            if (reason != null) return reason;
+            bool eligible = hero.IsChild ? BetrothalBehavior.CanPledgeParticipant(hero, allowRetainer: true) : hero.CanMarry();
+            return eligible ? null : new TextObject("{=BC_Marriage_CandidateUnavailable}{HERO} is unavailable for marriage at present.")
+                .SetTextVariable("HERO", hero.Name);
+        }
+
+        // The native courtship conditions already call CanMarry, including quest and mod vetoes.
+        private static TextObject CandidateCircumstances(Hero hero)
+        {
             TextObject Reason(string key, string text) => new TextObject(key + text).SetTextVariable("HERO", hero.Name);
             if (hero?.Clan == null) return new TextObject("{=BC_Marriage_AgreementChanged}This marriage can no longer proceed on the agreed terms.");
             if (hero.Spouse != null) return Reason("{=BC_Marriage_CandidateMarried}", "{HERO} is already married.");
@@ -644,8 +654,7 @@ namespace BellumCivile.Behaviors
             if (offers != null && (offers.IsHeroEngaged(hero)
                 || PlayerMarriageAgreementBehavior.ActivePlayer == hero || PlayerMarriageAgreementBehavior.ActiveOther == hero))
                 return Reason("{=BC_Marriage_CandidateEngaged}", "{HERO} is already promised in another marriage offer.");
-            bool eligible = hero.IsChild ? BetrothalBehavior.CanPledgeParticipant(hero, allowRetainer: true) : hero.CanMarry();
-            return eligible ? null : Reason("{=BC_Marriage_CandidateUnavailable}", "{HERO} is unavailable for marriage at present.");
+            return null;
         }
 
         private static bool CanSelectPair(Hero player, Hero other, Clan otherClan, out TextObject reason)

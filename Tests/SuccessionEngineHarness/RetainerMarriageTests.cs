@@ -116,7 +116,7 @@ internal static partial class RetainerMarriageTests
             h.Patch(AccessTools.PropertyGetter(typeof(Hero), "OneToOneConversationHero"),
                 prefix: new HarmonyMethod(typeof(RetainerMarriageTests), nameof(ConversationHero)) { priority = Priority.Last });
             Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), nameof(Player));
-            Patch(AccessTools.Method(typeof(FactionManager), "IsAtWarAgainstFaction"), nameof(No));
+            Patch(AccessTools.Method(typeof(FactionManager), "IsAtWarAgainstFaction"), nameof(CourtshipWar));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "Age"), nameof(Age));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "Name"), nameof(Name));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "IsChild"), nameof(Child));

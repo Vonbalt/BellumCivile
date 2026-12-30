@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
@@ -25,9 +24,8 @@ namespace BellumCivile.Behaviors
             if (terms?.Negotiated != true || terms.Player != Hero.MainHero || !BellumCivileOptions.EnableBellumStrategicMarriageLogic
                 || !(first == terms.Player && second == terms.Other || first == terms.Other && second == terms.Player)
                 || Romance.GetRomanticLevel(first, second) != Level.CoupleAgreedOnMarriage) return;
-            var romance = Campaign.Current.GetCampaignBehavior<RomanceCampaignBehavior>();
-            if (romance == null || !(AccessTools.Field(typeof(RomanceCampaignBehavior), "_previousRomancePersuasionAttempts")
-                ?.GetValue(romance) is List<PersuasionAttempt> attempts)) return;
+            var attempts = CourtshipAttempts(Campaign.Current.GetCampaignBehavior<RomanceCampaignBehavior>());
+            if (attempts == null) return;
             foreach (var attempt in attempts)
             {
                 if (attempt.PersuadedHero != terms.Other || !attempt.IsSuccesful() || attempt.Args == null) continue;
@@ -90,16 +88,17 @@ namespace BellumCivile.Behaviors
 
             starter.AddPlayerLine("bc_woo_terms", "hero_main_options", household + "_prompt",
                 "{=BC_Woo_Terms}We have spoken of our wishes. Shall we now settle the terms of our marriage?",
-                () => CourtshipPartner(true) != null, () => ChooseCourted(true), 121);
+                () => AgreedPartner(true) != null, () => ChooseCourted(true), 121,
+                (out TextObject hint) => CanDiscussTerms(true, out hint));
             starter.AddPlayerLine("bc_woo_family", "hero_main_options", household + "_prompt",
                 "{=BC_Woo_Family}I have spoken with {BC_COURTED}, and we are of one mind concerning our marriage. I have come to seek your blessing.",
                 () =>
                 {
-                    Hero partner = CourtshipPartner(false);
+                    Hero partner = AgreedPartner(false);
                     if (partner == null) return false;
                     MBTextManager.SetTextVariable("BC_COURTED", partner.Name);
                     return true;
-                }, () => ChooseCourted(false), 120);
+                }, () => ChooseCourted(false), 120, (out TextObject hint) => CanDiscussTerms(false, out hint));
             starter.AddDialogLine("bc_woo_reaction", household + "_prompt", household,
                 "{=BC_Marriage_SpokenReply}{BC_MARRIAGE_REPLY}", CourtshipReply, SetHouseholdChoices, 115);
         }
@@ -110,25 +109,54 @@ namespace BellumCivile.Behaviors
                 TaleWorlds.CampaignSystem.Encounters.PlayerEncounter.LeaveEncounter = true;
         }
 
-        private Hero CourtshipPartner(bool self)
+        private static Hero AgreedPartner(bool self)
         {
-            if (!BellumCivileOptions.EnableBellumStrategicMarriageLogic || Hero.MainHero?.Spouse != null
-                || Hero.OneToOneConversationHero?.Clan?.Leader != Hero.OneToOneConversationHero
-                || Campaign.Current?.Romance == null) return null;
             Hero speaker = Hero.OneToOneConversationHero;
-            if (speaker == null) return null;
+            if (!BellumCivileOptions.EnableBellumStrategicMarriageLogic || Hero.MainHero?.Clan == null || Hero.MainHero.Spouse != null
+                || speaker?.Clan?.Leader == null || (!self && speaker.Clan.Leader != speaker)
+                || Campaign.Current?.Romance == null) return null;
+            // A new house head can change the partner's standing after consent. The negotiated
+            // terms, not the opening courtship rules, decide whether the marriage can proceed.
+            if (speaker.Clan == Hero.MainHero.Clan) return null;
+            if (self) return Romance.GetRomanticLevel(Hero.MainHero, speaker) == Level.CoupleAgreedOnMarriage
+                && speaker.IsAlive && speaker.Spouse == null ? speaker : null;
             Hero match = null;
             foreach (var romance in Romance.RomanticStateList)
             {
                 if (romance.Level != Level.CoupleAgreedOnMarriage) continue;
                 Hero partner = romance.Partner(Hero.MainHero);
-                if (partner?.Clan != speaker.Clan || (partner == speaker) != self || !CanOpenSpecificMarriageProposal()
-                    || !CanSelectPair(Hero.MainHero, partner, speaker.Clan, out _)) continue;
+                if (partner?.Clan != speaker.Clan || partner == speaker || !partner.IsAlive || partner.Spouse != null) continue;
                 // With two possible spouses, use the regular named picker instead of guessing.
                 if (match != null) return null;
                 match = partner;
             }
             return match;
+        }
+
+        private bool CanDiscussTerms(bool self, out TextObject hint) =>
+            CanDiscussTermsWith(AgreedPartner(self), out hint);
+
+        private bool CanDiscussTermsWith(Hero partner, out TextObject hint)
+        {
+            var speaker = Hero.OneToOneConversationHero;
+            hint = null;
+            if (partner == null) return false;
+            if (partner.Clan.Leader != speaker)
+                hint = new TextObject("{=BC_Woo_AskHead}You have agreed to wed. Seek the blessing of {HEAD}, who speaks for the house.")
+                    .SetTextVariable("HEAD", partner.Clan.Leader.Name);
+            else if (speaker.IsPrisoner)
+                hint = new TextObject("{=BC_Marriage_CandidatePrisoner}{HERO} is being held prisoner.").SetTextVariable("HERO", speaker.Name);
+            else if (FactionManager.IsAtWarAgainstFaction(Hero.MainHero.MapFaction, speaker.MapFaction))
+                hint = new TextObject("{=BC_Woo_War}Courtship must wait until your houses are at peace.");
+            else if (!CanOpenSpecificMarriageProposal())
+                hint = new TextObject("{=BC_Woo_Restricted}You cannot pursue this courtship at present.");
+            return hint == null && CanSelectPair(Hero.MainHero, partner, speaker.Clan, out hint);
+        }
+
+        private Hero CourtshipPartner(bool self)
+        {
+            var partner = AgreedPartner(self);
+            return CanDiscussTermsWith(partner, out _) ? partner : null;
         }
 
         private void ChooseCourted(bool self)
