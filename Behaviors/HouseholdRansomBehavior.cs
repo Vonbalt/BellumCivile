@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.BarterSystem.Barterables;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Core;
@@ -185,22 +184,6 @@ namespace BellumCivile.Behaviors
             }
             PartyBase currentCaptorParty = prisoner?.PartyBelongedToAsPrisoner;
             Clan currentCaptorClan = ResolveCaptorClan(prisoner);
-            if (prisoner == null
-                || !prisoner.IsAlive
-                || !prisoner.IsPrisoner
-                || HostageCustodyGuard.IsProtected(prisoner)
-                || prisoner.Clan != Clan.PlayerClan
-                || currentCaptorParty == null
-                || currentCaptorClan == null
-                || currentCaptorClan.Leader == null
-                || currentCaptorClan != quote.CaptorClan)
-            {
-                BellumCivileNotifications.ShowPersonal(
-                    new TextObject("{=BC_HouseholdRansom_ChangedCustody}The captive's circumstances have changed, and the broker can no longer honor that ransom offer."),
-                    BellumNotificationColors.Warning);
-                return true;
-            }
-
             if ((Hero.MainHero?.Gold ?? 0) < quote.RansomPrice)
             {
                 TextObject insufficient = new TextObject("{=BC_HouseholdRansom_InsufficientGold}You do not have the {COST} denars required to pay this ransom.");
@@ -209,8 +192,15 @@ namespace BellumCivile.Behaviors
                 return true;
             }
 
-            GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, currentCaptorClan.Leader, quote.RansomPrice);
-            EndCaptivityAction.ApplyByRansom(prisoner, Hero.MainHero);
+            if (currentCaptorParty == null || currentCaptorClan == null || currentCaptorClan != quote.CaptorClan
+                || prisoner.Clan != Clan.PlayerClan
+                || !NobleRansom.TryPay(prisoner, Hero.MainHero, currentCaptorClan.Leader, quote.RansomPrice))
+            {
+                BellumCivileNotifications.ShowPersonal(
+                    new TextObject("{=BC_HouseholdRansom_ChangedCustody}The captive's circumstances have changed, and the broker can no longer honor that ransom offer."),
+                    BellumNotificationColors.Warning);
+                return true;
+            }
 
             TextObject released = new TextObject("{=BC_HouseholdRansom_Released}The ransom has been paid. {HERO_NAME} is free.");
             released.SetTextVariable("HERO_NAME", prisoner.Name);
@@ -277,7 +267,7 @@ namespace BellumCivile.Behaviors
                 captorClan.Leader,
                 captorParty,
                 Hero.MainHero);
-            return Math.Max(1, (int)(ransom.GetUnitValueForFaction(prisoner.Clan) * 1.1f));
+            return NobleRansom.Quote(ransom.GetUnitValueForFaction(prisoner.Clan));
         }
 
         private static string BuildCandidateLabel(HouseholdRansomCandidate candidate)
@@ -315,7 +305,7 @@ namespace BellumCivile.Behaviors
             return party?.Name?.ToString() ?? string.Empty;
         }
 
-        private static Clan ResolveCaptorClan(Hero prisoner)
+        internal static Clan ResolveCaptorClan(Hero prisoner)
         {
             PartyBase party = prisoner?.PartyBelongedToAsPrisoner;
             if (party == null)

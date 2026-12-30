@@ -1023,3 +1023,4 @@ Updated and expanded optional integration with Traits of Calradia 1.0.189 and Fa
 Added immersive messenger reports announcing royal deaths, changes of sovereign and the political climate surrounding each new reign.
 Integrated vanilla courtship with Bellum’s marriage negotiations, with successful or failed persuasion influencing marriage acceptance and dowry demands.
 Added the ability to marry companions and retainers through personal courtship, featuring unique backstory-based dialogue, relationship and service requirements, persuasion challenges and renown penalties based on clan tier.
+Rebalanced noble ransoms with configurable costs, corrected NPC ransom payments and added lasting gratitude memories for securing prisoners' freedom.

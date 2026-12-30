@@ -132,6 +132,11 @@ namespace BellumCivile
         public const string OverruledMyCouncilVote = "overruled_my_council_vote";
         public const string OverruledMyFaction = "overruled_my_faction";
         public const string ReleasedMyKinsman = "released_my_kinsman";
+        public const string PaidRansom = "paid_my_ransom";
+        public const string PeaceRelease = "secured_peace_release";
+        public const string ExchangeRelease = "secured_exchange_release";
+        public const string RescuedFromCaptivity = "rescued_from_captivity";
+        public const string GrantedFreedom = "granted_freedom";
         public const string AcceptedPrisonerExchange = "accepted_prisoner_exchange";
         public const string RefusedPrisonerExchange = "refused_prisoner_exchange";
         public const string LiberatedMyRealm = "liberated_my_realm";
@@ -402,6 +407,21 @@ namespace BellumCivile
                     break;
                 case ReleasedMyKinsman:
                     text = new TextObject("{=BC_RelationMemory_ReleasedMyKinsman}Released my kinsman");
+                    break;
+                case PaidRansom:
+                    text = new TextObject("{=BC_RelationMemory_PaidRansom}Paid my ransom");
+                    break;
+                case PeaceRelease:
+                    text = new TextObject("{=BC_RelationMemory_PeaceRelease}Secured my release in the peace settlement");
+                    break;
+                case ExchangeRelease:
+                    text = new TextObject("{=BC_RelationMemory_ExchangeRelease}Secured my release in a prisoner exchange");
+                    break;
+                case RescuedFromCaptivity:
+                    text = new TextObject("{=BC_RelationMemory_Rescue}Rescued me from captivity");
+                    break;
+                case GrantedFreedom:
+                    text = new TextObject("{=BC_RelationMemory_GrantedFreedom}Granted me my freedom");
                     break;
                 case AcceptedPrisonerExchange:
                     text = new TextObject("{=BC_ExchangeMemoryAccepted}Agreed to exchange prisoners");

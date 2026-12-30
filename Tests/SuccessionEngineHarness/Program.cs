@@ -50,7 +50,12 @@ internal static class Program
         };
         try
         {
-            if (args.Contains("--renown"))
+            if (args.Contains("--ransom"))
+            {
+                RansomTests.Run(Check);
+                Console.WriteLine($"{_checks} ransom checks passed.");
+            }
+            else if (args.Contains("--renown"))
             {
                 DynamicRenownTests.Run(Check);
                 Console.WriteLine($"{_checks} renown checks passed.");

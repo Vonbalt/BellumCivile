@@ -462,6 +462,8 @@
     <string id="BC_MCM_WarWillSettlementMultiplier_Hint" text="Multiplier applied to War Will shocks from settlement losses, captures, and achieved claim objectives. Default: 1." />
     <string id="BC_MCM_WarWillCaptivityMultiplier" text="Captivity Shock Multiplier" />
     <string id="BC_MCM_WarWillCaptivityMultiplier_Hint" text="Multiplier applied to War Will shocks from captured nobles, heirs, and rulers. Default: 1." />
+    <string id="BC_MCM_NobleRansom" text="Noble Ransom Cost Multiplier (%)" />
+    <string id="BC_MCM_NobleRansom_Hint" text="Adjusts noble ransoms in barter, offers and broker deals. Does not affect your own release or ordinary troop sales. Default: 500%." />
     <string id="BC_MCM_RetainedPrisonerDungeonEscape" text="Retained Prisoner Dungeon Escape Chance" />
     <string id="BC_MCM_RetainedPrisonerDungeonEscape_Hint" text="Base daily escape chance for nobles kept after peace in dungeons or parties in settlements. Default: 1%." />
     <string id="BC_MCM_RetainedPrisonerMobileEscape" text="Retained Prisoner Mobile Escape Chance" />
@@ -483,6 +485,7 @@
     <string id="BC_HouseholdRansom_ChangedCustody" text="The captive's circumstances have changed, and the broker can no longer honor that ransom offer." />
     <string id="BC_HouseholdRansom_InsufficientGold" text="You do not have the {COST} denars required to pay this ransom." />
     <string id="BC_HouseholdRansom_Released" text="The ransom has been paid. {HERO_NAME} is free." />
+    <string id="BC_Ransom_Withdrawn" text="The terms of this ransom can no longer be met. No gold has changed hands." />
     <string id="BC_ClanMember_PrisonerRansomHint" text="{CHARACTER_NAME} is imprisoned.{newline}You can negotiate their release at the peace parley, arrange a ransom through a broker, or wait for an incoming offer. Otherwise, they remain captive until rescued or they escape." />
     <string id="BC_MCM_WarWillCasualtyMultiplier" text="Casualty Shock Multiplier" />
     <string id="BC_MCM_WarWillCasualtyMultiplier_Hint" text="Multiplier applied to War Will loss from battle casualties. Default: 1." />
@@ -823,6 +826,11 @@
     <string id="BC_RelationMemory_OverruledMyCouncilVote" text="Overruled my council vote" />
     <string id="BC_RelationMemory_OverruledMyFaction" text="Overruled my faction" />
     <string id="BC_RelationMemory_ReleasedMyKinsman" text="Released my kinsman" />
+    <string id="BC_RelationMemory_PaidRansom" text="Paid my ransom" />
+    <string id="BC_RelationMemory_PeaceRelease" text="Secured my release in the peace settlement" />
+    <string id="BC_RelationMemory_ExchangeRelease" text="Secured my release in a prisoner exchange" />
+    <string id="BC_RelationMemory_Rescue" text="Rescued me from captivity" />
+    <string id="BC_RelationMemory_GrantedFreedom" text="Granted me my freedom" />
     <string id="BC_ExchangeAgainst" text="Keep the prisoners" />
     <string id="BC_ExchangeAgainstHint" text="Leave each house to negotiate its own ransoms." />
     <string id="BC_ExchangeAgainstHonor" text="Our lords won those captives at the risk of their lives. By what right do we give away their ransoms?" />

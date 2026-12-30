@@ -115,6 +115,7 @@ namespace BellumCivile
         public static float WarWillSettlementShockMultiplier => C.WarPeaceRevampSettlementShockMultiplier;
         public static float WarWillCaptivityShockMultiplier => C.WarPeaceRevampCaptivityShockMultiplier;
         public static float WarWillCasualtyShockMultiplier => C.WarPeaceRevampCasualtyShockMultiplier;
+        public static int NobleRansomPercent => Math.Max(50, Math.Min(1000, Settings?.NobleRansomPercent ?? 500));
         public static float RetainedPrisonerDungeonEscapeChance =>
             Clamp(Settings?.RetainedPrisonerDungeonEscapeChancePercent ?? C.RetainedPrisonerDungeonEscapeChancePercent, 0f, 100f) / 100f;
         public static float RetainedPrisonerMobileEscapeChance =>

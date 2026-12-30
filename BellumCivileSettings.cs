@@ -136,6 +136,10 @@ namespace BellumCivile
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public int TreatyDailyTributePerWarScore { get; set; } = C.TreatyDailyTributePerWarScore;
 
+        [SettingPropertyInteger("{=BC_MCM_NobleRansom}Noble Ransom Cost Multiplier (%)", 50, 1000, Order = 25, RequireRestart = false, HintText = "{=BC_MCM_NobleRansom_Hint}Adjusts noble ransoms in barter, offers and broker deals. Does not affect your own release or ordinary troop sales. Default: 500%.")]
+        [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
+        public int NobleRansomPercent { get; set; } = 500;
+
         [SettingPropertyFloatingInteger("{=BC_MCM_RetainedPrisonerDungeonEscape}Retained Prisoner Dungeon Escape Chance", 0f, 25f, "0.00", Order = 30, RequireRestart = false, HintText = "{=BC_MCM_RetainedPrisonerDungeonEscape_Hint}Base daily escape chance for nobles kept after peace in dungeons or parties in settlements. Default: 1%.")]
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public float RetainedPrisonerDungeonEscapeChancePercent { get; set; } = C.RetainedPrisonerDungeonEscapeChancePercent;

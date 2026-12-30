@@ -107,10 +107,18 @@ namespace BellumCivile.Behaviors
 
             EnsureInitialized();
             Kingdom captorKingdom = FeudingVassals.Realm(GetCaptorKingdom(hero));
-            ThankReleasingRuler(hero, captorKingdom);
-            _retainedHeroIds.Remove(hero.StringId);
-            _yearlyTreatyReleased++;
+            Hero negotiator = FeudingVassals.Realm(hero.Clan?.Kingdom)?.Leader;
+            // Keep the ordinary release listener from counting this as an unrelated release.
+            bool retained = _retainedHeroIds.Remove(hero.StringId);
             EndCaptivityAction.ApplyByReleasedByChoice(hero);
+            if (hero.IsPrisoner)
+            {
+                if (retained) _retainedHeroIds.Add(hero.StringId);
+                return false;
+            }
+            _yearlyTreatyReleased++;
+            NobleRansom.Thank(hero, negotiator, RelationMemorySources.PeaceRelease);
+            ThankReleasingRuler(hero, captorKingdom);
             BellumCivileLogger.Log($"Treaty prisoner released by negotiated term; hero={hero.StringId}.");
             return true;
         }
@@ -119,9 +127,11 @@ namespace BellumCivile.Behaviors
         {
             if (hero?.IsPrisoner != true || HostageCustodyGuard.IsProtected(hero)) return false;
             Kingdom captorKingdom = FeudingVassals.Realm(GetCaptorKingdom(hero));
+            Hero negotiator = FeudingVassals.Realm(hero.Clan?.Kingdom)?.Leader;
             // The ordinary release listener removes retained IDs. An exchange is not a treaty term.
             EndCaptivityAction.ApplyByReleasedByChoice(hero);
             if (hero.IsPrisoner) return false;
+            NobleRansom.Thank(hero, negotiator, RelationMemorySources.ExchangeRelease);
             if (hero.Clan != null && thanked.Add(hero.Clan)) ThankReleasingRuler(hero, captorKingdom);
             return true;
         }

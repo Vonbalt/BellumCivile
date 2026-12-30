@@ -860,6 +860,12 @@ When a civil war reunifies a realm, [CivilWarRestitution](Behaviors/CivilWarRest
 
 Unexchanged foreign nobles can remain captive after peace under retained-prisoner handling. Dungeon/mobile escape chances default to 1%/3%. The household broker can arrange relative/companion ransom, and clan tooltips explain available routes. Treaty summaries group land, payments, politics, and prisoners; native peace announcements remain.
 
+**Negotiated ransoms.** [NobleRansom](NobleRansom.cs) scales the captor's barter price (90% of the active ransom model, rounded down) once, by 500% by default. The captive's household values freedom 10% more per campaign week, up to 50% more. Courier and household broker quotes add 10% to that valuation. At 100% the ordinary captor price is restored, not the native random time premium. Patch the release barterable, not the global model: prisoner sales, donations, custody transfers, the player's own captivity and treaty costs are separate.
+
+Keep the native daily offer schedule and two-day notice lifetime. Use the actual payer for both gold and barter ownership. If the clan head is captive, prefer a solvent free adult of the house; the captive head may fund their own release. NPCs must retain 1,000 denars; the player can pay the exact price. Recheck custody and funds before payment. Treaty hostages cannot be bought out.
+
+**Gratitude.** A freed noble remembers the payer personally (+10 for eight years), or their own ruler for peace terms (+10) or an exchange (+5), also for eight years. Skip self-rewards. This is separate from the house thanking the releasing ruler. A battlefield rescue grants +15 for eight years in place of the native +10. Voluntary release keeps the native +4 for five years. Engine checks: `--ransom`, `--hostage-pacts`, `--prisoner-exchange`.
+
 **Liberty prisoner exchanges** require three matched pairs at selection. Priority rises at five and eight. `PrisonerExchange` reads foreign war custody or, at peace, retained prisoners. The event-maintained hero index shares war score's reconciliation scan. Never substitute a global hero search per captive. Match rulers and heirs only with their counterparts, then ordinary nobles by time in captivity. Exclude the player and protected hostages.
 
 `CourtPrisonerExchanges` saves the target, pledges and domestic approval, not the roster. Recheck custody at filing, voting and delivery; one pair suffices after selection. Peace talks suspend the motion. A lapsed exchange refunds the filing cost; losing the vote costs 10 mood, foreign refusal is neutral and delivery grants 10 mood. The foreign ruler can refuse at -60 relations unless recovering their own family. Acceptance/refusal gives the rulers +5/-5 relations. Defer terminal war score checks until both sets of releases finish. Engine checks: `--prisoner-exchange`.
@@ -1076,7 +1082,7 @@ MCM hints compare Bellum and unmodded defaults where there is a meaningful count
 | Presentation | Anglicized titles; Sovereign Title name display; both widgets on |
 | War/peace | Revamp on; reluctance 50 strength/days (1-500); new hostage baseline 50 days (10-1,000, rounded up to tens); renewed-war peace interval 20 days (0-500), with client-liberation exemption |
 | Defensive pacts | On with the revamp; treaty threat gain 100% (0-200%); base decay 1 point per seven days (0-10) |
-| Treaty wealth/captivity | 5,000 gold or 250 daily tribute per point; dungeon/mobile escape 1%/3% |
+| Treaty wealth/captivity | 5,000 gold or 250 daily tribute per point; noble ransom cost 500% (50-1,000%); dungeon/mobile escape 1%/3% |
 | Campaign Pacing (days) | Claim fabrication 168 (24-500); marriage reviews, noble political reviews and court terms each 84 (24-365); mercenary reviews 420 (24-1680); realm pacification 84 (0-500) |
 | Court and instability | Five-day deliberation; Rebellious Intent threshold 100; automatic treason indictments on. Instability presets change only their nine sliders, not pacification. |
 | Titles/armies | Minimum two child titles for formation; restricted summons on; personal-friend exception +60 relation |
