@@ -64,10 +64,11 @@ namespace BellumCivile.Behaviors
                 "{=BC_Plot_Stop}Let us leave the matter there for now.", null, CloseCourtHearing, 50);
             starter.AddDialogLine("bc_court_appeal_answer_closed", answer, "lord_pretalk", closed,
                 () => !CourtArgumentActive() || !CanNegotiate(_hearing), CloseCourtHearing, 200);
-            starter.AddDialogLine("bc_court_appeal_agreed", answer, "lord_pretalk",
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, answer, CourtArgumentsExhausted);
+            starter.AddDialogLine("bc_court_appeal_agreed", verdict, "lord_pretalk",
                 "{=BC_CourtAppeal_Agreed}You have given me much to consider. When next the court convenes, I shall give your friends a fair hearing.",
                 () => CourtArgumentActive() && ConversationManager.GetPersuasionProgressSatisfied(), AcceptCourtAppeal, 150);
-            starter.AddDialogLine("bc_court_appeal_lost", answer, options,
+            starter.AddDialogLine("bc_court_appeal_lost", verdict, options,
                 "{=BC_CourtAppeal_Refusal}I see your point, but I am not persuaded that our houses should stand together.",
                 CourtArgumentsExhausted, EndCourtArgument, 140);
             starter.AddDialogLine("bc_court_appeal_more", answer, argue,

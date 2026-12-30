@@ -138,6 +138,12 @@ internal static class CompanionLoyaltyTests
         check(ownBond.Notice == ServiceNotice.Bound && voluntary.Notice == ServiceNotice.Leaving,
             "Personal obligations and voluntary departures survive the migration");
 
+        check(RetentionPrice(100, -40) == 500 && RetentionPrice(300, -60) == 600,
+            "The minimum retention offer applies before the relations surcharge");
+        check(RetentionPrice(10000, -40) == 10000 && RetentionPrice(10000, -60) == 12000
+            && RetentionPrice(10000, -100) == 16000 && RetentionPrice(int.MaxValue, -100) == int.MaxValue,
+            "Retention uses today's hiring price, with a surcharge below -40 and no overflow");
+
         var harmony = new Harmony("bellum.tests.loyalty");
         try
         {
@@ -156,6 +162,12 @@ internal static class CompanionLoyaltyTests
             foreach (var line in Lines)
             {
                 var next = line.Value.To;
+                if (line.Key == "bc_cl_answer_reaction")
+                {
+                    check(!line.Value.Player && Lines["bc_cl_won"].From == next && Lines["bc_cl_lost"].From == next,
+                        "The final argument gets a reaction before either verdict");
+                    continue;
+                }
                 check(next == "close_window" || next == "hero_main_options" || Lines.Values.Any(x =>
                     x.From == next && x.Player != line.Value.Player), "Dialogue has a reply: " + line.Key);
             }

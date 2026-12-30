@@ -1036,13 +1036,14 @@ namespace BellumCivile.Behaviors
                 (out TextObject hintText) => PolicyPersuasionOptionClickable("courage", out hintText),
                 () => BuildPolicyPersuasionOption("courage"));
 
-            starter.AddDialogLine("policy_persuasion_success", "policy_persuasion_result", "lord_pretalk",
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, "policy_persuasion_result", PolicyPersuasionFailedCondition);
+            starter.AddDialogLine("policy_persuasion_success", verdict, "lord_pretalk",
                 "{=BC_PolicyDelib_PersuasionSuccess}Very well. I will cast my vote as you ask.",
                 PolicyPersuasionSucceededCondition,
                 ApplyPolicyPersuasionSuccess,
                 120, null);
 
-            starter.AddDialogLine("policy_persuasion_failed", "policy_persuasion_result", "lord_pretalk",
+            starter.AddDialogLine("policy_persuasion_failed", verdict, "lord_pretalk",
                 "{=BC_PolicyDelib_PersuasionFailed}No. I have heard enough, and my judgment remains unchanged.",
                 PolicyPersuasionFailedCondition,
                 ApplyPolicyPersuasionFailure,

@@ -145,6 +145,11 @@ internal static class Program
                 TestHouseholdFoundation();
                 Console.WriteLine($"{_checks} spouse visit guard checks passed.");
             }
+            else if (args.Contains("--persuasion-feedback"))
+            {
+                PersuasionFeedbackTests.Run(Check);
+                Console.WriteLine($"{_checks} persuasion feedback checks passed.");
+            }
             else if (args.Contains("--companion-loyalty"))
             {
                 CompanionLoyaltyTests.Run(Check);

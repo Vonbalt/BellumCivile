@@ -40,6 +40,7 @@ namespace BellumCivile.Behaviors
         {
             EndArguments();
             ClearOffer();
+            _silverOffer = 0;
             _speaker = null;
         }
 
@@ -70,20 +71,19 @@ namespace BellumCivile.Behaviors
                 .SetTextVariable("TERMS", warning ? string.Empty : PartingTerms(s));
         }
 
-        private static int Price(CompanionService s)
-        {
-            int hire = Campaign.Current.Models.CompanionHiringPriceCalculationModel.GetCompanionHiringPrice(s.Member);
-            return Math.Max(500, hire) * Math.Max(100, 60 - Opinion(s.Member)) / 100;
-        }
+        private int _silverOffer;
+        internal static int RetentionPrice(int currentHire, int opinion) =>
+            (int)Math.Min(int.MaxValue, Math.Max(500L, currentHire) * Math.Max(100L, 60L - opinion) / 100);
+
+        private static int Price(CompanionService s) => RetentionPrice(HiringPrice(s.Member), Opinion(s.Member));
 
         private static bool WillTakeSilver(CompanionService s) =>
             !(Trait(s.Member, DefaultTraits.Honor) > 0 && (s.Subject == CampIssue.Devastation || s.Subject == CampIssue.Execution));
 
-        private static bool CanPay(CompanionService s) => WillTakeSilver(s) && Hero.MainHero.Gold >= Price(s);
-        private static void Pay(CompanionService s)
+        private static void Pay(CompanionService s, int offered)
         {
-            if (!CanPay(s)) return;
-            GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, s.Member, Price(s));
+            if (PaymentObstacle(s, offered) != null) return;
+            GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, s.Member, offered);
             Stay(s);
         }
 
@@ -100,10 +100,21 @@ namespace BellumCivile.Behaviors
             Leave(s, Parting.Hostile);
         }
 
+        private static TextObject PaymentObstacle(CompanionService s, int offered) =>
+            !WillTakeSilver(s) ? new TextObject("{=BC_CL_Refuses}No purse could make amends for that bloodshed.")
+            : offered <= 0 || Hero.MainHero.Gold < offered ? new TextObject("{=BC_CL_Poor}You lack the silver.") : null;
+
+        private bool OfferSilver()
+        {
+            if (!Resigning) return false;
+            _silverOffer = Price(_speaker);
+            return Say(Line(_speaker, "{=BC_CL_Offer}Stay, and take these {GOLD} denars in earnest of better days.")
+                .SetTextVariable("GOLD", _silverOffer), "BC_CL_OFFER");
+        }
+
         private bool PaymentHint(out TextObject hint)
         {
-            hint = !WillTakeSilver(_speaker) ? new TextObject("{=BC_CL_Refuses}No purse could make amends for that bloodshed.")
-                : !CanPay(_speaker) ? new TextObject("{=BC_CL_Poor}You lack the silver.") : null;
+            hint = PaymentObstacle(_speaker, _silverOffer);
             return hint == null;
         }
 
@@ -132,7 +143,8 @@ namespace BellumCivile.Behaviors
             foreach (string token in new[] { complain, resign })
                 c.AddPlayerLine(token + "_word", token, "bc_cl_pledge", "{=!}{BC_CL_PLEDGE}",
                     () => Talking && MayPromise(_speaker) && Say(Promise(_speaker, _speaker.Subject), "BC_CL_PLEDGE"),
-                    () => Pledge(_speaker), 115);
+                    () => Pledge(_speaker), 115,
+                    (out TextObject hint) => { hint = PromiseHint(_speaker); return true; }, null);
             c.AddDialogLine("bc_cl_final", "bc_cl_pledge", done,
                 "{=BC_CL_Final}I'll stay for that. But if you break this promise, Captain, don't expect me to ask your leave again.",
                 () => _speaker.Final, null, 130);
@@ -168,8 +180,7 @@ namespace BellumCivile.Behaviors
             c.AddPlayerLine("bc_cl_talk", resign, intro, "{=BC_CL_Reconcile}Before you go, let me tell you why I'd have you stay.", () => Resigning, BeginArguments, 125,
                 (out TextObject hint) => { hint = new TextObject("{=BC_CL_LastChance}If you cannot persuade them, the household will leave."); return true; }, null);
             c.AddPlayerLine("bc_cl_pay", resign, "bc_cl_paid", "{=!}{BC_CL_OFFER}",
-                () => Resigning && Say(Line(_speaker, "{=BC_CL_Offer}Stay, and take these {GOLD} denars in earnest of better days.")
-                    .SetTextVariable("GOLD", Price(_speaker)), "BC_CL_OFFER"), () => Pay(_speaker), 100, PaymentHint, null);
+                OfferSilver, () => Pay(_speaker, _silverOffer), 100, PaymentHint, null);
             c.AddDialogLine("bc_cl_paid", "bc_cl_paid", done, "{=BC_CL_Paid}I'll take the silver. As for the better days, I'll give you a chance to show me.", null, null);
             c.AddPlayerLine("bc_cl_enforce", resign, "bc_cl_bound", "{=BC_CL_Demand}Your household gave its bond. I expect it to be honored.",
                 () => Resigning && Contract(Partner) != null, () => Enforce(_speaker));
@@ -183,17 +194,19 @@ namespace BellumCivile.Behaviors
             FactionAppeals.AddArguments(c, "bc_cl_case_", "BC_CL_ARG_", argue, answer, Arguing, i => _arguments[i]);
             c.AddPlayerLine("bc_cl_end", argue, "bc_cl_stop", "{=BC_CL_Stop}No. I've said enough.", null, () => Finish(false), 50);
             c.AddDialogLine("bc_cl_stop", "bc_cl_stop", done, Reply, () => Say(Result(_speaker)), null);
-            c.AddDialogLine("bc_cl_won", answer, done, Reply, () => Arguing() && ConversationManager.GetPersuasionProgressSatisfied()
+            bool Exhausted() => Arguing() && (ConversationManager.GetPersuasionIsFailure() || _arguments.All(a => a.IsBlocked)
+                || ConversationManager.GetPersuasionChosenOptions().LastOrDefault()?.Item2 == PersuasionOptionResult.CriticalFailure);
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(c, answer, Exhausted, personal: true);
+            c.AddDialogLine("bc_cl_won", verdict, done, Reply, () => Arguing() && ConversationManager.GetPersuasionProgressSatisfied()
                 && Say(Line(_speaker, Quarrel ? "{=BC_CL_MadePeace}Very well. I'll take a cup over to {RIVAL} tonight. If I can keep my temper, perhaps we can settle this."
                     : "{=BC_CL_Stay}I hadn't thought of it that way. Give me my watch as usual tonight, Captain.")), () => Finish(true), 150);
-            c.AddDialogLine("bc_cl_lost", answer, done, Reply, () => Arguing() && (ConversationManager.GetPersuasionIsFailure()
-                || _arguments.All(a => a.IsBlocked) || ConversationManager.GetPersuasionChosenOptions().LastOrDefault()?.Item2 == PersuasionOptionResult.CriticalFailure)
+            c.AddDialogLine("bc_cl_lost", verdict, done, Reply, () => Exhausted()
                 && Say(Result(_speaker)), () => Finish(false), 140);
             c.AddDialogLine("bc_cl_more", answer, argue, Reply, () => Arguing() && Say(Line(_speaker,
                 ConversationManager.GetPersuasionChosenOptions().LastOrDefault()?.Item2 == PersuasionOptionResult.Failure
                     ? "{=BC_CL_Doubt}That may be how it looks to you. What else have you to say?"
                     : "{=BC_CL_Continue}There's something in that. Go on.")), null);
-            foreach (string token in new[] { intro, answer })
+            foreach (string token in new[] { intro, answer, verdict })
                 c.AddDialogLine(token + "_later", token, done, "{=BC_CL_Later}We'll speak another time.", null, EndArguments, 40);
 
             foreach (string token in new[] { "companion_role", "hero_main_options" })

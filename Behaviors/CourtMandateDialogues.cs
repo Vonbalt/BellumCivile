@@ -93,11 +93,12 @@ namespace BellumCivile.Behaviors
             starter.AddDialogLine("bc_mandate_result_stale", "bc_mandate_result", "lord_pretalk",
                 "{=BC_MandateTalkStale}That proposal is no longer before us. There is nothing to settle here.",
                 () => !MandateConversationLive(), EndMandatePersuasion, 200, null);
-            starter.AddDialogLine("bc_mandate_result_success", "bc_mandate_result", "lord_pretalk",
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, "bc_mandate_result", MandatePersuasionFailed);
+            starter.AddDialogLine("bc_mandate_result_success", verdict, "lord_pretalk",
                 "{=BC_MandatePersuaded}Very well. When this proposal comes before the court, my vote will be for {BC_MANDATE_OUTCOME}.",
                 () => ConversationManager.GetPersuasionProgressSatisfied(),
                 () => { CommitMandate(_mandateConversation, _mandateSpeaker, _mandateRequested, false); EndMandatePersuasion(); }, 150, null);
-            starter.AddDialogLine("bc_mandate_result_failed", "bc_mandate_result", "lord_pretalk",
+            starter.AddDialogLine("bc_mandate_result_failed", verdict, "lord_pretalk",
                 "{=BC_MandateRejected}I have heard your case, but my judgment remains unchanged.", MandatePersuasionFailed,
                 () => { CommitMandate(_mandateConversation, _mandateSpeaker, _mandateRequested, false, true); EndMandatePersuasion(); }, 140, null);
             starter.AddDialogLine("bc_mandate_result_continue", "bc_mandate_result", "bc_mandate_arguments",

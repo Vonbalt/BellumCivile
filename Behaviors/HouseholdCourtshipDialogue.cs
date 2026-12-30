@@ -49,24 +49,26 @@ namespace BellumCivile.Behaviors
                 ActiveAppeal, index => _appeals[index]);
             starter.AddPlayerLine(argue + "_back", argue, stop,
                 "{=BC_Home_Stop}I would not have you decide in haste. Let us leave it there.", null, EndHouseholdTalk, 50);
-            starter.AddDialogLine(answer + "_consent", answer, vow, PersonalReply,
+            bool Exhausted() => ActiveAppeal() && (CriticalFailure() || ConversationManager.GetPersuasionIsFailure()
+                || _appeals.All(a => a.IsBlocked));
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, answer, Exhausted, personal: true);
+            starter.AddDialogLine(answer + "_consent", verdict, vow, PersonalReply,
                 () => HasConsent() && Say(CompanionStories.Acceptance(_beloved)), AcceptHouseholdSuit, 160);
-            starter.AddDialogLine(answer + "_wait", answer, main,
+            starter.AddDialogLine(answer + "_wait", verdict, main,
                 "{=BC_Home_Unsure}I believe you mean every word. But I am not yet certain of my own heart, and you deserve better than a doubtful answer.",
                 () => ActiveAppeal() && ConversationManager.GetPersuasionProgressSatisfied(), DeclineHouseholdSuit, 150);
-            starter.AddDialogLine(answer + "_offended", answer, main,
+            starter.AddDialogLine(answer + "_offended", verdict, main,
                 "{=BC_Home_Offended}Is that truly what you think of me? I had thought you knew me better. We are done here.",
                 () => ActiveAppeal() && CriticalFailure(), DeclineHouseholdSuit, 140);
-            starter.AddDialogLine(answer + "_refuse", answer, main,
+            starter.AddDialogLine(answer + "_refuse", verdict, main,
                 "{=BC_Home_Refuse}I am glad to serve at your side, but I cannot give you what you ask of me.",
-                () => ActiveAppeal() && (ConversationManager.GetPersuasionIsFailure() || _appeals.All(a => a.IsBlocked)),
-                DeclineHouseholdSuit, 130);
+                Exhausted, DeclineHouseholdSuit, 130);
             starter.AddDialogLine(answer + "_more", answer, argue, PersonalReply, MoreToSay, null);
             starter.AddPlayerLine(vow, vow, "close_window", "{=!}{BC_WOO_VOW}", ShowVow, ExchangeVows, 120, VowHint, null);
             starter.AddPlayerLine(vow + "_back", vow, stop,
                 "{=BC_Home_NotNow}There is much to consider. Give me a little time before we take our vows.", null, EndHouseholdTalk, 80);
             starter.AddDialogLine(stop, stop, main, "{=BC_Home_Pause}Of course. We can speak of it another time.", null, null);
-            foreach (string token in new[] { start, ask, begin, answer })
+            foreach (string token in new[] { start, ask, begin, answer, verdict })
                 starter.AddDialogLine(token + "_changed", token, main, changed, null, EndHouseholdTalk, 40);
         }
 

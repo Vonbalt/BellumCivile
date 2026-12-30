@@ -343,6 +343,8 @@ The default **five-day** deliberation applies in the player's realm to fief gran
 
 Vote persuasion and bribery remain available while either participant is serving in an army, including royal-election and mandate-reform lobbying. Normal eligibility, negotiation deadlines, and pledge/payment checks still apply.
 
+For native persuasion, use [DeliberationDialogueHelper.AddFinalReaction](Behaviors/DeliberationDialogueHelper.cs) on the last argument. Keep persuasion active through the speaker's reaction so Bannerlord can play the result animation and sound. Apply the outcome and end persuasion on the following verdict line. Withdrawals bypass the reaction. Run `--persuasion-feedback` to check the dialogue paths.
+
 Successful persuasion and bribery in these four deliberations and the two Crown client ballots secure at least the minimum influence-funded vote for the promised choice. `VotePledgeService` lets that minimum cross the NPC's ordinary reserve; larger support tiers still obey the budget. New promises require enough actual influence for all outstanding promises, and barter confirmation rechecks eligibility and funding before payment. The reservation index is rebuilt from saved pledge records. Invalid ballot choices or subsequent loss of the required influence cause abstention with a notice at resolution. Native discounts and losing-vote exemptions remain intact. Crown elections and mandate-reform pledges retain their separate rules.
 
 Fief candidates are weighted by claims, need, title rank, proximity, clan tier, relations, and support. Anti-monopoly pressure limits repeated grants to overlanded houses. Treason confiscation returns fiefs to ordinary distribution. The direct high-treason decree retains its separate dialogue path.
@@ -510,6 +512,8 @@ The service keeps localized `TextObject` roots and formats intact, caches full/s
 With Traits of Calradia active, companions can also react to ordinary offensive victories over lords, building siege engines as the besieger and visiting towns of a different culture. These memories are worth +/-2 each, capped at 6 per source for 42 days. Per-witness cooldowns are 7, 14 and 21 days respectively; repeat visits to the same town do not qualify. Exceptional battles take precedence, and a siege aftermath can replace a queued comment about the works. Personality affects compatibility, friendship thresholds and mediation, not the minimum relation for leaving. Keep saved `CampIssue` values append-only.
 
 At -25 or worse a retainer warns the captain. After warning, seven days at -40 or worse allow a weekly departure roll. Persuasion or payment buys 30 days. Breaking a last promise, ignoring a requested meeting for 14 days or enforcing a bond without repairing relations can lead to departure without another appeal. Only relinquished village grants return; never revoke a life settlement.
+
+Quote the retainer's current hiring price once per conversation offer or letter, with a minimum of 500 denars before adding 1% per relation point below -40. Recheck funds and willingness before paying the quoted amount. Promise durations come from `Patience` and appear in choice hints; the retainer tooltip shows the deadline after the captain gives their word.
 
 Recheck the departing couple and their minor children in the same service before moving anyone. Grown children stay, keep their own contracts and receive the parting memory and greeting. Loading clears the obsolete `FamilyBond` notice, not a personal bond or resignation. Promotion to a noble house uses separate family rules.
 

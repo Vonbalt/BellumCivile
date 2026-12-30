@@ -56,9 +56,10 @@ namespace BellumCivile.Behaviors
             s.AddDialogLine("el_changed", "el_result", "lord_pretalk",
                 "{=BC_EL_Changed}Circumstances have changed. We must leave this matter for now.",
                 () => !_persuading || !Ready(), () => EndPersuasion(false), 130);
-            s.AddDialogLine("el_success", "el_result", "lord_pretalk", "{EL_SUCCESS}",
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(s, "el_result", Failed);
+            s.AddDialogLine("el_success", verdict, "lord_pretalk", "{EL_SUCCESS}",
                 () => ConversationManager.GetPersuasionProgressSatisfied() && SuccessText(), () => EndPersuasion(true), 120);
-            s.AddDialogLine("el_failed", "el_result", "el_actions",
+            s.AddDialogLine("el_failed", verdict, "el_actions",
                 "{=BC_EL_Failed}I have heard enough. Your arguments have not changed my judgment.", Failed, () => EndPersuasion(false), 110);
             s.AddDialogLine("el_continue", "el_result", "el_arguments",
                 "{=BC_EL_Continue}I am not persuaded yet. What else would you say?", null, null);

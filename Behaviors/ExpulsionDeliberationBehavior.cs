@@ -811,13 +811,14 @@ namespace BellumCivile.Behaviors
                 (out TextObject hintText) => ExpulsionPersuasionOptionClickable("resolve", out hintText),
                 () => BuildExpulsionPersuasionOption("resolve"));
 
-            starter.AddDialogLine("expulsion_persuasion_success", "expulsion_persuasion_result", "lord_pretalk",
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, "expulsion_persuasion_result", ExpulsionPersuasionFailedCondition);
+            starter.AddDialogLine("expulsion_persuasion_success", verdict, "lord_pretalk",
                 "{=BC_Expul_PersuasionSuccess}Very well. I will cast my vote as you ask.",
                 ExpulsionPersuasionSucceededCondition,
                 ApplyExpulsionPersuasionSuccess,
                 120, null);
 
-            starter.AddDialogLine("expulsion_persuasion_failed", "expulsion_persuasion_result", "lord_pretalk",
+            starter.AddDialogLine("expulsion_persuasion_failed", verdict, "lord_pretalk",
                 "{=BC_Expul_PersuasionFailed}No. I have heard enough, and my judgment remains unchanged.",
                 ExpulsionPersuasionFailedCondition,
                 ApplyExpulsionPersuasionFailure,

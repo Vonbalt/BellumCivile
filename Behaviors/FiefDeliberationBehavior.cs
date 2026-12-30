@@ -1897,13 +1897,14 @@ namespace BellumCivile.Behaviors
                 "{=BC_Fief_Delib_PersuasionWithdraw}I have said enough. Let us leave the matter there.",
                 null, ApplyFiefPersuasionFailure, 10, null, null);
 
-            starter.AddDialogLine("fief_persuasion_success", "fief_persuasion_result", "lord_pretalk",
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, "fief_persuasion_result", FiefPersuasionFailedCondition);
+            starter.AddDialogLine("fief_persuasion_success", verdict, "lord_pretalk",
                 "{=BC_Fief_Delib_PersuasionSuccess}Very well. I will support your candidate when the vote is called.",
                 FiefPersuasionSucceededCondition,
                 ApplyFiefPersuasionSuccess,
                 120, null);
 
-            starter.AddDialogLine("fief_persuasion_failed", "fief_persuasion_result", "lord_pretalk",
+            starter.AddDialogLine("fief_persuasion_failed", verdict, "lord_pretalk",
                 "{=BC_Fief_Delib_PersuasionFailed}No. I have heard your argument, and I remain unconvinced.",
                 FiefPersuasionFailedCondition,
                 ApplyFiefPersuasionFailure,

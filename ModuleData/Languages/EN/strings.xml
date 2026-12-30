@@ -10412,16 +10412,28 @@
     <string id="BC_CL_Insult" text="Tell them never to show their faces again." />
     <string id="BC_CL_Reply" text="Send Reply" />
     <string id="BC_CL_MeetBy" text="Speak to {NAME} before {DATE} or the household will leave your service." />
-    <string id="BC_CL_WordRaid" text="For thirty days we shall leave the villages in peace. You have my word." />
-    <string id="BC_CL_WordSack" text="For thirty days, no plunder or burning when a town or castle falls to us." />
-    <string id="BC_CL_WordFire" text="For thirty days I shall put no conquered town or castle to the torch." />
-    <string id="BC_CL_WordAxe" text="For thirty days, no prisoner shall die by my order." />
-    <string id="BC_CL_WordBread" text="Give me three days. By then there will be food enough for the company." />
-    <string id="BC_CL_WordPay" text="In three days' time the men shall have their pay." />
-    <string id="BC_CL_WordRear" text="For the next thirty days we march together or we fall together. No more leaving men behind." />
-    <string id="BC_CL_WordOdds" text="For thirty days I shall risk no more defeats attacking twice our number." />
-    <string id="BC_CL_WordApart" text="Within seven days I shall see that you and {RIVAL} serve apart." />
-    <string id="BC_CL_WordMorale" text="Give me fourteen days to put heart back into the company. (Raise morale to 50)" />
+    <string id="BC_CL_OathMorale" text="Raise party morale to {MORALE}." />
+    <string id="BC_CL_WordRaid" text="The villagers have suffered enough. We'll leave them in peace for now. You have my word." />
+    <string id="BC_CL_WordSack" text="I'll give the order myself. When a town or castle yields to us, there'll be no looting or burning." />
+    <string id="BC_CL_WordFire" text="No town or castle we take shall be put to the torch. You have my word." />
+    <string id="BC_CL_WordAxe" text="I'll stay the axe for now. No prisoner shall die by my order." />
+    <string id="BC_CL_WordBread" text="I'll see to the provisions myself. You'll soon have a full belly again." />
+    <string id="BC_CL_WordPay" text="The men have earned their silver. I'll see they're paid, and soon." />
+    <string id="BC_CL_WordRear" text="We march together, and if we must fall back, we fall back together. No more leaving men behind." />
+    <string id="BC_CL_WordOdds" text="You're right. I won't lead the company against twice our number again." />
+    <string id="BC_CL_WordApart" text="I'll find other duties for one of you. You and {RIVAL} needn't serve side by side." />
+    <string id="BC_CL_WordMorale" text="Give me a little time. I'll put some heart back into this company." />
+    <string id="BC_CL_PledgeMorale" text="Raise party morale to {MORALE} within {DAYS} days." />
+    <string id="BC_CL_PledgeKeep" text="{NAME} will hold you to your word for {DAYS} days." />
+    <string id="BC_CL_PledgeDue" text="{NAME} expects you to keep this promise within {DAYS} days." />
+    <string id="BC_Argument_Warm" text="I've long wanted to hear you say that." />
+    <string id="BC_Argument_Strong" text="Now there's a point I hadn't considered." />
+    <string id="BC_Argument_Kind" text="I'm glad you told me that." />
+    <string id="BC_Argument_Fair" text="Aye, there's some truth in that." />
+    <string id="BC_Argument_Hurt" text="Of all people, I never thought to hear that from you." />
+    <string id="BC_Argument_Offended" text="You do your cause little good by speaking so." />
+    <string id="BC_Argument_Unsure" text="I wish I could see it as you do." />
+    <string id="BC_Argument_Doubt" text="I have my doubts about that." />
     <string id="BC_CL_RaidHome" text="I left home to get away from men who settled their quarrels by burning a neighbor's roof. Today I rode with them." />
     <string id="BC_CL_RaidGrazing" text="I took up a sword to keep my family's grazing lands. Tell me, Captain, what were those villagers to do when they saw us coming?" />
     <string id="BC_CL_RaidWry" text="A glorious victory, Captain. I hear the last sack of barley put up quite a fight." />

@@ -83,10 +83,11 @@ namespace BellumCivile.Behaviors
                 choices.Add(new InquiryElement(result, choice.ToString(), null, allowed, hint));
             Add(() => { s.Notice = ServiceNotice.Audience; s.Due = Now + 14; },
                 Line(s, "{=BC_CL_MeetMe}Give me fourteen days to speak with you in person."));
-            if (MayPromise(s)) Add(() => Pledge(s), Promise(s, s.Subject));
-            Add(() => Pay(s), Line(s, "{=BC_CL_SendGold}Send {GOLD} denars and ask for another chance.").SetTextVariable("GOLD", Price(s)),
-                CanPay(s), CanPay(s) ? string.Empty : new TextObject(WillTakeSilver(s) ? "{=BC_CL_Poor}You lack the silver."
-                : "{=BC_CL_Refuses}No purse could make amends for that bloodshed.").ToString());
+            if (MayPromise(s)) Add(() => Pledge(s), Promise(s, s.Subject), hint: PromiseHint(s).ToString());
+            int silver = Price(s);
+            var obstacle = PaymentObstacle(s, silver);
+            Add(() => Pay(s, silver), Line(s, "{=BC_CL_SendGold}Send {GOLD} denars and ask for another chance.")
+                .SetTextVariable("GOLD", silver), obstacle == null, obstacle?.ToString() ?? string.Empty);
             if (Contract(s.Member) != null) Add(() => Enforce(s), Line(s, "{=BC_CL_Hold}Insist the household honor its bond."));
             Add(() => Leave(s, Parting.Peaceful), Line(s, "{=BC_CL_Allow}Grant the household leave to go."));
             Add(() => DriveOut(s), Line(s, "{=BC_CL_Insult}Tell them never to show their faces again."));

@@ -70,9 +70,10 @@ namespace BellumCivile.Behaviors
 
             starter.AddDialogLine("bc_plot_answer_closed", answer, "lord_pretalk", closed,
                 () => !Active() || !_meeting.CanAgree(), Clear, 200);
-            starter.AddDialogLine("bc_plot_agreed", answer, "lord_pretalk", "{=!}{BC_PLOT_AGREEMENT}",
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, answer, Exhausted);
+            starter.AddDialogLine("bc_plot_agreed", verdict, "lord_pretalk", "{=!}{BC_PLOT_AGREEMENT}",
                 Agreement, Accept, 150);
-            starter.AddDialogLine("bc_plot_lost", answer, choice,
+            starter.AddDialogLine("bc_plot_lost", verdict, choice,
                 "{=BC_Plot_Refusal}You speak well, but I remain unconvinced.", Exhausted, EndAttempt, 140);
             starter.AddDialogLine("bc_plot_more", answer, argue,
                 "{=BC_Plot_Doubt}There is some truth in that. What else have you to say?", null, null);

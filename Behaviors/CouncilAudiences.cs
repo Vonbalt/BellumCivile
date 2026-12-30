@@ -40,7 +40,8 @@ namespace BellumCivile.Behaviors
                         (out TextObject hint) => DeliberationDialogueHelper.Clickable(AudienceLive() && !_appeals[slot].IsBlocked, out hint),
                         () => _appeals[slot]);
                 }
-                starter.AddPlayerLine(id + "_concede", id + "_argue", id + "_answer",
+                string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, id + "_answer", AppealExhausted);
+                starter.AddPlayerLine(id + "_concede", id + "_argue", verdict,
                     "{=BC_TaskConcede}I have nothing more to say on the matter.", AudienceLive,
                     () => { foreach (var appeal in _appeals) appeal.BlockTheOption(true); }, 50);
                 starter.AddPlayerLine(id + "_withdraw", id + "_argue", "lord_pretalk",
@@ -48,9 +49,9 @@ namespace BellumCivile.Behaviors
                     () => !AudienceLive(), EndCouncilAppeal, 50);
                 starter.AddDialogLine(id + "_closed", id + "_answer", "lord_pretalk",
                     "{=BC_TaskAudienceClosed}There is nothing more to settle.", () => !AudienceLive(), EndCouncilAppeal, 200);
-                starter.AddDialogLine(id + "_won", id + "_answer", "lord_pretalk", agree,
+                starter.AddDialogLine(id + "_won", verdict, "lord_pretalk", agree,
                     () => AudienceLive() && ConversationManager.GetPersuasionProgressSatisfied(), () => ResolveAppeal(true), 150);
-                starter.AddDialogLine(id + "_lost", id + "_answer", "lord_pretalk", refuse,
+                starter.AddDialogLine(id + "_lost", verdict, "lord_pretalk", refuse,
                     () => AudienceLive() && AppealExhausted(), () => ResolveAppeal(false), 140);
                 starter.AddDialogLine(id + "_more", id + "_answer", id + "_argue", doubt, null, null);
             }

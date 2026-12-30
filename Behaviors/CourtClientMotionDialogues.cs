@@ -130,13 +130,14 @@ namespace BellumCivile.Behaviors
             starter.AddPlayerLine(argue + "_leave", argue, "lord_pretalk", ClientLobbyLeave, null, EndClientLobbyPersuasion, 50);
             starter.AddDialogLine(result + "_closed", result, "lord_pretalk", ClientLobbyStale,
                 () => !ClientLobbyPersuasionClickable(out _), EndClientLobbyPersuasion, 200);
-            starter.AddDialogLine(result + "_for", result, "lord_pretalk",
+            string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, result, ClientLobbyPersuasionLost);
+            starter.AddDialogLine(result + "_for", verdict, "lord_pretalk",
                 "{=BC_ClientLobbyPersuadedFor}Very well. When the vote is called, I shall speak in favor.",
                 () => _clientLobbyApprove && ConversationManager.GetPersuasionProgressSatisfied(), SecureClientLobbyPersuasion, 150);
-            starter.AddDialogLine(result + "_against", result, "lord_pretalk",
+            starter.AddDialogLine(result + "_against", verdict, "lord_pretalk",
                 "{=BC_ClientLobbyPersuadedAgainst}Very well. When the vote is called, I shall speak against it.",
                 () => !_clientLobbyApprove && ConversationManager.GetPersuasionProgressSatisfied(), SecureClientLobbyPersuasion, 150);
-            starter.AddDialogLine(result + "_failed", result, "lord_pretalk",
+            starter.AddDialogLine(result + "_failed", verdict, "lord_pretalk",
                 "{=BC_ClientLobbyNotPersuaded}I have heard you out, but you have not changed my mind.", ClientLobbyPersuasionLost,
                 () => { CommitClientMotionPledge(_clientLobbyAgenda, _clientLobbySpeaker, _clientLobbyApprove, false, failed: true); EndClientLobbyPersuasion(); }, 140);
             starter.AddDialogLine(result + "_continue", result, argue,

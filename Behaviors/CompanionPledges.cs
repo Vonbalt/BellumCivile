@@ -12,6 +12,9 @@ namespace BellumCivile.Behaviors
 {
     public sealed partial class CompanionLoyaltyBehavior
     {
+        private const int RestraintDays = 30;
+        private const int PromisedMorale = 50;
+
         internal static int Patience(CampIssue word)
         {
             switch (word)
@@ -25,12 +28,12 @@ namespace BellumCivile.Behaviors
                 case CampIssue.Devastation:
                 case CampIssue.Execution:
                 case CampIssue.Gamble:
-                case CampIssue.Abandon: return 30;
+                case CampIssue.Abandon: return RestraintDays;
                 default: return 0;
             }
         }
 
-        internal static bool Breaches(CampIssue word, CampIssue act) => Patience(word) == 30 &&
+        internal static bool Breaches(CampIssue word, CampIssue act) => Patience(word) == RestraintDays &&
             (word == act || word == CampIssue.Sack && act == CampIssue.Devastation);
 
         private static bool Kept(CompanionService s, CampIssue issue)
@@ -39,7 +42,7 @@ namespace BellumCivile.Behaviors
             {
                 case CampIssue.Pay: return MobileParty.MainParty.HasUnpaidWages <= 0;
                 case CampIssue.Hunger: return !PartyBase.MainParty.IsStarving;
-                case CampIssue.Spirits: return MobileParty.MainParty.Morale >= 50;
+                case CampIssue.Spirits: return MobileParty.MainParty.Morale >= PromisedMorale;
                 case CampIssue.Quarrel: return !Retainer(s.Rival) || s.Member.PartyBelongedTo == null ||
                     s.Member.PartyBelongedTo != s.Rival.PartyBelongedTo;
                 default: return true;
@@ -47,7 +50,7 @@ namespace BellumCivile.Behaviors
         }
 
         private static bool MayPromise(CompanionService s) => s.Word == CampIssue.None && s.PromisedAgain <= Now
-            && Patience(s.Subject) > 0 && (Patience(s.Subject) == 30 || !Kept(s, s.Subject));
+            && Patience(s.Subject) > 0 && (Patience(s.Subject) == RestraintDays || !Kept(s, s.Subject));
 
         private void Pledge(CompanionService s)
         {
@@ -289,7 +292,9 @@ namespace BellumCivile.Behaviors
             if (Retainer(s.Rival)) vm.AddProperty(new TextObject("{=BC_CL_RivalName}Bitter rival").ToString(), s.Rival.Name.ToString());
             if (s.Word != CampIssue.None)
                 vm.AddProperty(new TextObject("{=BC_CL_Oath}Your word until {DATE}").SetTextVariable("DATE", Date(s.Deadline)).ToString(),
-                    Promise(s, s.Word).ToString());
+                    s.Word == CampIssue.Spirits
+                        ? new TextObject("{=BC_CL_OathMorale}Raise party morale to {MORALE}.").SetTextVariable("MORALE", PromisedMorale).ToString()
+                        : Promise(s, s.Word).ToString());
             if (s.Notice == ServiceNotice.Audience)
                 vm.AddProperty(new TextObject("{=BC_CL_Meet}Meet before").ToString(), Date(s.Due));
         }

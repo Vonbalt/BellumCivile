@@ -16,17 +16,27 @@ namespace BellumCivile.Behaviors
         {
             switch (issue)
             {
-                case CampIssue.Raid: return Line(s, "{=BC_CL_WordRaid}For thirty days we shall leave the villages in peace. You have my word.");
-                case CampIssue.Sack: return Line(s, "{=BC_CL_WordSack}For thirty days, no plunder or burning when a town or castle falls to us.");
-                case CampIssue.Devastation: return Line(s, "{=BC_CL_WordFire}For thirty days I shall put no conquered town or castle to the torch.");
-                case CampIssue.Execution: return Line(s, "{=BC_CL_WordAxe}For thirty days, no prisoner shall die by my order.");
-                case CampIssue.Hunger: return Line(s, "{=BC_CL_WordBread}Give me three days. By then there will be food enough for the company.");
-                case CampIssue.Pay: return Line(s, "{=BC_CL_WordPay}In three days' time the men shall have their pay.");
-                case CampIssue.Abandon: return Line(s, "{=BC_CL_WordRear}For the next thirty days we march together or we fall together. No more leaving men behind.");
-                case CampIssue.Gamble: return Line(s, "{=BC_CL_WordOdds}For thirty days I shall risk no more defeats attacking twice our number.");
-                case CampIssue.Quarrel: return Line(s, "{=BC_CL_WordApart}Within seven days I shall see that you and {RIVAL} serve apart.");
-                default: return Line(s, "{=BC_CL_WordMorale}Give me fourteen days to put heart back into the company. (Raise morale to 50)");
+                case CampIssue.Raid: return Line(s, "{=BC_CL_WordRaid}The villagers have suffered enough. We'll leave them in peace for now. You have my word.");
+                case CampIssue.Sack: return Line(s, "{=BC_CL_WordSack}I'll give the order myself. When a town or castle yields to us, there'll be no looting or burning.");
+                case CampIssue.Devastation: return Line(s, "{=BC_CL_WordFire}No town or castle we take shall be put to the torch. You have my word.");
+                case CampIssue.Execution: return Line(s, "{=BC_CL_WordAxe}I'll stay the axe for now. No prisoner shall die by my order.");
+                case CampIssue.Hunger: return Line(s, "{=BC_CL_WordBread}I'll see to the provisions myself. You'll soon have a full belly again.");
+                case CampIssue.Pay: return Line(s, "{=BC_CL_WordPay}The men have earned their silver. I'll see they're paid, and soon.");
+                case CampIssue.Abandon: return Line(s, "{=BC_CL_WordRear}We march together, and if we must fall back, we fall back together. No more leaving men behind.");
+                case CampIssue.Gamble: return Line(s, "{=BC_CL_WordOdds}You're right. I won't lead the company against twice our number again.");
+                case CampIssue.Quarrel: return Line(s, "{=BC_CL_WordApart}I'll find other duties for one of you. You and {RIVAL} needn't serve side by side.");
+                default: return Line(s, "{=BC_CL_WordMorale}Give me a little time. I'll put some heart back into this company.");
             }
+        }
+
+        private static TextObject PromiseHint(CompanionService s)
+        {
+            int days = Patience(s.Subject);
+            return Line(s, s.Subject == CampIssue.Spirits
+                ? "{=BC_CL_PledgeMorale}Raise party morale to {MORALE} within {DAYS} days."
+                : days == RestraintDays ? "{=BC_CL_PledgeKeep}{NAME} will hold you to your word for {DAYS} days."
+                : "{=BC_CL_PledgeDue}{NAME} expects you to keep this promise within {DAYS} days.")
+                .SetTextVariable("DAYS", days).SetTextVariable("MORALE", PromisedMorale);
         }
 
         private string Objection(CompanionService s)
