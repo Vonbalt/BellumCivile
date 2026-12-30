@@ -168,6 +168,7 @@ internal static partial class LordshipTests
             check(!registry.TryGrant(clan, village, sibling, out _) && _rewards == 1, "An occupied village cannot be granted twice");
             check(!registry.TryGrant(_player, second, sibling, out _), "A sovereign or outsider cannot grant another clan's village");
             check(registry.GetGrant(stranger)?.Village == village, "Hero and village indices resolve the same grant");
+            CheckCompanionRename(check, harmony, stranger);
             check(registry.GetGrant(village).Parent == Bounds[village.Village], "The saved grant remains bound to its actual parent barony");
             var incomeType = Type("LordshipIncome");
             for (int gross = 0; gross < 501; gross++)
