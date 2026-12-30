@@ -17,6 +17,7 @@ internal static class HouseholdMembershipTests
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static bool MainHero(ref Hero __result) { __result = _player; return false; }
     private static bool PlayerClan(ref Clan __result) { __result = _house; return false; }
+    private static bool Child(Hero __instance, ref bool __result) { __result = __instance.StringId == "dependent"; return false; }
 
     internal static void Run(Action<bool, string> check, string aocDll = null)
     {
@@ -46,6 +47,7 @@ internal static class HouseholdMembershipTests
         Hero Person(Clan clan, string id)
         {
             var hero = Blank<Hero>(); hero.StringId = id;
+            AccessTools.Field(typeof(Hero), "_characterObject").SetValue(hero, Blank<CharacterObject>());
             AccessTools.Field(typeof(Hero), "_clan").SetValue(hero, clan);
             State(hero, Hero.CharacterStates.Active);
             AccessTools.Field(typeof(Hero), "_children").SetValue(hero, new MBList<Hero>());
@@ -71,6 +73,8 @@ internal static class HouseholdMembershipTests
             AccessTools.PropertySetter(typeof(LordshipBehavior), "Instance").Invoke(null, new object[] { registry });
             companion.Spouse = widow;
             Invalidate();
+            check(BellumIntegration.GetRetainerHousehold(companion).SequenceEqual(new[] { companion, widow })
+                && !BellumIntegration.GetRetainerHousehold(_player).Any(), "Only the departing couple follows, not the player or unrelated servants");
             check(Flag("IsFamily", _player) && Flag("IsFamily", son) && Blood(son, _player),
                 "The clan head and blood descendants retain native family membership");
             check(!Flag("IsFamily", widow) && Flag("IsRetainer", widow),
@@ -135,6 +139,20 @@ internal static class HouseholdMembershipTests
             check(Flag("IsRetainer", otherRetainer) && !Blood(otherRetainer, _player),
                 "Unrelated retainers and their bloodline rules remain unchanged");
             check(!Flag("IsFamily", null) && !Flag("IsRetainer", null), "Missing heroes remain safely unclassified");
+            harmony.Patch(AccessTools.PropertyGetter(typeof(Hero), "IsChild"), prefix: new HarmonyMethod(typeof(HouseholdMembershipTests), nameof(Child)));
+            var parent = Person(_house, "parent");
+            var mate = Person(_house, "mate");
+            var child = Person(_house, "dependent");
+            var grown = Person(_house, "adult");
+            var married = Person(_house, "married");
+            parent.Spouse = mate;
+            child.Mother = mate;
+            grown.Father = parent;
+            married.Father = parent;
+            married.Spouse = Person(_house, "other_household");
+            Invalidate();
+            check(new HashSet<Hero>(BellumIntegration.GetRetainerHousehold(parent)).SetEquals(new[] { parent, mate, child, grown }),
+                "The spouse's child and an unattached adult follow; an independent household stays intact");
         }
         finally
         {

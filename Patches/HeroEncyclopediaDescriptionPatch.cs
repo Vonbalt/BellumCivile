@@ -15,6 +15,14 @@ namespace BellumCivile.Patches
     {
         internal enum Allegiance { None, Realm, Loyalist, Rebellion, Feud, Temporary }
 
+        private static bool Prefix(Hero o, ref TextObject __result)
+        {
+            // The native noble biography expects a clan even for a retired member of a family tree.
+            if (o?.IsDisabled != true || o.EncyclopediaText?.GetID() != "BC_CL_Gone") return true;
+            __result = o.EncyclopediaText;
+            return false;
+        }
+
         public static void Postfix(Hero o, ref TextObject __result)
         {
             // Authored biographies and origin descriptions are not statements of current allegiance.

@@ -57,6 +57,7 @@ namespace BellumCivile.Patches
             RelationMemoryService.ApplyChange(Hero.MainHero, freed, rescued ? 15 : amount, notify,
                 rescued ? RelationMemorySources.RescuedFromCaptivity : RelationMemorySources.GrantedFreedom,
                 rescued ? 8f : 5f, RelationMemoryScope.Personal);
+            CompanionLoyaltyBehavior.Current?.Witness(rescued ? CampIssue.Rescue : CampIssue.Release);
         }
     }
 

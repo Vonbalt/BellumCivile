@@ -10,6 +10,7 @@
 * civilwars.clan_switch_status [optional Clan ID or name]
 * civilwars.test_clan_switch [list/Clan ID or name] (cheat mode, test saves only)
 * civilwars.remove_renown <amount> [clan ID or name]
+* civilwars.test_companion [list/raid/quarrel/warning/leave] [retainer ID] (test saves only)
 * * --- AI / WORLD MANIPULATION ---
 * civilwars.create_faction [Kingdom Name] [FactionType]
 * civilwars.start [Kingdom Name] [FactionType]
@@ -102,6 +103,15 @@ namespace BellumCivile
     /// </summary>
     public static class CheatCommands
     {
+        [CommandLineFunctionality.CommandLineArgumentFunction("test_companion", "civilwars")]
+        public static string TestCompanion(List<string> args)
+        {
+            if (Campaign.Current == null || Hero.MainHero == null) return "Load a campaign first.";
+            if (!Game.Current.CheatMode) return "Enable cheat mode first.";
+            if (!CompanionLoyaltyBehavior.Enabled) return "Enable Relationship Memory and Companion Loyalty first.";
+            return CompanionLoyaltyBehavior.Current.Test(args?.FirstOrDefault()?.ToLowerInvariant() ?? "list", args?.ElementAtOrDefault(1));
+        }
+
         [CommandLineFunctionality.CommandLineArgumentFunction("remove_renown", "civilwars")]
         public static string RemoveRenown(List<string> args)
         {

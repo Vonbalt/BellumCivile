@@ -49,6 +49,8 @@ namespace BellumCivile.Behaviors
             var existing = GetIndenture(hero);
             if (!CanDiscussIndenture(hero) || fee == 0 || CampaignTime.DaysInYear <= 0)
                 reason = Text("BC_Indenture_Unavailable", "This indenture can no longer be agreed. We must speak of it another time.");
+            else if (CompanionLoyaltyBehavior.Enabled && CompanionLoyaltyBehavior.Current.Pending(hero))
+                reason = new TextObject("{=BC_CL_NoRenew}We must settle the matter of my departure before we speak of a new indenture.");
             else if (existing != null && existing.EndDay - CampaignTime.Now.ToDays > IndentureRenewalDays)
                 reason = Text("BC_Indenture_TooEarly", "This indenture may be renewed when seven days or fewer remain.");
             else if (Hero.MainHero.Gold < fee)
@@ -138,6 +140,7 @@ namespace BellumCivile.Behaviors
             if (_indentureInquiryOpen) return true;
             if (!_indentureRenewalPending) return false;
             var contract = _indentures.FirstOrDefault(c => c?.RenewalNotified == false && GetIndenture(c.Holder) == c
+                && !(CompanionLoyaltyBehavior.Enabled && CompanionLoyaltyBehavior.Current.Pending(c.Holder))
                 && CanDiscussIndenture(c.Holder) && c.EndDay - CampaignTime.Now.ToDays <= IndentureRenewalDays);
             if (contract == null) { _indentureRenewalPending = false; return false; }
             contract.RenewalNotified = true;

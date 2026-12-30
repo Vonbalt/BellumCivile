@@ -636,6 +636,15 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
+        internal void RecordService(Hero first, Hero second, int change, string source, float years, int cap, string context = null)
+        {
+            if (!ManagesPair(first, second) || change == 0) return;
+            int existing = GetActiveMemories(first, second).Where(m => m.SourceId == source).Sum(m => m.GetCurrentValue(CurrentDay));
+            int allowed = MBMath.ClampInt(existing + change, -cap, cap) - existing;
+            if (allowed != 0 && Math.Sign(allowed) == Math.Sign(change))
+                ApplyDirectMemory(first, second, allowed, source, years, RelationMemoryScope.Personal, context);
+        }
+
         private void ApplyDirectMemory(Hero firstHero, Hero secondHero, int change, string sourceId, float durationYears, RelationMemoryScope scope, string contextText, string eventId = null)
         {
             if (!ShouldAffectPair(firstHero, secondHero) || change == 0)

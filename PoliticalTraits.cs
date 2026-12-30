@@ -8,7 +8,7 @@ namespace BellumCivile
     {
         internal int Fidelity, Ambition, Enterprise, Suspicion, Retribution, Resolve, Intrigue, Plunder;
         internal int Observance, Diligence, Governance;
-        internal bool Commander, Sociable, Scholar;
+        internal bool Commander, Sociable, Shy, Scholar;
         internal bool Excommunicated;
         internal bool Jealous, Restless;
         internal int WarLean, Severity, Custom;
@@ -31,6 +31,28 @@ namespace BellumCivile
         }
 
         internal static string Effects(string id)
+        {
+            string politics = PoliticalEffect(id);
+            if (!BellumCivileOptions.EnableCompanionLoyalty) return politics;
+            string service;
+            switch (id)
+            {
+                case "gentle": service = "{=BC_Service_gentle}As a companion, values mercy toward captives and common folk."; break;
+                case "pacifist": service = "{=BC_Service_pacifist}As a companion, objects to seeking battle with enemy lords."; break;
+                case "bellicose": service = "{=BC_Service_bellicose}As a companion, delights in taking the fight to enemy lords."; break;
+                case "diligent": service = "{=BC_Service_diligent}Takes pride in building siege engines."; break;
+                case "lazy": service = "{=BC_Service_lazy}Resents the toil of building siege engines."; break;
+                case "adventurous": service = "{=BC_Service_adventurous}Enjoys visiting towns with unfamiliar customs."; break;
+                case "homebody": service = "{=BC_Service_homebody}Misses home in towns with unfamiliar customs."; break;
+                case "sociable": service = "{=BC_Service_sociable}Makes friends readily and values a captain who settles quarrels."; break;
+                case "shy": service = "{=BC_Service_shy}Slow to make friends, but takes particular comfort in their company."; break;
+                default: return politics;
+            }
+            var description = new TaleWorlds.Localization.TextObject(service).ToString();
+            return politics.Length == 0 ? description : politics + " " + description;
+        }
+
+        private static string PoliticalEffect(string id)
         {
             if (Ministry(id) != null)
                 return new TaleWorlds.Localization.TextObject("{=BC_Effect_preacher}Experience preaching the faith favors appointment as Chaplain among its faithful.").ToString();
@@ -110,6 +132,7 @@ namespace BellumCivile
                     case "wise_governor": result.Governance = Math.Max(result.Governance, 5); break;
                     case "beloved_governor": result.Governance = 7; break;
                     case "sociable": result.Sociable = true; break;
+                    case "shy": result.Shy = true; break;
                     case "scholar": result.Scholar = true; break;
                     case "pacifist": result.WarLean--; break;
                     case "bellicose": result.WarLean++; break;

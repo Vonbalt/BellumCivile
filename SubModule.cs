@@ -333,6 +333,7 @@ namespace BellumCivile
                 campaignStarter.AddBehavior(new ControversyBehavior());
                 campaignStarter.AddBehavior(new MarriageAllianceBehavior());
                 campaignStarter.AddBehavior(new DynamicRelationBehavior());
+                campaignStarter.AddBehavior(new CompanionLoyaltyBehavior());
                 campaignStarter.AddBehavior(new MercenaryRelationMemoryBehavior());
                 campaignStarter.AddBehavior(new CourtPoliticalPositionBehavior());
                 campaignStarter.AddBehavior(new IdeologyBehavior());

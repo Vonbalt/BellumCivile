@@ -145,6 +145,13 @@ internal static class Program
                 TestHouseholdFoundation();
                 Console.WriteLine($"{_checks} spouse visit guard checks passed.");
             }
+            else if (args.Contains("--companion-loyalty"))
+            {
+                CompanionLoyaltyTests.Run(Check);
+                IntegrationSaveDefinitionTests.Run(Check);
+                EncyclopediaConceptTests.Run(Check);
+                Console.WriteLine($"{_checks} companion loyalty, save definition and concept checks passed.");
+            }
             else if (args.Contains("--companion-offspring"))
             {
                 CompanionOffspringTests.Run(Check);

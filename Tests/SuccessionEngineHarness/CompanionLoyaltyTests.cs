@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
+using BellumCivile;
+using BellumCivile.Behaviors;
+using BellumCivile.Patches;
+using HarmonyLib;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Conversation;
+using static BellumCivile.Behaviors.CompanionLoyaltyBehavior;
+
+internal static class CompanionLoyaltyTests
+{
+    private static readonly Dictionary<string, (string From, string To, bool Player)> Lines =
+        new Dictionary<string, (string, string, bool)>();
+    private static double _day;
+    private static int _opinion;
+    private static bool Day(ref double __result) { __result = _day; return false; }
+    private static bool Memory(int __1) { _opinion += __1; return false; }
+    private static bool Skip() => false;
+
+    private static bool Capture(MethodBase __originalMethod, object[] __args, ref ConversationSentence __result)
+    {
+        Lines.Add((string)__args[0], ((string)__args[1], (string)__args[2], __originalMethod.Name == "AddPlayerLine"));
+        __result = null;
+        return false;
+    }
+
+    internal static void Run(Action<bool, string> check)
+    {
+        int React(CampIssue e, int mercy = 0, int honor = 0, int valor = 0, int prudent = 0,
+            int generous = 0, string trait = null) =>
+            Reaction(e, mercy, honor, valor, prudent, generous, PoliticalTraits.Read(new[] { trait }));
+        check(React(CampIssue.Raid, 1) == -5 && React(CampIssue.Raid, -1) == 2 && React(CampIssue.Raid) == 0,
+            "Raiding divides witnesses without rewarding indifference");
+        check(React(CampIssue.Devastation, 1) == -8 && React(CampIssue.Mercy, 1) == 4 &&
+            React(CampIssue.Devastation, trait: "raider") == 4 && React(CampIssue.Mercy, trait: "raider") == -2, "Plunder and mercy");
+        check(React(CampIssue.Execution, honor: 1) == -8 && React(CampIssue.Release, honor: 1) == 2
+            && React(CampIssue.Release, trait: "violent") < 0, "Prisoner treatment");
+        check(React(CampIssue.Abandon, valor: 1) == -5 && React(CampIssue.Abandon, prudent: 1) > 0
+            && React(CampIssue.Gamble, prudent: 1) < 0 && React(CampIssue.Triumph, valor: 1) == 4, "Military judgment");
+        check(React(CampIssue.Hunger) == -3 && React(CampIssue.Pay, generous: 1) == -5
+            && React(CampIssue.Favor, trait: "jealous") < 0, "Pay, food and patronage");
+        check(React(CampIssue.Execution, trait: "gentle") == -8 && React(CampIssue.Execution, 1, trait: "gentle") == -8
+            && React(CampIssue.Raid, trait: "gentle") < 0 && React(CampIssue.Mercy, trait: "gentle") > 0
+            && React(CampIssue.Rescue, trait: "gentle") == 3 && React(CampIssue.Release, trait: "gentle") > 0,
+            "Gentle companions oppose cruelty without stacking the same response with Mercy");
+        check(BattleIssue(50, 50, true, true, true) == CampIssue.FieldAttack
+            && BattleIssue(50, 50, true, false, true) == CampIssue.None
+            && BattleIssue(50, 50, true, true, false) == CampIssue.None
+            && BattleIssue(50, 9, true, true, true) == CampIssue.None
+            && BattleIssue(50, 50, false, true, true) == CampIssue.None,
+            "Only a victorious offensive field engagement with a lord qualifies");
+        check(BattleIssue(50, 75, true, true, true) == CampIssue.Triumph
+            && BattleIssue(50, 100, false, true, true) == CampIssue.Gamble
+            && React(CampIssue.Triumph, trait: "bellicose") == 4 && React(CampIssue.Gamble, trait: "pacifist") == -5,
+            "Exceptional battles get one judgment, never a second ordinary battle memory");
+        foreach (var (issue, likes, dislikes, interval) in new[] {
+            (CampIssue.FieldAttack, "bellicose", "pacifist", 7), (CampIssue.SiegeWorks, "diligent", "lazy", 14),
+            (CampIssue.ForeignTown, "adventurous", "homebody", 21) })
+        {
+            check(React(issue, trait: likes) == 2 && React(issue, trait: dislikes) == -2 && React(issue) == 0
+                && Patience(issue) == 0, issue + ": opposite opinions, neutral without provider, no false pledge");
+            var witness = new CompanionService();
+            check(witness.TakeNotice(issue, 10, "a") && !witness.TakeNotice(issue, 10 + interval - .1, "b")
+                && witness.TakeNotice(issue, 10 + interval, "b") && new CompanionService().TakeNotice(issue, 10, "a"),
+                issue + ": cooldown is personal and expires at the boundary");
+            if (issue == CampIssue.ForeignTown)
+                check(!witness.TakeNotice(issue, 90, "b") && !witness.TakeNotice(issue, 90, null)
+                    && witness.TakeNotice(issue, 90, "c"), "Re-entering the same town is not another journey");
+        }
+        var outgoing = PoliticalTraits.Read(new[] { "sociable", "bellicose", "diligent", "adventurous", "violent" });
+        var reserved = PoliticalTraits.Read(new[] { "shy", "pacifist", "lazy", "homebody", "gentle" });
+        check(Outlook(outgoing, reserved) == -4 && Outlook(reserved, reserved) == 4
+            && Outlook(outgoing, default) == 0, "Opposing outlooks feed rivalry, shared ones feed friendships");
+        check(FriendshipThreshold(outgoing, default, 0) == 1 && FriendshipThreshold(default, default, 0) == 2
+            && FriendshipThreshold(reserved, outgoing, 0) == 3 && FriendshipThreshold(outgoing, reserved, 1) == 2,
+            "Sociable companions warm quickly but shy companions need a stronger bond or common experience");
+        check(new[] { 24,25,39,40,64,65,79,80 }.Select(v => Morale(v)).SequenceEqual(new[] {-3,-1,-1,0,0,1,1,2}), "Morale boundaries");
+        check(Patience(CampIssue.Hunger) == 3 && Patience(CampIssue.Quarrel) == 7 && Patience(CampIssue.Spirits) == 14
+            && Patience(CampIssue.Execution) == 30 && Patience(CampIssue.Favor) == 0, "Actionable promises only");
+        check(Breaches(CampIssue.Raid, CampIssue.Raid) && !Breaches(CampIssue.Hunger, CampIssue.Hunger)
+            && !Breaches(CampIssue.Raid, CampIssue.Execution) && Breaches(CampIssue.Sack, CampIssue.Devastation)
+            && !Breaches(CampIssue.Devastation, CampIssue.Sack), "Breach applies only to the actual undertaking");
+        var s = new CompanionService();
+        var works = new CompanionService { Notice = ServiceNotice.Objection, Subject = CampIssue.SiegeWorks };
+        check(CanYield(works, CampIssue.Mercy) && CanYield(works, CampIssue.Devastation)
+            && !CanYield(works, CampIssue.ForeignTown), "Siege aftermath takes precedence over a routine complaint");
+        works.Notice = ServiceNotice.Warning;
+        check(!CanYield(works, CampIssue.Sack), "A warning about departure is never displaced");
+            var a = new CompanionService { LastAct = CampIssue.Raid, Approved = true, WitnessDay = 90 };
+            var b1 = new CompanionService { LastAct = CampIssue.Raid, Approved = false, WitnessDay = 90 };
+            check(SharedExperience(a, b1, 99) == -2 && SharedExperience(a, b1, 121) == 0, "A witnessed dispute can spark a quarrel, not a permanent modifier");
+            b1.Approved = true;
+            check(SharedExperience(a, b1, 99) == 1 && SharedExperience(a, s, 99) == 0, "Shared opinions require a common incident");
+        check(!ReadyForRoll(s,-100,100) && s.Roll == 0, "Even a despised captain must receive warning first");
+        s.Warned = 101;
+        check(!ReadyForRoll(s,-40,101) && !ReadyForRoll(s,-40,107.9) && ReadyForRoll(s,-40,108)
+            && !ReadyForRoll(s,-90,109) && ReadyForRoll(s,-90,115), "Seven consecutive days and then weekly");
+        check(!ReadyForRoll(s,-39,121) && !ReadyForRoll(s,-40,122) && s.Roll == 129, "Recovery resets the count");
+        s.Word = CampIssue.Pay;
+        check(!ReadyForRoll(s,-100,130), "Give the player time to keep a promise");
+        s.Word = CampIssue.None;
+        s.Reconsider = 160;
+        check(!ReadyForRoll(s,-100,148) && !ReadyForRoll(s,-100,160) && ReadyForRoll(s,-40,167), "Negotiated respite");
+        check(DepartureChance(-40,0,0,0,false,false,false,false,0,0) == 40 &&
+            DepartureChance(-100,-1,2,2,true,false,true,false,0,-100) == 90 &&
+            DepartureChance(-40,1,-1,0,false,true,false,true,9,100) == 10, "Loyalty, home ties, grudges and chance bounds");
+        for (int mask = 0; mask < 16; mask++)
+            check(Follows(true,(mask&1)>0,(mask&2)>0,(mask&4)>0,(mask&8)>0)
+                && Follows(false,(mask&1)>0,(mask&2)>0,(mask&4)>0,(mask&8)>0) == (mask==0), "Dependants and independent adults " + mask);
+
+        var harmony = new Harmony("bellum.tests.loyalty");
+        try
+        {
+            foreach (var patch in new[] { typeof(CompanyGrievances), typeof(CompanyGrievanceDelivery),
+                typeof(CompanyDesertion), typeof(CompanyDismissal), typeof(CompanyRehire) })
+                check(harmony.CreateClassProcessor(patch).Patch().Count == 1, "Patches native " + patch.Name);
+            foreach (var m in typeof(CampaignGameStarter).GetMethods().Where(x => x.Name == "AddPlayerLine" || x.Name == "AddDialogLine"))
+                harmony.Patch(m, prefix: new HarmonyMethod(typeof(CompanionLoyaltyTests), nameof(Capture)));
+            Lines.Clear();
+            var b = new CompanionLoyaltyBehavior();
+            AccessTools.Method(typeof(CompanionLoyaltyBehavior), "Dialogues").Invoke(b,
+                new[] { FormatterServices.GetUninitializedObject(typeof(CampaignGameStarter)) });
+            foreach (var line in Lines)
+            {
+                var next = line.Value.To;
+                check(next == "close_window" || next == "hero_main_options" || Lines.Values.Any(x =>
+                    x.From == next && x.Player != line.Value.Player), "Dialogue has a reply: " + line.Key);
+            }
+            check(Lines.Values.Count(l => l.From == "bc_cl_argue" && l.To == "bc_cl_answer") == 4,
+                "Four native persuasion arguments");
+            check(Lines["bc_cl_complaint"].To == Lines["bc_cl_warning"].To && Lines["bc_cl_leave"].To != Lines["bc_cl_warning"].To,
+                "Early complaint and final departure do not share farewell choices");
+
+            var type = typeof(CompanionLoyaltyBehavior);
+            void Patch(MethodInfo m, string prefix) => harmony.Patch(m, prefix: new HarmonyMethod(typeof(CompanionLoyaltyTests), prefix));
+            Patch(AccessTools.PropertyGetter(type, "Now"), nameof(Day));
+            Patch(AccessTools.Method(type, "Remember"), nameof(Memory));
+            Patch(AccessTools.Method(type, "News"), nameof(Skip));
+            var pledge = AccessTools.Method(type, "Pledge");
+            var settle = AccessTools.Method(type, "SettleWord");
+            _day = 100;
+            _opinion = 0;
+            s = new CompanionService { Subject = CampIssue.Raid, Notice = ServiceNotice.Objection };
+            pledge.Invoke(b, new object[] { s });
+            check(_opinion == 0 && s.Deadline == 130 && !s.Final && s.Word == CampIssue.Raid, "Promising earns nothing");
+            _day = 105;
+            settle.Invoke(b, new object[] { s, false });
+            check(_opinion == -10 && s.Word == CampIssue.None && s.Exit == Parting.None, "First breach hurts without forced removal");
+            s.Subject = CampIssue.Raid;
+            pledge.Invoke(b, new object[] { s });
+            check(s.Word == CampIssue.None, "No immediate repeat promise");
+            _day = 131;
+            s.Notice = ServiceNotice.Resignation;
+            pledge.Invoke(b, new object[] { s });
+            check(s.Final && s.Word == CampIssue.Raid, "One last undertaking can stay a resignation");
+            s.DishonoredUntil = 200;
+            settle.Invoke(b, new object[] { s, false });
+            check(_opinion == -25 && s.Exit == Parting.BrokenWord && s.Notice == ServiceNotice.Leaving,
+                "Breaking a final promise after an earlier breach costs fifteen and triggers departure");
+            s = new CompanionService { Subject = CampIssue.Execution, Notice = ServiceNotice.Resignation };
+            pledge.Invoke(b, new object[] { s });
+            _day += 30;
+            settle.Invoke(b, new object[] { s, true });
+            check(_opinion == -20 && s.Reconsider == _day + 30 && !s.Final,
+                "Keeping the final promise grants five, not five plus the negotiated bonus");
+        }
+        finally { harmony.UnpatchAll(harmony.Id); }
+    }
+}

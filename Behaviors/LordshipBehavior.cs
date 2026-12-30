@@ -199,6 +199,7 @@ namespace BellumCivile.Behaviors
             Changed();
             RelationMemoryService.ApplyChange(clan.Leader, hero, 10, clan == Clan.PlayerClan,
                 "lordship_granted", 5f, RelationMemoryScope.Personal, village.Name.ToString());
+            if (clan == Clan.PlayerClan) CompanionLoyaltyBehavior.Current?.Witness(CampIssue.Favor, hero);
             return true;
         }
 

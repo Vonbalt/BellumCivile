@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.SaveSystem;
+using BellumCivile.Behaviors;
 
 namespace BellumCivile
 {
@@ -41,6 +42,7 @@ namespace BellumCivile
             AddClassDefinition(typeof(PrisonerExchangeDecision.Outcome), 175);
             AddClassDefinition(typeof(CourtAppealRecord), 176);
             AddClassDefinition(typeof(SuccessionDispatch), 177);
+            AddClassDefinition(typeof(CompanionService), 182);
             AddClassDefinition(typeof(CourtClientMotionDecision), 164);
             AddClassDefinition(typeof(CourtClientMotionDecision.MotionOutcome), 165);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);
@@ -159,6 +161,9 @@ namespace BellumCivile
 
         protected override void DefineEnumTypes()
         {
+            AddEnumDefinition(typeof(CampIssue), 179);
+            AddEnumDefinition(typeof(ServiceNotice), 180);
+            AddEnumDefinition(typeof(Parting), 181);
             AddEnumDefinition(typeof(CourtDynasticResponse), 98);
             AddEnumDefinition(typeof(CourtProtectionPhase), 100);
             AddEnumDefinition(typeof(CourtTitleResponse), 103);
@@ -239,6 +244,8 @@ namespace BellumCivile
             ConstructContainerDefinition(typeof(List<CourtActivityTarget>));
             ConstructContainerDefinition(typeof(List<ConflictOutcomeNotice>));
             ConstructContainerDefinition(typeof(List<SuccessionDispatch>));
+            ConstructContainerDefinition(typeof(List<CompanionService>));
+            ConstructContainerDefinition(typeof(Dictionary<Hero, double>));
             ConstructContainerDefinition(typeof(List<CivilWarRestitutionDemand>));
             ConstructContainerDefinition(typeof(Dictionary<string, RebelFiefAllocationRecord>));
             ConstructContainerDefinition(typeof(List<CivilWarConflictRecord>));

@@ -160,6 +160,38 @@ namespace BellumCivile
             TextObject text;
             switch (sourceId ?? string.Empty)
             {
+                case "company_Raid": text = new TextObject("{=BC_CL_M_Raid}Raided a village"); break;
+                case "company_Sack": text = new TextObject("{=BC_CL_M_Sack}Gave the troops leave to plunder"); break;
+                case "company_Devastation": text = new TextObject("{=BC_CL_M_Devastation}Put a settlement to the torch"); break;
+                case "company_Mercy": text = new TextObject("{=BC_CL_M_Mercy}Spared a conquered settlement"); break;
+                case "company_Execution": text = new TextObject("{=BC_CL_M_Execution}Put a captive to death"); break;
+                case "company_Release": text = new TextObject("{=BC_CL_M_Release}Released a captive lord"); break;
+                case "company_Abandon": text = new TextObject("{=BC_CL_M_Abandon}Left troops behind"); break;
+                case "company_Gamble": text = new TextObject("{=BC_CL_M_Gamble}Led us to disaster"); break;
+                case "company_Triumph": text = new TextObject("{=BC_CL_M_Triumph}Won against the odds"); break;
+                case "company_FieldAttack": text = new TextObject("{=BC_CL_M_FieldAttack}Took the fight to an enemy lord"); break;
+                case "company_SiegeWorks": text = new TextObject("{=BC_CL_M_SiegeWorks}Put us to work on the siege engines"); break;
+                case "company_ForeignTown": text = new TextObject("{=BC_CL_M_ForeignTown}Led us into unfamiliar lands"); break;
+                case "company_Hunger": text = new TextObject("{=BC_CL_M_Hunger}Went hungry on campaign"); break;
+                case "company_Pay": text = new TextObject("{=BC_CL_M_Pay}Went without pay"); break;
+                case "company_Favor": text = new TextObject("{=BC_CL_M_Favor}Rewarded another with land"); break;
+                case "company_Rescue": text = new TextObject("{=BC_CL_M_Rescue}Freed a fellow prisoner"); break;
+                case "company_service": text = new TextObject("{=BC_CL_M_service}Long service together"); break;
+                case "company_morale": text = new TextObject("{=BC_CL_M_morale}Spirits in the ranks"); break;
+                case "company_broken": text = new TextObject("{=BC_CL_M_broken}Broke a promise to me"); break;
+                case "company_kept": text = new TextObject("{=BC_CL_M_kept}Kept a promise to me"); break;
+                case "company_dismissed": text = new TextObject("{=BC_CL_M_dismissed}Silenced my objections"); break;
+                case "company_friend": text = new TextObject("{=BC_CL_M_friend}Comrades in arms"); break;
+                case "company_companionship": text = new TextObject("{=BC_CL_M_companionship}Serving alongside a friend"); break;
+                case "company_friction": text = new TextObject("{=BC_CL_M_friction}Serving alongside a rival"); break;
+                case "company_rival": text = new TextObject("{=BC_CL_M_rival}Bitter quarrel"); break;
+                case "company_sided": text = new TextObject("{=BC_CL_M_sided}Took my side"); break;
+                case "company_against": text = new TextObject("{=BC_CL_M_against}Favored my rival"); break;
+                case "company_peace": text = new TextObject("{=BC_CL_M_peace}Settled our quarrel"); break;
+                case "company_trust": text = new TextObject("{=BC_CL_M_trust}Renewed my faith"); break;
+                case "company_contract": text = new TextObject("{=BC_CL_M_contract}Denied my release"); break;
+                case "company_family": text = new TextObject("{=BC_CL_M_family}Parted with my family"); break;
+                case "company_insult": text = new TextObject("{=BC_CL_M_insult}Drove me away"); break;
                 case CouncilWork: text = new TextObject("{=BC_CouncilWorkMemory}Service to the Crown"); break;
                 case "lordship_granted": text = new TextObject("{=BC_RelationMemory_LordshipGranted}Granted me a lordship"); break;
                 case "lordship_revoked": text = new TextObject("{=BC_RelationMemory_LordshipRevoked}Revoked my lordship"); break;

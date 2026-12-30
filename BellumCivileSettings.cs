@@ -452,6 +452,10 @@ namespace BellumCivile
         [SettingPropertyGroup(Relationships, GroupOrder = RelationshipsGroupOrder)]
         public bool EnableDynamicRelationDrift { get; set; } = true;
 
+        [SettingPropertyBool("{=BC_CL_Option}Companion Loyalty", Order = 5, RequireRestart = false, HintText = "{=BC_CL_Hint}Inspired by Warband's companion system. Retainers may complain or leave with their families. Requires Relationship Memory. Default: On.")]
+        [SettingPropertyGroup(Relationships, GroupOrder = RelationshipsGroupOrder)]
+        public bool EnableCompanionLoyalty { get; set; } = true;
+
         [SettingPropertyFloatingInteger("{=BC_MCM_MemoryDuration}Memory Duration Multiplier", 0.25f, 5f, "0.00'x'", Order = 10, RequireRestart = false, HintText = "{=BC_MCM_MemoryDuration_Hint}How long favors and grudges affect relations. Also changes the time left on existing memories. Default: 1x.")]
         [SettingPropertyGroup(Relationships, GroupOrder = RelationshipsGroupOrder)]
         public float RelationMemoryDurationMultiplier { get; set; } = 1f;

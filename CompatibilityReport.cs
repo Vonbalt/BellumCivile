@@ -9,7 +9,7 @@ namespace BellumCivile
 {
     internal static class CompatibilityReport
     {
-        internal const string TraitsHint = "{=BC_MCM_CompatTraits_Hint}A noble's character shapes loyalties, votes, marriage plans, feuds and attitudes toward war.";
+        internal const string TraitsHint = "{=BC_MCM_CompatTraits_Hint}Personality shapes politics, marriage and war, as well as companions' loyalties, friendships and quarrels.";
         internal const string ReligionHint = "{=BC_MCM_CompatReligion_Hint}Faiths of Calradia adds the Tradition faction, a Chaplain and religious ties and rivalries between houses.";
         internal const string HapHint = "{=BC_MCM_CompatHap_Hint}The Seneschal can draw provisions from local markets. Village production reflects council work.";
         internal const string DiplomacyHint = "{=BC_MCM_CompatDiplomacy_Hint}Bellum recognises Diplomacy's rebels, pacts and first right to captured fiefs.";

@@ -76,7 +76,7 @@
     <string id="BC_Concept_bellum_civile_options_Title" text="Bellum Civile Options" />
     <string id="BC_Concept_bellum_civile_options_Text" text="Bellum Civile's mod configuration menu controls optional systems and adjustable campaign rules. Its settings cover political timing, inheritance, marriage, relationship memories, warfare and interface elements.{newline}{newline}These articles describe the relevant systems when enabled. Action tooltips and the configuration menu show current requirements and costs, while configurable figures given in the guide describe their defaults.{newline}{newline}Some options affect presentation; others change how the campaign works. Disabling the War and Peace Revamp restores the ordinary foreign war and peace rules without removing court factions, feuds or the title hierarchy. Defensive pacts can be turned off separately. Under Internal Instability, presets offer a starting point, and individual settings can be adjusted afterward. Disabling strategic marriage restores the ordinary marriage dialogue and terms.{newline}{newline}The player can also choose whether to follow the lawful heir or select a playable successor more freely. Other houses continue to follow their laws. Options that require a restart say so in their descriptions.{newline}{newline}When using other mods, follow Bellum's compatibility guidance for overlapping features. Diplomacy's non-aggression pacts and Bellum's hostage pledges, for example, are separate arrangements with their own rules. The compatibility warning identifies the settings recommended for using the mods together.{newline}{newline}{BC_CONCEPT_BELLUM_CIVILE_LINK}" />
     <string id="BC_Concept_village_lordships_and_retainers_Title" text="Village Lordships and Retainers" />
-    <string id="BC_Concept_village_lordships_and_retainers_Text" text="The family of a noble house is distinct from the retainers who serve it. Family members can govern settlements or lead parties in the usual way. A retainer must first be entrusted with a village lordship or bound to service by a paid indenture.{newline}{newline}A lordship grants the revenues of a village to one person for as long as they hold it. The village remains bound to its town or castle, and the grant conveys no barony or right of inheritance. If the superior holding yields only part of its usual revenue because its owner lacks the lawful title, the lordship yields only the share the village would otherwise pay. The holder's death, loss of the superior holding or a break in the allegiance between the houses can bring the grant to an end.{newline}{newline}From the Hierarchy, you may grant a vacant lordship to a relative, a retainer or the head of a vassal house under your authority. A vassal need not be landless. You may revoke an ordinary grant at will, though the holder will resent it. Neither granting a lordship nor taking it back changes a relative's share of the inheritance.{newline}{newline}The revenues of a village may also be settled upon a spouse for life as part of a {BC_CONCEPT_DYNASTIC_MARRIAGE_LINK}. A new lord of the barony must honor the settlement while both houses owe allegiance to the same realm.{newline}{newline}A ruler with a spare village may also grant one to a new vassal upon receiving their oath. Such a vassal keeps a house of their own and does not become a retainer.{newline}{newline}A lord without a village to spare may pay a retainer directly for a term of service, and a landed lord may choose to do likewise. The contract can be renewed. A retainer who commands under either arrangement keeps the surplus of their party's purse. If a grant or contract ends and the retainer no longer qualifies, the house looks for another commander before disbanding their party.{newline}{newline}{BC_CONCEPT_BELLUM_CIVILE_LINK}" />
+    <string id="BC_Concept_village_lordships_and_retainers_Text" text="The family of a noble house is distinct from the retainers who serve it. Family members can govern settlements or lead parties in the usual way. A retainer must first be entrusted with a village lordship or bound to service by a paid indenture.{newline}{newline}A lordship grants the revenues of a village to one person for as long as they hold it. The village remains bound to its town or castle, and the grant conveys no barony or right of inheritance. If the superior holding yields only part of its usual revenue because its owner lacks the lawful title, the lordship yields only the share the village would otherwise pay. The holder's death, loss of the superior holding or a break in the allegiance between the houses can bring the grant to an end.{newline}{newline}From the Hierarchy, you may grant a vacant lordship to a relative, a retainer or the head of a vassal house under your authority. A vassal need not be landless. You may revoke an ordinary grant at will, though the holder will resent it. Neither granting a lordship nor taking it back changes a relative's share of the inheritance.{newline}{newline}The revenues of a village may also be settled upon a spouse for life as part of a {BC_CONCEPT_DYNASTIC_MARRIAGE_LINK}. A new lord of the barony must honor the settlement while both houses owe allegiance to the same realm.{newline}{newline}A ruler with a spare village may also grant one to a new vassal upon receiving their oath. Such a vassal keeps a house of their own and does not become a retainer.{newline}{newline}A lord without a village to spare may pay a retainer directly for a term of service, and a landed lord may choose to do likewise. The contract can be renewed. A retainer who commands under either arrangement keeps the surplus of their party's purse. If a grant or contract ends and the retainer no longer qualifies, the house looks for another commander before disbanding their party.{newline}{newline}With Companion Loyalty enabled, a captain earns more than a day's service by keeping the company fed and paid. Some will praise you for sparing a town. Others would rather have their share of the spoils. Listen when a companion asks to speak, for bitter quarrels and close friendships alike can outlast a campaign.{newline}{newline}A promise costs little to make. Your companions will judge you when the time comes to keep it. A retainer who has lost faith in you will give warning, in person or by letter, before asking to leave. You may yet win back their trust. Break a last promise, however, and they will go without asking again.{newline}{newline}A departing retainer usually takes a spouse and dependent children along. A grown son or daughter with land, a household or obligations of their own may stay behind. An indenture can bind a reluctant servant to the end of the term, but it cannot buy their loyalty.{newline}{newline}{BC_CONCEPT_BELLUM_CIVILE_LINK}" />
     <string id="BC_Concept_betrothals_Title" text="Betrothals" />
     <string id="BC_Concept_betrothals_Text" text="Two noble houses can pledge a future marriage before both members of the couple have come of age. They agree upon the house their children will belong to and the dowry it will pay. Neither person moves to the other house before the wedding. The offer names the expected wedding date, though circumstances may delay it. Should a betrothed lord or lady inherit a house or become its heir, the couple may keep their separate households without breaking the pledge or changing its terms.{newline}{newline}The receiving house pledges a quarter of the dowry as a deposit and pays the remainder at the wedding. If the arrangement can no longer be fulfilled through no fault of either house, the deposit is returned where possible. A receiving house that breaks its word forfeits the deposit. If the sending house breaks its word, it must return the deposit and pay half as much again.{newline}{newline}A village promised in the marriage settlement is set aside until the wedding. Its revenues do not pass to the betrothed before then. Should the village be lost, the houses may name another of equal or greater worth, proceed without it if none can be found, or part without dishonor.{newline}{newline}The head of a house may speak to the head of the other house to break the betrothal. Such a public slight is remembered for ten years at the usual setting. Declining an offer before giving one's word is not a breach of promise.{newline}{newline}{BC_CONCEPT_DYNASTIC_MARRIAGE_LINK} explains how marriage joins households and what rights and obligations can follow.{newline}{newline}{BC_CONCEPT_BELLUM_CIVILE_LINK}" />
     <string id="BC_Concept_exile_and_asylum_Title" text="Exile and Asylum" />
@@ -112,7 +112,7 @@
     <string id="BC_Faith_Different" text="Different faiths: {DELTA}" />
     <string id="BC_MCM_CompatDetails" text="Details" />
     <string id="BC_MCM_CompatTraits" text="Traits of Calradia" />
-    <string id="BC_MCM_CompatTraits_Hint" text="A noble's character shapes loyalties, votes, marriage plans, feuds and attitudes toward war." />
+    <string id="BC_MCM_CompatTraits_Hint" text="Personality shapes politics, marriage and war, as well as companions' loyalties, friendships and quarrels." />
     <string id="BC_MCM_CompatReligion" text="Religion mod" />
     <string id="BC_MCM_CompatReligion_Hint" text="Faiths of Calradia adds the Tradition faction, a Chaplain and religious ties and rivalries between houses." />
     <string id="BC_MCM_CompatHap" text="Harvest and Production" />
@@ -10223,6 +10223,15 @@
     <string id="BC_Effect_wise_governor" text="A strong candidate for Seneschal." />
     <string id="BC_Effect_beloved_governor" text="An outstanding candidate for Seneschal." />
     <string id="BC_Effect_sociable" text="A strong candidate for Chancellor." />
+    <string id="BC_Service_gentle" text="As a companion, values mercy toward captives and common folk." />
+    <string id="BC_Service_pacifist" text="As a companion, objects to seeking battle with enemy lords." />
+    <string id="BC_Service_bellicose" text="As a companion, delights in taking the fight to enemy lords." />
+    <string id="BC_Service_diligent" text="Takes pride in building siege engines." />
+    <string id="BC_Service_lazy" text="Resents the toil of building siege engines." />
+    <string id="BC_Service_adventurous" text="Enjoys visiting towns with unfamiliar customs." />
+    <string id="BC_Service_homebody" text="Misses home in towns with unfamiliar customs." />
+    <string id="BC_Service_sociable" text="Makes friends readily and values a captain who settles quarrels." />
+    <string id="BC_Service_shy" text="Slow to make friends, but takes particular comfort in their company." />
     <string id="BC_Effect_scholar" text="Well suited to advise the Crown." />
     <string id="BC_Effect_pacifist" text="Drawn to Liberty. Favors exchanging prisoners and imposing peace at home." />
     <string id="BC_Effect_bellicose" text="Drawn to Glory. Favors punitive expeditions." />
@@ -10279,5 +10288,245 @@
     <string id="BC_Shrine_Disobeyed" text="You defied the Crown's orders at the sanctuary. Your campaign has failed." />
     <string id="BC_Shrine_Change" text="Word comes from the Crown: &quot;Set aside my former orders concerning the sanctuary. {ORDERS}&quot;" />
     <string id="BC_RivalFaith" text="the rival faith" />
+    <string id="BC_CL_Option" text="Companion Loyalty" />
+    <string id="BC_CL_Hint" text="Inspired by Warband's companion system. Retainers may complain or leave with their families. Requires Relationship Memory. Default: On." />
+    <string id="BC_CL_M_Raid" text="Raided a village" />
+    <string id="BC_CL_M_Sack" text="Gave the troops leave to plunder" />
+    <string id="BC_CL_M_Devastation" text="Put a settlement to the torch" />
+    <string id="BC_CL_M_Mercy" text="Spared a conquered settlement" />
+    <string id="BC_CL_M_Execution" text="Put a captive to death" />
+    <string id="BC_CL_M_Release" text="Released a captive lord" />
+    <string id="BC_CL_M_Abandon" text="Left troops behind" />
+    <string id="BC_CL_M_Gamble" text="Led us to disaster" />
+    <string id="BC_CL_M_Triumph" text="Won against the odds" />
+    <string id="BC_CL_M_Hunger" text="Went hungry on campaign" />
+    <string id="BC_CL_M_Pay" text="Went without pay" />
+    <string id="BC_CL_M_Favor" text="Rewarded another with land" />
+    <string id="BC_CL_M_Rescue" text="Freed a fellow prisoner" />
+    <string id="BC_CL_M_service" text="Long service together" />
+    <string id="BC_CL_M_morale" text="Spirits in the ranks" />
+    <string id="BC_CL_M_broken" text="Broke a promise to me" />
+    <string id="BC_CL_M_kept" text="Kept a promise to me" />
+    <string id="BC_CL_M_dismissed" text="Silenced my objections" />
+    <string id="BC_CL_M_friend" text="Comrades in arms" />
+    <string id="BC_CL_M_companionship" text="Serving alongside a friend" />
+    <string id="BC_CL_M_friction" text="Serving alongside a rival" />
+    <string id="BC_CL_M_rival" text="Bitter quarrel" />
+    <string id="BC_CL_M_sided" text="Took my side" />
+    <string id="BC_CL_M_against" text="Favored my rival" />
+    <string id="BC_CL_M_peace" text="Settled our quarrel" />
+    <string id="BC_CL_M_trust" text="Renewed my faith" />
+    <string id="BC_CL_M_contract" text="Denied my release" />
+    <string id="BC_CL_M_family" text="Parted with my family" />
+    <string id="BC_CL_M_insult" text="Drove me away" />
+    <string id="BC_CL_Kept" text="You kept your word to {NAME}." />
+    <string id="BC_CL_FinalBroken" text="You broke your last promise to {NAME}. The household is preparing to leave." />
+    <string id="BC_CL_Broken" text="{NAME} has seen what your word is worth." />
+    <string id="BC_CL_Departing" text="Leaving your service" />
+    <string id="BC_CL_UnderBond" text="Staying under protest" />
+    <string id="BC_CL_Devoted" text="Devoted" />
+    <string id="BC_CL_Loyal" text="Loyal" />
+    <string id="BC_CL_Content" text="Content" />
+    <string id="BC_CL_Discontent" text="Discontented" />
+    <string id="BC_CL_Angry" text="Disgruntled" />
+    <string id="BC_CL_Unhappy" text="Considering leaving" />
+    <string id="BC_CL_Loyalty" text="Loyalty" />
+    <string id="BC_CL_Friend" text="Close friend" />
+    <string id="BC_CL_RivalName" text="Bitter rival" />
+    <string id="BC_CL_Oath" text="Your word until {DATE}" />
+    <string id="BC_CL_Meet" text="Meet before" />
+    <string id="BC_CL_WarnLoyal" text="{CAUSE} I owe you much, Captain. I had best tell you now, while I still think that debt worth paying." />
+    <string id="BC_CL_Warn" text="{CAUSE} I haven't packed my things yet, Captain. But I've begun to think about what I'd take." />
+    <string id="BC_CL_Audience" text="You asked to hear it from my own lips. Very well. {CAUSE} I want my release.&#xA;{TERMS}" />
+    <string id="BC_CL_Bound" text="{CAUSE} I know how long my bond has yet to run. I ask you to release me from it, Captain.&#xA;{TERMS}" />
+    <string id="BC_CL_QuitBold" text="{CAUSE} I came to tell you myself. Find someone else to take my place.&#xA;{TERMS}" />
+    <string id="BC_CL_Quit" text="{CAUSE} I think we'd both sleep easier if we parted ways. Will you give me leave to go?&#xA;{TERMS}" />
+    <string id="BC_CL_Refuses" text="No purse could make amends for that bloodshed." />
+    <string id="BC_CL_Poor" text="You lack the silver." />
+    <string id="BC_CL_Side" text="You have my ear. I'll have a word with {RIVAL}." />
+    <string id="BC_CL_Sided" text="Thank you, Captain. I'd rather have it settled by you than by a pair of drawn blades." />
+    <string id="BC_CL_Against" text="I trust {RIVAL}. You'll have to make your peace with that." />
+    <string id="BC_CL_Opposed" text="Well, now I know where I stand." />
+    <string id="BC_CL_Mediate" text="There is good in you both. Hear me out before you make an enemy." />
+    <string id="BC_CL_Final" text="I'll stay for that. But if you break this promise, Captain, don't expect me to ask your leave again." />
+    <string id="BC_CL_Pledged" text="Very well. I'll hold you to it." />
+    <string id="BC_CL_Heed" text="I'm glad you spoke plainly. Give me a little time to set things right." />
+    <string id="BC_CL_Heard" text="I hope you will. It took some doing to come and tell you." />
+    <string id="BC_CL_Orders" text="I've heard you. The command is mine, and I expect you to do your duty." />
+    <string id="BC_CL_Obey" text="Aye, Captain. You have my service." />
+    <string id="BC_CL_Threat" text="Speak out of turn again and you'll answer for it." />
+    <string id="BC_CL_Quiet" text="I see. I'll keep my counsel, then." />
+    <string id="BC_CL_Reconcile" text="Before you go, let me tell you why I'd have you stay." />
+    <string id="BC_CL_LastChance" text="If you cannot persuade them, the household will leave." />
+    <string id="BC_CL_Offer" text="Stay, and take these {GOLD} denars in earnest of better days." />
+    <string id="BC_CL_Paid" text="I'll take the silver. As for the better days, I'll give you a chance to show me." />
+    <string id="BC_CL_Demand" text="Your household gave its bond. I expect it to be honored." />
+    <string id="BC_CL_Enforced" text="You'll have every day you're owed. Ask me again when the bond runs out." />
+    <string id="BC_CL_Free" text="Go with my blessing. I release you from my service." />
+    <string id="BC_CL_Banish" text="Then get out of my sight, and never darken my door again." />
+    <string id="BC_CL_Banished" text="Gladly. May your next recruit have better luck." />
+    <string id="BC_CL_Farewell" text="Then we part in peace. Fare you well, Captain." />
+    <string id="BC_CL_Listen" text="I'm listening." />
+    <string id="BC_CL_Stop" text="No. I've said enough." />
+    <string id="BC_CL_MadePeace" text="Very well. I'll take a cup over to {RIVAL} tonight. If I can keep my temper, perhaps we can settle this." />
+    <string id="BC_CL_Stay" text="I hadn't thought of it that way. Give me my watch as usual tonight, Captain." />
+    <string id="BC_CL_Doubt" text="That may be how it looks to you. What else have you to say?" />
+    <string id="BC_CL_Continue" text="There's something in that. Go on." />
+    <string id="BC_CL_Later" text="We'll speak another time." />
+    <string id="BC_CL_Dismiss" text="I think it may be time we parted ways." />
+    <string id="BC_CL_Confirm" text="Have you made up your mind, Captain? There's more to it than handing back a sword.&#xA;{TERMS}" />
+    <string id="BC_CL_ConfirmYes" text="Yes. Your service here is at an end." />
+    <string id="BC_CL_Dismissed" text="So be it. I'll see to my things." />
+    <string id="BC_CL_ConfirmNo" text="No. Keep your place. I spoke too soon." />
+    <string id="BC_CL_Cancelled" text="Very well. Is there anything else?" />
+    <string id="BC_CL_Stayed" text="I saw {PARENT} off. I gave my own word to serve you, and I'll keep it. I hope you'll understand if I'm poor company tonight." />
+    <string id="BC_CL_StayedWord" text="{PARENT} told me what you promised. I'll keep my own word, Captain. I wish I could say as much for you." />
+    <string id="BC_CL_StayedAngry" text="I know what passed between you and {PARENT}. I have duties here still, but don't ask me to be glad of it." />
+    <string id="BC_CL_Thanks" text="I owe you a word of thanks. When you made that promise I had my doubts. I'm glad to have been wrong." />
+    <string id="BC_CL_Twice" text="The first time you broke your word, I blamed you. This time I blame myself for believing you." />
+    <string id="BC_CL_Lied" text="I told the others you'd given me your word. You made a fool of me, Captain." />
+    <string id="BC_CL_NoReturn" text="I remember the last time I called you Captain. I've no wish to do so again just yet." />
+    <string id="BC_CL_Return" text="Well met, Captain. It's been a while. Perhaps we'd do better by one another this time." />
+    <string id="BC_CL_NotStaying" text="We've said our piece. I'll gather my things and be on my way." />
+    <string id="BC_CL_NotFriends" text="I'll keep the peace in camp, Captain. You can't ask me to like {RIVAL}." />
+    <string id="BC_CL_M1" text="Would you let a quarrel at the fire decide who stands beside you in the shield wall?" />
+    <string id="BC_CL_M2" text="Tell {RIVAL} in private what you've told me. Give a comrade the chance to put it right." />
+    <string id="BC_CL_M3" text="Think of the recruits watching you. If you can forgive an insult, perhaps they'll learn to do the same." />
+    <string id="BC_CL_M4" text="If you two come to blows, who profits? Save your strength for the folk who want us dead." />
+    <string id="BC_CL_S1" text="You gave the others your word as well as me. Some of them still count on it." />
+    <string id="BC_CL_S2" text="You came to me while there was still a chance to mend things. Give me that chance." />
+    <string id="BC_CL_S3" text="Go now and you'll have to earn another captain's trust all over again. Here you have mine." />
+    <string id="BC_CL_S4" text="I need someone at my side with the courage to tell me when I'm wrong. Who else will do it?" />
+    <string id="BC_CL_Wait" text="{NAME} must wait until the household can travel together." />
+    <string id="BC_CL_HandOver" text="{NAME} will leave once the troops are safely relieved." />
+    <string id="BC_CL_Gone" text="In {YEAR}, {NAME} left the service of {CAPTAIN}. No further word has reached us." />
+    <string id="BC_CL_Seek" text="{NAME} has left your service to seek another captain." />
+    <string id="BC_CL_FamilyGone" text="{NAME} and family have left your service." />
+    <string id="BC_CL_Left" text="{NAME} has left your service." />
+    <string id="BC_CL_Heading" text="Word from {NAME}" />
+    <string id="BC_CL_Letter" text="A rider brings you a folded letter.&#xA;&#xA;&quot;{CAPTAIN},&#xA;&#xA;{BODY}&#xA;&#xA;{NAME}&quot;" />
+    <string id="BC_CL_Read" text="I shall remember this." />
+    <string id="BC_CL_MeetMe" text="Give me fourteen days to speak with you in person." />
+    <string id="BC_CL_SendGold" text="Send {GOLD} denars and ask for another chance." />
+    <string id="BC_CL_Hold" text="Insist the household honor its bond." />
+    <string id="BC_CL_Allow" text="Grant the household leave to go." />
+    <string id="BC_CL_Insult" text="Tell them never to show their faces again." />
+    <string id="BC_CL_Reply" text="Send Reply" />
+    <string id="BC_CL_MeetBy" text="Speak to {NAME} before {DATE} or the household will leave your service." />
+    <string id="BC_CL_WordRaid" text="For thirty days we shall leave the villages in peace. You have my word." />
+    <string id="BC_CL_WordSack" text="For thirty days, no plunder or burning when a town or castle falls to us." />
+    <string id="BC_CL_WordFire" text="For thirty days I shall put no conquered town or castle to the torch." />
+    <string id="BC_CL_WordAxe" text="For thirty days, no prisoner shall die by my order." />
+    <string id="BC_CL_WordBread" text="Give me three days. By then there will be food enough for the company." />
+    <string id="BC_CL_WordPay" text="In three days' time the men shall have their pay." />
+    <string id="BC_CL_WordRear" text="For the next thirty days we march together or we fall together. No more leaving men behind." />
+    <string id="BC_CL_WordOdds" text="For thirty days I shall risk no more defeats attacking twice our number." />
+    <string id="BC_CL_WordApart" text="Within seven days I shall see that you and {RIVAL} serve apart." />
+    <string id="BC_CL_WordMorale" text="Give me fourteen days to put heart back into the company. (Raise morale to 50)" />
+    <string id="BC_CL_RaidHome" text="I left home to get away from men who settled their quarrels by burning a neighbor's roof. Today I rode with them." />
+    <string id="BC_CL_RaidGrazing" text="I took up a sword to keep my family's grazing lands. Tell me, Captain, what were those villagers to do when they saw us coming?" />
+    <string id="BC_CL_RaidWry" text="A glorious victory, Captain. I hear the last sack of barley put up quite a fight." />
+    <string id="BC_CL_RaidBold" text="The next time you want a village stripped bare, leave me out of it. I've no quarrel with folk who work the land." />
+    <string id="BC_CL_RaidPrudent" text="A farmer with grain to sell will tell you which way the enemy rode. A farmer whose barn you burned will tell the enemy which way we went." />
+    <string id="BC_CL_Raid" text="Captain, the last thing they brought out was a sack of seed grain. What do you suppose those folk will sow in the spring?" />
+    <string id="BC_CL_SackWise" text="One day we may have to hold those walls. I'd sooner the folk inside remembered us for something better than emptying their houses." />
+    <string id="BC_CL_Sack" text="I saw a woman buy her own wedding cup back from one of our lads. Is that what we promised the men when we sent them over the wall?" />
+    <string id="BC_CL_FireBuilder" text="I know how many hands it takes to raise a roof, Captain. It takes just one to light a torch. Was it for this you wanted an engineer?" />
+    <string id="BC_CL_FireBold" text="We had the gates. We had their arms. Tell me what victory there was in burning their homes as well." />
+    <string id="BC_CL_Fire" text="I thought the worst was over when the fighting stopped. Then came the order to fire the houses. I can still hear them calling to one another in the smoke." />
+    <string id="BC_CL_MercyRaid" text="First up the ladder and last to be paid. A fine bargain you've struck for us, Captain. Next time let the garrison buy your mercy." />
+    <string id="BC_CL_Mercy" text="What do I tell the men who took those walls? That the folk who dropped stones on their heads have more need of the spoils than they do?" />
+    <string id="BC_CL_AxeKin" text="I gave up my place among my kin rather than kill a man at their bidding. Don't think I'll swallow it any more easily for a captain's pay." />
+    <string id="BC_CL_AxeBrothers" text="I'd hoped I'd seen the last of men led out to die with their hands tied. It seems I chose the wrong company." />
+    <string id="BC_CL_AxeHonor" text="When I call on a foe to yield, I stake my good name on it. What is my word worth now that you've put a prisoner to death?" />
+    <string id="BC_CL_Axe" text="I can bear the sight of blood well enough in battle. It's the time between the sentence and the stroke I can't abide." />
+    <string id="BC_CL_ReleaseGrudge" text="I wish you'd asked the wounded what to do with that captive before you gave leave to go. I'd have liked to hear their answer." />
+    <string id="BC_CL_Release" text="Did I miss the counting out of the ransom, Captain? Or have we taken to catching lords for the pleasure of turning them loose?" />
+    <string id="BC_CL_Ford" text="I held a ford once so the others could get away. I'd have liked to think my captain at least looked back." />
+    <string id="BC_CL_RearBold" text="Next time you need someone to die buying you a little time, put my name down. I'd rather be with the rearguard than ride away like that again." />
+    <string id="BC_CL_Rear" text="They stood where you told them to stand, Captain. Did they know when you gave the order that we weren't coming back for them?" />
+    <string id="BC_CL_Odds" text="Two of theirs for every one of ours, and we gave them battle of our own choosing. I can count, Captain. So can the men who came back." />
+    <string id="BC_CL_PayShip" text="I've been putting by a little silver for my folks. A hard thing to do when the pay chest holds nothing but promises." />
+    <string id="BC_CL_PayWry" text="I counted my wages twice this morning, Captain. It took no longer the second time." />
+    <string id="BC_CL_PayKind" text="I've been lending a few coins here and there to the younger lads. My purse is near empty now. When will they have their pay?" />
+    <string id="BC_CL_Pay" text="I kept my end of the bargain. Where's the silver you promised for it?" />
+    <string id="BC_CL_HungryHealer" text="You ask me to get the wounded back on their feet. Shall I tell you what physic they need most? A loaf of bread." />
+    <string id="BC_CL_HungerBold" text="Try standing the last watch on an empty belly. Then tell me how much farther we can march without provisions." />
+    <string id="BC_CL_Hunger" text="Captain, I went round the fires last night. Plenty of pots on the boil, but precious little in them but water." />
+    <string id="BC_CL_Favor" text="A lordship for one of us, eh? Remind me, Captain, was it long service that earned it, or knowing which ear to whisper in?" />
+    <string id="BC_CL_RowRaid" text="I knew what I thought of that raid. Then {RIVAL} came round the fire boasting of the spoils. I won't sit at the same fire again." />
+    <string id="BC_CL_RowAxe" text="I said the prisoner deserved a hearing. {RIVAL} offered to fetch a block for me as well. Was I meant to laugh?" />
+    <string id="BC_CL_RowMercy" text="I said you did right to spare the place. Now {RIVAL} wants me to pay for the plunder you denied us. A jest the first time, perhaps. Not the third." />
+    <string id="BC_CL_RivalMercy" text="{RIVAL} had half the camp laughing last night with a tale about tormenting a prisoner. I walked away. Next time I may do worse." />
+    <string id="BC_CL_RivalHard" text="If {RIVAL} wants to weep over every broken head, so be it. But I'd be obliged if the sermons could wait until I've finished my supper." />
+    <string id="BC_CL_RivalHonest" text="{RIVAL} says an oath sworn to a fool doesn't bind an honest soul. I'd sooner have someone else watching my back." />
+    <string id="BC_CL_RivalSilver" text="A man asks for an advance to send home and {RIVAL} offers him a loan at interest. In our own company, Captain!" />
+    <string id="BC_CL_RivalFaith" text="I can hear {RIVAL} snickering every time I kneel to pray. There's room enough in this camp for us to keep apart, surely?" />
+    <string id="BC_CL_RivalBold" text="{RIVAL} called me a fool in front of the recruits. I said we'd settle it after watch. You've until then to tell me otherwise." />
+    <string id="BC_CL_Rival" text="Captain, put me on any watch you like, but not with {RIVAL}. We disagree even on which of us ought to wake the other." />
+    <string id="BC_CL_Spirits" text="There's little singing on the march these days, Captain. Plenty of talk, mind you, but it stops the moment you come near." />
+    <string id="BC_CL_RaidYes" text="Let the enemy come looking for their supper in that village. We've already eaten it." />
+    <string id="BC_CL_SackYes" text="The men will remember that you let them have their share. You'll have no want of volunteers for the next assault." />
+    <string id="BC_CL_FireYes" text="They'll see that smoke from the next stronghold. I wager they'll have the gates open before we get there." />
+    <string id="BC_CL_MercyYes" text="A child came out to fetch water while we were marching in. Walked right past us, bold as brass. I was glad of the order you gave." />
+    <string id="BC_CL_AxeYes" text="No ransom, no fine speeches, no coming back next spring at the head of an army. A hard sentence, Captain, but a lasting one." />
+    <string id="BC_CL_ReleaseYes" text="Should I ever have to give up my sword, I hope the one who takes it has heard how you treat a beaten foe." />
+    <string id="BC_CL_RescueYes" text="I saw the look on that prisoner's face when the irons came off. A fine thing to know someone will come looking for you." />
+    <string id="BC_CL_RearYes" text="Some of the lads are muttering about the rearguard. I told them to count how many of us are still here to do the muttering." />
+    <string id="BC_CL_FavorYes" text="There's talk all round the fires of that grant you made. Does the men good to know what faithful service can come to." />
+    <string id="BC_CL_FriendBold" text="If ever I'm first through a breach, look for {FRIEND} just behind me. Unless, of course, I have to race to catch up." />
+    <string id="BC_CL_FriendQuiet" text="I came off watch to find my supper still warm. {FRIEND} had sat up half the night to see to it. That's a friend worth keeping." />
+    <string id="BC_CL_Triumph" text="When I saw how many there were, I started counting what I'd left to my kin. Now I have to work out how to tell the tale so they'll believe me!" />
+    <string id="BC_CL_TriumphQuiet" text="I'd have given a good deal to be elsewhere when I saw their numbers. I'm glad now I was here." />
+    <string id="BC_CL_ReasonWord" text="I took you at your word once. You know what came of that." />
+    <string id="BC_CL_ReasonBread" text="I can go hungry just as well at home." />
+    <string id="BC_CL_ReasonPay" text="The folk I send my pay to cannot live on promises." />
+    <string id="BC_CL_ReasonRaid" text="I still see the faces of the folk we left with nothing." />
+    <string id="BC_CL_ReasonAxe" text="Ever since that execution I've wondered whose neck comes next." />
+    <string id="BC_CL_ReasonOdds" text="I know what you'll risk to win, and what you'll leave behind to get away." />
+    <string id="BC_CL_ReasonQuarrel" text="There's no peace for me serving alongside {RIVAL}." />
+    <string id="BC_CL_ReasonFavor" text="I've seen well enough where your favor falls." />
+    <string id="BC_CL_ReasonQuiet" text="I've held my tongue so long I suppose you thought I was content." />
+    <string id="BC_CL_ReasonEarnest" text="I meant to give you the best years of my life. I'm beginning to wish I had them back." />
+    <string id="BC_CL_Reason" text="There was a time I was proud to tell folk whose colors I wore." />
+    <string id="BC_CL_GoWith" text="Leaving with me: {KIN}." />
+    <string id="BC_CL_StayWith" text="Remaining in your service: {KIN}." />
+    <string id="BC_CL_JoinLater" text="Following at the end of their indenture: {KIN}." />
+    <string id="BC_CL_ReturnLand" text="Our lordships will be returned." />
+    <string id="BC_CL_ReleaseBond" text="Parting now will end our indentures." />
+    <string id="BC_CL_SeekWork" text="I shall seek my fortune with another company." />
+    <string id="BC_CL_Retire" text="Once I go, I shan't be coming back." />
+    <string id="BC_CL_RetireKin" text="Once we leave, we shan't be coming back." />
+    <string id="BC_CL_NoRenew" text="We must settle the matter of my departure before we speak of a new indenture." />
+    <string id="BC_CL_BattleAnswer" text="I thought it the lesser evil. I'm glad you saw to the wounded, theirs as well as ours." />
+    <string id="BC_CL_BattleReply" text="A thirsty man calls out for water much the same whichever colors he wears." />
+    <string id="BC_CL_WorksAnswer" text="Better to carry timber up to the walls than carry our friends back from them." />
+    <string id="BC_CL_WorksReply" text="Well, when you put it like that... I suppose a few blisters will mend." />
+    <string id="BC_CL_RoadAnswer" text="I can't say when we'll turn back. Come sit by my fire tonight and tell me about home." />
+    <string id="BC_CL_RoadReply" text="I'd like that, Captain. Mind you, once I get started we may be there till dawn." />
+    <string id="BC_CL_RaidGentle" text="An old fellow took me by the sleeve and asked where he was to go now. I hadn't the heart to tell him we'd be riding that way too." />
+    <string id="BC_CL_AxeGentle" text="I kept thinking you'd raise a hand at the last moment, Captain. I watched you, right up until I heard the stroke." />
+    <string id="BC_CL_OddsPeace" text="We could have let them pass. I wish I could get that thought out of my head each time I look at the empty places round the fire." />
+    <string id="BC_CL_AttackPeace" text="A fine victory, the men are saying. I spent the evening carrying water to the wounded on both sides. Tell me, Captain, did we have to give battle?" />
+    <string id="BC_CL_WorksLazy" text="When I took your silver I thought I'd be carrying a sword. Had I known how much timber went into one of those contraptions, I'd have asked for a carpenter's wages besides." />
+    <string id="BC_CL_TravelHome" text="I heard someone in the market speaking as they do back home. Followed the sound halfway down the street before I caught myself. When do you reckon we'll turn back, Captain?" />
+    <string id="BC_CL_RowAttackBold" text="I drank to our victory. {RIVAL} said I might as well drink to the next funeral. Tell me, Captain, how much of that am I expected to take?" />
+    <string id="BC_CL_RowAttackPeace" text="I was washing the blood out of my shirt when {RIVAL} asked if I was hungry for another fight. I said one of us ought to have had enough by now." />
+    <string id="BC_CL_RowWorksBusy" text="I marked a beam with charcoal to see how far {RIVAL} would carry it before slipping away. It didn't move a finger's breadth all afternoon." />
+    <string id="BC_CL_RowWorksTired" text="I put down my end of a beam to catch my breath. {RIVAL} called out for a cushion and a cup of wine for me. The whole work gang heard it." />
+    <string id="BC_CL_RowRoadFar" text="Every time I ask a merchant where the road leads, {RIVAL} wants to know why I can't go there alone. I'm beginning to wonder myself." />
+    <string id="BC_CL_RowRoadHome" text="I made the mistake of saying I missed home. Now every time we pass a cart going the other way, {RIVAL} hails it and asks the fare for one." />
+    <string id="BC_CL_ReleaseGentle" text="Somewhere a household is setting a place at supper they feared would stand empty. I'm glad you let that prisoner go." />
+    <string id="BC_CL_AttackBold" text="I saw their banners and thought we'd spend the day watching one another across a field. Then you gave the order. By the gods, Captain, that's the way to win a war!" />
+    <string id="BC_CL_WorksBusy" text="There's a pleasure in seeing the last peg driven home, Captain. Especially when you look up and see the faces of the fellows on the wall." />
+    <string id="BC_CL_TravelFar" text="I spent a copper on a cake in the market. Couldn't tell you what was in it, or a word of what the baker said. I hope the next town has a dozen more like him." />
+    <string id="BC_CL_FriendShy" text="I don't much care for talk after a long march. {FRIEND} seems to understand that. We sat together all evening. It was good." />
+    <string id="BC_CL_FriendSocial" text="If you heard the racket round our fire last night, that was my doing. I got {FRIEND} telling tales of home. I've half a mind to ask for the same watch tonight." />
+    <string id="BC_CL_ReasonAttack" text="I can defend myself well enough. It's going out looking for a fight that wears on me." />
+    <string id="BC_CL_ReasonWorks" text="If I wanted to spend my days hauling timber, I'd have stayed at home." />
+    <string id="BC_CL_ReasonTravel" text="Every road you take seems to lead farther from home." />
+    <string id="BC_CL_M_FieldAttack" text="Took the fight to an enemy lord" />
+    <string id="BC_CL_M_SiegeWorks" text="Put us to work on the siege engines" />
+    <string id="BC_CL_M_ForeignTown" text="Led us into unfamiliar lands" />
   </strings>
 </base>

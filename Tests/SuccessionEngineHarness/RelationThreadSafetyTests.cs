@@ -285,6 +285,15 @@ internal static class RelationThreadSafetyTests
             check(store.Values["BellumCivile_RelationMaterializedValues"] is Dictionary<string, int>
                 && store.Values["BellumCivile_RelationMemories"] is List<RelationMemoryRecord>,
                 "Concurrent publication does not alter the existing saved dictionary and memory formats");
+
+            var retainer = Hero("company_retainer");
+            for (int i = 0; i < 10; i++)
+                behavior.RecordService(_first, retainer, 2, "company_service", 1, 12);
+            check(ReadRelation(_first, retainer) == 12, "Long service cannot exceed its personal memory cap");
+            behavior.RecordService(_first, retainer, -5, "company_Raid", 1, 25);
+            check(ReadRelation(_first, retainer) == 7, "A witnessed raid subtracts exactly five without multipliers");
+            _day += Math.Max(1, CampaignTime.DaysInYear) + 1;
+            check(ReadRelation(_first, retainer) == 0, "Service and raid memories expire without permanent residuals");
         }
         finally
         {

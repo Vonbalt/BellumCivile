@@ -510,6 +510,9 @@ internal static partial class PlayerCourtAffiliationTests
             if (!string.IsNullOrEmpty(traitsDll))
             {
                 traits = Assembly.LoadFrom(traitsDll).GetType(CalradiaPolitics.TraitsApi, true);
+                check(PoliticalContextBehavior.FindApi(CalradiaPolitics.TraitsApi) == traits
+                    && CompatibilityReport.Detected().ContainsKey(nameof(BellumCivileSettings.BellumCompatTraits)),
+                    "Campaign and MCM detect the loaded Traits API without requiring a standalone module ID");
                 CheckTraitsHooks(traits.Assembly, check);
                 bool Descriptions() => ((string[])AccessTools.Method(traits, "Doors").Invoke(null, null)).Contains("effects:BellumCivile");
                 using (var integration = new CalradiaPolitics(traits, null, null))
@@ -524,6 +527,9 @@ internal static partial class PlayerCourtAffiliationTests
                 var provider = Assembly.LoadFrom(dll);
                 var where = AccessTools.Method(provider.GetType("Faiths.HeroFaiths"), "Where");
                 var faiths = provider.GetType("Faiths.FaithsApi");
+                check(PoliticalContextBehavior.FindApi(CalradiaPolitics.FaithApi) == faiths
+                    && CompatibilityReport.Detected().ContainsKey(nameof(BellumCivileSettings.BellumCompatReligion)),
+                    "Campaign and MCM detect the loaded Faiths API without requiring a standalone module ID");
                 var active = AccessTools.Method(faiths, "IsActive");
                 Patch(active, nameof(Alive));
                 bool Registered() => ((string[])AccessTools.Method(faiths, "Doors").Invoke(null, null)).Contains("pull:BellumCivile");

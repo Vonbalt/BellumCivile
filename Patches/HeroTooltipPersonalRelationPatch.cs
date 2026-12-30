@@ -6,6 +6,7 @@ using BellumCivile.Behaviors;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ViewModelCollection;
+using TaleWorlds.Core.ViewModelCollection.Information;
 
 namespace BellumCivile.Patches
 {
@@ -14,6 +15,12 @@ namespace BellumCivile.Patches
     {
         private static bool _installed;
 
+        private static void Postfix(PropertyBasedTooltipVM __0, object[] __1)
+        {
+            if (__1?.FirstOrDefault() is Hero hero && CompanionLoyaltyBehavior.Enabled)
+                CompanionLoyaltyBehavior.Current.Tooltip(__0, hero);
+        }
+
         internal static void Initialize()
         {
             if (_installed) return;
@@ -21,6 +28,7 @@ namespace BellumCivile.Patches
             try
             {
                 harmony.Patch(AccessTools.Method(typeof(TooltipRefresherCollection), "RefreshHeroTooltip"),
+                    postfix: new HarmonyMethod(typeof(HeroTooltipPersonalRelationPatch), nameof(Postfix)),
                     transpiler: new HarmonyMethod(typeof(HeroTooltipPersonalRelationPatch), nameof(Transpiler)));
                 _installed = true;
             }

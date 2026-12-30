@@ -87,7 +87,7 @@ namespace BellumCivile.Behaviors
             if (member?.StringId != null) _service.Remove(member.StringId);
         }
 
-        private double ServiceDays(Hero member)
+        internal double ServiceDays(Hero member)
         {
             if (_serviceHouse != Clan.PlayerClan || _suitor != Hero.MainHero) IndexHousehold();
             EnterService(member);

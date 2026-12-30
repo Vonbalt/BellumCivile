@@ -184,6 +184,7 @@ namespace BellumCivile
         public static int DynamicMercenaryStartingTier =>
             Math.Max(1, Math.Min(4, Settings?.DynamicMercenaryStartingTier ?? C.DynamicMercenaryStartingTier));
         public static bool EnableDynamicRelationDrift => Settings?.EnableDynamicRelationDrift ?? true;
+        public static bool EnableCompanionLoyalty => EnableDynamicRelationDrift && (Settings?.EnableCompanionLoyalty ?? true);
         public static float RelationMemoryDurationMultiplier => RelationMemoryRecord.NormalizeDurationMultiplier(Settings?.RelationMemoryDurationMultiplier ?? 1f);
         public static float DynamicRelationWeeklyDrift => Math.Max(0f, Settings?.DynamicRelationWeeklyDrift ?? C.DynamicRelationWeeklyDrift);
         public static BellumNotificationScope BellumCivileNotifications
