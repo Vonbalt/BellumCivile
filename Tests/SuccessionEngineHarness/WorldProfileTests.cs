@@ -46,6 +46,19 @@ internal static class WorldProfileTests
             object ordinary = Select(target, provider, addon);
             check(!(bool)Get(ordinary, "IsExclusive"), "Missing and explicit no flags leave ordinary patches additive");
 
+            var dadg = ("DellarteDellaGuerra", Path.Combine(root, "DADG"));
+            var patch = ("DadgBellumPatch", Path.Combine(root, "DADGPatch"));
+            Directory.CreateDirectory(dadg.Item2);
+            Write("DADGPatch", hierarchy, "<BellumFeudalTitles overhaul_mod='yes' profileId='britain' targetModule='DellarteDellaGuerra'/>");
+            File.WriteAllText(Path.Combine(dadg.Item2, "SubModule.xml"), "<Module><Version value='v0.3.0'/></Module>");
+            File.WriteAllText(Path.Combine(patch.Item2, "SubModule.xml"),
+                "<Module><DependedModules><DependedModule Id='DellarteDellaGuerra' DependentVersion='v0.2.1'/></DependedModules></Module>");
+            string mismatch = (string)Get(Select(dadg, patch), "Error");
+            check(mismatch.Contains("DADG v0.3.0") && mismatch.Contains("requires DADG v0.2.1"),
+                "Mismatched DADG installations identify both installed and required versions");
+            check(((string)Get(Select(dadg), "Error")).Contains("Enable the DADG Bellum Patch"),
+                "A missing patch gets a separate load order instruction");
+
             File.WriteAllText(profile, Module(opening));
             check(Get(Select(provider), "Error") != null, "Exclusive profiles require their target to be active");
             check(Get(Select(target, provider), "Error") != null, "Missing profile data does not silently load the base world");

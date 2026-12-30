@@ -5,6 +5,7 @@ using BellumCivile;
 using BellumCivile.Behaviors;
 using BellumCivile.Patches;
 using HarmonyLib;
+using SandBox.CampaignBehaviors;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.BarterSystem;
@@ -12,7 +13,11 @@ using TaleWorlds.CampaignSystem.BarterSystem.Barterables;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.CampaignBehaviors.BarterBehaviors;
 using TaleWorlds.CampaignSystem.GameComponents;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.GameMenus;
 using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Party.PartyComponents;
+using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -28,6 +33,8 @@ internal static class RansomTests
     private static CharacterObject _rescued;
     private static Clan _captor;
     private static PartyBase _jail;
+    private static Settlement _site;
+    private static string _menu;
     private static float _weeks;
     private static bool _veto;
     private static readonly List<(Hero, Hero, int, string, float, RelationMemoryScope)> Memories =
@@ -56,6 +63,8 @@ internal static class RansomTests
     }
 
     private static bool MainHero(ref Hero __result) { __result = _main; return false; }
+    private static bool CurrentSite(ref Settlement __result) { __result = _site; return false; }
+    private static bool Menu(string __0) { _menu = __0; return false; }
     private static bool CaptiveHero(ref Hero __result) { __result = _rescued.HeroObject; return false; }
     private static bool CaptiveCharacter(ref CharacterObject __result) { __result = _rescued; return false; }
     private static bool Player(ref Clan __result) { __result = _main.Clan; return false; }
@@ -99,6 +108,7 @@ internal static class RansomTests
             Field(campaign, "<BarterManager>k__BackingField", new BarterManager());
             AccessTools.Property(typeof(GameModels), "DiplomacyModel").SetValue(models, new DefaultDiplomacyModel());
             AccessTools.Property(typeof(GameModels), "RansomValueCalculationModel").SetValue(models, new Model());
+            AccessTools.Property(typeof(GameModels), "PrisonBreakModel").SetValue(models, new DefaultPrisonBreakModel());
             var dispatcher = AccessTools.Constructor(typeof(CampaignEventDispatcher), new[] { typeof(IEnumerable<CampaignEventReceiver>) })
                 .Invoke(new object[] { Array.Empty<CampaignEventReceiver>() });
             AccessTools.Property(typeof(Campaign), "CampaignEventDispatcher").SetValue(campaign, dispatcher);
@@ -120,14 +130,18 @@ internal static class RansomTests
             Hook(typeof(CampaignEventDispatcher), "OnBarterablesRequested", nameof(Request));
             Hook(typeof(HostageCustodyGuard), "IsProtected", nameof(Protected));
             Hook(typeof(EndCaptivityAction), "ApplyByRansom", nameof(Release));
+            Hook(typeof(EndCaptivityAction), "ApplyByEscape", nameof(Release));
+            Hook(typeof(SkillLevelingManager), "OnPrisonBreakEnd", nameof(Skip));
             Hook(typeof(EndCaptivityAction), "ApplyByReleasedByChoice", nameof(Release), new[] { typeof(Hero), typeof(Hero) });
             Hook(typeof(BellumCivileLogger), "Log", nameof(Skip));
             Hook(typeof(RelationMemoryService), "ApplyChange", nameof(Remember));
             Hook(typeof(BellumCivileNotifications), "ShowPersonal", nameof(Skip), new[] { typeof(TextObject), typeof(Color) });
             foreach (var patch in new[] { typeof(HostageRansomOfferGuardPatch), typeof(HostageRansomPaymentGuardPatch),
                 typeof(NobleRansomPricePatch), typeof(NobleRansomBarterPatch), typeof(NobleRansomOfferPatch),
-                typeof(NobleRansomNoticePatch), typeof(NobleRansomPaymentPatch), typeof(PrisonerFreedomMemoryPatch) })
+                typeof(NobleRansomNoticePatch), typeof(NobleRansomPaymentPatch), typeof(PrisonerFreedomMemoryPatch),
+                typeof(PrisonBreakCustodyPatch), typeof(PrisonBreakRewardPatch), typeof(PrisonBreakRelationPatch) })
                 check(h.CreateClassProcessor(patch).Patch().Count == (patch == typeof(PrisonerFreedomMemoryPatch) ? 4 :
+                    patch == typeof(PrisonBreakCustodyPatch) ? 3 : patch == typeof(PrisonBreakRewardPatch) ? 2 :
                     patch == typeof(HostageRansomOfferGuardPatch) ? 2 : 1), "Installed game hooks: " + patch.Name);
 
             _main = Lord(Blank<Clan>(), 88000);
@@ -258,6 +272,66 @@ internal static class RansomTests
             check(!sponsor.IsPrisoner && Memories.Count == 1
                 && Memories[0] == (_main, sponsor, 15, RelationMemorySources.RescuedFromCaptivity, 8f, RelationMemoryScope.Personal),
                 "The battlefield rescue dialogue replaces the native reward with a single +15 personal memory for eight years");
+
+            Memories.Clear();
+            var breakout = new PrisonBreakCampaignBehavior();
+            Hook(typeof(Settlement), "get_CurrentSettlement", nameof(CurrentSite));
+            Hook(typeof(GameMenu), "SwitchToMenu", nameof(Menu));
+            _site = Blank<Settlement>();
+            _site.Town = Blank<Town>();
+            AccessTools.Property(typeof(Settlement), "Party").SetValue(_site, _jail);
+            var target = AccessTools.Field(breakout.GetType(), "_prisonerHero");
+            var finish = AccessTools.Method(breakout.GetType(), "prison_break_end_with_success_on_consequence");
+            var entry = new InquiryElement(_rescued, "Prisoner", null, true, "Bribe");
+            void Choose()
+            {
+                _menu = null;
+                AccessTools.Method(breakout.GetType(), "StartPrisonBreak").Invoke(breakout,
+                    new object[] { new List<InquiryElement> { entry } });
+            }
+            Hold(sponsor);
+            check(ReferenceEquals(PrisonBreakCustodyPatch.CheckOption(entry), entry), "Ordinary prisoner keeps the native price and eligibility");
+            Choose();
+            check(_menu == "start_prison_break" && target.GetValue(breakout) == sponsor, "A local dungeon prisoner reaches the native confirmation");
+            var garrison = Blank<MobileParty>();
+            Field(garrison, "<Party>k__BackingField", _jail);
+            _site.Town.GarrisonPartyComponent = Blank<GarrisonPartyComponent>();
+            AccessTools.Property(typeof(PartyComponent), "MobileParty").SetValue(_site.Town.GarrisonPartyComponent, garrison);
+            AccessTools.Property(typeof(Settlement), "Party").SetValue(_site, Blank<PartyBase>());
+            Choose();
+            check(_menu == "start_prison_break", "A local garrison prisoner is equally eligible");
+            _site.Town.GarrisonPartyComponent = null;
+            Choose();
+            check(_menu == null && target.GetValue(breakout) == null, "A prisoner moved elsewhere cannot be selected");
+            AccessTools.Property(typeof(Settlement), "Party").SetValue(_site, _jail);
+            _hostage = sponsor;
+            var blocked = PrisonBreakCustodyPatch.CheckOption(entry);
+            check(!blocked.IsEnabled && blocked.Hint.Contains("treaty"), "Protected hostages are marked unavailable in the dungeon");
+            Choose();
+            check(target.GetValue(breakout) == null, "A stale selection cannot start a prison break for a hostage");
+            _main.Gold = 1000;
+            Field(breakout, "_bribeCost", 300);
+            Field(breakout, "_previousMenuId", "town_keep_dungeon");
+            target.SetValue(breakout, sponsor);
+            AccessTools.Method(breakout.GetType(), "OpenPrisonBreakMission").Invoke(breakout, null);
+            check(_main.Gold == 1000 && _menu == "town_keep_dungeon" && target.GetValue(breakout) == null,
+                "Protection at confirmation returns to the dungeon without payment or mission launch");
+            target.SetValue(breakout, sponsor);
+            AccessTools.Method(breakout.GetType(), "prison_break_end_with_success_companion").Invoke(breakout, null);
+            check(sponsor.IsPrisoner && Memories.Count == 0, "A protected captive cannot be recruited by the companion ending");
+            _hostage = null;
+            _veto = true;
+            target.SetValue(breakout, sponsor);
+            finish.Invoke(breakout, null);
+            check(sponsor.IsPrisoner && Memories.Count == 0, "A vetoed escape does not earn a rescue memory");
+            _veto = false;
+            target.SetValue(breakout, sponsor);
+            finish.Invoke(breakout, null);
+            target.SetValue(breakout, sponsor);
+            finish.Invoke(breakout, null);
+            check(!sponsor.IsPrisoner && Memories.Count == 1
+                && Memories[0] == (_main, sponsor, 15, RelationMemorySources.RescuedFromCaptivity, 8f, RelationMemoryScope.Personal),
+                "A dungeon rescue uses the game's +15 once, even if the conversation is replayed");
         }
         finally
         {

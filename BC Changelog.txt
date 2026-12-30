@@ -1024,3 +1024,11 @@ Added immersive messenger reports announcing royal deaths, changes of sovereign 
 Integrated vanilla courtship with Bellum’s marriage negotiations, with successful or failed persuasion influencing marriage acceptance and dowry demands.
 Added the ability to marry companions and retainers through personal courtship, featuring unique backstory-based dialogue, relationship and service requirements, persuasion challenges and renown penalties based on clan tier.
 Rebalanced noble ransoms with configurable costs, corrected NPC ransom payments and added lasting gratitude memories for securing prisoners' freedom.
+Fixed a bug allowing hostages from non-aggression pacts to be rescued by prison breaks.
+
+1.2.0 DADG patch CHANGELOG
+
+Updated compatibility for DADG 0.3.0.
+Disabled DADG's permanent Lancaster-York war enforcement while preserving Bellum's opening civil war.
+Hidden the redundant Private Wars settings in DADG's MCM.
+Preserved the revised starting allegiances, settlement ownership, political map and unrelated gameplay additions.

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml;
+using TaleWorlds.Localization;
 using TaleWorlds.ModuleManager;
 
 namespace BellumCivile
@@ -109,9 +110,9 @@ namespace BellumCivile
             }
 
             if (candidates.Count > 1) return Reject("More than one enabled module declares an exclusive world profile.");
-            if (candidates.Count == 0) return dadg
-                ? Reject("DADG is active but no exclusive profile is enabled. Enable the DADG Bellum Patch.")
-                : new BellumWorldProfile();
+            if (dadg && !active.Any(module => module.Id == DadgPatch))
+                return Reject(new TextObject("{=BC_DadgPatchMissing}Enable the DADG Bellum Patch after DADG and Bellum Civile, then restart the game.").ToString());
+            if (candidates.Count == 0) return dadg ? Reject(DadgStartupError(active)) : new BellumWorldProfile();
 
             var candidate = candidates[0];
             XmlElement root = candidate.Document.DocumentElement;
@@ -122,7 +123,7 @@ namespace BellumCivile
             if (!active.Any(module => module.Id == target))
                 return Reject($"World profile '{id}' requires active module '{target}'.");
             if (dadg && (target != DadgModule || candidate.Id != DadgPatch || !dadgResetInstalled()))
-                return Reject("The DADG Bellum Patch must supply the world profile and its Political Reset must be active.");
+                return Reject(DadgStartupError(active));
 
             var profile = new BellumWorldProfile { Id = id, LandedHeroNameFormat = root.GetAttribute("landedHeroNameFormat") };
             profile._data.Add(HierarchyFile, candidate.Document);
@@ -260,14 +261,42 @@ namespace BellumCivile
 
         private static BellumWorldProfile Reject(string error) => new BellumWorldProfile { Error = error };
 
+        private static Type DadgResetType() => AppDomain.CurrentDomain.GetAssemblies()
+            .FirstOrDefault(candidate => candidate.GetName().Name == DadgPatch)?.GetType(DadgPatch + ".PoliticalReset");
+
+        private static string DadgStartupError(List<(string Id, string Folder)> active)
+        {
+            // Read the patch's own requirement only on failure, including for older patch versions.
+            string Version(string moduleId, string xpath)
+            {
+                string folder = active.First(module => module.Id == moduleId).Folder;
+                if (string.IsNullOrWhiteSpace(folder)) return null;
+                string path = Path.Combine(folder, "SubModule.xml");
+                return File.Exists(path) ? ReadXml(path).SelectSingleNode(xpath)?.Value?.Trim() : null;
+            }
+            try
+            {
+                string found = Version(DadgModule, "/Module/Version/@value");
+                string expected = Version(DadgPatch, $"/Module/DependedModules/DependedModule[@Id='{DadgModule}']/@DependentVersion");
+                if (!string.IsNullOrEmpty(found) && !string.IsNullOrEmpty(expected)
+                    && !string.Equals(found, expected, StringComparison.OrdinalIgnoreCase))
+                    return new TextObject("{=BC_DadgPatchVersion}You have DADG {FOUND}, but this patch requires DADG {EXPECTED}. Install the matching DADG Bellum Patch and restart the game.")
+                        .SetTextVariable("FOUND", found).SetTextVariable("EXPECTED", expected).ToString();
+                if (DadgResetType()?.GetProperty("BuildMismatch")?.GetValue(null) is true)
+                    return new TextObject("{=BC_DadgPatchBuild}Your DADG files do not match this DADG Bellum Patch. Reinstall matching versions and restart the game.").ToString();
+            }
+            catch (Exception ex)
+            {
+                BellumCivileLogger.Log($"Cannot check DADG compatibility: {ex.Message}");
+            }
+            return new TextObject("{=BC_DadgPatchFailed}The DADG Bellum Patch could not start. Check that it matches your DADG version and loads after both mods, then restart the game.").ToString();
+        }
+
         private static bool IsDadgResetInstalled()
         {
             try
             {
-                var assembly = AppDomain.CurrentDomain.GetAssemblies()
-                    .FirstOrDefault(candidate => candidate.GetName().Name == DadgPatch);
-                return assembly?.GetType(DadgPatch + ".PoliticalReset")
-                    ?.GetProperty("IsInstalled")?.GetValue(null) is bool installed && installed;
+                return DadgResetType()?.GetProperty("IsInstalled")?.GetValue(null) is true;
             }
             catch (Exception ex)
             {
