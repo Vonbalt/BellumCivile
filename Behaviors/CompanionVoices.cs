@@ -196,9 +196,8 @@ namespace BellumCivile.Behaviors
             if (Household(h).Any(x => LordshipBehavior.Instance?.GetGrant(x) != null))
                 terms += "\n" + new TextObject("{=BC_CL_ReturnLand}Our lordships will be returned.");
             if (Contract(h) != null) terms += "\n" + new TextObject("{=BC_CL_ReleaseBond}Parting now will end our indentures.");
-            terms += "\n" + new TextObject(going.Count == 0 && CanSeekWork(h) ? "{=BC_CL_SeekWork}I shall seek my fortune with another company."
-                : going.Count == 0 ? "{=BC_CL_Retire}Once I go, I shan't be coming back."
-                : "{=BC_CL_RetireKin}Once we leave, we shan't be coming back.");
+            terms += "\n" + new TextObject(going.Count == 0 ? "{=BC_CL_SeekWork}I shall seek my fortune with another company."
+                : "{=BC_CL_SeekKin}We'll make for town and find work there, together.");
             return terms.Trim();
         }
     }

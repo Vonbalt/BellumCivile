@@ -39,6 +39,7 @@ namespace BellumCivile.Behaviors
         private void CloseTalk()
         {
             EndArguments();
+            ClearOffer();
             _speaker = null;
         }
 
@@ -108,6 +109,7 @@ namespace BellumCivile.Behaviors
 
         private void Dialogues(CampaignGameStarter c)
         {
+            HiringDialogues(c);
             const string complain = "bc_cl_complain", resign = "bc_cl_resign", done = "close_window",
                 intro = "bc_cl_intro", argue = "bc_cl_argue", answer = "bc_cl_answer", farewell = "bc_cl_farewell";
             c.AddDialogLine("bc_cl_complaint", "start", complain, Reply, () => Start(ServiceNotice.Objection), null, 400);
@@ -237,9 +239,17 @@ namespace BellumCivile.Behaviors
                 : "{=BC_CL_Lied}I told the others you'd given me your word. You made a fool of me, Captain."));
         }
 
-        private bool OldCaptain() => Enabled && Partner != null && Partner.Clan == null && _released.ContainsKey(Partner)
-            && Say(new TextObject(Refuses(Partner) ? "{=BC_CL_NoReturn}I remember the last time I called you Captain. I've no wish to do so again just yet."
-                : "{=BC_CL_Return}Well met, Captain. It's been a while. Perhaps we'd do better by one another this time."));
+        private bool OldCaptain()
+        {
+            if (Partner == null || Partner.Clan != null || !Partner.IsWanderer) return false;
+            if (_released.ContainsKey(Partner))
+                return Say(new TextObject(Refuses(Partner) ? "{=BC_CL_NoReturn}I remember the last time I called you Captain. I've no wish to do so again just yet."
+                    : "{=BC_CL_Return}Well met, Captain. It's been a while. Perhaps we'd do better by one another this time."));
+            // A child born on campaign has no tavern template story of their own.
+            return Wandering(Partner) != null && Say(new TextObject(
+                "{=BC_CL_Grown}My name is {NAME}. I grew up among folk who earned their bread by the sword. Now it's my turn.")
+                .SetTextVariable("NAME", Partner.Name));
+        }
 
         private static TextObject Result(CompanionService s) => Line(s, s.Negotiating
             ? "{=BC_CL_NotStaying}We've said our piece. I'll gather my things and be on my way."

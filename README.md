@@ -513,7 +513,11 @@ At -25 or worse a retainer warns the captain. After warning, seven days at -40 o
 
 Recheck the departing couple and their minor children in the same service before moving anyone. Grown children stay, keep their own contracts and receive the parting memory and greeting. Loading clears the obsolete `FamilyBond` notice, not a personal bond or resignation. Promotion to a noble house uses separate family rules.
 
-Ordinary departures retire the movers as living, disabled heroes. When Wanderers in AI Parties is registered, an individual wanderer without a living spouse or minor children can instead seek work in a safe town. Parents and adult children do not prevent this. Bellum blocks player rehiring for 30 days after a peaceful departure or dismissal, or one campaign year after expulsion or a broken last promise. Existing deadlines are preserved. Do not send families through single-hero recruitment.
+On departure Bellum places the household together in a safe town, without requiring an employment mod. Use `RemoveCompanionAction.ApplyAfterQuest`, not `ApplyByFire` (which resets gear). The saved `WanderingHousehold` record keeps adults and dependents separate. Only the leading adult enters vanilla town swaps or triggers removal of the whole household. A real death passes that role to the surviving adult. Orphans stay in town. Vanilla cleanup must wait at least 84 days and at least 30 days beyond the rehire deadline. Clan-born wanderers without their own tavern template also get a low-frequency cleanup roll after another 168 days. Existing households remain managed when loyalty is switched off.
+
+Both adults can negotiate for the household. Recheck both native hiring fees, party space and companion slots at confirmation. The player waits 30 days after a peaceful departure or dismissal, or one campaign year after expulsion or a broken last promise. The other captain's hiring policy is separate. Keep adult release and recruitment coordinated with any external employment provider; the lookup API alone does not make an external hire atomic.
+
+While unemployed, minors are clanless dependents (`Special`), never tavern candidates. Only these tracked dependents bypass native coming-of-age relocation and party command. Native education and equipment still run before they become independent wanderers in town. Rehiring beforehand restores their clan-born status without consuming a slot. Children reaching adulthood in service are still retainers, not hired companions or members of the ruling family. The clan-destruction hook shelters dependents before the employer detaches adults; the daily review reunites them after delayed arrivals.
 
 On disposable saves with cheats enabled, use `civilwars.test_companion list`, then `civilwars.test_companion raid|quarrel|warning|leave <ID>` (choose one action). These are real conversations and consequences. Test both a party member and a remote retainer; save and reload during a promise or a messenger's journey. Run the harness with `--companion-loyalty` and `--household-membership`.
 
@@ -1309,11 +1313,13 @@ rebel holdings), `CrownTitleClaim` (disputed territory), `InstallRuler`, `Abdica
 Territorial snapshots are session-only, shared across planners and invalidated by changes of ownership,
 allegiance, peace, the declaration or the relevant title hierarchy. Siege status is checked on each read.
 
-**Retainer households.** Query `BellumIntegration` on the campaign thread after session setup. Pass an adult retainer in a supported player or NPC clan. Roster calls return fresh `Hero[]` snapshots, empty for invalid heads. Recheck after changes in age, marriage or employment. These reads neither reserve nor transfer anyone.
+**Retainer households.** Query `BellumIntegration` on the campaign thread after session setup. Pass an adult retainer in a supported player or NPC clan, or either free adult in a household tracked by Bellum. Roster calls return fresh `Hero[]` snapshots, empty for invalid heads. Recheck after changes in age, marriage or employment. These reads neither reserve nor transfer anyone.
 
 | Query | Meaning |
 | --- | --- |
 | `GetRetainerHousehold(hero)` | The adult, a spouse serving the same clan and their minor dependents. |
+| `IsCompanionLoyaltyEnabled()` | Bellum currently manages player companion grievances and departures. Check the setting at runtime. |
+| `IsPlayerRehireBlocked(hero)` | This former retainer is still within the player's waiting period. Check both adults. |
 | `GetRetainerHouseholdAdults(hero)` | The adult and any qualifying spouse, including the caller's subject first. |
 | `GetRetainerDependents(hero)` | Both adults' minor children in the same service, including stepchildren, without duplicates. |
 | `HasHouseholdIndenture(hero)` | Either adult has a live indenture. `HasActiveIndenture(hero)` checks only that hero. |

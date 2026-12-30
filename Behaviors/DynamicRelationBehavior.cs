@@ -169,7 +169,7 @@ namespace BellumCivile.Behaviors
                     RebuildSerializedRecordsFromRuntime();
                 RebuildSerializedMaterializedValues();
                 _openingRelationAdjustments = _runtimeOpeningAdjustments
-                    .Where(pair => ShouldAffectPair(pair.Key.FirstHero, pair.Key.SecondHero))
+                    .Where(pair => KeepExistingRelation(pair.Key.FirstHero, pair.Key.SecondHero))
                     .ToDictionary(pair => pair.Key.ToSerializedKey(), pair => pair.Value, StringComparer.Ordinal);
             }
 
@@ -1362,6 +1362,16 @@ namespace BellumCivile.Behaviors
         internal bool ManagesPair(Hero firstHero, Hero secondHero) =>
             BellumCivileOptions.EnableDynamicRelationDrift && ShouldAffectPair(firstHero, secondHero);
 
+        // Load order cannot be relied on here: the household index may not have been restored yet.
+        // Retain existing history between jobs without enrolling free wanderers in political calculations.
+        internal static bool KeepExistingRelation(Hero first, Hero second)
+        {
+            if (first == null || second == null || first == second) return false;
+            if (first.Clan == null && first.IsWanderer || second.Clan == null && second.IsWanderer)
+                return first.IsAlive && !first.IsDisabled && second.IsAlive && !second.IsDisabled;
+            return ShouldAffectPair(first, second);
+        }
+
         private static bool ShouldAffectPair(Hero firstHero, Hero secondHero)
         {
             if (firstHero == null || secondHero == null || firstHero == secondHero || !IsEligibleHero(firstHero) || !IsEligibleHero(secondHero))
@@ -1565,7 +1575,7 @@ namespace BellumCivile.Behaviors
 
             foreach (KeyValuePair<string, int> entry in _materializedPairValues)
             {
-                if (TryResolveSerializedPair(entry.Key, out Hero firstHero, out Hero secondHero) && ShouldAffectPair(firstHero, secondHero))
+                if (TryResolveSerializedPair(entry.Key, out Hero firstHero, out Hero secondHero) && KeepExistingRelation(firstHero, secondHero))
                     _runtimeMaterializedPairValues[new DynamicRelationPairKey(firstHero, secondHero)] = MBMath.ClampInt(entry.Value, -100, 100);
             }
         }
@@ -1577,7 +1587,7 @@ namespace BellumCivile.Behaviors
             _materializedPairValues.Clear();
             foreach (KeyValuePair<DynamicRelationPairKey, int> entry in _runtimeMaterializedPairValues)
             {
-                if (ShouldAffectPair(entry.Key.FirstHero, entry.Key.SecondHero))
+                if (KeepExistingRelation(entry.Key.FirstHero, entry.Key.SecondHero))
                     _materializedPairValues[entry.Key.ToSerializedKey()] = MBMath.ClampInt(entry.Value, -100, 100);
             }
         }

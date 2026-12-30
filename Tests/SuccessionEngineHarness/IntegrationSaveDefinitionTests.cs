@@ -24,7 +24,8 @@ internal static class IntegrationSaveDefinitionTests
         typeof(TreatyTermRecord), typeof(TreatyHostageRecord), typeof(RestoredRealmCreationRecord), typeof(CivilWarCollapseRecord), typeof(RegencyRecord), typeof(CourtTitleGrantRecord),
         typeof(TitleAcquiredMapNotification), typeof(CourtTermPreparationRecord), typeof(InternalPeaceCourierNotice), typeof(CivilWarRestitutionDemand),
         typeof(CourtClientMotionRecord), typeof(CourtClientMotionDecision), typeof(CourtClientMotionDecision.MotionOutcome), typeof(ClientKingdomRecord),
-        typeof(ClaimFeudRecord), typeof(SuccessionDispatch), typeof(BellumCivile.Behaviors.CompanionService) };
+        typeof(ClaimFeudRecord), typeof(SuccessionDispatch), typeof(BellumCivile.Behaviors.CompanionService),
+        typeof(BellumCivile.Behaviors.WanderingHousehold) };
     private static Type ContainerOf(Type record) => record == typeof(CourtTermPreparationRecord) || record == typeof(InternalPeaceCourierNotice)
         ? typeof(Dictionary<,>).MakeGenericType(typeof(string), record) : typeof(List<>).MakeGenericType(record);
     private static bool OnlyLists(Type type) => type == typeof(Dictionary<string, int>) || Records.Any(record => type == ContainerOf(record));
@@ -44,7 +45,8 @@ internal static class IntegrationSaveDefinitionTests
             AccessTools.Method(typeof(BellumCivileSaveDefiner), "DefineClassTypes").Invoke(definer, null);
             AccessTools.Method(typeof(BellumCivileSaveDefiner), "DefineEnumTypes").Invoke(definer, null);
             check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 178))?.Type == typeof(CrownChange)
-                && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 182))?.Type == typeof(BellumCivile.Behaviors.CompanionService),
+                && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 182))?.Type == typeof(BellumCivile.Behaviors.CompanionService)
+                && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 183))?.Type == typeof(BellumCivile.Behaviors.WanderingHousehold),
                 "Retainer service record preserves the existing CrownChange save ID");
             check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 171))?.Type == typeof(CouncilBrief)
                 && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 172))?.Type == typeof(CouncilErrandQuest),

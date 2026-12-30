@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using BellumCivile;
+using BellumCivile.Behaviors;
 using BellumCivile.Patches;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
@@ -10,6 +12,8 @@ using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.GameComponents;
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -73,8 +77,34 @@ internal static class CompanionOffspringTests
         return false;
     }
     private static bool AllAlive(ref MBReadOnlyList<Hero> __result) { __result = _visible; return false; }
-    private static bool Remove(Hero __0) { _removed = __0; return false; }
-    private static bool NoSettlement(ref Settlement __result) { __result = null; return false; }
+    private static readonly List<Hero> Removed = new List<Hero>();
+    private static bool Remove(Hero __0) { Removed.Add(__0); _removed = __0; return false; }
+    private static bool NoSettlement(Hero __instance, ref Settlement __result)
+    { __result = __instance?.StayingInSettlement; return false; }
+    private static CompanionLoyaltyBehavior _service;
+    private static Hero _minor;
+    private static double _now;
+    private static bool Loyalty(ref CompanionLoyaltyBehavior __result) { __result = _service; return false; }
+    private static bool Child(Hero __instance, ref bool __result) { __result = __instance == _minor; return false; }
+    private static bool Day(ref double __result) { __result = _now; return false; }
+    private static bool Enter(Hero __0, Settlement __1)
+    { AccessTools.Field(typeof(Hero), "_stayingInSettlement").SetValue(__0, __1); return false; }
+    private static bool Leave(Hero __0) => Enter(__0, null);
+    private static bool EnterChild(Hero __instance, Settlement __0) => Enter(__instance, __0);
+    private static bool State(Hero __instance, Hero.CharacterStates __0)
+    { AccessTools.Field(typeof(Hero), "_heroState").SetValue(__instance, __0); return false; }
+    private static bool Quests(ref QuestManager __result) { __result = Blank<QuestManager>(); return false; }
+    private static Hero _speaker;
+    private static MobileParty _party;
+    private static int _limit;
+    private static int _paid;
+    private static bool Speaker(ref Hero __result) { __result = _speaker; return false; }
+    private static bool Party(ref MobileParty __result) { __result = _party; return false; }
+    private static bool Limit(ref int __result) { __result = _limit; return false; }
+    private static bool Price(Hero __0, ref int __result) { __result = __0 == _speaker ? 90 : 60; return false; }
+    private static bool Pay(int __2) { _paid += __2; return false; }
+    private static bool Rich(ref int __result) { __result = 300; return false; }
+    private static bool Town(ref bool __result) { __result = true; return false; }
     private static bool Roll(ref float __result) { __result = 0f; return false; }
     private static bool TemplateName(object __instance, ref TextObject __result)
     {
@@ -286,12 +316,147 @@ internal static class CompanionOffspringTests
             catch (TargetInvocationException ex) when (ex.InnerException is NullReferenceException
                 && ex.InnerException.TargetSite == mature) { missingClan = true; }
             check(!displaced.IsNoncombatant && missingClan,
-                "Native teleportation dereferences a missing clan for a combatant at 100; keep clanless minors out of the fallback");
+                "Native teleportation dereferences a missing clan for a combatant at 100");
+
+            _service = new CompanionLoyaltyBehavior();
+            _player = Person(house);
+            _now = 10;
+            Patch(AccessTools.PropertyGetter(typeof(CompanionLoyaltyBehavior), "Current"), nameof(Loyalty));
+            Patch(AccessTools.PropertyGetter(typeof(CompanionLoyaltyBehavior), "Now"), nameof(Day));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsChild"), nameof(Child));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "OneToOneConversationHero"), nameof(Speaker));
+            Patch(AccessTools.Method(typeof(Hero), "ChangeState"), nameof(State));
+            Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnCompanionRemoved"), nameof(Skip));
+            Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnNewCompanionAdded"), nameof(Skip));
+            Patch(AccessTools.Method(typeof(EnterSettlementAction), "ApplyForCharacterOnly"), nameof(Enter));
+            Patch(AccessTools.Method(typeof(LeaveSettlementAction), "ApplyForCharacterOnly"), nameof(Leave));
+            Patch(AccessTools.PropertySetter(typeof(Hero), "StayingInSettlement"), nameof(EnterChild));
+            Patch(AccessTools.PropertyGetter(typeof(Campaign), "QuestManager"), nameof(Quests));
+            Patch(AccessTools.Method(typeof(QuestManager), "IsQuestGiver"), nameof(Skip));
+            foreach (var hook in new[] { typeof(HouseholdPartyCommand), typeof(HouseholdBirthTown),
+                typeof(HouseholdTavernCleanup), typeof(HouseholdTownSwap), typeof(HouseholdSharedTemplate) })
+                harmony.CreateClassProcessor(hook).Patch();
+
+            var town = Blank<Settlement>();
+            var next = Blank<Settlement>();
+            var lead = Person(house, Occupation.Wanderer, true);
+            var mate = Person(house, Occupation.Lord);
+            lead.Spouse = mate;
+            var dependent = _minor = Person(house);
+            dependent.Mother = mate;
+            dependent.ChangeState(Hero.CharacterStates.NotSpawned);
+            var family = new List<Hero> { lead, mate, dependent };
+            AccessTools.Method(typeof(CompanionLoyaltyBehavior), "ReleaseHousehold")
+                .Invoke(_service, new object[] { family, town, Parting.Dismissed });
+            var home = _service.Wandering(lead);
+            check(home.Together && home.Adults.SequenceEqual(family.Take(2)) && dependent.IsSpecial
+                && dependent.HeroState == Hero.CharacterStates.NotSpawned && family.All(x => x.Clan == null)
+                && lead.Spouse == mate && mate.Children.Contains(dependent),
+                "Both kinds of adult leave as wanderers, preserving a dependent's age state and family links");
+            check(BellumIntegration.GetRetainerHousehold(mate).SequenceEqual(new[] { mate, lead, dependent })
+                && BellumIntegration.IsPlayerRehireBlocked(lead) && BellumIntegration.IsPlayerRehireBlocked(mate)
+                && !BellumIntegration.IsPlayerRehireBlocked(dependent), "The unemployed household is visible from either parent");
+            check(_service.CanLead(lead) && !_service.CanLead(mate) && !_service.CanLead(dependent),
+                "Only the lead wanderer enters town swap selection");
+            AccessTools.Method(typeof(HouseholdTownSwap), "Enter").Invoke(null, new object[] { lead, next });
+            check(home.Town == next && family.All(h => h.CurrentSettlement == next), "Spouse and child move to the same town");
+            check(!CleanupSelects(lead) && !CleanupSelects(mate), "Native cleanup respects family protection");
+            _now = 40;
+            check(!BellumIntegration.IsPlayerRehireBlocked(mate), "Rehire opens at thirty days, not when cleanup opens");
+            _minor = null;
+            mature.Invoke(travel, new object[] { dependent });
+            AccessTools.Method(typeof(HeroSpawnCampaignBehavior), "OnHeroComesOfAge")
+                .Invoke(Blank<HeroSpawnCampaignBehavior>(), new object[] { dependent });
+            check(!dependent.IsActive && !_service.IsFreeDependent(displaced) && !dependent.IsNoncombatant,
+                "The tracked combatant avoids both native relocations without preempting education");
+            AccessTools.Method(typeof(HouseholdAdulthood), "Postfix").Invoke(null, new object[] { dependent });
+            check(dependent.IsActive && dependent.IsWanderer && dependent.CurrentSettlement == next
+                && _service.Wandering(dependent).Head == dependent && home.Dependents.Count == 0,
+                "A grown child can seek work independently in the family's current town");
+            _now = 94;
+            Removed.Clear();
+            check(!CleanupSelects(mate) && Removed.Count == 0, "Secondary adult cannot trigger cleanup");
+            check(CleanupSelects(lead) && Removed.SequenceEqual(new[] { mate, lead })
+                && _service.Wandering(mate) == null && _service.Wandering(dependent) != null,
+                "Native cleanup retires the household once, without a now independent child");
+            check(CleanupSelects(displaced), "Unrelated vanilla wanderer cleanup still runs");
+            var nativePool = Blank<CompanionsCampaignBehavior>();
+            var templates = new HashSet<CharacterObject> { _wandererTemplate };
+            AccessTools.Field(typeof(CompanionsCampaignBehavior), "_aliveCompanionTemplates").SetValue(nativePool, templates);
+            var forget = AccessTools.Method(typeof(CompanionsCampaignBehavior), "RemoveFromAliveCompanions");
+            foreach (var h in new[] { mate, dependent })
+                AccessTools.Field(typeof(CharacterObject), "_originCharacter").SetValue(h.CharacterObject, _wandererTemplate);
+            forget.Invoke(nativePool, new object[] { mate });
+            check(templates.Contains(_wandererTemplate), "A grown child still occupies the shared template after a parent leaves the pool");
+            dependent.ChangeState(Hero.CharacterStates.Dead);
+            forget.Invoke(nativePool, new object[] { mate });
+            check(!templates.Contains(_wandererTemplate), "The last departing wanderer frees the template");
+
+            var hiring = typeof(CompanionLoyaltyBehavior);
+            Patch(AccessTools.PropertyGetter(typeof(MobileParty), "MainParty"), nameof(Party));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "CompanionLimit"), nameof(Limit));
+            Patch(AccessTools.PropertyGetter(typeof(PartyBase), "PartySizeLimit"), nameof(Limit));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "Gold"), nameof(Rich));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "IsTown"), nameof(Town));
+            Patch(AccessTools.Method(hiring, "HiringPrice"), nameof(Price));
+            Patch(AccessTools.Method(typeof(GiveGoldAction), "ApplyBetweenCharacters"), nameof(Pay));
+            Patch(AccessTools.Method(typeof(AddHeroToPartyAction), "Apply"), nameof(Skip));
+            _party = Blank<MobileParty>();
+            AccessTools.Field(typeof(MobileParty), "_currentSettlement").SetValue(_party, town);
+            AccessTools.PropertySetter(typeof(MobileParty), "Party").Invoke(_party, new object[] { Blank<PartyBase>() });
+            AccessTools.PropertySetter(typeof(PartyBase), "MemberRoster").Invoke(_party.Party, new object[] { Blank<TroopRoster>() });
+            _playerHouse = House();
+            lead = Person(_playerHouse, Occupation.Wanderer, true);
+            mate = _speaker = Person(_playerHouse, Occupation.Wanderer, true);
+            mate.IsFemale = true;
+            lead.Spouse = mate;
+            dependent = _minor = Person(_playerHouse);
+            dependent.Mother = mate;
+            dependent.ChangeState(Hero.CharacterStates.NotSpawned);
+            family = new List<Hero> { lead, mate, dependent };
+            AccessTools.Method(hiring, "ReleaseHousehold").Invoke(_service, new object[] { family, town, Parting.Peaceful });
+            check(DynamicRelationBehavior.KeepExistingRelation(_player, lead) && _playerHouse.Companions.Count == 0,
+                "Between employers, existing personal relation history survives a save");
+            _now += 30;
+            _paid = 0;
+            _limit = 2;
+            AccessTools.Method(hiring, "Quote").Invoke(_service, null);
+            _limit = 1;
+            AccessTools.Method(hiring, "Hire").Invoke(_service, null);
+            check(_paid == 0 && family.All(h => h.Clan == null), "A lost slot invalidates the whole offer without payment");
+            _limit = 2;
+            AccessTools.Method(hiring, "Quote").Invoke(_service, null);
+            AccessTools.Method(hiring, "Hire").Invoke(_service, null);
+            check(_paid == 150 && _playerHouse.Companions.Count == 2 && dependent.CompanionOf == null && dependent.IsLord
+                && family.All(h => h.Clan == _playerHouse && _service.Wandering(h) == null),
+                "Hiring from the second spouse pays both fees and restores the minor without a companion slot");
+            _service.ShelterDependents(_playerHouse);
+            check(dependent.Clan == null && dependent.IsSpecial && !_playerHouse.Heroes.Contains(dependent)
+                && _playerHouse.Companions.Count == 2, "Before clan destruction only dependent children are sheltered");
+            lead.CompanionOf = null;
+            mate.CompanionOf = null;
+            Enter(lead, next);
+            Enter(mate, next);
+            AccessTools.Method(hiring, "ReviewHouseholds").Invoke(_service, null);
+            check(dependent.CurrentSettlement == next && _service.Wandering(lead).Together,
+                "Children follow parents who reach their town later");
+            lead.CompanionOf = other;
+            _service.RejoinEmployer(lead);
+            check(dependent.Clan == null && !_service.CanLead(mate)
+                && !(bool)AccessTools.Method(hiring, "CanOfferWork").Invoke(_service, null),
+                "An external hire in progress cannot take the child early or allow a separate hire of the spouse");
+            mate.CompanionOf = other;
+            _service.RejoinEmployer(mate);
+            _service.RejoinEmployer(lead);
+            check(dependent.Clan == other && dependent.IsLord && dependent.CompanionOf == null
+                && _service.Wandering(dependent) == null && other.Heroes.Count(h => h == dependent) == 1,
+                "The last adult's notification reunites the household once, even if repeated");
         }
         finally
         {
             harmony.UnpatchAll(harmony.Id); current.Invoke(null, new object[] { oldCampaign });
             _player = _newborn = _removed = null; _playerHouse = _birthHouse = null; _visible = null;
+            _service = null; _minor = null; _party = null; _speaker = null; Removed.Clear();
             _checkNaming = false; _beforeNaming = null; _wandererTemplate = null; _namingCulture = null;
         }
     }

@@ -5,7 +5,6 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
-using TaleWorlds.Localization;
 
 namespace BellumCivile.Behaviors
 {
@@ -26,7 +25,6 @@ namespace BellumCivile.Behaviors
 
     public sealed partial class CompanionLoyaltyBehavior
     {
-        private bool _recruitment;
         private static bool SameService(Hero h, Hero other) => other?.Clan == h.Clan && ServiceMember(other);
 
         // Both parents' children, including stepchildren, but never another house's retainers.
@@ -103,10 +101,6 @@ namespace BellumCivile.Behaviors
                 .OrderBy(t => t.GatePosition.DistanceSquared(position)).FirstOrDefault();
         }
 
-        // The fallback can place one adult in town, never split a couple or strand a minor.
-        internal bool CanSeekWork(Hero h) => _recruitment && h.IsWanderer && !h.IsChild && h.Spouse?.IsAlive != true
-            && !h.Children.Any(c => c.IsAlive && c.IsChild);
-
         private void Depart(CompanionService s)
         {
             Hero head = s.Member;
@@ -121,9 +115,8 @@ namespace BellumCivile.Behaviors
                 s.Deferred = true;
                 return;
             }
-            bool seekWork = movers.Count == 1 && CanSeekWork(head);
-            Settlement town = seekWork ? SeekWork(head) : null;
-            if (seekWork && town == null) { s.NextCheck = Now + 1; return; }
+            Settlement town = SeekWork(head);
+            if (town == null) { s.NextCheck = Now + 1; return; }
             foreach (var h in movers)
             {
                 var party = h.PartyBelongedTo;
@@ -152,34 +145,11 @@ namespace BellumCivile.Behaviors
                     s.Exit == Parting.Dismissed ? -5 : -3, "family",
                     s.Exit == Parting.Peaceful ? 2 : s.Exit == Parting.Dismissed ? 3 : 5);
             }
-            foreach (Hero h in movers)
-            {
-                LordshipBehavior.Instance?.EndService(h);
-                if (h.CompanionOf == Clan.PlayerClan) RemoveCompanionAction.ApplyAfterQuest(Clan.PlayerClan, h);
-                if (h.Clan == Clan.PlayerClan) h.Clan = null;
-                if (town != null)
-                {
-                    if (h.CurrentSettlement != null) LeaveSettlementAction.ApplyForCharacterOnly(h);
-                    if (!h.IsActive) h.ChangeState(Hero.CharacterStates.Active);
-                    EnterSettlementAction.ApplyForCharacterOnly(h, town);
-                    _released[h] = Now + RehireDelay(s.Exit, CampaignTime.DaysInYear);
-                }
-                else
-                {
-                    // Disabled wanderers still occupy a spawn slot on load and are later swept as dead.
-                    // Change occupation so both the live pool and the next reload retire the template.
-                    if (h.IsWanderer || h.IsLord) h.SetNewOccupation(Occupation.Special);
-                    DisableHeroAction.Apply(h);
-                    h.EncyclopediaText = new TextObject("{=BC_CL_Gone}In {YEAR}, {NAME} left the service of {CAPTAIN}. No further word has reached us.")
-                        .SetTextVariable("YEAR", CampaignTime.Now.GetYear).SetTextVariable("NAME", h.Name)
-                        .SetTextVariable("CAPTAIN", _captain.Name);
-                }
-            }
+            ReleaseHousehold(movers, town, s.Exit);
             HouseholdMembership.Invalidate(Clan.PlayerClan);
             _company.RemoveAll(x => movers.Contains(x.Member));
-            News(head, town != null ? "{=BC_CL_Seek}{NAME} has left your service to seek another captain."
-                : movers.Count > 1 ? "{=BC_CL_FamilyGone}{NAME} and family have left your service."
-                : "{=BC_CL_Left}{NAME} has left your service.");
+            News(head, movers.Count > 1 ? "{=BC_CL_FamilyGone}{NAME} and family have left your service."
+                : "{=BC_CL_Seek}{NAME} has left your service to seek another captain.");
         }
     }
 }
@@ -190,14 +160,28 @@ namespace BellumCivile
 
     public static partial class BellumIntegration
     {
+        public static bool IsCompanionLoyaltyEnabled() => CompanionLoyaltyBehavior.Enabled;
         public static bool IsRetainer(Hero hero) => HouseholdMembership.IsRetainer(hero);
         public static bool IsRulingFamilyMember(Hero hero) => hero?.Clan != null && HouseholdMembership.IsFamily(hero);
         public static bool HasActiveIndenture(Hero hero) => LordshipBehavior.Instance?.GetIndenture(hero) != null;
         public static bool HoldsLordship(Hero hero) => LordshipBehavior.Instance?.GetGrant(hero) != null;
-        // Queries take an employed adult. They never move anyone or initiate a loyalty review.
-        public static Hero[] GetRetainerHousehold(Hero hero) => CompanionLoyaltyBehavior.Household(hero).ToArray();
-        public static Hero[] GetRetainerHouseholdAdults(Hero hero) => CompanionLoyaltyBehavior.Household(hero, includeChildren: false).ToArray();
-        public static Hero[] GetRetainerDependents(Hero hero) => CompanionLoyaltyBehavior.Household(hero).Where(h => h.IsChild).ToArray();
+        // Lookups also work between employers, from either adult. Never expose a mutable saved list.
+        public static Hero[] GetRetainerHousehold(Hero hero) => CompanionLoyaltyBehavior.Current?.Wandering(hero) == null
+            ? CompanionLoyaltyBehavior.Household(hero).ToArray()
+            : GetRetainerHouseholdAdults(hero).Concat(GetRetainerDependents(hero)).ToArray();
+        public static Hero[] GetRetainerHouseholdAdults(Hero hero)
+        {
+            var home = CompanionLoyaltyBehavior.Current?.Wandering(hero);
+            if (home == null) return CompanionLoyaltyBehavior.Household(hero, includeChildren: false).ToArray();
+            return home.Adults.Contains(hero) ? home.Adults.OrderByDescending(h => h == hero).ToArray() : Array.Empty<Hero>();
+        }
+        public static Hero[] GetRetainerDependents(Hero hero)
+        {
+            var home = CompanionLoyaltyBehavior.Current?.Wandering(hero);
+            if (home == null) return CompanionLoyaltyBehavior.Household(hero).Where(h => h.IsChild).ToArray();
+            return home.Adults.Contains(hero) ? home.Dependents.ToArray() : Array.Empty<Hero>();
+        }
+        public static bool IsPlayerRehireBlocked(Hero hero) => CompanionLoyaltyBehavior.Current?.Refuses(hero) == true;
         public static bool HasHouseholdIndenture(Hero hero) => CompanionLoyaltyBehavior.HasHouseholdIndenture(hero);
         public static bool CanLeaveService(Hero hero) => CompanionLoyaltyBehavior.CanLeave(hero);
         public static bool IsPendingHouseholdDeparture(Hero hero) => CompanionLoyaltyBehavior.Enabled && CompanionLoyaltyBehavior.Current.Pending(hero);

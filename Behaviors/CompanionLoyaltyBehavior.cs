@@ -86,7 +86,8 @@ namespace BellumCivile.Behaviors
 
     public sealed partial class CompanionLoyaltyBehavior : CampaignBehaviorBase
     {
-        internal static CompanionLoyaltyBehavior Current => Campaign.Current?.GetCampaignBehavior<CompanionLoyaltyBehavior>();
+        internal static CompanionLoyaltyBehavior Current => Campaign.Current?.CampaignBehaviorManager == null
+            ? null : Campaign.Current.GetCampaignBehavior<CompanionLoyaltyBehavior>();
         internal static bool Enabled => BellumCivileOptions.EnableCompanionLoyalty && Current != null;
         private static double Now => CampaignTime.Now.ToDays;
         private static float Days(int days) => (float)days / Math.Max(1, CampaignTime.DaysInYear);
@@ -103,7 +104,9 @@ namespace BellumCivile.Behaviors
             store.SyncData("BC_CompanyMorale", ref _nextMorale);
             store.SyncData("BC_CompanyTalk", ref _nextTalk);
             store.SyncData("BC_CompanyReleased", ref _released);
+            store.SyncData("BC_WanderingHouseholds", ref _households);
             if (!store.IsLoading) return;
+            RestoreHouseholds();
             _company = _company ?? new List<CompanionService>();
             _released = _released ?? new Dictionary<Hero, double>();
             foreach (var s in _company)
@@ -118,13 +121,12 @@ namespace BellumCivile.Behaviors
         {
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, starter =>
             {
-                _recruitment = starter.CampaignBehaviors.Any(b =>
-                    b.GetType().FullName == "WanderersInParties.Behaviors.WanderersInPartiesBehavior");
                 Dialogues(starter);
                 Reconcile();
             });
             CampaignEvents.OnPlayerCharacterChangedEvent.AddNonSerializedListener(this, (_, next, party, changed) => Reconcile());
             CampaignEvents.ConversationEnded.AddNonSerializedListener(this, _ => CloseTalk());
+            CampaignEvents.NewCompanionAdded.AddNonSerializedListener(this, RejoinEmployer);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, Daily);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, Deliver);
             CampaignEvents.PlayerDesertedBattleEvent.AddNonSerializedListener(this, count => { if (count > 0) Witness(CampIssue.Abandon); });
@@ -141,6 +143,7 @@ namespace BellumCivile.Behaviors
             });
             CampaignEvents.HeroKilledEvent.AddNonSerializedListener(this, (victim, killer, cause, show) =>
             {
+                ForgetWanderer(victim);
                 if (killer == Hero.MainHero && (cause == KillCharacterAction.KillCharacterActionDetail.Executed ||
                     cause == KillCharacterAction.KillCharacterActionDetail.ExecutionAfterMapEvent)) Witness(CampIssue.Execution);
             });
@@ -309,11 +312,12 @@ namespace BellumCivile.Behaviors
 
         private void Daily()
         {
+            ReviewHouseholds();
             Reconcile();
-            if (!Enabled || _captain == null || MobileParty.MainParty == null) return;
             // A brief spell with another captain must not reset the player's waiting period.
-            foreach (var h in _released.Keys.Where(h => !h.IsAlive || h.Clan == Clan.PlayerClan
+            foreach (var h in _released.Keys.Where(h => !h.IsAlive || h.IsDisabled || h.Clan == Clan.PlayerClan
                 || h.Clan != null && !Refuses(h)).ToList()) _released.Remove(h);
+            if (!Enabled || _captain == null || MobileParty.MainParty == null) return;
             if (PartyBase.MainParty.IsStarving) Witness(CampIssue.Hunger);
             if (MobileParty.MainParty.HasUnpaidWages > 0) Witness(CampIssue.Pay);
             bool weekly = Now >= _nextMorale;

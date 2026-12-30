@@ -38,8 +38,10 @@ namespace BellumCivile.Patches
     {
         private static void Postfix(ref bool __result)
         {
-            if (__result && CompanionLoyaltyBehavior.Enabled && CompanionLoyaltyBehavior.Current.Refuses(Hero.OneToOneConversationHero))
-                __result = false;
+            if (!__result) return;
+            var loyalty = CompanionLoyaltyBehavior.Current;
+            var hero = Hero.OneToOneConversationHero;
+            if (loyalty != null && (loyalty.Refuses(hero) || loyalty.Wandering(hero) != null)) __result = false;
         }
     }
 

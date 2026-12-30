@@ -17,6 +17,15 @@ namespace BellumCivile.Patches
 
         private static bool Prefix(Hero o, ref TextObject __result)
         {
+            if (o != null && o.Clan == null && CompanionLoyaltyBehavior.Current?.Wandering(o) is WanderingHousehold home)
+            {
+                __result = !TextObject.IsNullOrEmpty(o.EncyclopediaText) ? o.EncyclopediaText
+                    : new TextObject(home.Dependents.Contains(o)
+                        ? "{=BC_CL_ChildBio}{NAME} is still too young to take service."
+                        : "{=BC_CL_FreeBio}{NAME} travels from town to town in search of a captain.")
+                        .SetTextVariable("NAME", o.Name);
+                return false;
+            }
             // The native noble biography expects a clan even for a retired member of a family tree.
             if (o?.IsDisabled != true || o.EncyclopediaText?.GetID() != "BC_CL_Gone") return true;
             __result = o.EncyclopediaText;

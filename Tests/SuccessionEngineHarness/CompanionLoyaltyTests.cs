@@ -16,10 +16,12 @@ internal static class CompanionLoyaltyTests
     private sealed class SavedCompany : IDataStore
     {
         internal List<CompanionService> Members = new List<CompanionService>();
+        internal List<WanderingHousehold> Homes;
         public bool IsLoading => true;
         public bool IsSaving => false;
         public bool SyncData<T>(string key, ref T value)
         {
+            if (key == "BC_WanderingHouseholds") { value = (T)(object)Homes; return true; }
             if (key != "BC_Company") return false;
             value = (T)(object)Members;
             return true;
@@ -140,7 +142,10 @@ internal static class CompanionLoyaltyTests
         try
         {
             foreach (var patch in new[] { typeof(CompanyGrievances), typeof(CompanyGrievanceDelivery),
-                typeof(CompanyDesertion), typeof(CompanyDismissal), typeof(CompanyRehire) })
+                typeof(CompanyDesertion), typeof(CompanyDismissal), typeof(CompanyRehire),
+                typeof(HouseholdDepartureTown), typeof(HouseholdBirthTown), typeof(HouseholdPartyCommand),
+                typeof(HouseholdAdulthood), typeof(HouseholdClanDestruction), typeof(HouseholdTownSwap),
+                typeof(HouseholdTavernCleanup) })
                 check(harmony.CreateClassProcessor(patch).Patch().Count == 1, "Patches native " + patch.Name);
             foreach (var m in typeof(CampaignGameStarter).GetMethods().Where(x => x.Name == "AddPlayerLine" || x.Name == "AddDialogLine"))
                 harmony.Patch(m, prefix: new HarmonyMethod(typeof(CompanionLoyaltyTests), nameof(Capture)));
@@ -174,6 +179,27 @@ internal static class CompanionLoyaltyTests
             check(b.Refuses(wanderer), "A former retainer cannot return early");
             _day = 130;
             check(!b.Refuses(wanderer), "Bellum's rehire block ends on the recorded deadline");
+            var spouse = (Hero)FormatterServices.GetUninitializedObject(typeof(Hero));
+            var child = (Hero)FormatterServices.GetUninitializedObject(typeof(Hero));
+            var household = b.Track(new List<Hero> { wanderer, spouse }, new List<Hero> { child }, null, 365);
+            check(household.CleanupAfter == 525 && !b.CanLead(spouse) && !b.CanLead(child)
+                && b.TryCleanup(spouse) && b.TryCleanup(wanderer) && b.TryCleanup(child),
+                "No early retirement or independent movement, even in a 365-day campaign");
+            var loaded = new CompanionLoyaltyBehavior();
+            loaded.SyncData(new SavedCompany { Homes = new List<WanderingHousehold> { household } });
+            check(loaded.Wandering(spouse) == loaded.Wandering(child) && loaded.Wandering(child)?.Head == wanderer,
+                "Reload rebuilds the household index for both spouses and dependents");
+            loaded.ForgetWanderer(wanderer);
+            check(loaded.Wandering(child)?.Head == spouse && loaded.Wandering(wanderer) == null,
+                "The surviving spouse assumes the lead on a real death");
+            loaded.ForgetWanderer(spouse);
+            check(loaded.IsFreeDependent(child) && loaded.Wandering(child).Head == null && !loaded.CanLead(child),
+                "An orphan remains protected without being hireable");
+            check(HiringObstacle(2, 1, 2, 60, 60)?.GetID() == "BC_CL_Slots"
+                && HiringObstacle(2, 2, 1, 60, 60)?.GetID() == "BC_CL_PartyFull"
+                && HiringObstacle(2, 2, 2, 60, 59)?.GetID() == "BC_CL_Wages"
+                && HiringObstacle(2, 2, 2, 60, 60) == null && HiringObstacle(1, 1, 1, 30, 30) == null,
+                "Require both wages, both companion slots and both party places, none for dependents");
             _day = 100;
             _opinion = 0;
             s = new CompanionService { Subject = CampIssue.Raid, Notice = ServiceNotice.Objection };

@@ -203,14 +203,15 @@ internal static class HouseholdMembershipTests
             offspring.Mother = widowed;
             widowed.Father = parent;
             Invalidate();
-            check(!loyalty.CanSeekWork(widowed), "No fallback when the recruitment mod is absent");
-            AccessTools.Field(typeof(CompanionLoyaltyBehavior), "_recruitment").SetValue(loyalty, true);
-            check(loyalty.CanSeekWork(widowed), "An adult parent and adult child do not prevent a lone wanderer seeking work");
+            check(BellumIntegration.GetRetainerHousehold(widowed).SequenceEqual(new[] { widowed }),
+                "An adult parent and adult child do not prevent a lone wanderer seeking work");
             offspring.StringId = "dependent";
-            check(!loyalty.CanSeekWork(widowed), "A minor cannot be abandoned for individual hiring");
+            check(BellumIntegration.GetRetainerHousehold(widowed).SequenceEqual(new[] { widowed, offspring }),
+                "A minor travels with the surviving parent without a recruitment mod");
             offspring.StringId = "independent";
             widowed.Spouse = otherRetainer;
-            check(!loyalty.CanSeekWork(widowed), "A living spouse cannot be abandoned for individual hiring");
+            check(BellumIntegration.GetRetainerHousehold(widowed).SequenceEqual(new[] { widowed, otherRetainer }),
+                "A living spouse cannot be abandoned for individual hiring");
         }
         finally
         {

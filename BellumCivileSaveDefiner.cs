@@ -43,6 +43,7 @@ namespace BellumCivile
             AddClassDefinition(typeof(CourtAppealRecord), 176);
             AddClassDefinition(typeof(SuccessionDispatch), 177);
             AddClassDefinition(typeof(CompanionService), 182);
+            AddClassDefinition(typeof(WanderingHousehold), 183);
             AddClassDefinition(typeof(CourtClientMotionDecision), 164);
             AddClassDefinition(typeof(CourtClientMotionDecision.MotionOutcome), 165);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);
@@ -245,6 +246,7 @@ namespace BellumCivile
             ConstructContainerDefinition(typeof(List<ConflictOutcomeNotice>));
             ConstructContainerDefinition(typeof(List<SuccessionDispatch>));
             ConstructContainerDefinition(typeof(List<CompanionService>));
+            ConstructContainerDefinition(typeof(List<WanderingHousehold>));
             ConstructContainerDefinition(typeof(Dictionary<Hero, double>));
             ConstructContainerDefinition(typeof(List<CivilWarRestitutionDemand>));
             ConstructContainerDefinition(typeof(Dictionary<string, RebelFiefAllocationRecord>));
