@@ -163,17 +163,29 @@ internal static partial class RetainerMarriageTests
         var model = Campaign.Current.Models.MarriageModel;
         var can = AccessTools.Method(typeof(Proposal), "CanWooAtHome");
         bool CanAsk(Hero hero) => (bool)can.Invoke(null, new object[] { hero });
+        var match = AccessTools.Method(typeof(Proposal), "IsHouseholdMatch");
+        bool Visible(Hero hero) => (bool)match.Invoke(null, new object[] { hero });
+        var clickable = AccessTools.Method(typeof(Proposal), "HouseholdTalkHint");
+        object[] hint = { null };
         h.Patch(AccessTools.Method(typeof(Hero), "GetRelationWithPlayer"), prefix: new HarmonyMethod(typeof(RetainerMarriageTests), nameof(Personal)));
         CheckSuitDates(check, h, proposal, bride, born, noble);
-        _personal = 9;
-        check(!CanAsk(bride), "Insufficient personal goodwill hides the proposal");
-        _personal = 10;
-        check(CanAsk(bride) && CanAsk(born), "Both a hired companion and a household retainer can be asked");
+        foreach (Hero partner in new[] { bride, born })
+        {
+            _conversationHero = partner;
+            _personal = 9;
+            check(Visible(partner) && !CanAsk(partner) && !(bool)clickable.Invoke(null, hint)
+                && hint[0]?.ToString().Contains("10") == true && hint[0].ToString().Contains(partner.StringId),
+                "At 9 relation the proposal stays visible but explains the minimum for " + partner.StringId);
+            _personal = 10;
+            check(Visible(partner) && CanAsk(partner) && (bool)clickable.Invoke(null, hint) && hint[0] == null,
+                "At 10 relation the proposal opens without a stale warning for " + partner.StringId);
+        }
+        _conversationHero = null;
         _marriageEnabled = false;
-        check(!CanAsk(bride), "Turning the marriage overhaul off disables household proposals");
+        check(!Visible(bride) && !CanAsk(bride), "Turning the marriage overhaul off hides household proposals");
         _marriageEnabled = true;
         _barred = bride;
-        check(!CanAsk(bride) && !HouseholdWedding.Celebrate(_main, bride), "The quest veto still prevents the wedding");
+        check(!Visible(bride) && !CanAsk(bride) && !HouseholdWedding.Celebrate(_main, bride), "The quest veto still hides the proposal and prevents the wedding");
         _barred = null;
         check(!model.IsCoupleSuitableForMarriage(_main, bride), "No permanent exemption for a companion");
         using (new HouseholdWedding(_main, bride))

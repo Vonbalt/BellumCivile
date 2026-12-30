@@ -26,8 +26,8 @@ namespace BellumCivile.Behaviors
             const string back = "{=BC_Home_Back}Forgive me. Let us speak of something else.";
             starter.AddPlayerLine(start, main, start,
                 "{=BC_Home_Private}May we speak in private? There is something I have long wished to ask you.",
-                () => CanWooAtHome(Hero.OneToOneConversationHero) && !ConversationManager.GetPersuasionIsActive(),
-                OpenHouseholdTalk, 105);
+                () => !ConversationManager.GetPersuasionIsActive() && IsHouseholdMatch(Hero.OneToOneConversationHero),
+                OpenHouseholdTalk, 105, HouseholdTalkHint, null);
             starter.AddDialogLine(start + "_later", start, main,
                 "{=BC_Home_Later}If this is about our last conversation, my answer is still the same. Let the matter rest a while.",
                 () => LiveTalk() && _declined.TryGetValue(_beloved.StringId, out double until) && until > CampaignTime.Now.ToDays,
@@ -70,11 +70,24 @@ namespace BellumCivile.Behaviors
                 starter.AddDialogLine(token + "_changed", token, main, changed, null, EndHouseholdTalk, 40);
         }
 
+        private static bool HouseholdTalkHint(out TextObject hint)
+        {
+            hint = null;
+            Hero partner = Hero.OneToOneConversationHero;
+            if (partner == null) return false;
+            if (PersonalRelation(partner) >= MinimumCourtshipRelation) return true;
+            hint = new TextObject("{=BC_Home_RelationHint}Your relation with {HERO} must be at least {MIN} before you can propose marriage.")
+                .SetTextVariable("HERO", partner.Name).SetTextVariable("MIN", MinimumCourtshipRelation);
+            return false;
+        }
+
         private void OpenHouseholdTalk()
         {
             EndHouseholdTalk();
-            _beloved = Hero.OneToOneConversationHero;
-            if (_beloved != null) ServiceDays(_beloved);
+            Hero partner = Hero.OneToOneConversationHero;
+            if (!CanWooAtHome(partner)) return;
+            _beloved = partner;
+            ServiceDays(_beloved);
         }
 
         private bool LiveTalk() => _beloved != null && _beloved == Hero.OneToOneConversationHero && _suitor == Hero.MainHero

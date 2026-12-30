@@ -108,7 +108,8 @@ internal static class MarriageProposalDialogueTests
             check(Lines["bc_woo_terms"].Output == npcLine.Output && Lines["bc_woo_family"].Output == npcLine.Output
                 && Lines["bc_woo_reaction"].Input == npcLine.Output,
                 "Both courtship shortcuts reach the normal household choice, not a barter");
-            check(Lines["bc_home_woo"].Input == "hero_main_options" && Lines["bc_home_woo_ask_early"].Output == "hero_main_options"
+            check(Lines["bc_home_woo"].Input == "hero_main_options" && Lines["bc_home_woo"].Clickable != null
+                && Lines["bc_home_woo_ask_early"].Output == "hero_main_options"
                 && Lines["bc_home_woo_answer_consent"].Output == "bc_home_woo_vow" && Lines["bc_home_woo_vow"].Clickable != null
                 && Lines.Count(pair => pair.Value.Input == "bc_home_woo_argue" && pair.Value.Clickable != null) == 4,
                 "Personal proposals have an early answer, four persuasion options and a separate wedding confirmation");

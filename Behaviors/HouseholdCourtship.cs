@@ -9,6 +9,7 @@ namespace BellumCivile.Behaviors
     public partial class SpecificMarriageProposalBehavior
     {
         internal const int FirstProposalDay = 50, HouseholdConsent = 60;
+        private const int MinimumCourtshipRelation = 10;
         private Dictionary<string, double> _service = new Dictionary<string, double>();
         private Dictionary<string, double> _declined = new Dictionary<string, double>();
         private Clan _serviceHouse;
@@ -95,7 +96,7 @@ namespace BellumCivile.Behaviors
 
         internal static int HouseholdInterest(int relation, double days, bool exceptional)
         {
-            if (days < FirstProposalDay || relation < 10) return 0;
+            if (days < FirstProposalDay || relation < MinimumCourtshipRelation) return 0;
             int service = 10 + (int)((Math.Min(150, days) - FirstProposalDay) / 5);
             return Math.Min(50, relation) + service + (exceptional ? 30 : 20);
         }
@@ -103,7 +104,10 @@ namespace BellumCivile.Behaviors
         private static int PersonalRelation(Hero partner) => DynamicRelationBehavior.Instance?.ManagesPair(Hero.MainHero, partner) == true
             ? CharacterRelationManager.GetHeroRelation(Hero.MainHero, partner) : (int)partner.GetRelationWithPlayer();
 
-        private static bool CanWooAtHome(Hero partner)
+        private static bool CanWooAtHome(Hero partner) =>
+            IsHouseholdMatch(partner) && PersonalRelation(partner) >= MinimumCourtshipRelation;
+
+        private static bool IsHouseholdMatch(Hero partner)
         {
             Hero player = Hero.MainHero;
             if (!BellumCivileOptions.EnableBellumStrategicMarriageLogic || player?.Clan == null || partner == player
@@ -111,8 +115,7 @@ namespace BellumCivile.Behaviors
                 || partner == null || partner.Spouse != null || !Serving(partner) || player.IsFemale == partner.IsFemale
                 || HouseholdMembership.IsBloodRelative(player, partner) || !HouseholdMembership.IsFamily(player)
                 || CandidateReason(player) != null || CandidateReason(partner) != null
-                || StrategicMarriageBehavior.HasMarriageOfferFor(player) || StrategicMarriageBehavior.HasMarriageOfferFor(partner)
-                || PersonalRelation(partner) < 10) return false;
+                || StrategicMarriageBehavior.HasMarriageOfferFor(player) || StrategicMarriageBehavior.HasMarriageOfferFor(partner)) return false;
             using (new HouseholdWedding(player, partner))
                 return Campaign.Current.Models.MarriageModel.IsCoupleSuitableForMarriage(player, partner);
         }

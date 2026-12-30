@@ -112,6 +112,9 @@ internal static partial class RetainerMarriageTests
             Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "OnHeroChangedClan"), nameof(Changed));
             Patch(AccessTools.Method(typeof(CampaignEventDispatcher), "CanHeroMarry"), nameof(CanMarry));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "MainHero"), nameof(Main));
+            // Patch before the first dialogue call can inline the getter, but let dialogue-specific speakers take priority.
+            h.Patch(AccessTools.PropertyGetter(typeof(Hero), "OneToOneConversationHero"),
+                prefix: new HarmonyMethod(typeof(RetainerMarriageTests), nameof(ConversationHero)) { priority = Priority.Last });
             Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), nameof(Player));
             Patch(AccessTools.Method(typeof(FactionManager), "IsAtWarAgainstFaction"), nameof(No));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "Age"), nameof(Age));
@@ -304,7 +307,6 @@ internal static partial class RetainerMarriageTests
             Patch(AccessTools.PropertyGetter(typeof(Clan), "CompanionLimit"), nameof(Limit));
             _limit = 50;
             _companionEvents = 0;
-            Patch(AccessTools.PropertyGetter(typeof(Hero), "OneToOneConversationHero"), nameof(ConversationHero));
             Patch(AccessTools.PropertyGetter(typeof(CharacterObject), "OneToOneConversationCharacter"), nameof(ConversationCharacter));
             check(h.CreateClassProcessor(Type("Patches.CompanionMarriageTransferPatch")).Patch().Count == 1
                 && h.CreateClassProcessor(Type("Patches.CompanionWeddingClanChangedPatch")).Patch().Count == 1,

@@ -8877,6 +8877,7 @@
     <string id="BC_Home_Changed" text="Something has come up. We had best speak another time." />
     <string id="BC_Home_Back" text="Forgive me. Let us speak of something else." />
     <string id="BC_Home_Private" text="May we speak in private? There is something I have long wished to ask you." />
+    <string id="BC_Home_RelationHint" text="Your relation with {HERO} must be at least {MIN} before you can propose marriage." />
     <string id="BC_Home_Later" text="If this is about our last conversation, my answer is still the same. Let the matter rest a while." />
     <string id="BC_Home_Hear" text="Of course. What is on your mind?" />
     <string id="BC_Home_Ask" text="I have come to care for you a great deal. Would you consider taking my hand in marriage?" />
