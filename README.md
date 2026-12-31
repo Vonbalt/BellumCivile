@@ -624,7 +624,11 @@ Realm laws have one saved selection per group: **Gender**, **Succession**, and *
 
 A ruler's direct decree costs 1,000 influence and gives each non-mercenary vassal house a ten-year -10 relation memory. For **Gender** or **Succession** only, Tradition members receive -25 **instead**, and the faction takes a -20 mood shock. Its recent dislike lasts 20 days, not ten years. A direct term decree uses only the ordinary cost; voted mandate reform follows its own rules.
 
-Hereditary accession follows the lawful personal line using saved transition records. A temporary transfer problem does not replace a valid heir. Heirless cases retain an emergency election. Realm-law profiles, personal Crown rights, and household estate sorting have explicit bindings; they are not interchangeable calculations.
+Hereditary accession follows the lawful personal line using saved transition records. A temporary transfer problem does not replace a valid heir. Heirless cases retain an emergency election. The Crown, clan and landed estate share succession rankings but have different candidate pools. A relative in another house may inherit a Crown or a domestic estate without leading the deceased's clan.
+
+Primogeniture and Ultimogeniture follow the eldest or youngest branch. Seniority ranks blood relatives by preferred gender, then age, with unrelated household members only a fallback for clan leadership. Kinship ranks blood relatives within four generations on each side by blood proximity (40), Leadership (25), Charm (20), Steward (10) and Tactics (5). Skills reach their full weight at 300.
+
+Kinship and the four elective laws grant five merit points for the preferred gender. Male Only and Female Only always exclude ineligible heirs. In elective realms, household and estate succession use the law's personal merit scores without the Crown ballot or political support. Tanistry still requires blood ties within the house even though unrelated clan heads can stand for the Crown.
 
 **Living household succession.** From age 40, use **Relinquish Leadership** to the right of the clan name on any Clan tab. The action binds to `ClanManagementVM`, not the selected member. Confirm on the campaign map. A non-reigning, non-regent head may step aside for an adult blood relative of the same house and dynasty. With player succession law enforced, the first heir must qualify; a minor is not skipped. A former head cannot be selected for another living handover. This restriction does not rewrite the normal death line.
 

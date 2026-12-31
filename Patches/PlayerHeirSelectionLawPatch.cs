@@ -50,6 +50,12 @@ namespace BellumCivile.Patches
     [HarmonyPatch(typeof(Clan), nameof(Clan.GetHeirApparents))]
     public static class PlayerRegencyCandidatePatch
     {
+        public static void Prefix()
+        {
+            if (Campaign.Current?.Models?.HeirSelectionCalculationModel is DynamicSuccessionModel model)
+                model.BeginHeirSelection();
+        }
+
         public static void Postfix(Clan __instance, ref Dictionary<Hero, int> __result)
         {
             try

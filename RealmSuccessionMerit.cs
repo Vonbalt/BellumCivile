@@ -5,7 +5,7 @@ using TaleWorlds.Core;
 
 namespace BellumCivile
 {
-    // Realm-only profiles. Household ordering and estate packages deliberately do not use these scores.
+    // Personal merit is shared by Crown, household and estate rankings. Only elections add political support.
     internal static class RealmSuccessionMerit
     {
         internal const double GenderPreferenceBonus = 5;
@@ -24,7 +24,7 @@ namespace BellumCivile
             double martial = .6 * Skill(melee) + .3 * Skill(ranged) + .1 * Skill(athletics);
             switch (law)
             {
-                case HouseSuccessionLaw.Kinship: // Kinship
+                case HouseSuccessionLaw.Kinship:
                     return 40 * kin + 25 * l + 20 * c + 10 * s + 5 * t;
                 case HouseSuccessionLaw.Tanistry:
                     return 45 * kin + 20 * l + 15 * t + 10 * martial + 10 * c;
@@ -40,19 +40,34 @@ namespace BellumCivile
             }
         }
 
+        internal static Func<Hero, double> CreateRanker(SuccessionLawSet laws, Hero predecessor)
+        {
+            var kinship = laws.SuccessionLaw == HouseSuccessionLaw.MilitaryAcclamation
+                || laws.SuccessionLaw == HouseSuccessionLaw.ShuraCouncil ? null : new RealmSuccessionKinship();
+            return hero => Rank(hero, laws, kinship?.Get(hero, predecessor) ?? 0);
+        }
+
         internal static double Rank(Hero candidate, SuccessionLawSet laws, double kinship)
         {
-            var party = candidate.PartyBelongedTo;
+            var law = laws.SuccessionLaw;
+            bool military = law == HouseSuccessionLaw.MilitaryAcclamation;
+            bool martial = military || law == HouseSuccessionLaw.Tanistry;
+            bool shura = law == HouseSuccessionLaw.ShuraCouncil;
+            bool experience = shura || law == HouseSuccessionLaw.ElectiveSeniority;
+            var party = military ? candidate.PartyBelongedTo : null;
             bool leadsParty = party != null && party.LeaderHero == candidate;
-            double score = Score(laws.SuccessionLaw, kinship,
-                candidate.GetSkillValue(DefaultSkills.Leadership), candidate.GetSkillValue(DefaultSkills.Charm),
-                candidate.GetSkillValue(DefaultSkills.Steward), candidate.GetSkillValue(DefaultSkills.Tactics),
-                candidate.GetSkillValue(DefaultSkills.Trade),
-                Math.Max(candidate.GetSkillValue(DefaultSkills.OneHanded), Math.Max(candidate.GetSkillValue(DefaultSkills.TwoHanded), candidate.GetSkillValue(DefaultSkills.Polearm))),
-                Math.Max(candidate.GetSkillValue(DefaultSkills.Bow), Math.Max(candidate.GetSkillValue(DefaultSkills.Crossbow), candidate.GetSkillValue(DefaultSkills.Throwing))),
-                candidate.GetSkillValue(DefaultSkills.Athletics), candidate.GetSkillValue(DefaultSkills.Riding),
-                Experience(candidate.Age, SuccessionLawHelper.GetAgeOfMajority()), leadsParty,
-                leadsParty && party.Army != null && party.Army.LeaderParty == party, candidate.GovernorOf != null);
+            double score = Score(law, kinship,
+                candidate.GetSkillValue(DefaultSkills.Leadership),
+                military ? 0 : candidate.GetSkillValue(DefaultSkills.Charm),
+                martial ? 0 : candidate.GetSkillValue(DefaultSkills.Steward),
+                experience ? 0 : candidate.GetSkillValue(DefaultSkills.Tactics),
+                shura ? candidate.GetSkillValue(DefaultSkills.Trade) : 0,
+                martial ? Math.Max(candidate.GetSkillValue(DefaultSkills.OneHanded), Math.Max(candidate.GetSkillValue(DefaultSkills.TwoHanded), candidate.GetSkillValue(DefaultSkills.Polearm))) : 0,
+                martial ? Math.Max(candidate.GetSkillValue(DefaultSkills.Bow), Math.Max(candidate.GetSkillValue(DefaultSkills.Crossbow), candidate.GetSkillValue(DefaultSkills.Throwing))) : 0,
+                martial ? candidate.GetSkillValue(DefaultSkills.Athletics) : 0,
+                military ? candidate.GetSkillValue(DefaultSkills.Riding) : 0,
+                experience ? Experience(candidate.Age, SuccessionLawHelper.GetAgeOfMajority()) : 0, leadsParty,
+                leadsParty && party.Army != null && party.Army.LeaderParty == party, shura && candidate.GovernorOf != null);
             return score + GenderPreferenceBonus * SuccessionLawHelper.GetGenderPreferenceRank(candidate, laws.GenderLaw);
         }
     }
@@ -60,6 +75,7 @@ namespace BellumCivile
     // Refresh-scoped cache: at most four parent links per person, no permanent campaign cache.
     internal sealed class RealmSuccessionKinship
     {
+        internal const int MaxDepth = 4;
         private readonly Dictionary<Hero, Dictionary<Hero, int>> _depths = new Dictionary<Hero, Dictionary<Hero, int>>();
 
         internal double Get(Hero candidate, Hero sovereign)
@@ -95,7 +111,7 @@ namespace BellumCivile
             {
                 Hero current = pending.Dequeue();
                 int depth = result[current];
-                if (depth == 4) continue;
+                if (depth == MaxDepth) continue;
                 foreach (Hero parent in new[] { current.Father, current.Mother })
                 {
                     if (parent == null || result.ContainsKey(parent)) continue;

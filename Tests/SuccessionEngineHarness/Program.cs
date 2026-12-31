@@ -423,6 +423,9 @@ internal static class Program
             }
             else if (args.Contains("--inheritance-regression"))
             {
+                // Install the domestic world's native getter hooks before other fixtures JIT Crown delivery.
+                DomesticEstateTests.Run(Check);
+                TestRealmMeritProfiles();
                 TestHereditaryRealmLine();
                 TestRegencyContinuity();
                 TestStandingElections();
@@ -436,7 +439,6 @@ internal static class Program
                 CrownPartitionReconciliationTests.Run(Check);
                 CrownEstateDeliveryTests.Run(Check);
                 EstateSovereignRoutingTests.Run(Check);
-                DomesticEstateTests.Run(Check);
                 CadetNamingTests.Run(Check);
                 TestRoyalCadetNames();
                 Console.WriteLine($"{_checks} inheritance regression checks passed.");
@@ -2490,6 +2492,19 @@ internal static class Program
         Check(Math.Abs(kin(first, second) - .20) < .00001, "Third cousins qualify at the 0.20 kinship boundary with four links per side");
         Hero beyond = make(); beyond.Father = first;
         Check(kin(beyond, second) == 0, "Five links on either side exceeds the Kinship boundary");
+        var related = AccessTools.Method(assembly.GetType("BellumCivile.SuccessionLawHelper"), "IsBloodRelative");
+        bool Eligible(Hero a, Hero b) => (bool)related.Invoke(null, new object[] { a, b });
+        Check(Eligible(first, second) && !Eligible(beyond, second), "Household eligibility matches the Crown's four-generation limit");
+        Hero repeated = make(), relative = make(), descendant = make();
+        repeated.Father = relative.Father = make();
+        descendant.Father = make();
+        descendant.Father.Father = make();
+        descendant.Father.Father.Father = make();
+        descendant.Father.Father.Father.Father = repeated;
+        descendant.Mother = make();
+        descendant.Mother.Father = repeated;
+        Check(kin(descendant, relative) > 0 && Eligible(descendant, relative),
+            "A shorter maternal path through a repeated ancestor still reaches the shared bloodline");
     }
 
     private static void TestRealmLawGroups()
@@ -4312,7 +4327,12 @@ internal static class Program
         return false;
     }
 
-    private static bool ZeroSuccessionSkill(ref int __result) { __result = 0; return false; }
+    private static readonly Dictionary<Hero, int> FamilySkills = new Dictionary<Hero, int>();
+    private static bool FamilySkill(Hero __instance, ref int __result)
+    {
+        FamilySkills.TryGetValue(__instance, out __result);
+        return false;
+    }
     private static bool EmptyDefaultSkill(ref TaleWorlds.Core.SkillObject __result) { __result = null; return false; }
 
     private static void TestHereditaryRealmLine()
@@ -4322,7 +4342,7 @@ internal static class Program
         harmony.Patch(AccessTools.PropertyGetter(typeof(Hero), nameof(Hero.Age)),
             prefix: new HarmonyMethod(typeof(Program), nameof(FamilyAge)));
         harmony.Patch(AccessTools.Method(typeof(Hero), nameof(Hero.GetSkillValue)),
-            prefix: new HarmonyMethod(typeof(Program), nameof(ZeroSuccessionSkill)));
+            prefix: new HarmonyMethod(typeof(Program), nameof(FamilySkill)));
         foreach (var property in typeof(TaleWorlds.Core.DefaultSkills).GetProperties(BindingFlags.Public | BindingFlags.Static)
             .Where(p => p.PropertyType == typeof(TaleWorlds.Core.SkillObject)))
             harmony.Patch(property.GetGetMethod(), prefix: new HarmonyMethod(typeof(Program), nameof(EmptyDefaultSkill)));
@@ -4370,8 +4390,9 @@ internal static class Program
             var kinshipMaleOnly = (List<Hero>)order.Invoke(null, new object[] { candidates, king,
                 new SuccessionLawSet(GenderSuccessionLaw.MaleOnly, HouseSuccessionLaw.Kinship), new[] { father } });
             Check(!kinshipMaleOnly.Contains(child), "Kinship retains hard gender eligibility");
-            var martial = AccessTools.Method(typeof(CrownAccessionBehavior).Assembly.GetType("BellumCivile.SuccessionLawHelper"), "CalculateMartialElectiveScore");
-            Check((int)martial.Invoke(null, new object[] { king }) == 0, "Household military score no longer rewards null-party army command");
+            var rank = AccessTools.Method(typeof(CrownAccessionBehavior).Assembly.GetType("BellumCivile.RealmSuccessionMerit"), "Rank");
+            Check((double)rank.Invoke(null, new object[] { king, new SuccessionLawSet(GenderSuccessionLaw.Equal,
+                HouseSuccessionLaw.MilitaryAcclamation), 0d }) == 0, "Military merit gives no command points for a missing party");
             Hero uncle = make("older_uncle", 70);
             Hero grandfather = make("grandfather", 90);
             father.Father = uncle.Father = grandfather;
@@ -4407,8 +4428,56 @@ internal static class Program
             Check(!estateHeirs.Contains(generated) && !estateHeirs.Contains(wife),
                 "Cross-clan inheritance excludes unrelated household nobles and spouses");
             Check(estateHeirs[0] == king, "Changing a child's clan does not change birth-order estate priority");
+
+            Hero head = make("head", 55), son = make("son", 29), daughter = make("daughter", 26);
+            head.Father = father;
+            son.Father = daughter.Father = head;
+            AccessTools.Property(typeof(Hero), "IsFemale").SetValue(daughter, true);
+            foreach (var hero in new[] { head, son, daughter, uncle })
+                AccessTools.Field(typeof(Hero), "_clan").SetValue(hero, cadet);
+            var children = new[] { son, daughter };
+            List<Hero> Household(HouseSuccessionLaw law, GenderSuccessionLaw gender, params Hero[] pool) =>
+                (List<Hero>)householdOrder.Invoke(null, new object[] { pool, head, new SuccessionLawSet(gender, law), true, false });
+            List<Hero> Crown(HouseSuccessionLaw law, GenderSuccessionLaw gender, params Hero[] pool) =>
+                (List<Hero>)order.Invoke(null, new object[] { pool, head, new SuccessionLawSet(gender, law), null });
+            foreach (var law in new[] { HouseSuccessionLaw.Primogeniture, HouseSuccessionLaw.Ultimogeniture, HouseSuccessionLaw.Seniority })
+            {
+                var relatives = new[] { son, elder, daughter, uncle };
+                var expected = law == HouseSuccessionLaw.Seniority ? uncle : law == HouseSuccessionLaw.Primogeniture ? son : daughter;
+                var lineal = Household(law, GenderSuccessionLaw.Equal, relatives);
+                Check(lineal.First() == expected && lineal.SequenceEqual(Crown(law, GenderSuccessionLaw.Equal, relatives)),
+                    law + " orders identical relatives consistently for the Crown and household");
+            }
+            Check(Household(HouseSuccessionLaw.Seniority, GenderSuccessionLaw.MalePreference, uncle, son).First() == son,
+                "Seniority applies gender preference before age");
+            Check(Household(HouseSuccessionLaw.Seniority, GenderSuccessionLaw.Equal, generated, daughter).First() == daughter,
+                "Seniority preserves an unrelated household member as a fallback only");
+            FamilySkills[daughter] = 300;
+            foreach (var law in new[] { HouseSuccessionLaw.Kinship, HouseSuccessionLaw.Tanistry,
+                HouseSuccessionLaw.ElectiveSeniority, HouseSuccessionLaw.ShuraCouncil, HouseSuccessionLaw.MilitaryAcclamation })
+            {
+                var laws = new SuccessionLawSet(GenderSuccessionLaw.MalePreference, law);
+                double Merit(Hero h) => (double)rank.Invoke(null, new object[] { h, laws, 1d });
+                var house = Household(law, laws.GenderLaw, children);
+                var estate = (List<Hero>)estateOrder.Invoke(null, new object[] { children, head, laws });
+                Check(Merit(daughter) > Merit(son) && house.First() == daughter && estate.SequenceEqual(house),
+                    law + " uses the same merit and five-point preference for the household and landed heirs");
+                Check(Household(law, GenderSuccessionLaw.MaleOnly, children).Single() == son,
+                    law + " never overrides a strict gender law");
+                var crown = Crown(law, laws.GenderLaw, children);
+                Check(law == HouseSuccessionLaw.Kinship ? crown.SequenceEqual(house) : crown.Count == 0,
+                    law + " respects the distinction between direct accession and a royal ballot");
+            }
+            FamilySkills[daughter] = 25;
+            Check(Household(HouseSuccessionLaw.Kinship, GenderSuccessionLaw.MalePreference, children).First() == daughter,
+                "Kinship breaks equal totals by stable hero ID, not birth order or enumeration order");
+            FamilySkills[daughter] = 24;
+            Check(Household(HouseSuccessionLaw.Kinship, GenderSuccessionLaw.MalePreference, daughter, son).First() == son,
+                "Kinship gives the preferred gender five points when merit is close");
+            Check(!Household(HouseSuccessionLaw.Tanistry, GenderSuccessionLaw.Equal, son, generated).Contains(generated),
+                "Household Tanistry remains dynastic even though an unrelated lord can stand for election");
         }
-        finally { harmony.UnpatchAll(harmony.Id); FamilyAges.Clear(); }
+        finally { harmony.UnpatchAll(harmony.Id); FamilyAges.Clear(); FamilySkills.Clear(); }
     }
 
     private static void TestCourtAgendaDeadlines()

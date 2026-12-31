@@ -1033,6 +1033,7 @@ Fixed artificial relationship history, duplicate memories and unintended opinion
 Rebalanced clan land ambitions and fief voting around household manpower, clan tier and personality, reducing excessive self-interest while preserving political competition for land.
 Improved political lobbying with projected voting support, more immersive negotiations, expanded council persuasion and a new royal prerogative allowing player rulers to claim fiefs against the wishes of their vassals.
 Revised independence mechanics so players leaving their kingdom with their holdings must fight alone, while organized independence factions retain the ability to rally other noble houses.
+Unified succession law calculations across royal, clan and landed inheritance, correcting legacy discrepancies in heir ranking and eligibility.
 
 1.2.0 DADG patch CHANGELOG
 

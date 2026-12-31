@@ -31,24 +31,10 @@ namespace BellumCivile
             if (sovereign == null || SuccessionRealmRules.Classify(laws.SuccessionLaw) != RealmSuccessionSystem.Hereditary)
                 return new List<Hero>();
             var barred = new HashSet<Hero>(excluded ?? Enumerable.Empty<Hero>());
-            var ancestors = GetAncestors(sovereign);
+            // Kinship already requires a shared ancestor within four generations.
+            var ancestors = laws.SuccessionLaw == HouseSuccessionLaw.Kinship ? null : GetAncestors(sovereign);
             var relatives = candidates.Where(hero => hero != null && hero != sovereign && !barred.Contains(hero)
-                && GetAncestors(hero).Overlaps(ancestors));
-            if (laws.SuccessionLaw == HouseSuccessionLaw.Seniority || laws.SuccessionLaw == HouseSuccessionLaw.Kinship)
-            {
-                var eligible = relatives.Where(hero => SuccessionLawHelper.IsBasicSuccessionCandidate(hero, sovereign, true)
-                    && SuccessionLawHelper.IsEligibleUnderGenderLaw(hero, laws.GenderLaw)).Distinct();
-                if (laws.SuccessionLaw == HouseSuccessionLaw.Seniority)
-                    return eligible.OrderByDescending(hero => SuccessionLawHelper.GetGenderPreferenceRank(hero, laws.GenderLaw))
-                        .ThenByDescending(hero => hero.Age)
-                        .ThenBy(hero => hero.StringId ?? string.Empty, StringComparer.Ordinal).ToList();
-                var kinship = new RealmSuccessionKinship();
-                return eligible.Select(hero => new { Hero = hero, Kinship = kinship.Get(hero, sovereign) })
-                    .Where(candidate => candidate.Kinship > 0)
-                    .OrderByDescending(candidate => RealmSuccessionMerit.Rank(candidate.Hero, laws, candidate.Kinship))
-                    .ThenBy(candidate => candidate.Hero.StringId ?? string.Empty, StringComparer.Ordinal)
-                    .Select(candidate => candidate.Hero).ToList();
-            }
+                && (ancestors == null || GetAncestors(hero).Overlaps(ancestors)));
             return SuccessionLawHelper.OrderSuccessionCandidates(relatives, sovereign, laws,
                 includeUnderage: true, applyInheritanceAdvances: false);
         }

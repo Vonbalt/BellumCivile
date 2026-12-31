@@ -37,8 +37,8 @@ internal static partial class DomesticEstateTests
 
     private sealed class World
     {
-        internal readonly List<Clan> Houses = new List<Clan>();
-        internal readonly List<Kingdom> Realms = new List<Kingdom>();
+        internal readonly MBList<Clan> Houses = new MBList<Clan>();
+        internal readonly MBList<Kingdom> Realms = new MBList<Kingdom>();
         internal readonly Dictionary<Clan, Kingdom> Allegiance = new Dictionary<Clan, Kingdom>();
         internal readonly Dictionary<Clan, Hero> Heads = new Dictionary<Clan, Hero>();
         internal readonly Dictionary<Kingdom, Clan> Rulers = new Dictionary<Kingdom, Clan>();
@@ -67,6 +67,11 @@ internal static partial class DomesticEstateTests
         internal void Initialize()
         {
             var campaign = Blank<Campaign>();
+            // Earlier tests can JIT callers with Clan.All and Kingdom.All already inlined.
+            var objects = Blank<CampaignObjectManager>();
+            Set(objects, "_clans", Houses);
+            Set(objects, "_kingdoms", Realms);
+            Set(campaign, "<CampaignObjectManager>k__BackingField", objects);
             var manager = new Manager();
             manager.Items.AddRange(new CampaignBehaviorBase[] { Titles, Partition, Accessions,
                 Blank<FactionManagerBehavior>(), Blank<ClaimFeudWarBehavior>() });
@@ -187,8 +192,6 @@ internal static partial class DomesticEstateTests
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static void Set(object target, string field, object value) => AccessTools.Field(target.GetType(), field).SetValue(target, value);
     private static object Call(Type type, string method, object target, params object[] args) => AccessTools.Method(type, method).Invoke(target, args);
-    private static bool AllClans(ref MBReadOnlyList<Clan> __result) { __result = new MBReadOnlyList<Clan>(_world.Houses); return false; }
-    private static bool AllRealms(ref MBReadOnlyList<Kingdom> __result) { __result = new MBReadOnlyList<Kingdom>(_world.Realms); return false; }
     private static bool Realm(Clan __instance, ref Kingdom __result) { _world.Allegiance.TryGetValue(__instance, out __result); return false; }
     private static bool Head(Clan __instance, ref Hero __result) { _world.Heads.TryGetValue(__instance, out __result); return false; }
     private static bool Ruler(Kingdom __instance, ref Clan __result) { _world.Rulers.TryGetValue(__instance, out __result); return false; }
@@ -280,7 +283,6 @@ internal static partial class DomesticEstateTests
         }
         try
         {
-            Getter(typeof(Clan), "All", nameof(AllClans)); Getter(typeof(Kingdom), "All", nameof(AllRealms));
             Getter(typeof(Clan), "Kingdom", nameof(Realm)); Getter(typeof(Clan), "Leader", nameof(Head));
             Getter(typeof(Kingdom), "RulingClan", nameof(Ruler)); Getter(typeof(Clan), "PlayerClan", nameof(Player));
             Getter(typeof(Clan), "Heroes", nameof(Heroes)); Getter(typeof(Clan), "Fiefs", nameof(Fiefs));
@@ -314,6 +316,25 @@ internal static partial class DomesticEstateTests
             foreach (var method in Mod.GetType("BellumCivile.BellumCivileNotifications").GetMethods()
                 .Where(m => m.Name == "Show")) Patch(method, nameof(Skip));
             ConfigureMixedFixture(Patch, Getter);
+
+            Case("native heir score refresh", c =>
+            {
+                var w = _world;
+                var models = Blank<GameModels>();
+                Set(models, "<AgeModel>k__BackingField", new TaleWorlds.CampaignSystem.GameComponents.DefaultAgeModel());
+                Set(models, "<HeirSelectionCalculationModel>k__BackingField", new DynamicSuccessionModel());
+                Set(Campaign.Current, "_gameModels", models);
+                harmony.Patch(AccessTools.Method(typeof(Clan), nameof(Clan.GetHeirApparents)),
+                    prefix: new HarmonyMethod(typeof(BellumCivile.Patches.PlayerRegencyCandidatePatch), "Prefix"));
+                w.Law = new SuccessionLawSet(GenderSuccessionLaw.Equal, HouseSuccessionLaw.Ultimogeniture);
+                Hero elder = w.Person("elder", w.Source, 25, w.Donor);
+                Hero younger = w.Person("younger", w.Source, 17, w.Donor);
+                var first = w.Source.GetHeirApparents();
+                c(first[elder] == 1000000 && !first.ContainsKey(younger), "native adult selection initially ranks the older child");
+                w.Ages[younger] = 18;
+                var second = w.Source.GetHeirApparents();
+                c(second[younger] == 1000000 && second[elder] == 999999, "the next request sees a newly eligible heir under the same leader and law");
+            });
 
             Case("living grants and vassal rank", c =>
             {

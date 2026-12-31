@@ -4,7 +4,6 @@ using System.Linq;
 using BellumCivile.Behaviors;
 using Helpers;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.Core;
 using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Localization;
 
@@ -384,14 +383,17 @@ namespace BellumCivile
                     return OrderLinealSuccession(eligible, successionRoot, laws.GenderLaw, youngestFirst: false);
                 case HouseSuccessionLaw.Ultimogeniture:
                     return OrderLinealSuccession(eligible, successionRoot, laws.GenderLaw, youngestFirst: true);
-                case HouseSuccessionLaw.ElectiveSeniority:
-                    return OrderHouseSeniority(eligible, successionRoot, laws.GenderLaw);
                 case HouseSuccessionLaw.Seniority:
-                    return OrderLateralSuccession(eligible, successionRoot, laws.GenderLaw);
+                    // A household may have a non-blood fallback. The Crown and landed estates never do.
+                    return eligible
+                        .OrderByDescending(hero => HereditaryRealmSuccession.IsBloodRelative(hero, successionRoot))
+                        .ThenByDescending(hero => GetGenderPreferenceRank(hero, laws.GenderLaw))
+                        .ThenByDescending(hero => hero.Age)
+                        .ThenBy(hero => hero.StringId ?? string.Empty, StringComparer.Ordinal)
+                        .ToList();
                 default:
                     return eligible
-                        .OrderByDescending(hero => GetGenderPreferenceRank(hero, laws.GenderLaw))
-                        .ThenByDescending(hero => CalculateElectiveMeritScore(hero, successionRoot, laws.SuccessionLaw))
+                        .OrderByDescending(RealmSuccessionMerit.CreateRanker(laws, successionRoot))
                         .ThenBy(hero => hero.StringId ?? string.Empty, StringComparer.Ordinal)
                         .ToList();
             }
@@ -473,48 +475,6 @@ namespace BellumCivile
             return ordered;
         }
 
-        private static List<Hero> OrderHouseSeniority(
-            IReadOnlyCollection<Hero> candidates,
-            Hero successionRoot,
-            GenderSuccessionLaw genderLaw)
-        {
-            return candidates
-                .OrderBy(hero => GetKinshipDistance(hero, successionRoot) == int.MaxValue ? 1 : 0)
-                .ThenByDescending(hero => GetGenderPreferenceRank(hero, genderLaw))
-                .ThenByDescending(hero => hero.Age)
-                .ThenBy(hero => GetKinshipDistance(hero, successionRoot))
-                .ThenBy(hero => hero.StringId ?? string.Empty, StringComparer.Ordinal)
-                .ToList();
-        }
-
-        private static List<Hero> OrderLateralSuccession(
-            IReadOnlyCollection<Hero> candidates,
-            Hero successionRoot,
-            GenderSuccessionLaw genderLaw)
-        {
-            HashSet<Hero> candidateSet = new HashSet<Hero>(candidates);
-            List<Hero> ordered = new List<Hero>(candidateSet.Count);
-            HashSet<Hero> added = new HashSet<Hero>();
-            List<Hero> siblings = GetSiblings(successionRoot).ToList();
-
-            foreach (Hero sibling in OrderFamilyMembers(siblings, genderLaw, youngestFirst: false))
-                AddCandidateIfEligible(sibling, candidateSet, ordered, added);
-
-            IEnumerable<Hero> nextGeneration = GetChildren(successionRoot)
-                .Concat(siblings.SelectMany(GetChildren));
-            foreach (Hero member in OrderFamilyMembers(nextGeneration, genderLaw, youngestFirst: false))
-                AddCandidateIfEligible(member, candidateSet, ordered, added);
-
-            AppendRemainingByKinship(
-                candidates,
-                successionRoot,
-                genderLaw,
-                youngestFirst: false,
-                ordered,
-                added);
-            return ordered;
-        }
-
         private static void AppendDescendantBranches(
             Hero parent,
             ISet<Hero> candidateSet,
@@ -591,125 +551,6 @@ namespace BellumCivile
                 ordered.Add(hero);
         }
 
-        private static int CalculateElectiveMeritScore(
-            Hero candidate,
-            Hero successionRoot,
-            HouseSuccessionLaw law)
-        {
-            switch (law)
-            {
-                case HouseSuccessionLaw.ShuraCouncil:
-                    return CalculateShuraCouncilScore(candidate);
-                case HouseSuccessionLaw.Tanistry:
-                    return CalculateTanistryScore(candidate, successionRoot);
-                case HouseSuccessionLaw.Kinship:
-                    return CalculateBloodlineElectiveScore(candidate, successionRoot);
-                case HouseSuccessionLaw.MilitaryAcclamation:
-                    return CalculateMartialElectiveScore(candidate);
-                default:
-                    return 0;
-            }
-        }
-
-        private static int CalculateShuraCouncilScore(Hero candidate)
-        {
-            int experienceYears = (int)Math.Min(40f, Math.Max(0f, candidate.Age - 18f));
-            int wealth = Math.Min(500, Math.Max(0, candidate.Gold) / 1000);
-            return candidate.GetSkillValue(DefaultSkills.Charm) * 8
-                + candidate.GetSkillValue(DefaultSkills.Steward) * 7
-                + candidate.GetSkillValue(DefaultSkills.Leadership) * 5
-                + candidate.GetSkillValue(DefaultSkills.Trade) * 3
-                + candidate.GetSkillValue(DefaultSkills.Tactics) * 2
-                + experienceYears * 20
-                + wealth
-                + (candidate.GovernorOf != null ? 300 : 0);
-        }
-
-        private static int CalculateTanistryScore(Hero candidate, Hero successionRoot)
-        {
-            int bestMelee = Math.Max(
-                candidate.GetSkillValue(DefaultSkills.OneHanded),
-                Math.Max(
-                    candidate.GetSkillValue(DefaultSkills.TwoHanded),
-                    candidate.GetSkillValue(DefaultSkills.Polearm)));
-            int bestRanged = Math.Max(
-                candidate.GetSkillValue(DefaultSkills.Bow),
-                Math.Max(
-                    candidate.GetSkillValue(DefaultSkills.Crossbow),
-                    candidate.GetSkillValue(DefaultSkills.Throwing)));
-            return candidate.GetSkillValue(DefaultSkills.Leadership) * 7
-                + candidate.GetSkillValue(DefaultSkills.Tactics) * 5
-                + bestMelee * 6
-                + bestRanged * 4
-                + candidate.GetSkillValue(DefaultSkills.Athletics) * 3
-                + candidate.GetSkillValue(DefaultSkills.Riding) * 3
-                + GetTanistryKinshipBonus(candidate, successionRoot);
-        }
-
-        private static int CalculateBloodlineElectiveScore(Hero candidate, Hero successionRoot)
-        {
-            return candidate.GetSkillValue(DefaultSkills.Leadership) * 7
-                + candidate.GetSkillValue(DefaultSkills.Charm) * 7
-                + candidate.GetSkillValue(DefaultSkills.Steward) * 5
-                + candidate.GetSkillValue(DefaultSkills.Tactics) * 3
-                + GetBloodlineProximityBonus(candidate, successionRoot);
-        }
-
-        private static int CalculateMartialElectiveScore(Hero candidate)
-        {
-            int bestMelee = Math.Max(
-                candidate.GetSkillValue(DefaultSkills.OneHanded),
-                Math.Max(
-                    candidate.GetSkillValue(DefaultSkills.TwoHanded),
-                    candidate.GetSkillValue(DefaultSkills.Polearm)));
-            int bestRanged = Math.Max(
-                candidate.GetSkillValue(DefaultSkills.Bow),
-                Math.Max(
-                    candidate.GetSkillValue(DefaultSkills.Crossbow),
-                    candidate.GetSkillValue(DefaultSkills.Throwing)));
-            var party = candidate.PartyBelongedTo;
-            bool leadsParty = party != null && party.LeaderHero == candidate;
-            int command = leadsParty ? 300 : 0;
-            if (leadsParty && party.Army != null && party.Army.LeaderParty == party)
-                command += 700;
-
-            return candidate.GetSkillValue(DefaultSkills.Leadership) * 10
-                + candidate.GetSkillValue(DefaultSkills.Tactics) * 10
-                + bestMelee * 3
-                + bestRanged * 2
-                + candidate.GetSkillValue(DefaultSkills.Riding) * 2
-                + candidate.GetSkillValue(DefaultSkills.Athletics)
-                + command;
-        }
-
-        private static int GetTanistryKinshipBonus(Hero candidate, Hero successionRoot)
-        {
-            if (candidate?.Father == successionRoot || candidate?.Mother == successionRoot)
-                return 300;
-            if (AreSiblings(candidate, successionRoot))
-                return 200;
-
-            int distance = GetKinshipDistance(candidate, successionRoot);
-            if (distance <= 2) return 250;
-            if (distance <= 3) return 150;
-            return distance == int.MaxValue ? 0 : 100;
-        }
-
-        private static int GetBloodlineProximityBonus(Hero candidate, Hero successionRoot)
-        {
-            if (candidate?.Father == successionRoot || candidate?.Mother == successionRoot)
-                return 2000;
-            if (candidate == successionRoot?.Father || candidate == successionRoot?.Mother)
-                return 1500;
-            if (AreSiblings(candidate, successionRoot))
-                return 1200;
-
-            int distance = GetKinshipDistance(candidate, successionRoot);
-            if (IsDescendantOf(candidate, successionRoot, 2)) return 1500;
-            if (distance <= 3) return 800;
-            return distance == int.MaxValue ? 0 : 400;
-        }
-
         internal static int GetGenderPreferenceRank(Hero hero, GenderSuccessionLaw law)
         {
             if (hero == null)
@@ -735,16 +576,6 @@ namespace BellumCivile
                 .Concat(GetChildren(hero.Mother))
                 .Where(relative => relative != hero)
                 .Distinct();
-        }
-
-        private static bool IsDescendantOf(Hero candidate, Hero ancestor, int maximumDepth)
-        {
-            if (candidate == null || ancestor == null || maximumDepth <= 0)
-                return false;
-            if (candidate.Father == ancestor || candidate.Mother == ancestor)
-                return true;
-            return IsDescendantOf(candidate.Father, ancestor, maximumDepth - 1)
-                || IsDescendantOf(candidate.Mother, ancestor, maximumDepth - 1);
         }
 
         private static int GetKinshipDistance(Hero first, Hero second)
@@ -831,8 +662,8 @@ namespace BellumCivile
             if (first.Father == second || first.Mother == second || second.Father == first || second.Mother == first)
                 return true;
             if (AreSiblings(first, second)) return true;
-            HashSet<Hero> firstAncestors = GetAncestors(first, 4);
-            HashSet<Hero> secondAncestors = GetAncestors(second, 4);
+            HashSet<Hero> firstAncestors = GetAncestors(first, RealmSuccessionKinship.MaxDepth);
+            HashSet<Hero> secondAncestors = GetAncestors(second, RealmSuccessionKinship.MaxDepth);
             return firstAncestors.Contains(second) || secondAncestors.Contains(first)
                 || firstAncestors.Any(ancestor => ancestor != null && secondAncestors.Contains(ancestor));
         }
@@ -847,8 +678,17 @@ namespace BellumCivile
         private static void AddAncestors(Hero hero, int depth, ISet<Hero> ancestors)
         {
             if (hero == null || depth <= 0) return;
-            if (hero.Father != null && ancestors.Add(hero.Father)) AddAncestors(hero.Father, depth - 1, ancestors);
-            if (hero.Mother != null && ancestors.Add(hero.Mother)) AddAncestors(hero.Mother, depth - 1, ancestors);
+            // A repeated ancestor may have been reached by a longer path with fewer generations left.
+            if (hero.Father != null)
+            {
+                ancestors.Add(hero.Father);
+                AddAncestors(hero.Father, depth - 1, ancestors);
+            }
+            if (hero.Mother != null)
+            {
+                ancestors.Add(hero.Mother);
+                AddAncestors(hero.Mother, depth - 1, ancestors);
+            }
         }
 
         private static bool AreSiblings(Hero first, Hero second)

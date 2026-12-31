@@ -14,6 +14,9 @@ namespace BellumCivile
         private Dictionary<Hero, int> _cachedScores;
         private int _cachedLegitimacyRevision;
 
+        // Clan.GetHeirApparents calls the model once per adult. Share one ordering only within that pass.
+        internal void BeginHeirSelection() => _cachedScores = null;
+
         public override int CalculateHeirSelectionPoint(
             Hero candidateHeir,
             Hero deadHero,

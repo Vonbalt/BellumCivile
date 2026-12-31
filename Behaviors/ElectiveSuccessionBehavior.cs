@@ -178,9 +178,8 @@ namespace BellumCivile.Behaviors
             try
             {
                 var profile = KingSelectionAIPatch.BuildStandingProfile(record.Realm, candidates.Select(h => h.Clan));
-                var kinship = new RealmSuccessionKinship();
                 Hero sovereign = record.Sovereign ?? LegalHead(record.Realm.RulingClan);
-                var merits = candidates.ToDictionary(h => h, h => RealmSuccessionMerit.Rank(h, laws, kinship.Get(h, sovereign)));
+                var merits = candidates.ToDictionary(h => h, RealmSuccessionMerit.CreateRanker(laws, sovereign));
                 foreach (var clan in voters)
                 {
                     Hero speaker = LegalHead(clan);
