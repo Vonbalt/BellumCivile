@@ -304,6 +304,8 @@ internal static partial class ClaimFeudCooldownTests
             Getter(typeof(Kingdom), "UnresolvedDecisions", nameof(Decisions));
             Getter(typeof(Settlement), "MapFaction", nameof(AllocationRealm));
             Patch(AccessTools.Method(typeof(Settlement), "Find", new[] { typeof(string) }), nameof(FindAllocationHolding));
+            Getter(typeof(TaleWorlds.Core.Game), "CheatMode", nameof(Yes));
+            RunEndFeudCases(check);
             RunPendingWarCases(check);
             Patch(AccessTools.Method(mod.GetType("BellumCivile.ClanFiefDesireHelper"), "CalculateRebelliousFiefDesirePressure"), nameof(ZeroFloat));
             Patch(AccessTools.Method(mod.GetType("BellumCivile.ClanFiefDesireHelper"), "CalculateFiefDesirePressure"), nameof(ZeroFloat));
@@ -1374,6 +1376,55 @@ internal static partial class ClaimFeudCooldownTests
                 "White peace reunites the houses without settling the claim or transferring legal rights");
         }
         finally { singleton.Invoke(null, new object[] { previous }); RealmOverrides.Clear(); Owners.Clear(); }
+    }
+
+    private static void RunEndFeudCases(Action<bool, string> check)
+    {
+        Reset();
+        var game = AccessTools.Field(typeof(TaleWorlds.Core.Game), "_current");
+        object previous = game.GetValue(null);
+        try
+        {
+            game.SetValue(null, Blank<TaleWorlds.Core.Game>());
+            var opponent = Blank<Kingdom>(); opponent.StringId = "holder_realm";
+            WarEnemies.Add(opponent);
+            var feuds = new ClaimFeudWarBehavior();
+            _manager.AddBehavior(feuds);
+            var wars = Field<List<ClaimFeudWarRecord>>(feuds, "_wars");
+            var war = new ClaimFeudWarRecord("private", "petition", "parent", _realm.StringId, opponent.StringId,
+                "county", "claimant", "holder", "claimant,other", "holder", "", "", 0);
+            wars.Add(war);
+            var name = AccessTools.Property(typeof(Clan), "Name");
+            name.SetValue(_claimant, new TextObject("dey Cortain"));
+            name.SetValue(_holder, new TextObject("dey Arromanc"));
+            name.SetValue(_other, new TextObject("dey Cortain"));
+            string End(string command) => CheatCommands.EndFeud(command.Split(' ').ToList());
+            check(End("holder").StartsWith("Usage:") && End("holder draw").StartsWith("Usage:"),
+                "End feud requires an explicit supported outcome");
+            check(End("dey Cortain peace").Contains("clan ID") && End("crown peace").StartsWith("Error:"),
+                "Duplicate names and nonparticipants cannot select a war");
+            foreach (var test in new[] { ("dey Arromanc CLAIMANT", _realm.StringId), ("claimant holder", opponent.StringId),
+                ("OTHER peace", "") })
+            {
+                var settlements = new InternalPeaceSettlementBehavior();
+                _manager.AddBehavior(settlements);
+                var winners = Field<Dictionary<string, string>>(settlements, "_winner");
+                string result = End(test.Item1);
+                check(result.StartsWith("Queued") && winners.TryGetValue("feud:private", out string id) && id == test.Item2
+                    && war.IsActive, "End feud queues the requested side for map processing: " + test.Item1 + " / " + result);
+                check(End("holder claimant").StartsWith("Error:") && winners.Count == 1 && winners["feud:private"] == test.Item2,
+                    "A second command cannot replace an accepted settlement");
+                _manager.RemoveBehavior<InternalPeaceSettlementBehavior>();
+            }
+            _manager.AddBehavior(new InternalPeaceSettlementBehavior());
+            war.RemoveWithdrawnHouse("other");
+            check(End("other peace").StartsWith("Error:"), "Withdrawn supporters cannot end the war");
+            war.QueueResolution(ClaimFeudWarOutcome.HolderVictory, "deferred");
+            check(End("claimant claimant").StartsWith("Error:"), "Deferred victories cannot be overwritten");
+            war.SetActive(false);
+            check(End("claimant peace").StartsWith("Error:"), "Historical wars cannot be reopened");
+        }
+        finally { game.SetValue(null, previous); }
     }
 
     private static void RunPendingWarCases(Action<bool, string> check)

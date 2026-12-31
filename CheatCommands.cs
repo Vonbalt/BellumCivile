@@ -45,6 +45,7 @@
 * civilwars.title_claims [optional Clan/Leader/Settlement/Kingdom/Title Id]
 * civilwars.claim_feuds
 * civilwars.claim_feud_wars
+* civilwars.end_feud [Participating Clan Name or ID] [claimant/holder/peace]
 * civilwars.claim_feud_eval [Clan or Leader Name]
 * civilwars.political_options_eval [Clan or Leader Name]
 * civilwars.start_claim_feud [Clan or Leader Name]
@@ -1115,6 +1116,22 @@ namespace BellumCivile
                 return "Error: Could not find ClaimFeudWarBehavior.";
 
             return behavior.BuildDebugReport();
+        }
+
+        [CommandLineFunctionality.CommandLineArgumentFunction("end_feud", "civilwars")]
+        public static string EndFeud(List<string> args)
+        {
+            const string usage = "Usage: civilwars.end_feud [Participating Clan Name or ID] [claimant/holder/peace]";
+            if (args == null || args.Count < 2) return usage;
+            string query = string.Join(" ", args.Take(args.Count - 1)).Trim();
+            string outcome = args.Last()?.ToLowerInvariant();
+            if (query.Length == 0 || (outcome != "claimant" && outcome != "holder" && outcome != "peace"))
+                return usage;
+
+            var feuds = Campaign.Current?.GetCampaignBehavior<ClaimFeudWarBehavior>();
+            if (feuds == null) return "Error: Load a campaign first.";
+            if (Game.Current?.CheatMode != true) return "Error: Enable cheat mode first.";
+            return feuds.QueueDebugSettlement(query, outcome);
         }
 
         [CommandLineFunctionality.CommandLineArgumentFunction("claim_feud_eval", "civilwars")]

@@ -290,6 +290,44 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
+        internal string QueueDebugSettlement(string query, string outcome)
+        {
+            // Match only the current rosters, not withdrawn houses or historical wars.
+            var participants = GetActiveWars().SelectMany(war =>
+                DecodeIds(war.ClaimantClanIds).Concat(DecodeIds(war.HolderClanIds)),
+                (war, id) => (war, id)).ToLookup(entry => entry.id, entry => entry.war, StringComparer.OrdinalIgnoreCase);
+            if (participants.Count == 0) return "Error: No private feud wars are active.";
+            if (!participants.Contains(query))
+            {
+                var matches = Clan.All.Where(c => c != null && participants.Contains(c.StringId)
+                    && string.Equals(c.Name?.ToString(), query, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (matches.Count == 0)
+                    return $"Error: '{query}' is not fighting a private war. Use civilwars.claim_feud_wars for clan IDs.";
+                if (matches.Count > 1)
+                    return $"Error: More than one house is named '{query}'. Use a clan ID: {string.Join(", ", matches.Select(c => c.StringId))}.";
+                query = matches[0].StringId;
+            }
+
+            var wars = participants[query].Distinct().ToList();
+            if (wars.Count != 1) return "Error: That clan appears in multiple private wars. Name another participant.";
+            var feud = wars[0];
+            if (feud.PendingResolutionOutcome != ClaimFeudWarOutcome.None || !string.IsNullOrEmpty(feud.PendingCaptureWinnerClanId))
+                return "Error: This private war already has a pending outcome.";
+
+            var claimant = ResolveKingdom(feud.ClaimantKingdomId);
+            var holder = ResolveKingdom(feud.HolderKingdomId);
+            if (claimant == null || holder == null || claimant.IsEliminated || holder.IsEliminated || !claimant.IsAtWarWith(holder))
+                return "Error: Both feuding houses must still be at war.";
+
+            var winner = outcome == "claimant" ? claimant : outcome == "holder" ? holder : null;
+            if (InternalPeaceSettlementBehavior.Current?.QueueSettlementWithReason(claimant, holder, winner,
+                awaitingPlayer: false, resolutionAlreadyBegun: false, reason: "civilwars.end_feud") != true)
+                return "Error: A settlement is already pending or this private war cannot be settled right now.";
+
+            string result = winner == null ? "white peace" : outcome + " victory";
+            return $"Queued {result} for {feud.ClaimantLeaderClanId} against {feud.HolderLeaderClanId} over {feud.TargetTitleId}. Resume time on the campaign map.";
+        }
+
         public string BuildDebugReport()
         {
             EnsureCollectionsInitialized();
