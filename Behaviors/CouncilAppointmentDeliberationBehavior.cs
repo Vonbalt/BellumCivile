@@ -725,13 +725,20 @@ namespace BellumCivile.Behaviors
             starter.AddPlayerLine(
                 "council_appointment_candidate_back",
                 "council_appointment_candidate_options",
-                "council_appointment_choices",
-                "{=BC_Deliberation_Back}Never mind. Let us speak of something else.",
+                "council_appointment_candidate_back_response",
+                "{=BC_Fief_Delib_CandidateListBack}Never mind. Let us discuss another approach.",
                 null,
                 ClearCandidateSelection,
                 60,
                 null,
                 null);
+
+            starter.AddDialogLine(
+                "council_appointment_candidate_reconsider",
+                "council_appointment_candidate_back_response",
+                "council_appointment_choices",
+                "{=BC_Deliberation_Reconsider}Very well. What do you propose instead?",
+                null, null, 100, null);
 
             starter.AddDialogLine(
                 "council_appointment_candidate_acknowledge",

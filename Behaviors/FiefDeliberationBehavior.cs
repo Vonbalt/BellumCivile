@@ -1783,9 +1783,13 @@ namespace BellumCivile.Behaviors
                 AdvanceFiefCandidateListPage,
                 80, null, null);
 
-            starter.AddPlayerLine("fief_candidate_list_back", "fief_candidate_list_choice", "fief_query_player_choice",
+            starter.AddPlayerLine("fief_candidate_list_back", "fief_candidate_list_choice", "fief_candidate_back_response",
                 "{=BC_Fief_Delib_CandidateListBack}Never mind. Let us discuss another approach.",
                 null, ClearFiefCandidateSelection, 70, null, null);
+
+            starter.AddDialogLine("fief_candidate_reconsider", "fief_candidate_back_response", "fief_query_player_choice",
+                "{=BC_Deliberation_Reconsider}Very well. What do you propose instead?",
+                null, null, 100, null);
 
             starter.AddDialogLine("fief_candidate_selected_npc", "fief_candidate_selected_response", "fief_query_player_choice",
                 "{=BC_Preview_NomineeReply}{BC_NOMINEE_REPLY}", () =>

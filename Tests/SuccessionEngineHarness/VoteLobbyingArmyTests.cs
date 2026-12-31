@@ -12,7 +12,7 @@ using TaleWorlds.Localization;
 
 internal static class VoteLobbyingArmyTests
 {
-    private static readonly Dictionary<string, Delegate> Conditions = new Dictionary<string, Delegate>();
+    private static readonly Dictionary<string, (bool Player, string Input, string Output, Delegate Condition, Delegate Consequence)> Lines = new();
     private static Clan _playerClan, _voterClan;
     private static Hero _player, _speaker, _leader;
     private static Kingdom _realm, _playerRealm;
@@ -25,9 +25,10 @@ internal static class VoteLobbyingArmyTests
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static void Field(object target, string name, object value) => AccessTools.Field(target.GetType(), name).SetValue(target, value);
     private static object Call(object target, string method, params object[] args) => AccessTools.Method(target.GetType(), method).Invoke(target, args);
-    private static bool Capture(object[] __args)
+    private static bool Capture(MethodBase __originalMethod, object[] __args)
     {
-        Conditions[(string)__args[0]] = __args[4] as Delegate;
+        Lines[(string)__args[0]] = (__originalMethod.Name == "AddPlayerLine", (string)__args[1], (string)__args[2],
+            __args[4] as Delegate, __args[5] as Delegate);
         return false;
     }
     private static bool Skip() => false;
@@ -72,7 +73,17 @@ internal static class VoteLobbyingArmyTests
             typeof(ElectionVoteBribeBarterable), BindingFlags.Instance | BindingFlags.NonPublic, null,
             new object[] { _realm, _speaker, _player, _player, _until, 100, 0d }, null);
         bool Secure(ElectionVoteBribeBarterable bribe) => (bool)Call(bribe, "TrySecure", _player, _speaker);
-        bool Available(string id) => Conditions.ContainsKey(id) && (Conditions[id] == null || (bool)Conditions[id].DynamicInvoke());
+        bool Available(string id) => Lines.TryGetValue(id, out var line) && (line.Condition == null || (bool)line.Condition.DynamicInvoke());
+        void CheckCandidateBack(string moreId, string backId, string choicesId)
+        {
+            Lines[moreId].Consequence.DynamicInvoke();
+            var back = Lines[backId];
+            back.Consequence.DynamicInvoke();
+            var replies = Lines.Values.Where(line => line.Input == back.Output).ToList();
+            check(replies.Count == 1 && !replies[0].Player && replies[0].Condition == null &&
+                replies[0].Consequence == null && replies[0].Output == Lines[choicesId].Input,
+                backId + " returns through a neutral NPC reply before offering nominations again");
+        }
         try
         {
             dayTicks.SetValue(null, 1000L);
@@ -102,17 +113,26 @@ internal static class VoteLobbyingArmyTests
             Patch(AccessTools.Method(typeof(ElectionLobbyingBehavior), "BribeOpenness"), nameof(Openness));
 
             var council = new CouncilAppointmentDeliberationBehavior();
-            var behaviors = new CampaignBehaviorBase[] { new FiefDeliberationBehavior(), new PolicyDeliberationBehavior(),
+            var fief = new FiefDeliberationBehavior();
+            var behaviors = new CampaignBehaviorBase[] { fief, new PolicyDeliberationBehavior(),
                 new ExpulsionDeliberationBehavior(), council, _lobbying };
-            Conditions.Clear();
+            Lines.Clear();
             foreach (var behavior in behaviors)
             {
                 var repair = AccessTools.Method(behavior.GetType(), "RunReliabilityRepair");
                 if (repair != null) Patch(repair, nameof(Skip));
                 Call(behavior, behavior == _lobbying ? "AddDialogues" : "OnSessionLaunched", Blank<CampaignGameStarter>());
             }
-            check(!Conditions.Keys.Any(id => id.EndsWith("_in_army") || id == "el_army"),
+            check(!Lines.Keys.Any(id => id.EndsWith("_in_army") || id == "el_army"),
                 "Voting dialogue registration has no army refusal branches");
+            CheckCandidateBack("fief_candidate_list_more", "fief_candidate_list_back", "fief_query_push_player");
+            check(AccessTools.FieldRefAccess<FiefDeliberationBehavior, int>(fief, "_candidateSelectionPage") == 0 &&
+                string.IsNullOrEmpty(AccessTools.FieldRefAccess<FiefDeliberationBehavior, string>(fief, "_selectedBribeCandidateClanId")),
+                "Leaving the fief candidate list resets the page without nominating a house");
+            CheckCandidateBack("council_appointment_candidate_more", "council_appointment_candidate_back", "council_appointment_support_player");
+            check(AccessTools.FieldRefAccess<CouncilAppointmentDeliberationBehavior, int>(council, "_candidatePageIndex") == 0 &&
+                AccessTools.FieldRefAccess<CouncilAppointmentDeliberationBehavior, Clan>(council, "_selectedCandidate") == null,
+                "Leaving the office candidate list resets the page without nominating a house");
             Field(council, "_conversationVoter", _voterClan); Field(council, "_conversationNominee", _voterClan);
             Field(_lobbying, "_speaker", _speaker); Field(_lobbying, "_candidate", _player);
             Field(_lobbying, "_realm", _realm); Field(_lobbying, "_until", _until);
@@ -148,6 +168,6 @@ internal static class VoteLobbyingArmyTests
             Field(_lobbying, "_until", _until);
             check(!Ready() && !Secure(expired), "Expired negotiation cannot finalize an old offer");
         }
-        finally { harmony.UnpatchAll(harmony.Id); Conditions.Clear(); dayTicks.SetValue(null, oldTicks); }
+        finally { harmony.UnpatchAll(harmony.Id); Lines.Clear(); dayTicks.SetValue(null, oldTicks); }
     }
 }

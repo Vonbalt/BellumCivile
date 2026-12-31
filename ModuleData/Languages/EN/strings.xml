@@ -4035,6 +4035,7 @@
     <string id="BC_Parley_Reason_EnemyRebellionEnforced" text="Enforcing their rebellion will cripple our enemy." />
     <string id="BC_Deliberation_MoreMatters" text="There are other matters I would like to discuss." />
     <string id="BC_Deliberation_Back" text="Never mind. Let us speak of something else." />
+    <string id="BC_Deliberation_Reconsider" text="Very well. What do you propose instead?" />
     <string id="BC_Fief_Delib_Topic" text="About the ongoing land grants..." />
     <string id="BC_Fief_Delib_ChooseGrant" text="Which land grant did you wish to discuss?" />
     <string id="BC_PolicyDelib_Topic" text="About the ongoing motions in court..." />
