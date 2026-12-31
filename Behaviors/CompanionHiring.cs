@@ -23,10 +23,14 @@ namespace BellumCivile.Behaviors
                 "{=BC_CL_Decline}Not just now, then. Another time, perhaps.", null, ClearOffer);
         }
 
+        // Keep the public IsPlayerRehireBlocked query local; the provider may call it in turn.
+        internal bool RefusesPlayerOffer(Hero h) => Refuses(h) || _employment?.SupportsHouseholds == true
+            && h?.IsWanderer == true && _employment.RefusesToServe(h, Hero.MainHero);
+
         private bool CanOfferWork()
         {
             var home = Wandering(Partner);
-            return home != null && home.Adults.Contains(Partner) && home.Together && !home.Adults.Any(Refuses);
+            return home != null && home.Adults.Contains(Partner) && home.Together && !home.Adults.Any(RefusesPlayerOffer);
         }
 
         private static int HiringPrice(Hero h) => Campaign.Current.Models.CompanionHiringPriceCalculationModel.GetCompanionHiringPrice(h);
@@ -74,7 +78,7 @@ namespace BellumCivile.Behaviors
             var clan = Clan.PlayerClan;
             var party = MobileParty.MainParty;
             if (_offer == null || Wandering(Partner) != _offer || !_offer.Adults.Contains(Partner)
-                || !_offer.Adults.SequenceEqual(_offeredAdults) || !_offer.Together || _offer.Adults.Any(Refuses)
+                || !_offer.Adults.SequenceEqual(_offeredAdults) || !_offer.Together || _offer.Adults.Any(RefusesPlayerOffer)
                 || party == null || party.CurrentSettlement != _offer.Town || party.MapEvent != null
                 || !_offer.Adults.Select(HiringPrice).SequenceEqual(_prices))
             {

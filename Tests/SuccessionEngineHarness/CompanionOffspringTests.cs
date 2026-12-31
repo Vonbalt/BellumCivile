@@ -111,11 +111,33 @@ internal static class CompanionOffspringTests
     {
         public static readonly int ApiVersion = 2;
         internal static Action<string, Hero, Clan, string> Notify;
+        internal static Settlement Destination;
+        internal static bool Pending, Angry;
+        internal static Hero Refusing, Named;
+        internal static int Requests;
         public static bool RegisterListener(string id, Action<string, Hero, Clan, string> listener)
         { Notify = listener; return true; }
         public static bool RemoveListener(string id) => RegisterListener(id, null);
-        public static bool IsLeaving(Hero hero) => false;
-        public static string RequestRelease(string id, Hero hero, bool angry) => "Pending";
+        public static bool IsLeaving(Hero hero) => Pending && hero == Named;
+        public static bool RefusesToServe(Hero wanderer, Hero employer) => employer == _player && wanderer == Refusing;
+        public static string RequestRelease(string id, Hero hero, bool angry)
+        {
+            Requests++;
+            Named = hero;
+            Angry = angry;
+            if (Pending) return "Pending";
+            Release(hero);
+            return "Released";
+        }
+        internal static void Release(Hero hero)
+        {
+            Pending = false;
+            foreach (var h in new[] { hero, hero.Spouse }.Where(h => h?.CompanionOf != null))
+            {
+                h.CompanionOf = null;
+                Enter(h, Destination);
+            }
+        }
         public static bool IsWandererContinuityEnabled() => true;
         public static bool IsTavernCultureMatchEnabled() => false;
     }
@@ -602,6 +624,75 @@ internal static class CompanionOffspringTests
             ((MBList<Hero>)AccessTools.Field(typeof(Clan), "_heroesCache").GetValue(house)).Add(dependent);
             Left(lead);
             check(dependent.Clan == house && _service.Wandering(lead) == null, "Kin of the ruling house cannot be taken away");
+
+            FamilyProvider.Destination = town;
+            FamilyProvider.Requests = 0;
+            _playerHouse = house;
+            CompanionService Leaving(Hero who)
+            {
+                var s = (CompanionService)AccessTools.Method(hiring, "Entry").Invoke(_service, new object[] { who });
+                s.Exit = Parting.Hostile;
+                s.Notice = ServiceNotice.Leaving;
+                return s;
+            }
+            lead = Person(house, Occupation.Wanderer, true);
+            mate = Person(house, Occupation.Lord);
+            lead.Spouse = mate;
+            check(!_service.RequestWandererRelease(Leaving(lead), 2, 0) && FamilyProvider.Requests == 0,
+                "A clan-born spouse keeps both adults on Bellum's departure path");
+            lead = Person(house, Occupation.Wanderer, true);
+            mate = Person(house, Occupation.Wanderer, true);
+            mate.IsFemale = true;
+            lead.Spouse = mate;
+            dependent = Minor(lead, mate);
+            check(_service.RequestWandererRelease(Leaving(lead), 3, 0) && FamilyProvider.Requests == 1 && FamilyProvider.Angry,
+                "One angry API v2 request releases both hired wanderers");
+            home = _service.Wandering(lead);
+            check(home?.Together == true && _service.Wandering(mate) == home && home.Dependents.Single() == dependent
+                && dependent.Clan == null && _service.Find(mate) == null && _service.Find(lead) == null,
+                "The family can be saved together before either delayed Left notice");
+            _service.RestoreHouseholds();
+            Left(mate);
+            Left(lead);
+            check(_service.Wandering(lead) == home && home.Dependents.Count == 1 && _service.Refuses(lead) && !_service.Refuses(mate),
+                "Reversed notices leave one household with only the named wanderer marked angry");
+            _speaker = mate;
+            bool Offer() => (bool)AccessTools.Method(hiring, "CanOfferWork").Invoke(_service, null);
+            check(!Offer(), "Talking to the other spouse cannot bypass the initiator's waiting period");
+            _now += 400;
+            FamilyProvider.Refusing = lead;
+            check(!Offer() && !_service.Refuses(lead), "The provider can veto the other spouse after Bellum's delay expires");
+            FamilyProvider.Refusing = null;
+            check(Offer(), "The household accepts talks when both spouses are willing");
+            AccessTools.Method(hiring, "Quote").Invoke(_service, null);
+            _paid = 0;
+            _limit = 100;
+            FamilyProvider.Refusing = mate;
+            AccessTools.Method(hiring, "Hire").Invoke(_service, null);
+            check(_paid == 0 && home.Together, "A refusal after quoting the price blocks both hires before payment");
+            FamilyProvider.Refusing = null;
+            lead = Person(house, Occupation.Wanderer, true);
+            mate = Person(house, Occupation.Wanderer, true);
+            mate.IsFemale = true;
+            lead.Spouse = mate;
+            dependent = Minor(lead, mate);
+            FamilyProvider.Pending = true;
+            var delayed = Leaving(lead);
+            check(_service.RequestWandererRelease(delayed, 3, 0) && _service.Find(mate)?.ReleaseEmployer == house
+                && !_service.Refuses(lead) && dependent.Clan == house, "A pending request suspends both adults without moving children");
+            _service.ReviewReleases();
+            check(_service.Find(mate)?.ReleaseEmployer == house, "A pending request against one name reserves both adults");
+            check(_service.RequestWandererRelease(_service.Find(mate), 3, 0) && FamilyProvider.Requests == 2,
+                "Neither spouse issues a duplicate request during the wait");
+            FamilyProvider.Release(lead);
+            _service.ReviewReleases();
+            check(_service.Wandering(lead)?.Together == true && _service.Wandering(mate)?.Dependents.Single() == dependent
+                && _service.Refuses(lead) && _service.Find(mate) == null, "Reconciliation recovers both adults and their child without Left notices");
+            lead = Person(house, Occupation.Wanderer, true);
+            dependent = Minor(lead);
+            check(_service.RequestWandererRelease(Leaving(lead), 2, 0) && FamilyProvider.Requests == 3
+                && _service.Wandering(lead)?.Dependents.Single() == dependent && dependent.CurrentSettlement == town,
+                "A single hired parent travels through API v2 and Bellum takes the child along");
             _service.DisconnectWanderers();
         }
         finally

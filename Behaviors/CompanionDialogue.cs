@@ -257,7 +257,7 @@ namespace BellumCivile.Behaviors
         {
             if (Partner == null || Partner.Clan != null || !Partner.IsWanderer) return false;
             if (_released.ContainsKey(Partner))
-                return Say(new TextObject(Refuses(Partner) ? "{=BC_CL_NoReturn}I remember the last time I called you Captain. I've no wish to do so again just yet."
+                return Say(new TextObject(RefusesPlayerOffer(Partner) ? "{=BC_CL_NoReturn}I remember the last time I called you Captain. I've no wish to do so again just yet."
                     : "{=BC_CL_Return}Well met, Captain. It's been a while. Perhaps we'd do better by one another this time."));
             // A child born on campaign has no tavern template story of their own.
             return Wandering(Partner) != null && Say(new TextObject(

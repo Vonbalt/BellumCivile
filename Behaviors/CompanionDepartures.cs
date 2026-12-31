@@ -116,7 +116,7 @@ namespace BellumCivile.Behaviors
                 s.Deferred = true;
                 return;
             }
-            // Clan-born retainers and families need Bellum's coordinated departure and hiring rules.
+            // Mixed households still need Bellum to release the clan-born adult.
             if (RequestWandererRelease(s, movers.Count, stays.Count)) return;
             Settlement town = SeekWork(head);
             if (town == null) { s.NextCheck = Now + 1; return; }
@@ -139,20 +139,25 @@ namespace BellumCivile.Behaviors
             }
             foreach (var h in movers)
                 if (h.GovernorOf != null) ChangeGovernorAction.RemoveGovernorOf(h);
-            foreach (var h in stays)
-            {
-                var child = Entry(h);
-                child.Parent = head;
-                child.Stayed = s.Exit;
-                Remember(h, s.Exit == Parting.BrokenWord ? -15 : s.Exit == Parting.Hostile ? -10 :
-                    s.Exit == Parting.Dismissed ? -5 : -3, "family",
-                    s.Exit == Parting.Peaceful ? 2 : s.Exit == Parting.Dismissed ? 3 : 5);
-            }
+            RememberDepartingParent(s, stays);
             ReleaseHousehold(movers, town, s.Exit);
             HouseholdMembership.Invalidate(Clan.PlayerClan);
             _company.RemoveAll(x => movers.Contains(x.Member));
             News(head, movers.Count > 1 ? "{=BC_CL_FamilyGone}{NAME} and family have left your service."
                 : "{=BC_CL_Seek}{NAME} has left your service to seek another captain.");
+        }
+
+        private void RememberDepartingParent(CompanionService s, IEnumerable<Hero> stays)
+        {
+            foreach (var h in stays)
+            {
+                var child = Entry(h);
+                child.Parent = s.Member;
+                child.Stayed = s.Exit;
+                Remember(h, s.Exit == Parting.BrokenWord ? -15 : s.Exit == Parting.Hostile ? -10 :
+                    s.Exit == Parting.Dismissed ? -5 : -3, "family",
+                    s.Exit == Parting.Peaceful ? 2 : s.Exit == Parting.Dismissed ? 3 : 5);
+            }
         }
     }
 }

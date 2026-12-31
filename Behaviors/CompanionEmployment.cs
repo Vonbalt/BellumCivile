@@ -21,22 +21,47 @@ namespace BellumCivile.Behaviors
             _employment = null;
         }
 
+        private bool ProviderOwnsRelease(Hero hero)
+        {
+            if (_employment == null) return false;
+            // A failed query is not permission to start a second departure. A joint
+            // request may also be recorded against just the named partner.
+            if (_employment.IsLeaving(hero) != false) return true;
+            Hero spouse = hero.Spouse;
+            return _employment.SupportsHouseholds && spouse?.IsAlive == true && spouse.IsWanderer
+                && spouse.CompanionOf == hero.Clan && _employment.IsLeaving(spouse) != false;
+        }
+
         // Only called after Bellum's own release safeguards. Never run both departures.
         internal bool RequestWandererRelease(CompanionService s, int moving, int staying)
         {
             if (s.ReleaseEmployer != null) return true;
             Hero hero = s.Member;
-            if (_employment == null || moving != 1 || staying != 0 || hero.Spouse?.IsAlive == true
-                || !hero.IsWanderer || hero.CompanionOf == null || hero.CompanionOf != hero.Clan) return false;
+            if (_employment == null || !hero.IsWanderer || hero.CompanionOf == null || hero.CompanionOf != hero.Clan)
+                return false;
             Clan employer = hero.Clan;
+            Hero spouse = hero.Spouse?.IsAlive == true ? hero.Spouse : null;
+            if (!_employment.SupportsHouseholds && (moving != 1 || staying != 0 || spouse != null)) return false;
+            if (spouse != null && (moving < 2 || spouse == hero || spouse.Spouse != hero || !spouse.IsWanderer
+                || spouse.CompanionOf != employer || !SameService(hero, spouse))) return false;
+            if (spouse != null && Find(spouse)?.ReleaseEmployer == employer) return true;
             bool angry = s.Exit == Parting.Hostile || s.Exit == Parting.BrokenWord;
             string result = _employment.Release(hero, angry);
-            if (result != "Released" && result != "Pending" && hero.Clan == employer
-                && _employment.IsLeaving(hero) == false)
+            if (result != "Released" && result != "Pending" && hero.Clan == employer && !ProviderOwnsRelease(hero))
                 return false;
             s.ReleaseEmployer = employer;
+            // Only the named companion parted in anger. Suspend the partner's own
+            // loyalty decisions until the pair leaves or the provider ends the request.
+            CompanionService partner = spouse == null ? null : Entry(spouse);
+            if (partner != null)
+            {
+                partner.ReleaseEmployer = employer;
+                partner.Notice = ServiceNotice.Leaving;
+                partner.Exit = Parting.None;
+            }
             // Notifications are delivered later. A completed release must also survive a save now.
             if (hero.Clan == null) FinishRelease(s);
+            if (partner != null && spouse.Clan == null) FinishRelease(partner);
             return true;
         }
 
@@ -49,7 +74,17 @@ namespace BellumCivile.Behaviors
             // Left may arrive after a new hire. Do not touch the new employer's grants.
             if (s.Exit != Parting.None && s.ReleaseEmployer == Clan.PlayerClan)
                 _released[hero] = Now + RehireDelay(s.Exit, CampaignTime.DaysInYear);
-            if (hero.Clan == null) LordshipBehavior.Instance?.EndService(hero);
+            if (hero.Clan != null) return;
+            LordshipBehavior.Instance?.EndService(hero);
+            if (hero.Spouse == null && hero.Children?.Any() != true && Wandering(hero) == null) return;
+            if (s.Exit != Parting.None && s.ReleaseEmployer == Clan.PlayerClan)
+            {
+                var children = hero.Children ?? Enumerable.Empty<Hero>();
+                if (ReleasedAdult(hero.Spouse))
+                    children = children.Concat(hero.Spouse.Children ?? Enumerable.Empty<Hero>());
+                RememberDepartingParent(s, children.Distinct().Where(h => h?.Clan == s.ReleaseEmployer && !h.IsChild && ServiceMember(h)));
+            }
+            ReceiveHousehold(hero, s.ReleaseEmployer);
         }
 
         // Reconcile a saved handoff even if the other mod was removed or a notice was missed.
@@ -64,7 +99,7 @@ namespace BellumCivile.Behaviors
                     || h.Clan != null && h.Clan != s.ReleaseEmployer)
                     _company.RemoveAt(i);
                 else if (h.Clan == null) FinishRelease(s);
-                else if (_employment == null || _employment.IsLeaving(h) == false)
+                else if (!ProviderOwnsRelease(h))
                 {
                     s.ReleaseEmployer = null;
                     if (s.Exit == Parting.None) s.Notice = ServiceNotice.None;
@@ -167,8 +202,12 @@ namespace BellumCivile.Behaviors
                     case "Left":
                         if (employer == null || hero.Clan == employer) return;
                         HouseholdMembership.Invalidate(employer);
-                        if (s?.ReleaseEmployer == employer) FinishRelease(s);
-                        else if (employer == Clan.PlayerClan && s != null) _company.Remove(s);
+                        if (s?.ReleaseEmployer == employer && reason != "BecameLord")
+                        {
+                            FinishRelease(s);
+                            break;
+                        }
+                        if (employer == Clan.PlayerClan && s != null) _company.Remove(s);
                         if (reason != "BecameLord") ReceiveHousehold(hero, employer);
                         break;
                     case "ReleaseEnded":

@@ -41,7 +41,7 @@ namespace BellumCivile.Patches
             if (!__result) return;
             var loyalty = CompanionLoyaltyBehavior.Current;
             var hero = Hero.OneToOneConversationHero;
-            if (loyalty != null && (loyalty.Refuses(hero) || loyalty.Wandering(hero) != null)) __result = false;
+            if (loyalty != null && (loyalty.Wandering(hero) != null || loyalty.RefusesPlayerOffer(hero))) __result = false;
         }
     }
 

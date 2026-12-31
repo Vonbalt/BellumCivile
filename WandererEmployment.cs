@@ -11,6 +11,7 @@ namespace BellumCivile
         private const string ModId = "BellumCivile";
         private readonly Func<string, Hero, bool, string> _release;
         private readonly Func<Hero, bool> _leaving;
+        private readonly Func<Hero, Hero, bool> _refuses;
         private readonly Func<string, bool> _remove;
         private readonly Func<bool> _continuity, _cultureMatch;
         private bool _reported;
@@ -26,11 +27,13 @@ namespace BellumCivile
             return method == null ? null : Delegate.CreateDelegate(typeof(T), method, false) as T;
         }
 
-        private WandererEmployment(Type api)
+        private WandererEmployment(Type api, int version)
         {
             _release = Bind<Func<string, Hero, bool, string>>(api, "RequestRelease", typeof(string), typeof(Hero), typeof(bool));
             _leaving = Bind<Func<Hero, bool>>(api, "IsLeaving", typeof(Hero));
             _remove = Bind<Func<string, bool>>(api, "RemoveListener", typeof(string));
+            if (version >= 2)
+                _refuses = Bind<Func<Hero, Hero, bool>>(api, "RefusesToServe", typeof(Hero), typeof(Hero));
             // 1.5.8.1 has live MCM/XML getters only. Prefer public queries when available.
             Type settings = api.Assembly.GetType("WanderersInParties.Core.ModSettings");
             _continuity = Bind<Func<bool>>(api, "IsWandererContinuityEnabled") ?? Bind<Func<bool>>(settings, "get_WandererContinuity");
@@ -42,7 +45,7 @@ namespace BellumCivile
             try
             {
                 if (!(api?.GetField("ApiVersion")?.GetValue(null) is int version) || version < 1) return null;
-                var bridge = new WandererEmployment(api);
+                var bridge = new WandererEmployment(api, version);
                 var register = Bind<Func<string, Action<string, Hero, Clan, string>, bool>>(api,
                     "RegisterListener", typeof(string), typeof(Action<string, Hero, Clan, string>));
                 if (bridge._release != null && bridge._leaving != null && bridge._remove != null
@@ -76,6 +79,16 @@ namespace BellumCivile
         {
             try { return _release(ModId, hero, angry); }
             catch (Exception ex) { Report(ex); return null; }
+        }
+
+        // Joint release and this query ship together. Never send a family to the v1 single release.
+        internal bool SupportsHouseholds => _refuses != null;
+
+        internal bool RefusesToServe(Hero wanderer, Hero employer)
+        {
+            if (_refuses == null || wanderer == null || employer == null) return false;
+            try { return _refuses(wanderer, employer); }
+            catch (Exception ex) { Report(ex); return true; }
         }
 
         private bool Setting(Func<bool> read, bool fallback)
