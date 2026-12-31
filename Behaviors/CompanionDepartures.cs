@@ -187,6 +187,11 @@ namespace BellumCivile
         public static bool IsPlayerRehireBlocked(Hero hero) => CompanionLoyaltyBehavior.Current?.Refuses(hero) == true;
         public static bool HasHouseholdIndenture(Hero hero) => CompanionLoyaltyBehavior.HasHouseholdIndenture(hero);
         public static bool CanLeaveService(Hero hero) => CompanionLoyaltyBehavior.CanLeave(hero);
-        public static bool IsPendingHouseholdDeparture(Hero hero) => CompanionLoyaltyBehavior.Enabled && CompanionLoyaltyBehavior.Current.Pending(hero);
+        public static bool IsPendingHouseholdDeparture(Hero hero)
+        {
+            var service = CompanionLoyaltyBehavior.Current;
+            return service?.Wandering(hero)?.AwaitingFamilyFrom != null
+                || service != null && CompanionLoyaltyBehavior.Enabled && service.Pending(hero);
+        }
     }
 }

@@ -105,6 +105,20 @@ internal static class CompanionOffspringTests
     private static bool Pay(int __2) { _paid += __2; return false; }
     private static bool Rich(ref int __result) { __result = 300; return false; }
     private static bool Town(ref bool __result) { __result = true; return false; }
+    private static bool Available(Hero __0, ref bool __result) { __result = !__0.IsPrisoner; return false; }
+
+    private static class FamilyProvider
+    {
+        public static readonly int ApiVersion = 2;
+        internal static Action<string, Hero, Clan, string> Notify;
+        public static bool RegisterListener(string id, Action<string, Hero, Clan, string> listener)
+        { Notify = listener; return true; }
+        public static bool RemoveListener(string id) => RegisterListener(id, null);
+        public static bool IsLeaving(Hero hero) => false;
+        public static string RequestRelease(string id, Hero hero, bool angry) => "Pending";
+        public static bool IsWandererContinuityEnabled() => true;
+        public static bool IsTavernCultureMatchEnabled() => false;
+    }
     private static bool Roll(ref float __result) { __result = 0f; return false; }
     private static bool TemplateName(object __instance, ref TextObject __result)
     {
@@ -451,6 +465,144 @@ internal static class CompanionOffspringTests
             check(dependent.Clan == other && dependent.IsLord && dependent.CompanionOf == null
                 && _service.Wandering(dependent) == null && other.Heroes.Count(h => h == dependent) == 1,
                 "The last adult's notification reunites the household once, even if repeated");
+
+            Patch(AccessTools.Method(hiring, "Safe"), nameof(Available));
+            WanderersInParties.Core.ModSettings.WandererContinuity = false;
+            WanderersInParties.Core.ModSettings.TavernCultureMatch = true;
+            var bridge = WandererEmployment.Connect(typeof(FamilyProvider), (_, __, ___, ____) => { });
+            check(bridge.PreserveWanderers && !bridge.ReplacesTownSwaps, "API v2 public queries override the legacy settings");
+            bridge.Disconnect();
+            _service.ConnectWanderers(typeof(FamilyProvider));
+            void Left(Hero who) => FamilyProvider.Notify("Left", who, house, "ContractEnded");
+            void Review() => AccessTools.Method(hiring, "ReviewHouseholds").Invoke(_service, null);
+            Hero FreeAdult()
+            {
+                var adult = Person(null, Occupation.Wanderer);
+                Enter(adult, town);
+                return adult;
+            }
+            Hero Minor(Hero parent, Hero second = null)
+            {
+                var young = _minor = Person(house);
+                young.Father = parent;
+                if (second != null) young.Mother = second;
+                young.ChangeState(Hero.CharacterStates.NotSpawned);
+                return young;
+            }
+            foreach (bool reverse in new[] { false, true })
+            {
+                lead = FreeAdult();
+                mate = FreeAdult();
+                mate.IsFemale = true;
+                lead.Spouse = mate;
+                dependent = Minor(lead, mate);
+                var first = reverse ? mate : lead;
+                Left(first);
+                home = _service.Wandering(first);
+                check(home?.Together == true && home.Adults.Count == 2 && home.Dependents.Single() == dependent
+                    && dependent.IsSpecial && dependent.Clan == null && dependent.CurrentSettlement == town,
+                    "Either Left can reconstruct a couple and their shared child, reverse=" + reverse);
+                Left(reverse ? lead : mate);
+                Left(first);
+                check(home == _service.Wandering(lead) && home == _service.Wandering(mate)
+                    && BellumIntegration.GetRetainerHousehold(mate).Length == 3 && home.Dependents.Count == 1,
+                    "Repeated notifications cannot duplicate a parent or dependent");
+                lead.CompanionOf = other;
+                FamilyProvider.Notify("Hired", lead, other, "");
+                check(dependent.Clan == null && !_service.CanLead(mate), "One Hired must not move the children");
+                mate.CompanionOf = other;
+                FamilyProvider.Notify("Hired", mate, other, "");
+                Left(first);
+                check(dependent.Clan == other && dependent.IsLord && dependent.CompanionOf == null
+                    && _service.Wandering(dependent) == null, "An old Left never undoes the completed hire");
+            }
+            lead = FreeAdult();
+            mate = Person(house, Occupation.Wanderer, true);
+            mate.IsFemale = true;
+            lead.Spouse = mate;
+            dependent = Minor(lead, mate);
+            Left(lead);
+            check(dependent.Clan == house && _service.Wandering(lead) == null,
+                "A living parent still employed by the old clan keeps their child");
+            mate.CompanionOf = null;
+            Enter(mate, town);
+            Left(mate);
+            check(_service.Wandering(lead)?.Together == true && dependent.Clan == null,
+                "The second spouse's later release reunites the whole family");
+            lead = FreeAdult();
+            mate = FreeAdult();
+            lead.Spouse = mate;
+            dependent = Minor(lead, Person(house));
+            Left(mate);
+            check(_service.Wandering(lead)?.Adults.Count == 2 && dependent.Clan == house,
+                "A child of a previous union stays with the other serving parent");
+            lead = FreeAdult();
+            dependent = Minor(lead);
+            dependent.ChangeState(Hero.CharacterStates.Prisoner);
+            Left(lead);
+            check(dependent.Clan == house && !_service.CanLead(lead) && BellumIntegration.IsPendingHouseholdDeparture(lead),
+                "Custody blocks movement and signals a pending household to other employers");
+            _service.RestoreHouseholds();
+            dependent.ChangeState(Hero.CharacterStates.NotSpawned);
+            Review();
+            check(dependent.Clan == null && _service.Wandering(lead)?.Together == true
+                && !BellumIntegration.IsPendingHouseholdDeparture(lead),
+                "A delayed dependent follows after custody ends and the saved index is restored");
+            lead = FreeAdult();
+            dependent = Minor(lead);
+            Leave(lead);
+            Left(lead);
+            check(dependent.Clan == house, "A missing destination never strands a child without a clan");
+            Enter(lead, next);
+            Review();
+            check(dependent.CurrentSettlement == next && dependent.IsSpecial && _service.Wandering(lead)?.Together == true,
+                "The daily retry picks up a delayed single parent's town");
+            lead = FreeAdult();
+            dependent = Minor(lead);
+            _minor = null;
+            Left(lead);
+            check(dependent.Clan == house && _service.Wandering(lead) == null, "A grown child never follows the parent");
+            lead = FreeAdult();
+            mate = FreeAdult();
+            lead.Spouse = mate;
+            var original = _service.Track(new List<Hero> { lead }, new List<Hero>(), town, 0);
+            var spouseHome = _service.Track(new List<Hero> { mate }, new List<Hero>(), town, 160);
+            Left(lead);
+            _service.RestoreHouseholds();
+            check(_service.Wandering(mate) == original && original.Adults.Count == 2
+                && original.CleanupAfter == spouseHome.CleanupAfter && original.Together,
+                "Two separately tracked adults merge without losing cleanup protection");
+            lead = FreeAdult();
+            mate = FreeAdult();
+            lead.Spouse = mate;
+            Leave(mate);
+            Left(lead);
+            Left(mate);
+            Enter(mate, town);
+            Review();
+            check(_service.Wandering(mate)?.Together == true && _service.Wandering(mate) == _service.Wandering(lead),
+                "When both notices precede a spouse's arrival, the next review reunites the couple");
+            lead = FreeAdult();
+            mate = FreeAdult();
+            lead.Spouse = mate;
+            Enter(mate, next);
+            Left(mate);
+            check(_service.Wandering(mate) == null && lead.CurrentSettlement == town && mate.CurrentSettlement == next,
+                "Do not pull a spouse from another town on the strength of a marriage alone");
+            lead = FreeAdult();
+            var deceased = Person(house);
+            deceased.ChangeState(Hero.CharacterStates.Dead);
+            dependent = Minor(lead, deceased);
+            Left(lead);
+            check(_service.Wandering(dependent)?.Head == lead, "A deceased parent in the former clan cannot retain custody");
+            lead = FreeAdult();
+            dependent = Minor(lead);
+            house.Leader.Mother = Person(null);
+            dependent.Mother = house.Leader.Mother;
+            ((MBList<Hero>)AccessTools.Field(typeof(Clan), "_heroesCache").GetValue(house)).Add(dependent);
+            Left(lead);
+            check(dependent.Clan == house && _service.Wandering(lead) == null, "Kin of the ruling house cannot be taken away");
+            _service.DisconnectWanderers();
         }
         finally
         {

@@ -18,11 +18,12 @@ namespace BellumCivile.Behaviors
         [SaveableField(4)] internal double CleanupAfter;
         [SaveableField(5)] internal double NextReview;
         [SaveableField(6)] internal double NextMove;
+        [SaveableField(7)] internal Clan AwaitingFamilyFrom;
 
         internal Hero Head => Adults.FirstOrDefault();
         internal IEnumerable<Hero> Members => Adults.Concat(Dependents);
 
-        internal bool Together => Head != null && Town != null && !Town.IsUnderSiege
+        internal bool Together => Head != null && AwaitingFamilyFrom == null && Town != null && !Town.IsUnderSiege
             && Adults.All(h => h.IsActive && h.IsWanderer && !h.IsChild)
             && Dependents.All(h => h.IsChild)
             && Members.All(h => h.CurrentSettlement == Town && Free(h));
@@ -92,6 +93,13 @@ namespace BellumCivile.Behaviors
             if (h.StayingInSettlement != null) LeaveSettlementAction.ApplyForCharacterOnly(h);
             if (h.IsSpecial) h.StayingInSettlement = town;
             else EnterSettlementAction.ApplyForCharacterOnly(h, town);
+        }
+
+        private static void ShelterChild(Hero child, Settlement town)
+        {
+            child.Clan = null;
+            child.SetNewOccupation(Occupation.Special);
+            Place(child, town);
         }
 
         private void ReleaseHousehold(List<Hero> movers, Settlement town, Parting reason)
@@ -193,12 +201,7 @@ namespace BellumCivile.Behaviors
                     ?? Town.AllTowns.FirstOrDefault()?.Settlement;
                 if (town == null) continue;
                 Track(adults, children, town, 0);
-                foreach (var h in children)
-                {
-                    h.Clan = null;
-                    h.SetNewOccupation(Occupation.Special);
-                    Place(h, town);
-                }
+                foreach (var h in children) ShelterChild(h, town);
             }
         }
 
@@ -210,10 +213,15 @@ namespace BellumCivile.Behaviors
             foreach (var home in _households.ToArray())
             {
                 foreach (Hero h in home.Members.Where(h => !h.IsAlive || h.IsDisabled).ToList()) ForgetWanderer(h);
-                if (home.Head == null) continue; // Orphans remain in town and still receive their age events.
+                if (home.Head == null || Wandering(home.Head) != home) continue;
                 Clan employer = home.Head.Clan;
                 if (employer != null) { RejoinEmployer(home.Head); continue; }
                 if (!WanderingHousehold.Free(home.Head)) continue;
+                if (home.AwaitingFamilyFrom != null)
+                {
+                    ReceiveHousehold(home.Head, home.AwaitingFamilyFrom);
+                    if (home.AwaitingFamilyFrom != null || Wandering(home.Head) != home) continue;
+                }
                 var town = home.Head.CurrentSettlement;
                 if (town?.IsTown == true && (town != home.Town || home.Members.Any(h => h.CurrentSettlement != town)))
                     Follow(home.Head, town);

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using TaleWorlds.CampaignSystem;
 
 namespace BellumCivile.Behaviors
@@ -71,6 +73,80 @@ namespace BellumCivile.Behaviors
             }
         }
 
+        private static bool ReleasedAdult(Hero h) => h != null && h.Clan == null && h.IsAlive && h.IsWanderer
+            && !h.IsDisabled && !h.IsChild && h != Hero.MainHero;
+
+        private static bool FollowsParent(Hero child, Clan former)
+        {
+            bool Remains(Hero parent) => parent?.Clan == former && parent.IsAlive;
+            return child?.Clan == former && child.IsAlive && child.IsChild && !child.IsDisabled
+                && child.CompanionOf == null && !Remains(child.Father) && !Remains(child.Mother)
+                && HouseholdMembership.IsRetainer(child);
+        }
+
+        private void JoinReleasedSpouse(WanderingHousehold home, Hero joining)
+        {
+            // Both partners can already have individual records, e.g. after coming of age.
+            var previous = Wandering(joining);
+            if (previous != null)
+            {
+                StopTracking(previous);
+                home.CleanupAfter = Math.Max(home.CleanupAfter, previous.CleanupAfter);
+                home.NextReview = Math.Max(home.NextReview, previous.NextReview);
+                foreach (Hero h in previous.Dependents)
+                {
+                    home.Dependents.Add(h);
+                    _byWanderer.Add(h, home);
+                }
+            }
+            home.Adults.Add(joining);
+            _byWanderer.Add(joining, home);
+        }
+
+        // Left is per adult. Re-read live family ties on either notice and after a delayed arrival.
+        private void ReceiveHousehold(Hero hero, Clan former)
+        {
+            if (former == null || !ReleasedAdult(hero)) return;
+            var spouse = hero.Spouse;
+            bool freeSpouse = ReleasedAdult(spouse) && spouse != hero;
+            var home = Wandering(hero);
+            if (home == null && !freeSpouse && hero.Children?.Any() != true) return;
+            var town = hero.CurrentSettlement;
+            bool arrived = town?.IsTown == true && WanderingHousehold.Free(hero);
+            bool pair = freeSpouse && arrived && spouse.CurrentSettlement == town && WanderingHousehold.Free(spouse);
+            var other = pair ? Wandering(spouse) : null;
+            if (home != null && !home.Adults.Contains(hero) || other != null && !other.Adults.Contains(spouse)) return;
+            if (pair && home != other && (home?.Adults.Count > 1 || other?.Adults.Count > 1)) return;
+
+            var children = hero.Children ?? Enumerable.Empty<Hero>();
+            if (pair) children = children.Concat(spouse.Children ?? Enumerable.Empty<Hero>());
+            var dependents = children.Distinct().Where(h => Wandering(h) == null && FollowsParent(h, former)).ToList();
+            bool waiting = freeSpouse && !pair && (!arrived || spouse.CurrentSettlement == null || spouse.CurrentSettlement == town);
+            if (!pair && !waiting && dependents.Count == 0)
+            {
+                if (home?.Head != hero) return;
+                home.AwaitingFamilyFrom = null;
+                if (arrived) Follow(hero, town);
+                return;
+            }
+
+            home = home ?? other ?? Track(new List<Hero> { hero }, new List<Hero>(), arrived ? town : null, 0);
+            if (pair && home.Adults.Count == 1) JoinReleasedSpouse(home, home.Head == hero ? spouse : hero);
+            foreach (var child in dependents)
+            {
+                if (!arrived || town.IsUnderSiege || child.PartyBelongedTo != null || !Safe(child))
+                {
+                    waiting = true;
+                    continue;
+                }
+                home.Dependents.Add(child);
+                _byWanderer.Add(child, home);
+                ShelterChild(child, town);
+            }
+            home.AwaitingFamilyFrom = waiting ? former : null;
+            if (arrived && (pair || home.Head == hero)) Follow(home.Head, town);
+        }
+
         private void OnWanderer(string kind, Hero hero, Clan employer, string reason)
         {
             // The provider disables a throwing listener. An invalid notice must not silence later ones.
@@ -93,9 +169,7 @@ namespace BellumCivile.Behaviors
                         HouseholdMembership.Invalidate(employer);
                         if (s?.ReleaseEmployer == employer) FinishRelease(s);
                         else if (employer == Clan.PlayerClan && s != null) _company.Remove(s);
-                        // A clan-destruction notice can precede arrival in the new town.
-                        if (hero.Clan == null && Wandering(hero)?.Head == hero && WanderingHousehold.Free(hero)
-                            && hero.CurrentSettlement?.IsTown == true) Follow(hero, hero.CurrentSettlement);
+                        if (reason != "BecameLord") ReceiveHousehold(hero, employer);
                         break;
                     case "ReleaseEnded":
                         if (s?.ReleaseEmployer != null && (employer == null || s.ReleaseEmployer == employer))

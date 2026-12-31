@@ -525,6 +525,8 @@ Both adults can negotiate for the household. Recheck both native hiring fees, pa
 
 Bellum still handles departures involving families or clan-born retainers. Wanderer Continuity prevents Bellum's household cleanup, including its monthly checks. If culture-based travel replaces vanilla town swaps, Bellum moves free families together between towns of their culture. The integration reads the provider's live settings on 1.5.8.1 and preserves households if the continuity setting is unavailable. Check **MCM > Compatibility** in a campaign for connection status.
 
+The integration prefers the public continuity and culture queries when available. For departures initiated by the employment mod, either adult's `Left` notice can reunite two free spouses in the same town. Only minor retainers in the former clan without a living parent still serving there can follow. A delayed arrival or unsafe move is retried during the daily household review, without scanning other clans. Before hiring, check `IsPendingHouseholdDeparture` for both adults. After hiring, Bellum restores the children to the new clan once all adults have joined. API version 2 alone does not enable outgoing married `RequestRelease` calls.
+
 While unemployed, minors are clanless dependents (`Special`), never tavern candidates. Only these tracked dependents bypass native coming-of-age relocation and party command. Native education and equipment still run before they become independent wanderers in town. Rehiring beforehand restores their clan-born status without consuming a slot. Children reaching adulthood in service are still retainers, not hired companions or members of the ruling family. The clan-destruction hook shelters dependents before the employer detaches adults; the daily review reunites them after delayed arrivals.
 
 On disposable saves with cheats enabled, use `civilwars.test_companion list`, then `civilwars.test_companion raid|quarrel|warning|leave <ID>` (choose one action). These are real conversations and consequences. Test both a party member and a remote retainer; save and reload during a promise or a messenger's journey. Run the harness with `--companion-loyalty` and `--household-membership`.
@@ -1350,7 +1352,7 @@ allegiance, peace, the declaration or the relevant title hierarchy. Siege status
 | `GetRetainerDependents(hero)` | Both adults' minor children in the same service, including stepchildren, without duplicates. |
 | `HasHouseholdIndenture(hero)` | Either adult has a live indenture. `HasActiveIndenture(hero)` checks only that hero. |
 | `CanLeaveService(hero)` | The registry is ready, neither adult is bound and all movers pass the current departure checks. This does not perform any required handover of duties. |
-| `IsPendingHouseholdDeparture(hero)` | The player loyalty system has a negotiation or departure pending for this member. Check separately from physical availability. |
+| `IsPendingHouseholdDeparture(hero)` | A player loyalty negotiation or departure is pending, or a released household is waiting to reunite. Defer hiring either adult while true. Check separately from physical availability. |
 
 The lordship queries are available by reflection on `BellumCivile.BellumIntegration, BellumCivile`.
 `GetPlayerNominalFiefIds()` is public, static and parameterless, returning `IReadOnlyList<string>`.
