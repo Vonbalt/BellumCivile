@@ -1027,6 +1027,7 @@ Added the ability to marry companions and retainers through personal courtship, 
 Rebalanced noble ransoms with configurable costs, corrected NPC ransom payments and added lasting gratitude memories for securing prisoners' freedom.
 Fixed a bug allowing hostages from non-aggression pacts to be rescued by prison breaks.
 Added a Warband-inspired Companion Loyalty system featuring personality-driven reactions, friendships, rivalries, complaints, promises and possible departures alongside their families, with optional Traits of Calradia integration.
+Added optional integration with Nobles and Wanderers in AI Parties v1.5.8.2 for disgruntled companions to leave the player clan with their families (spouse and minor children) and seek employment elsewhere.
 Added the ability to rename companions through the clan menu.
 Rebalanced marriage and betrothal preferences, allowing independent and mercenary captains to earn noble matches through reputation, accumulated military service and successful courtship.
 Fixed artificial relationship history, duplicate memories and unintended opinion drift, ensuring new relationships reflect characters' natural affinities and differences.
