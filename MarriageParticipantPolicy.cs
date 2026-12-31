@@ -4,6 +4,14 @@ namespace BellumCivile
 {
     internal static class MarriageParticipantPolicy
     {
+        internal static bool AtWar(Clan first, Clan second)
+        {
+            if (first.IsAtWarWith(second)) return true;
+            // Contracts change the side a company fights for, not necessarily its own clan stance.
+            IFaction a = first.MapFaction, b = second.MapFaction;
+            return a != b && (a != first || b != second) && FactionManager.IsAtWarAgainstFaction(a, b);
+        }
+
         internal static bool IsCompanion(Hero hero) => hero?.IsWanderer == true && hero.Clan != null
             && hero.CompanionOf == hero.Clan && HouseholdMembership.Supports(hero.Clan);
 

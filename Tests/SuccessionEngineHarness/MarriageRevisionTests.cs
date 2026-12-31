@@ -88,7 +88,7 @@ internal static class MarriageRevisionTests
             float chance = F("HouseholdChance", risk);
             check(chance >= .20f && chance <= .50f, "Household opportunity remains a bounded chance, never a guaranteed wedding");
         }
-        check(F("HouseholdMarriageValue", false) == 25 && F("HouseholdMarriageValue", true) == 20,
+        check(F("HouseholdMarriageValue", false) == 70 && F("HouseholdMarriageValue", true) == 50,
             "Household ordinary value favors a same-status marriage without forbidding mixed pairs");
         for (int waiting = 0; waiting < 8; waiting++)
         for (int spare = 0; spare < 8; spare++)

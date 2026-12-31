@@ -38,7 +38,7 @@ internal static partial class RetainerMarriageTests
             _suitDay = 120;
             object Call(string name, params object[] args) => AccessTools.Method(typeof(Proposal), name).Invoke(proposal, args);
             double Service(Hero member) => (double)Call("ServiceDays", member);
-            float Interest(Hero partner) => (float)Call("CourtshipInterest", partner, 95);
+            float Interest(Hero partner) => (float)Call("CourtshipInterest", partner);
             Call("IndexHousehold");
             check(Service(bride) == 50 && Service(born) == 50, "An existing adult servant gets the minimum credit on upgrade");
             Call("LeaveService", bride);
@@ -134,15 +134,13 @@ internal static partial class RetainerMarriageTests
     {
         check(h.CreateClassProcessor(typeof(PersonalCourtshipPatches)).Patch().Count >= 5,
             "The installed RomanceCampaignBehavior binds the Bellum courtship hooks");
-        check(Proposal.InterestFor(Level.CoupleDecidedThatTheyAreCompatible, 95, 0) == 5
-            && Proposal.InterestFor(Level.CoupleAgreedOnMarriage, 95, -10) == 15
-            && Proposal.InterestFor(Level.CoupleAgreedOnMarriage, 190, 0) == 15
-            && Proposal.InterestFor(Level.CoupleAgreedOnMarriage, 38, 0) == 6,
-            "Courtship stages replace rather than stack and scale down at low thresholds");
-        check(Proposal.InterestFor(Level.FailedInCompatibility, 95, -5) == -5
-            && Proposal.InterestFor(Level.FailedInPracticalities, 95, -10) == -10
-            && Proposal.InterestFor(Level.FailedInPracticalities, 95, 0) == 0
-            && Proposal.InterestFor(Level.Untested, 95, -10) == 0, "Only recent personal refusals count against the suit");
+        check(Proposal.InterestFor(Level.CoupleDecidedThatTheyAreCompatible, 0) == 5
+            && Proposal.InterestFor(Level.CoupleAgreedOnMarriage, -10) == 15,
+            "Courtship stages give fixed, non-stacking interest independent of the acceptance threshold");
+        check(Proposal.InterestFor(Level.FailedInCompatibility, -5) == -5
+            && Proposal.InterestFor(Level.FailedInPracticalities, -10) == -10
+            && Proposal.InterestFor(Level.FailedInPracticalities, 0) == 0
+            && Proposal.InterestFor(Level.Untested, -10) == 0, "Only recent personal refusals count against the suit");
         check(Proposal.HouseholdInterest(100, 49.99, true) == 0 && Proposal.HouseholdInterest(9, 150, true) == 0
             && Proposal.HouseholdInterest(10, 50, false) < Proposal.HouseholdConsent
             && Proposal.HouseholdInterest(30, 50, false) == Proposal.HouseholdConsent

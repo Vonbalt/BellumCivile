@@ -1343,8 +1343,8 @@ namespace BellumCivile
         public const float MarriageScoreDynasticNeedScale = 0.65f;
         public const float MarriageScoreSameKingdom = 45f;
         public const float MarriageScoreRetainerPenalty = 25f;
-        public const float MarriageHouseholdMarriageValue = 20f;
-        public const float MarriageHouseholdSameStatusValue = 5f;
+        public const float MarriageHouseholdMarriageValue = 50f;
+        public const float MarriageHouseholdSameStatusValue = 20f;
         public const float MarriageHouseholdStaffGain = 30f;
         public const float MarriageHouseholdStaffLoss = 20f;
         public const float MarriageHouseholdAnnualChance = .20f;
@@ -1355,6 +1355,7 @@ namespace BellumCivile
         public const float MarriageScorePersonalRelationScale = 0.20f;
         public const float MarriageScoreAgePenalty = 0.75f;
         public const float MarriageScoreRankGapPenalty = 18f;
+        public const float MarriageAdditionalTierPenalty = 12f;
         public const float MarriageScoreRankGapDesperationNeed = 90f;
         public const float MarriageScoreRankGapMaxDesperationReduction = 0.75f;
         public const float MarriageScoreRulerPacifyBase = 35f;

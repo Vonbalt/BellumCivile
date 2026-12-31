@@ -25,7 +25,7 @@ namespace BellumCivile.Behaviors
         private PlayerMarriageAgreement _agreement;
         private BetrothalRecord _betrothal;
         private TextObject _termsText, _termsFailure;
-        private bool _termsRefused;
+        private TextObject _termsRefused;
         private bool _householdFull;
         private DirectBetrothalOutcome _pledgeOutcome;
         private readonly List<(Settlement Village, int Income)> _estates = new List<(Settlement, int)>();
@@ -137,9 +137,8 @@ namespace BellumCivile.Behaviors
             starter.AddDialogLine("bc_specific_marriage_household_full", terms + "_prompt", household,
                 "{=BC_Marriage_HouseholdFull}Your household is full enough as it is. If these two are to wed, let them make their home in my service.",
                 () => _householdFull, SetHouseholdChoices, 125);
-            starter.AddDialogLine("bc_specific_marriage_terms_refused", terms + "_prompt", "lord_pretalk",
-                "{=BC_Marriage_DirectRefused}I fear there is little to be gained for my house in such a union.",
-                () => _termsRefused, ClearSelection, 120);
+            starter.AddDialogLine("bc_specific_marriage_terms_refused", terms + "_prompt", "lord_pretalk", reply,
+                () => ShowReply(_termsRefused), ClearSelection, 120);
             starter.AddDialogLine("bc_specific_marriage_terms_unavailable", terms + "_prompt", "lord_pretalk", reply,
                 () => ShowReply(_termsFailure), ClearSelection, 110);
             starter.AddDialogLine(terms + "_prompt", terms + "_prompt", terms, reply,
@@ -422,8 +421,54 @@ namespace BellumCivile.Behaviors
             return terms.SetTextVariable("HOUSE", agreement.Destination.Name);
         }
 
-        private TextObject SpokenInterest(MarriageInterest interest, bool dynastic)
+        private TextObject SpokenInterest(MarriageInterest interest, bool dynastic, MarriageStanding standing)
         {
+            if (!dynastic)
+            {
+                if (interest == MarriageInterest.Unacceptable)
+                    return new TextObject("{=BC_Suit_RetainerNo}Those who serve me are under my protection. I am not persuaded this match would be for the best.");
+                if (interest == MarriageInterest.Low)
+                    return new TextObject("{=BC_Suit_RetainerLow}I would not stand in the way of a good marriage, but I must see that those who serve me are provided for.");
+            }
+            else if (interest == MarriageInterest.Unacceptable)
+            {
+                switch (standing)
+                {
+                    case MarriageStanding.Unknown:
+                        return new TextObject(SpeakerIsSpouse
+                            ? "{=BC_Suit_StrangerSelf}You may yet make a name for yourself. But I cannot stake the future of my house on what you might become."
+                            : "{=BC_Suit_Stranger}You may yet make a name for yourself. For now, I would sooner see my kin wed into a house I know.");
+                    case MarriageStanding.Hired:
+                        return new TextObject("{=BC_Suit_Foreign}Today you draw another sovereign's pay, Captain. What assurance have I that tomorrow you will not be riding against us?");
+                    case MarriageStanding.Local:
+                        return new TextObject("{=BC_Suit_Local}I welcome your sword in our service, Captain. But a contract lasts only so long as the pay, and a marriage is for life.");
+                    case MarriageStanding.Renowned:
+                    case MarriageStanding.Experienced:
+                        return new TextObject("{=BC_Suit_Road}It is not your courage I doubt, Captain. I have known too many good soldiers who prospered one summer and went hungry the next.");
+                    case MarriageStanding.Established:
+                    case MarriageStanding.Former:
+                        return new TextObject("{=BC_Suit_Thanks}I have not forgotten what your company has done for this realm. Even so, I cannot give my consent.");
+                }
+                return new TextObject("{=BC_Marriage_DirectRefused}I fear there is little to be gained for my house in such a union.");
+            }
+            else if (standing == MarriageStanding.Established || standing == MarriageStanding.Former)
+            {
+                if (interest == MarriageInterest.Low)
+                    return new TextObject("{=BC_Suit_Assurances}You have ridden beneath our banners often enough for me to know your worth. Give me some assurances, and we may yet agree.");
+                return new TextObject(SpeakerIsSpouse
+                    ? "{=BC_Suit_FaithSelf}Your company has stood by us through hard days. I would gladly be joined to your house in marriage."
+                    : "{=BC_Suit_Faith}Your company has given this realm better service than some who hold their lands by birth. I would be proud to call you kin.");
+            }
+            else if (standing == MarriageStanding.Renowned)
+            {
+                if (interest == MarriageInterest.Low)
+                    return new TextObject("{=BC_Suit_FameLow}I have heard your company praised at more than one court. Let us see whether your terms are as good as your name.");
+                return new TextObject(SpeakerIsSpouse
+                    ? "{=BC_Suit_FameSelf}I knew your banner long before we met. I would be glad to count myself among your kin."
+                    : "{=BC_Suit_Fame}There are lords with ancient names who have done far less to earn them than you have done to earn yours. I welcome the match.");
+            }
+            else if (interest == MarriageInterest.Low && (standing == MarriageStanding.Hired || standing == MarriageStanding.Local))
+                return new TextObject("{=BC_Suit_Terms}If you were sworn to our sovereign, I might agree more readily. As it is, Captain, I shall want some assurances.");
             if (interest == MarriageInterest.Low)
                 return new TextObject("{=BC_Marriage_DirectLow}I have my reservations about this match, but we may yet come to an agreement.");
             if (interest == MarriageInterest.Medium)
@@ -464,7 +509,7 @@ namespace BellumCivile.Behaviors
             _maternal = matrilineal;
             _selectedEstate = estate;
             _estates.Clear();
-            _agreement = null; _betrothal = null; _termsText = null; _termsRefused = false; _termsFailure = null;
+            _agreement = null; _betrothal = null; _termsText = _termsRefused = _termsFailure = null;
             _householdFull = false;
             _pledgeOutcome = DirectBetrothalOutcome.None;
             if (!HasSelectedMarriagePair()) return;
@@ -477,9 +522,21 @@ namespace BellumCivile.Behaviors
             { _householdFull = true; return; }
             int threshold = BellumCivileOptions.MarriageAcceptanceThreshold;
             float score = BellumMarriageStrategyHelper.DirectProposalScore(_selectedOtherHero, _selectedPlayerHero, destination, pledge);
-            if (PlayerIsSpouse && !pledge) score += CourtshipInterest(_selectedOtherHero, threshold);
+            float courtship = PlayerIsSpouse && !pledge ? CourtshipInterest(_selectedOtherHero) : 0;
+            score += courtship;
+            bool dynastic = MarriageParticipantPolicy.IsDynasticPair(_selectedPlayerHero, _selectedOtherHero);
+            var standing = MarriageStandingRules.Assess(_selectedPlayerHero.Clan,
+                BellumMarriageStrategyHelper.MarriagePoliticalRealm(_selectedPlayerHero.Clan),
+                BellumMarriageStrategyHelper.MarriagePoliticalRealm(_selectedOtherHero.Clan));
             MarriageInterest interest = DirectMarriageNegotiation.Interest(score, threshold);
-            if (interest == MarriageInterest.Unacceptable) { _termsRefused = true; return; }
+            if (interest == MarriageInterest.Unacceptable)
+            {
+                _termsRefused = SpokenInterest(interest, dynastic, standing);
+                if (BellumCivileDebug.ShowInGameMessages)
+                    BellumCivileDebug.Trace("marriage", $"direct refusal; npc={_selectedOtherHero.Clan.StringId}; destination={destination.StringId}; "
+                        + $"betrothal={pledge}; dynastic={dynastic}; standing={standing}; courtship={courtship}; score={score:0.##}/{threshold}; floor={threshold * .75:0.##}.", requestInGameDisplay: true);
+                return;
+            }
 
             var agreement = PlayerMarriageAgreement.Create(_selectedPlayerHero, _selectedOtherHero, destination, true);
             agreement.RetainerElevationNegotiated = AskingForRetainer;
@@ -536,7 +593,6 @@ namespace BellumCivile.Behaviors
             if (!agreement.Separate && new MarriageHouseholdPolicy().CrownHeirs.Contains(agreement.Departing))
                 terms = new TextObject("{=BC_Marriage_SpokenCrownRights}{TERMS} {HEIR} would still stand to inherit the throne and might then leave to found a new royal house.")
                     .SetTextVariable("TERMS", terms).SetTextVariable("HEIR", agreement.Departing.Name);
-            bool dynastic = MarriageParticipantPolicy.IsDynasticPair(agreement.Player, agreement.Other);
             if (dynastic && estate == null)
             {
                 var choices = MarriageEstate.Options(destination, agreement.Departing,
@@ -565,11 +621,11 @@ namespace BellumCivile.Behaviors
                     : "{=BC_Marriage_DirectAlliance}The wedding would make our houses allies.")
                 : "{=BC_Marriage_DirectNoAlliance}This marriage would carry no pledge of alliance.");
             _termsText = new TextObject("{=BC_Marriage_SpokenTerms}{INTEREST} {TERMS} {ALLIANCE} {PAYMENT}")
-                .SetTextVariable("INTEREST", SpokenInterest(interest, dynastic)).SetTextVariable("TERMS", terms)
+                .SetTextVariable("INTEREST", SpokenInterest(interest, dynastic, standing)).SetTextVariable("TERMS", terms)
                 .SetTextVariable("ALLIANCE", alliance).SetTextVariable("PAYMENT", payment);
             if (BellumCivileDebug.ShowInGameMessages)
                 BellumCivileDebug.Trace("marriage", $"direct proposal; npc={agreement.OtherHouse.StringId}; destination={destination.StringId}; "
-                    + $"betrothal={pledge}; interest={interest}; score={score:0.##}/{threshold}; dowry={quote}.", requestInGameDisplay: true);
+                    + $"betrothal={pledge}; standing={standing}; courtship={courtship}; interest={interest}; score={score:0.##}/{threshold}; dowry={quote}.", requestInGameDisplay: true);
         }
 
         private static bool ShowReply(TextObject reply)
@@ -705,7 +761,7 @@ namespace BellumCivile.Behaviors
             _agreement = null;
             _betrothal = null;
             _termsText = _termsFailure = null;
-            _termsRefused = false;
+            _termsRefused = null;
             _householdFull = false;
             _pledgeOutcome = DirectBetrothalOutcome.None;
             _selectedPlayerHero = null;

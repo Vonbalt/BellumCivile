@@ -2,9 +2,20 @@ using System;
 using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.SaveSystem;
 
 namespace BellumCivile.Behaviors
 {
+    internal sealed class CompanyServiceRecord
+    {
+        [SaveableField(1)] internal Clan Company;
+        [SaveableField(2)] internal Kingdom Employer;
+        [SaveableField(3)] internal double Completed;
+        [SaveableField(4)] internal double Started = -1;
+
+        internal double Days(double today) => Completed + (Started < 0 ? 0 : Math.Max(0, today - Started));
+    }
+
     /// <summary>
     /// Records the political history shared by mercenary houses and their employers without
     /// turning temporary civil-war transfers into lasting favors or grievances.
@@ -14,7 +25,12 @@ namespace BellumCivile.Behaviors
         private const float ServiceMemoryYears = 3f;
         private const float LongServiceMemoryYears = 5f;
         private const float SettledContractMemoryYears = 3f;
-        private const float LongServiceDays = 100f;
+        internal const int LongServiceDays = 100;
+        internal const int ExperiencedDays = 50;
+        internal const int RenownedRealms = 3;
+
+        private List<CompanyServiceRecord> _service = new List<CompanyServiceRecord>();
+        private readonly Dictionary<Clan, List<CompanyServiceRecord>> _byCompany = new Dictionary<Clan, List<CompanyServiceRecord>>();
 
         private Dictionary<string, float> _contractStartDaysByClanId = new Dictionary<string, float>(StringComparer.Ordinal);
         private readonly HashSet<string> _honorablySettledDepartures = new HashSet<string>(StringComparer.Ordinal);
@@ -30,13 +46,86 @@ namespace BellumCivile.Behaviors
         {
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
             CampaignEvents.OnClanChangedKingdomEvent.AddNonSerializedListener(this, OnClanChangedKingdom);
+            // Native service can also end on becoming a vassal, without a LeaveAsMercenary notification.
+            CampaignEvents.OnMercenaryServiceStartedEvent.AddNonSerializedListener(this, (clan, _) =>
+            {
+                if (RecordsService(clan)) BeginService(clan, clan.Kingdom, CampaignTime.Now.ToDays);
+            });
+            CampaignEvents.OnMercenaryServiceEndedEvent.AddNonSerializedListener(this, (clan, _) =>
+                EndService(clan, CampaignTime.Now.ToDays));
         }
 
         public override void SyncData(IDataStore dataStore)
         {
             dataStore.SyncData("BellumCivile_MercenaryRelationContractStarts", ref _contractStartDaysByClanId);
+            dataStore.SyncData("BC_CompanyServiceByRealm", ref _service);
+            if (dataStore.IsLoading)
+            {
+                _service = _service ?? new List<CompanyServiceRecord>();
+                _byCompany.Clear();
+                _service.RemoveAll(record => record?.Company == null || record.Employer == null);
+                foreach (var record in _service) Index(record);
+            }
             EnsureCollectionsInitialized();
             Instance = this;
+        }
+
+        private static bool RecordsService(Clan clan) => clan?.Kingdom != null && clan.IsUnderMercenaryService
+            && DynamicRelationBehavior.IsRelationshipMercenaryClan(clan)
+            && !BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(clan.Kingdom);
+
+        private void Index(CompanyServiceRecord record)
+        {
+            if (!_byCompany.TryGetValue(record.Company, out var entries))
+                _byCompany[record.Company] = entries = new List<CompanyServiceRecord>();
+            entries.Add(record);
+        }
+
+        internal void BeginService(Clan clan, Kingdom realm, double day)
+        {
+            CompanyServiceRecord current = null;
+            if (_byCompany.TryGetValue(clan, out var entries))
+                foreach (var record in entries)
+                {
+                    if (record.Employer == realm) current = record;
+                    else if (record.Started >= 0) Complete(record, day);
+                }
+            if (current == null)
+            {
+                current = new CompanyServiceRecord { Company = clan, Employer = realm };
+                _service.Add(current);
+                Index(current);
+            }
+            if (current.Started < 0) current.Started = day;
+        }
+
+        private static void Complete(CompanyServiceRecord record, double day)
+        {
+            record.Completed = record.Days(day);
+            record.Started = -1;
+        }
+
+        internal void EndService(Clan clan, double day)
+        {
+            if (clan == null || !_byCompany.TryGetValue(clan, out var entries)) return;
+            foreach (var record in entries)
+                if (record.Started >= 0) Complete(record, day);
+        }
+
+        internal (bool Experienced, bool Renowned, bool Established) Reputation(Clan clan, Kingdom local, double day)
+        {
+            if (!_byCompany.TryGetValue(clan, out var entries)) return default;
+            double total = 0;
+            int realms = 0;
+            bool established = false;
+            foreach (var record in entries)
+            {
+                double days = record.Days(day);
+                total += days;
+                if (days >= ExperiencedDays) realms++;
+                if (record.Employer == local && days >= LongServiceDays) established = true;
+            }
+            return (total >= ExperiencedDays, realms >= RenownedRealms, established);
         }
 
         internal void MarkPlayerDebtPaid(Clan mercenaryClan)
@@ -61,18 +150,14 @@ namespace BellumCivile.Behaviors
 
             foreach (Clan clan in Clan.All)
             {
-                if (clan == null
-                    || !clan.IsUnderMercenaryService
-                    || !DynamicRelationBehavior.IsRelationshipMercenaryClan(clan)
-                    || clan.Kingdom == null
-                    || BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(clan.Kingdom)
-                    || _contractStartDaysByClanId.ContainsKey(clan.StringId))
+                if (!RecordsService(clan)) continue;
+                // Older saves only know the start of the current contract.
+                if (!_contractStartDaysByClanId.TryGetValue(clan.StringId, out float start))
                 {
-                    continue;
+                    start = CurrentDay - Math.Max(0f, clan.LastFactionChangeTime.ElapsedDaysUntilNow);
+                    _contractStartDaysByClanId[clan.StringId] = start;
                 }
-
-                float elapsedDays = Math.Max(0f, clan.LastFactionChangeTime.ElapsedDaysUntilNow);
-                _contractStartDaysByClanId[clan.StringId] = CurrentDay - elapsedDays;
+                BeginService(clan, clan.Kingdom, Math.Min(CurrentDay, Math.Max(0, start)));
             }
         }
 

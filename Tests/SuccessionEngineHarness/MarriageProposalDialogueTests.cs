@@ -149,6 +149,19 @@ internal static class MarriageProposalDialogueTests
             var surprised = Lines["bc_specific_marriage_retainer_reply"];
             check((bool)surprised.Condition.DynamicInvoke() && surprised.Output == "bc_specific_marriage_household",
                 "Asking for a retainer to enter the player's family receives the special reply");
+            string Reply(MarriageInterest interest, bool noble, MarriageStanding status) =>
+                ((TextObject)AccessTools.Method(typeof(SpecificMarriageProposalBehavior), "SpokenInterest")
+                    .Invoke(proposal, new object[] { interest, noble, status })).GetID();
+            check(Reply(MarriageInterest.Unacceptable, false, MarriageStanding.Hired) == "BC_Suit_RetainerNo"
+                && Reply(MarriageInterest.Unacceptable, true, MarriageStanding.Hired) == "BC_Suit_Foreign"
+                && Reply(MarriageInterest.Low, true, MarriageStanding.Established) == "BC_Suit_Assurances"
+                && Reply(MarriageInterest.High, true, MarriageStanding.Renowned) == "BC_Suit_Fame",
+                "Refusals distinguish household security from service abroad; good names earn recognition");
+            _speaker = other;
+            check(Reply(MarriageInterest.Medium, true, MarriageStanding.Established) == "BC_Suit_FaithSelf"
+                && Reply(MarriageInterest.Unacceptable, true, MarriageStanding.Unknown) == "BC_Suit_StrangerSelf",
+                "A clan head discussing their own marriage speaks for themself");
+            _speaker = speaker;
             var femaleHouse = Lines["bc_specific_marriage_household_True"];
             var maleHouse = Lines["bc_specific_marriage_household_False"];
             check(!(bool)femaleHouse.Clickable.DynamicInvoke(new object[] { null })

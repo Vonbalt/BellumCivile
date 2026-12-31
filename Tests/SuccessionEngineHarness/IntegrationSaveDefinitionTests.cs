@@ -25,7 +25,7 @@ internal static class IntegrationSaveDefinitionTests
         typeof(TitleAcquiredMapNotification), typeof(CourtTermPreparationRecord), typeof(InternalPeaceCourierNotice), typeof(CivilWarRestitutionDemand),
         typeof(CourtClientMotionRecord), typeof(CourtClientMotionDecision), typeof(CourtClientMotionDecision.MotionOutcome), typeof(ClientKingdomRecord),
         typeof(ClaimFeudRecord), typeof(SuccessionDispatch), typeof(BellumCivile.Behaviors.CompanionService),
-        typeof(BellumCivile.Behaviors.WanderingHousehold) };
+        typeof(BellumCivile.Behaviors.WanderingHousehold), typeof(BellumCivile.Behaviors.CompanyServiceRecord) };
     private static Type ContainerOf(Type record) => record == typeof(CourtTermPreparationRecord) || record == typeof(InternalPeaceCourierNotice)
         ? typeof(Dictionary<,>).MakeGenericType(typeof(string), record) : typeof(List<>).MakeGenericType(record);
     private static bool OnlyLists(Type type) => type == typeof(Dictionary<string, int>) || Records.Any(record => type == ContainerOf(record));
@@ -50,6 +50,8 @@ internal static class IntegrationSaveDefinitionTests
                 "Retainer service record preserves the existing CrownChange save ID");
             check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 184))?.Type ==
                 typeof(BellumCivile.Behaviors.CompanionRequestQuest), "Companion request journal has its own native save ID");
+            check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 185))?.Type ==
+                typeof(BellumCivile.Behaviors.CompanyServiceRecord), "Mercenary service history has a separate save ID");
             check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 171))?.Type == typeof(CouncilBrief)
                 && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 172))?.Type == typeof(CouncilErrandQuest),
                 "Council offer and journal quest have separate, registered save IDs");

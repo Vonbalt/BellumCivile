@@ -508,6 +508,7 @@ internal static class Program
             {
                 MarriageRevisionTests.Run(Check);
                 MarriageMatchmakingTests.Run(Check);
+                MarriageStandingTests.Run(Check);
                 Console.WriteLine($"{_checks} marriage revision checks passed.");
             }
             else if (args.Contains("--marriage-households"))

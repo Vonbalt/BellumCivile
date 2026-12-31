@@ -47,14 +47,13 @@ namespace BellumCivile.Behaviors
             _rebuffs[(critical ? "critical:" : "") + partner.StringId] = now + CampaignTime.DaysInSeason;
         }
 
-        internal static float InterestFor(Level level, int threshold, int rebuff)
+        internal static float InterestFor(Level level, int rebuff)
         {
             if (level == Level.FailedInCompatibility || level == Level.FailedInPracticalities) return rebuff;
-            int bonus = level == Level.CoupleAgreedOnMarriage ? 15 : level == Level.CoupleDecidedThatTheyAreCompatible ? 5 : 0;
-            return bonus * Math.Min(1f, threshold / 95f);
+            return level == Level.CoupleAgreedOnMarriage ? 15 : level == Level.CoupleDecidedThatTheyAreCompatible ? 5 : 0;
         }
 
-        private float CourtshipInterest(Hero partner, int threshold)
+        private float CourtshipInterest(Hero partner)
         {
             if (partner?.StringId == null || Campaign.Current?.Romance == null
                 || !BellumCivileOptions.EnableBellumStrategicMarriageLogic) return 0;
@@ -66,7 +65,7 @@ namespace BellumCivile.Behaviors
                 else if (_rebuffs.TryGetValue(partner.StringId, out end) && end > CampaignTime.Now.ToDays)
                     penalty = -5;
             }
-            return InterestFor(Romance.GetRomanticLevel(Hero.MainHero, partner), threshold, penalty);
+            return InterestFor(Romance.GetRomanticLevel(Hero.MainHero, partner), penalty);
         }
 
         private void RegisterCourtship(CampaignGameStarter starter, string household)
@@ -169,7 +168,7 @@ namespace BellumCivile.Behaviors
         private bool CourtshipReply()
         {
             if (!PlayerIsSpouse || _selectedOtherHero == null || _selectedOtherHero.IsChild) return false;
-            float interest = CourtshipInterest(_selectedOtherHero, 95);
+            float interest = CourtshipInterest(_selectedOtherHero);
             if (interest == 0 || interest == 5 || !HasSelectedMarriagePair()) return false;
             string line;
             if (SpeakerIsSpouse)

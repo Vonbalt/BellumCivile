@@ -80,8 +80,10 @@ namespace BellumCivile.Behaviors
             {
                 if (_playerTies.TryGetValue(npcHouse, out var tie)) return tie;
                 var realm = Realms[playerHouse];
-                bool domestic = realm != null && realm == Realms[npcHouse];
                 float politics = PoliticalValue(playerHouse, npcHouse);
+                if (MarriageStandingRules.Unsworn(playerHouse, realm) || MarriageStandingRules.Unsworn(npcHouse, Realms[npcHouse]))
+                    return _playerTies[npcHouse] = (politics, false, false);
+                bool domestic = realm == Realms[npcHouse];
                 // Foreign royal ties remain possible, but routine matches give domestic ties priority.
                 var bloc = domestic && politics > 0f ? Factions?.GetIdeologicalFaction(playerHouse) : null;
                 bool sameCourt = bloc != null && bloc == Factions.GetIdeologicalFaction(npcHouse);

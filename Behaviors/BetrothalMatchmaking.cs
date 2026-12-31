@@ -22,24 +22,39 @@ namespace BellumCivile.Behaviors
             Math.Max(0d, Adulthood - Math.Min(first.Age, second.Age));
 
         internal static float ProposalScore(MarriageHouseholdPolicy policy, Hero member, Hero counterpart, Clan destination,
-            double delay, float risk, float politics) =>
-            BetrothalScore(member, counterpart, destination, delay, risk, politics)
+            double delay, float risk, float politics, Dictionary<Clan, Kingdom> realms) =>
+            BetrothalScore(member, counterpart, destination, delay, risk, politics, realms)
             - (policy.Separate(member, counterpart) ? policy.AuthorityCost(member, counterpart, destination) : 0);
 
         internal static float BetrothalScore(Hero member, Hero counterpart, Clan destination, double delay,
-            float? knownRisk = null, float politics = 0f)
+            float risk, float politics, Dictionary<Clan, Kingdom> realms)
         {
             var house = member.Clan;
             var other = counterpart.Clan;
-            float risk = knownRisk ?? BellumMarriageStrategyHelper.PlayerMarriageHouseRisk(house);
-            float score = 68f + house.GetRelationWithClan(other) * .35f + politics;
-            if (house.Kingdom != null && house.Kingdom == other.Kingdom) score += 15;
+            var realm = realms[house];
+            var target = realms[other];
+            var standing = MarriageStandingRules.Assess(other, target, realm);
+            bool dynastic = MarriageParticipantPolicy.IsDynasticPair(member, counterpart);
+            float score = 68f + house.GetRelationWithClan(other) * .35f;
+            if (dynastic)
+            {
+                score += politics;
+                if (standing != MarriageStanding.Sworn || MarriageStandingRules.Unsworn(house, realm))
+                    score += 15 - standing.Reluctance();
+                else if (realm == target) score += 15;
+                score -= MarriageHealthRules.RankGap(house.Tier, other.Tier) * MarriageHealthRules.PreferenceScale(risk);
+                score += Math.Min(15, Math.Max(0, other.Tier - house.Tier) * 5);
+            }
+            else
+            {
+                var home = destination == other ? standing : MarriageStandingRules.Assess(house, realm, target);
+                score += home.Provision(realm != null && realm == target);
+            }
             if (member.Culture == counterpart.Culture) score += 6;
             score += BellumMarriageStrategyHelper.MarriageFaithPreference(member, counterpart);
             if (member.IsChild && counterpart.IsChild) score += 12;
             else score -= 10;
             if (destination == house) score += 20 * risk;
-            score += Math.Min(15, Math.Max(0, other.Tier - house.Tier) * 5);
             return score - BetrothalRules.DelayCost(delay);
         }
 
@@ -129,9 +144,9 @@ namespace BellumCivile.Behaviors
                 bool canPay = MarriagePayments.CanPay(possible, deposit)
                     && (deposit == 0 || MarriagePayments.Wallet(possible == house ? other : house) != null);
                 if (!canPay && context.FundingDiagnostics == null) continue;
-                float firstScore = BetrothalBehavior.ProposalScore(context.Households, first, second, possible, delay, firstRisk, firstPolitics);
+                float firstScore = BetrothalBehavior.ProposalScore(context.Households, first, second, possible, delay, firstRisk, firstPolitics, context.Realms);
                 float secondScore = playerResponds ? firstScore
-                    : BetrothalBehavior.ProposalScore(context.Households, second, first, possible, delay, secondRisk, secondPolitics);
+                    : BetrothalBehavior.ProposalScore(context.Households, second, first, possible, delay, secondRisk, secondPolitics, context.Realms);
                 float score = Math.Min(firstScore, secondScore);
                 if (!canPay)
                 {
@@ -156,7 +171,7 @@ namespace BellumCivile.Behaviors
                     if (playerResponds)
                     {
                         float playerScore = BetrothalBehavior.ProposalScore(context.Households, second, first, possible, delay,
-                            context.Health(other).Risk, context.PoliticalValue(other, house));
+                            context.Health(other).Risk, context.PoliticalValue(other, house), context.Realms);
                         if (!context.TryRankPlayerOffer(second, first, possible, playerScore, firstScore, threshold,
                             (first.IsFemale ? first : second).Age <= 45f, out rank))
                         {

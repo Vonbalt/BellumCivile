@@ -151,7 +151,7 @@ namespace BellumCivile.Behaviors
             && (first.IsChild || second.IsChild) && CompatibleFamilies(first, second);
 
         internal static bool CompatibleFamilies(Hero first, Hero second) =>
-            !AtWar(first.Clan, second.Clan) && !KinWithin(first, second, 3)
+            !MarriageParticipantPolicy.AtWar(first.Clan, second.Clan) && !KinWithin(first, second, 3)
             && (Romance.GetCourtedHeroInOtherClan(first, second) is Hero firstChoice ? firstChoice == second : true)
             && (Romance.GetCourtedHeroInOtherClan(second, first) is Hero secondChoice ? secondChoice == first : true);
 
@@ -165,8 +165,6 @@ namespace BellumCivile.Behaviors
             return Compare(first, depth);
         }
 
-        private static bool AtWar(Clan first, Clan second) => first.IsAtWarWith(second)
-            || first.Kingdom != null && second.Kingdom != null && first.Kingdom.IsAtWarWith(second.Kingdom);
 
         internal static bool CanSetDestination(Hero first, Hero second, Clan destination, MarriageHouseholdPolicy policy)
         {
@@ -437,7 +435,7 @@ namespace BellumCivile.Behaviors
             if (BetrothalRules.DelayExpired(p.FirstDelayedDay, Day)) End(p, "wedding_remained_unavailable");
         }
 
-        private static bool TemporaryBlocker(BetrothalRecord p) => AtWar(p.FirstHouse, p.SecondHouse)
+        private static bool TemporaryBlocker(BetrothalRecord p) => MarriageParticipantPolicy.AtWar(p.FirstHouse, p.SecondHouse)
             || p.FirstHouse != Clan.PlayerClan && p.FirstHouse.Kingdom == null || p.SecondHouse != Clan.PlayerClan && p.SecondHouse.Kingdom == null
             || RegencyBehavior.Instance?.IsActingRegent(p.First) == true || RegencyBehavior.Instance?.IsActingRegent(p.Second) == true
             || CrownAccessionBehavior.Instance?.IsHouseholdReservedForMarriage(p.First) == true

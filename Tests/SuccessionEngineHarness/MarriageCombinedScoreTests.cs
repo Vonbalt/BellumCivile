@@ -43,7 +43,8 @@ internal static class MarriageCombinedScoreTests
             prefix: new HarmonyMethod(typeof(MarriageCombinedScoreTests), method));
         void Zero(MethodInfo target) => Patch(target, target.ReturnType == typeof(int) ? nameof(ZeroInt) : nameof(ZeroFloat));
         void Near(float actual, float expected, string label) => check(Math.Abs(actual - expected) < .001f, label);
-        float[] Scores(float riskA, float riskB, bool domestic = true, bool fertile = true, float staffRisk = 0)
+        float[] Scores(float riskA, float riskB, bool domestic = true, bool fertile = true, float staffRisk = 0,
+            bool independent = false)
         {
             var context = FormatterServices.GetUninitializedObject(contextType);
             foreach (string fieldName in new[] { "Realms", "_health", "CrownHeirs" })
@@ -52,7 +53,7 @@ internal static class MarriageCombinedScoreTests
                 field.SetValue(context, Activator.CreateInstance(field.FieldType));
             }
             var realms = (IDictionary)AccessTools.Field(contextType, "Realms").GetValue(context);
-            realms[_a] = home; realms[_b] = domestic ? home : foreign;
+            realms[_a] = independent ? null : home; realms[_b] = domestic ? home : foreign;
             var health = (IDictionary)AccessTools.Field(contextType, "_health").GetValue(context);
             foreach (var clan in new[] { _a, _b })
             {
@@ -100,10 +101,10 @@ internal static class MarriageCombinedScoreTests
             Near(repeat[1], 115, "Healthy donor values an ordinary bloodline marriage without requiring a special political objective");
             _tierA = 5; _tierB = 3;
             var survival = Scores(1, 0);
-            Near(survival[0], 186, "Endangered receiver relaxes status preference without a second urgency threshold");
+            Near(survival[0], 187.5f, "Endangered receiver relaxes status preference without a second urgency threshold");
             Near(survival[1], 135, "Other house receives its own prestige and kinship, not the receiver's urgency");
             var infertile = Scores(1, 0, fertile: false);
-            Near(infertile[0], 66, "Non-reproductive pairing has no survival bonus");
+            Near(infertile[0], 67.5f, "Non-reproductive pairing has no survival bonus");
             _tierA = _tierB = 3; _claim = 53;
             var birthright = Scores(0, 0);
             Near(birthright[0], 148, "Immediate lawful birthright enters receiving score once");
@@ -119,6 +120,14 @@ internal static class MarriageCombinedScoreTests
                 "Secure donor can consent when the foreign political tie is useful");
             Near(Scores(0, 1, domestic: false)[1], 47.5f,
                 "Endangered donor protects its line despite the same political opportunity");
+            _tierA = 2; _tierB = 4; _politicsA = _politicsB = 17;
+            Near(Scores(0, 0, independent: true)[1], 67, "An independent house earns its own military value without foreign distance");
+            _a.StartMercenaryService();
+            Near(Scores(0, 0, domestic: false)[1], 82, "A hired captain abroad has one standing deduction");
+            Near(Scores(0, 0)[1], 92, "A local mercenary is not a sworn vassal");
+            _a.EndMercenaryService(false);
+            Near(Scores(0, 0)[1], 102, "A vassal loses the mercenary disadvantage");
+            _tierA = _tierB = 3;
             _politicsA = _politicsB = 0;
             _familyA = _familyB = false;
             _claim = 53;
@@ -130,6 +139,10 @@ internal static class MarriageCombinedScoreTests
             var employer = Scores(0, 0);
             Near(employer[0], 100, "The retainer's employer tier and royal politics cannot restore a dynastic penalty or bonus");
             Near(employer[1], 100, "Marrying a retainer of a powerful house does not grant employer-house prestige");
+            _familyA = true;
+            Near(Scores(0, 0, independent: true)[1], 65, "An independent suitor can negotiate for a retainer without political credit");
+            _a.StartMercenaryService();
+            Near(Scores(0, 0)[1], 80, "An employer weighs a retainer's new home, not the prospective spouse's noble tier");
         }
         finally { harmony.UnpatchAll(harmony.Id); }
     }

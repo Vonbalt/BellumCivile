@@ -721,7 +721,7 @@ namespace BellumCivile.Behaviors
             if (clanRejection != BellumMarriageRejectionReason.None)
                 return clanRejection;
 
-            if (sponsor.IsAtWarWith(clan))
+            if (MarriageParticipantPolicy.AtWar(sponsor, clan))
                 return BellumMarriageRejectionReason.KingdomAtWar;
 
             if (AreClansOnOppositeActiveCivilWarSides(sponsor, clan, factionManager))
@@ -819,7 +819,7 @@ namespace BellumCivile.Behaviors
             if (!MarriageParticipantPolicy.SameMarriageStanding(suitor, candidate))
                 return BellumMarriageRejectionReason.DifferentStanding;
 
-            if (suitor.Clan.IsAtWarWith(candidate.Clan))
+            if (MarriageParticipantPolicy.AtWar(suitor.Clan, candidate.Clan))
                 return BellumMarriageRejectionReason.KingdomAtWar;
 
             if (AreClansOnOppositeActiveCivilWarSides(suitor.Clan, candidate.Clan, factionManager))
@@ -852,7 +852,7 @@ namespace BellumCivile.Behaviors
             if (!allowedPlayerClan && (clan.IsClanTypeMercenary || clan.IsMinorFaction || clan.IsBanditFaction || clan.StringId == "neutral"))
                 return BellumMarriageRejectionReason.MinorMercenaryOrNeutralClan;
 
-            if (clan.Kingdom == null || clan.Kingdom.IsEliminated)
+            if (clan.Kingdom == null ? !allowedPlayerClan : clan.Kingdom.IsEliminated)
                 return BellumMarriageRejectionReason.NoKingdom;
 
             return BellumMarriageRejectionReason.None;

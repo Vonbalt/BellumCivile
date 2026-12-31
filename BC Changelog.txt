@@ -1027,6 +1027,7 @@ Rebalanced noble ransoms with configurable costs, corrected NPC ransom payments 
 Fixed a bug allowing hostages from non-aggression pacts to be rescued by prison breaks.
 Added a Warband-inspired Companion Loyalty system featuring personality-driven reactions, friendships, rivalries, complaints, promises and possible departures alongside their families, with optional Traits of Calradia integration.
 Added the ability to rename companions through the clan menu.
+Rebalanced marriage and betrothal preferences, allowing independent and mercenary captains to earn noble matches through reputation, accumulated military service and successful courtship.
 
 1.2.0 DADG patch CHANGELOG
 

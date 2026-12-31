@@ -62,7 +62,7 @@ namespace BellumCivile
             else if (CrownAccessionBehavior.Instance?.IsHouseholdReservedForMarriage(player) == true
                 || CrownAccessionBehavior.Instance?.IsHouseholdReservedForMarriage(other) == true)
                 reason = new TextObject("{=BC_Marriage_AccessionPending}A pending succession must be settled before this marriage can proceed.");
-            else if (player.Clan.IsAtWarWith(other.Clan))
+            else if (MarriageParticipantPolicy.AtWar(player.Clan, other.Clan))
                 reason = new TextObject("{=BC_Marriage_AtWar}Our houses cannot conclude this marriage while at war.");
             else
             {

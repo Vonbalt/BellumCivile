@@ -110,7 +110,7 @@ namespace BellumCivile.Behaviors
             if (!BellumMarriageStrategyHelper.MarriageProspectEligible(prospect.First)
                 || !BellumMarriageStrategyHelper.MarriageProspectEligible(prospect.Second)
                 || HasMarriageOfferFor(prospect.First) || HasMarriageOfferFor(prospect.Second)
-                || prospect.FirstHouse.IsAtWarWith(prospect.SecondHouse)
+                || MarriageParticipantPolicy.AtWar(prospect.FirstHouse, prospect.SecondHouse)
                 || CourtAgendaBehavior.Current?.HasDynasticReservation(prospect.First, prospect.Second) == true)
             { RemoveMarriageProspect(prospect, "eligibility_changed"); return true; }
             if (!BellumMarriageStrategyHelper.MarriageParticipantReady(prospect.First)

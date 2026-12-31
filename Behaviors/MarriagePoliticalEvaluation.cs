@@ -51,8 +51,11 @@ namespace BellumCivile.Behaviors
             {
                 var realm = Realms[house];
                 var target = Realms[other];
-                if (realm == null || target == null || house == other || house.IsAtWarWith(other)
+                if (house == other || MarriageParticipantPolicy.AtWar(house, other)
                     || MarriageAllianceHelper.HasMarriageAlliance(house, other)) return 0;
+                // A contract promises the company's swords, not the Crown's influence or alliances.
+                if (MarriageStandingRules.Unsworn(house, realm) || MarriageStandingRules.Unsworn(other, target))
+                    return MarriagePoliticalRules.DomesticPartner(ClanStrength(house), ClanStrength(other), 0, false);
                 if (realm == target)
                 {
                     // Rulers retain pacification incentives; ordinary houses value useful supporters.

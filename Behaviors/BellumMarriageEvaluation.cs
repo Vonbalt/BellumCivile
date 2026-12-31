@@ -61,24 +61,28 @@ namespace BellumCivile.Behaviors
                 BellumMarriageEvaluationStats stats, bool allowTemporary,
                 Dictionary<Clan, List<Hero>> participants, Dictionary<Clan, Kingdom> realms)
             {
+                void Collect(Clan clan)
+                {
+                    if (houses != null && !houses.Contains(clan) || !IsStrategicMarriageClanAllowed(clan, includePlayer)) return;
+                    realms[clan] = MarriagePoliticalRealm(clan);
+                    participants[clan] = new List<Hero>();
+                    foreach (var hero in HouseholdMembership.Members(clan))
+                    {
+                        if (stats != null) stats.ParticipantChecks++;
+                        var rejection = GetOfferParticipantRejectionReason(hero, includePlayer, allowTemporary);
+                        if (rejection != BellumMarriageRejectionReason.None) { stats?.AddRejection(rejection); continue; }
+                        participants[clan].Add(hero);
+                        if (stats != null) stats.EligibleParticipants++;
+                    }
+                }
                 foreach (Kingdom realm in Kingdom.All)
                 {
                     if (realm == null || realm.IsEliminated || houses != null && !houses.Any(c => c.Kingdom == realm)) continue;
-                    foreach (Clan clan in realm.Clans)
-                    {
-                        if (houses != null && !houses.Contains(clan) || !IsStrategicMarriageClanAllowed(clan, includePlayer)) continue;
-                        realms[clan] = MarriagePoliticalRealm(clan);
-                        participants[clan] = new List<Hero>();
-                        foreach (var hero in HouseholdMembership.Members(clan))
-                        {
-                            if (stats != null) stats.ParticipantChecks++;
-                            var rejection = GetOfferParticipantRejectionReason(hero, includePlayer, allowTemporary);
-                            if (rejection != BellumMarriageRejectionReason.None) { stats?.AddRejection(rejection); continue; }
-                            participants[clan].Add(hero);
-                            if (stats != null) stats.EligibleParticipants++;
-                        }
-                    }
+                    foreach (Clan clan in realm.Clans) Collect(clan);
                 }
+                // Independent players are not in any realm roster. Do not enroll NPC companies.
+                var player = Clan.PlayerClan;
+                if (includePlayer && player != null && player.Kingdom == null) Collect(player);
             }
 
             public Clan HouseholdDestination(Hero first, Hero second)
@@ -422,7 +426,7 @@ namespace BellumCivile.Behaviors
             var context = new EvaluationContext(factions, true, stats: stats);
             if (!context.Participants.TryGetValue(Clan.PlayerClan, out var members))
             {
-                diagnostics = "player clan is not eligible for strategic offers (it must belong to an active kingdom)";
+                diagnostics = "player clan is not eligible for strategic offers";
                 return matches;
             }
             var availableMembers = members.Where(h => (playerMember == null || h == playerMember) && !MarriageReserved(h)).ToList();
@@ -597,12 +601,14 @@ namespace BellumCivile.Behaviors
             match.HasDynasticContinuity = outcome.HasReproductiveOpportunity
                 && (destination == first.Clan && context.IsBloodMember(first) && !context.FertileHousehold(first.Clan)
                     || destination == second.Clan && context.IsBloodMember(second) && !context.FertileHousehold(second.Clan));
-            match.IsDomestic = context.Realms[first.Clan] == context.Realms[second.Clan];
+            bool settled = !MarriageStandingRules.Unsworn(first.Clan, context.Realms[first.Clan])
+                && !MarriageStandingRules.Unsworn(second.Clan, context.Realms[second.Clan]);
+            match.IsDomestic = settled && context.Realms[first.Clan] == context.Realms[second.Clan];
             bool politics = MarriageParticipantPolicy.IsDynasticPair(first, second)
                 && (context.PoliticalValue(first.Clan, second.Clan) > 0f || context.PoliticalValue(second.Clan, first.Clan) > 0f);
             match.HasRoyalPolitics = match.IsDomestic && politics
                 && (context.Realms[first.Clan]?.RulingClan == first.Clan || context.Realms[second.Clan]?.RulingClan == second.Clan);
-            match.HasForeignPolitics = !match.IsDomestic && politics;
+            match.HasForeignPolitics = settled && !match.IsDomestic && politics;
             match.SuitorAcceptance = EvaluateHouse(first, second, outcome, context, match.Reasons);
             match.CandidateAcceptance = EvaluateHouse(second, first, outcome, context, match.Reasons);
             bool firstPlayer = first.Clan == Clan.PlayerClan, secondPlayer = second.Clan == Clan.PlayerClan;
@@ -640,29 +646,48 @@ namespace BellumCivile.Behaviors
             float risk = family ? health.Risk : health.ManpowerRisk;
             float preference = MarriageHealthRules.PreferenceScale(risk);
             float strategy = MarriageHealthRules.StrategyScale(risk);
-            float score = realm == otherRealm ? C.MarriageScoreSameKingdom
-                : -MarriageHealthRules.ForeignDistanceCost(risk, !outcome.Separate && outcome.Destination != house);
+            float score;
+            if (dynasticPair)
+            {
+                var standing = MarriageStandingRules.Assess(other, otherRealm, realm);
+                // Substitute a standing deduction for realm diplomacy, never stack the two.
+                if (standing != MarriageStanding.Sworn || MarriageStandingRules.Unsworn(house, realm))
+                {
+                    score = C.MarriageScoreSameKingdom - standing.Reluctance();
+                    reasons.Add($"{house.StringId}: partner standing {standing} -{standing.Reluctance()}");
+                }
+                else
+                {
+                    score = realm == otherRealm ? C.MarriageScoreSameKingdom
+                        : -MarriageHealthRules.ForeignDistanceCost(risk, !outcome.Separate && outcome.Destination != house);
+                    if (AreKingdomsAllied(realm, otherRealm)) score += C.MarriageScoreAlliedKingdom;
+                }
+                if (member.Culture == spouse.Culture) score += C.MarriageScoreSameCulture;
+                score += house.GetRelationWithClan(other) * C.MarriageScoreClanRelationScale;
+                score += member.GetRelation(spouse) * C.MarriageScorePersonalRelationScale;
+            }
+            else
+            {
+                var home = outcome.Destination == house
+                    ? MarriageStandingRules.Assess(house, realm, otherRealm)
+                    : MarriageStandingRules.Assess(other, otherRealm, realm);
+                int provision = home.Provision(realm != null && realm == otherRealm);
+                score = MarriageHealthRules.HouseholdMarriageValue(family || spouseFamily) + provision;
+                if (member.Culture == spouse.Culture) score += 15;
+                score += house.GetRelationWithClan(other) * .25f + member.GetRelation(spouse) * .5f;
+                reasons.Add($"{house.StringId}: household marriage; security of new home {home} +{provision}");
+            }
             if (outcome.Separate)
             {
                 float penalty = context.Households.AuthorityCost(member, spouse, outcome.NewbornHouse);
                 score -= penalty;
                 reasons.Add($"{house.StringId}: divided authority and lineage -{penalty:0}");
             }
-            if (AreKingdomsAllied(realm, otherRealm)) score += C.MarriageScoreAlliedKingdom;
-            if (member.Culture == spouse.Culture) score += C.MarriageScoreSameCulture;
-            score += house.GetRelationWithClan(other) * C.MarriageScoreClanRelationScale;
-            score += member.GetRelation(spouse) * C.MarriageScorePersonalRelationScale;
             score -= MathF.Abs(member.Age - spouse.Age) * C.MarriageScoreAgePenalty * preference;
             // Only the house marrying down pays a status cost, once, with its own desperation.
-            float status = dynasticPair ? System.Math.Max(0, house.Tier - other.Tier) * C.MarriageScoreRankGapPenalty : 0;
+            float status = dynasticPair ? MarriageHealthRules.RankGap(house.Tier, other.Tier) : 0;
             status *= preference;
             score -= status;
-            if (!family)
-            {
-                float ordinary = MarriageHealthRules.HouseholdMarriageValue(spouseFamily);
-                score += ordinary;
-                reasons.Add($"{house.StringId}: household marriage +{ordinary:0}");
-            }
             float staff = !outcome.Separate && outcome.Destination == house ? health.StaffIncomingValue(member, spouse) : 0;
             score += staff;
             if (staff > 0) reasons.Add($"{house.StringId}: incoming service +{staff:0.##}");

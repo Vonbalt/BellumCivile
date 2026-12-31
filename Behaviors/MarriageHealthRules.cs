@@ -13,6 +13,10 @@ namespace BellumCivile.Behaviors
         internal static float HouseholdMarriageValue(bool spouseFamily) => BellumCivileConstants.MarriageHouseholdMarriageValue
             + (spouseFamily ? 0 : BellumCivileConstants.MarriageHouseholdSameStatusValue);
 
+        internal static float RankGap(int ownTier, int otherTier) => ownTier <= otherTier ? 0
+            : BellumCivileConstants.MarriageScoreRankGapPenalty
+                + (ownTier - otherTier - 1) * BellumCivileConstants.MarriageAdditionalTierPenalty;
+
         internal static float StaffShortage(int adults, int demand) => demand <= 0 ? 0 : Unit((demand - adults) / (float)demand);
 
         internal static int ServiceCapacity(int freeAdults, int endowed, int unendowed, int vacancies) =>

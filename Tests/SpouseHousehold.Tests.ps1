@@ -12,7 +12,7 @@ foreach ($file in @('CrownIncomingHouse', 'CrownAbdication', 'CrownForcedAbdicat
 $patch = Read 'Patches/SeparateSpouseHouseholdPatch.cs'
 Check ((Read 'Behaviors/PartitionSuccessionBehavior.cs') -match 'IsPendingCrownHeir\(heir\) != true') 'Preparatory partition cadets also retain children for a pending Crown heir.'
 Check ($patch -match 'HeroCreator.DeliverOffSpring' -and $patch -notmatch 'OnHeroCreated|OnGivenBirth') 'Newborn clan is selected before native initialization, not repaired after birth.'
-Check ($patch -notmatch 'Hero.MainHero|IsFemale') 'Production visit and birth household rules do not privilege player sex.'
+Check ($patch -notmatch 'IsFemale' -and $patch.Contains('(mother == player || father == player) ? player : father') -and $patch.Contains('MarriageAllianceBehavior.ChildrenHouse(mother, father)')) 'Either player parent is recognized and separate households follow the agreed lineage.'
 Check ($patch -match 'hero.IsPrisoner \|\| spouse.IsPrisoner' -and $patch -match 'IsAtWarWith') 'Spouse visits inspect both captivity and faction hostility.'
 Check ($patch -match 'party.AttachedTo' -and $patch -match 'party\?\.CurrentSettlement') 'Native attached-party and settlement location conventions remain.'
 $alliance = Read 'Behaviors/MarriageAllianceBehavior.cs'
