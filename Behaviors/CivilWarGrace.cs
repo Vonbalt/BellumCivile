@@ -157,7 +157,12 @@ namespace BellumCivile.Behaviors
         internal bool IsCivilWarGraceBlocked(FactionObject faction) => faction != null && !faction.IsIdeology
             && !faction.IsJudgmentResistance && !faction.IsCommittedCrownChallenge && HasCivilWarGrace(faction.ParentKingdom);
 
-        internal TextObject CivilWarGraceJoinBlock(FactionObject faction) => faction != null && !faction.IsIdeology
-            && !faction.IsJudgmentResistance && !faction.IsCivilWarActive() ? CivilWarGraceBlock(faction.ParentKingdom) : null;
+        internal TextObject PlayerRebellionJoinBlock(FactionObject faction)
+        {
+            if (faction == null || faction.IsIdeology || faction.IsJudgmentResistance) return null;
+            if (faction.IsUnilateralSecession)
+                return new TextObject("{=BC_Secession_JoinBlock}This house has renounced its oath alone. No other house may join its war for independence.");
+            return !faction.IsCivilWarActive() ? CivilWarGraceBlock(faction.ParentKingdom) : null;
+        }
     }
 }

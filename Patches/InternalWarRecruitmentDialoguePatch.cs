@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Reflection;
+using BellumCivile.Behaviors;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.BarterSystem;
@@ -22,6 +23,8 @@ namespace BellumCivile.Patches
             // This is the common refusal node, before native persuasion tasks are created.
             MBTextManager.SetTextVariable("LIEGE_IS_RELATIVE", feud
                 ? new TextObject("{=BC_Feud_RecruitRefusal}My house has pledged its swords in this feud. Until it is settled, I will hear no offers to change my allegiance.")
+                : Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.IsUnilateralSecessionRealm(Clan.PlayerClan?.Kingdom) == true
+                ? new TextObject("{=BC_Secession_RecruitRefusal}You broke your oath in your own name. Win your freedom first, and then we may speak of mine.")
                 : new TextObject("{=BC_CivilWar_RecruitRefusal}My house has taken its stand in this struggle for the realm. I will not abandon our cause for another liege while it remains unresolved."));
             __result = true;
             return false;

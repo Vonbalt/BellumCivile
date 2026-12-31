@@ -5,11 +5,15 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using BellumCivile;
 using BellumCivile.Behaviors;
+using BellumCivile.Patches;
 using BellumCivile.UI;
 using BellumCivile.UI.VanillaTabs.Kingdoms.Factions;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Election;
+using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.CampaignSystem.ViewModelCollection.KingdomManagement;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -59,7 +63,24 @@ internal static class CivilWarGraceTests
     private static bool Campaign(ref Campaign __result) { __result = _campaign; return false; }
     private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Days((float)_day); return false; }
     private static bool Eliminated(Kingdom __instance, ref bool __result) { __result = Gone.Contains(__instance); return false; }
-    private static bool Realm(ref Kingdom __result) { __result = _parent; return false; }
+    private static bool _detached, _startAllowed;
+    private static int _rallies, _starts, _penalties;
+    private static bool Realm(Clan __instance, ref Kingdom __result)
+    { __result = _detached && __instance == _clan ? null : _parent; return false; }
+    private static bool Settlements(ref MBReadOnlyList<Settlement> __result)
+    { __result = new MBReadOnlyList<Settlement>(new List<Settlement> { Blank<Settlement>() }); return false; }
+    private static bool Fiefs(ref MBReadOnlyList<Town> __result)
+    { __result = new MBReadOnlyList<Town>(new List<Town> { Blank<Town>() }); return false; }
+    private static bool Clans(ref MBReadOnlyList<Clan> __result)
+    { __result = new MBReadOnlyList<Clan>(new List<Clan> { _clan, _ruler }); return false; }
+    private static bool Rally() { _rallies++; return false; }
+    private static bool Penalty() { _penalties++; return false; }
+    private static bool OpenWar(FactionObject __instance, bool clearStandaloneLeaderWar, ref bool __result)
+    {
+        _starts++;
+        __result = _startAllowed && clearStandaloneLeaderWar == _detached && __instance.IsUnilateralSecession;
+        return false;
+    }
     private static bool No(ref bool __result) { __result = false; return false; }
     private static bool Active(ref bool __result) { __result = _warActive; return false; }
     private static bool Skip() => false;
@@ -482,14 +503,14 @@ internal static class CivilWarGraceTests
             court = new CourtAgendaBehavior(); manager.Items.Add(court); bloc = Faction(_parent, FactionType.Nobility); bloc.Mood = -100;
             check(!(bool)Call(court, "ShouldStartCourtCrisis", bloc, _parent), "Player-led low mood cannot turn an ordinary agenda into a new crisis during grace");
             committed = Faction(_parent); Field(committed, "_ultimatumPending", true);
-            check(Call(behavior, "CivilWarGraceJoinBlock", committed) != null && !Blocked(committed),
+            check(behavior.PlayerRebellionJoinBlock(committed) != null && !Blocked(committed),
                 "An issued ultimatum can finish but cannot recruit a new voluntary player pledge during grace");
             committed.Members.Clear(); committed.AddMember(_clan);
             check(!committed.Members.Contains(_clan), "The membership backend also rejects a new player pledge to an unstarted pending ultimatum");
             _warActive = true;
-            check(Call(behavior, "CivilWarGraceJoinBlock", committed) == null, "Joining a war already under way is not confused with starting a new rebellion");
+            check(behavior.PlayerRebellionJoinBlock(committed) == null, "Joining a war already under way is not confused with starting a new rebellion");
             _warActive = false;
-            check(Call(behavior, "CivilWarGraceJoinBlock", bloc) == null && Call(behavior, "CivilWarGraceJoinBlock", resistance) == null,
+            check(behavior.PlayerRebellionJoinBlock(bloc) == null && behavior.PlayerRebellionJoinBlock(resistance) == null,
                 "Court affiliation and resistance to judgment retain their join exceptions");
 
             Patch(AccessTools.Method(typeof(CourtAgendaBehavior), "CanChooseTermBusiness"), nameof(Yes));
@@ -576,12 +597,103 @@ internal static class CivilWarGraceTests
             check(ids.Distinct().Count() == ids.Length
                 && ids.Where(id => id <= 38).OrderBy(id => id).SequenceEqual(Enumerable.Range(1, 38)),
                 "Judgment and committed-crisis marker IDs survive later additions to the faction save record");
+            check(ids.Contains(56), "The unilateral secession flag is saved without reusing an existing field");
+
+            Setup();
+            TestSecession(check, harmony, Patch, behavior, active, (BellumCivileSettings)settings, shell);
         }
         finally
         {
             harmony.UnpatchAll(harmony.Id); settingsCache.SetValue(null, oldSettings); ticks.SetValue(null, oldTicks);
             for (int i = 0; i < calendar.Length; i++) calendar[i].SetValue(null, oldCalendar[i]);
-            _campaign = null;
+            _campaign = null; _detached = false;
         }
+    }
+
+    private static void TestSecession(Action<bool, string> check, Harmony harmony, Action<MethodBase, string> patch,
+        FactionManagerBehavior manager, List<FactionObject> active, BellumCivileSettings settings, Kingdom shell)
+    {
+        _starts = _rallies = _penalties = 0;
+        _startAllowed = _detached = _mercenary = false;
+        patch(AccessTools.Method(typeof(GameTexts), "FindText"), nameof(Name));
+        patch(AccessTools.PropertyGetter(typeof(Clan), "Settlements"), nameof(Settlements));
+        patch(AccessTools.PropertyGetter(typeof(Clan), "Fiefs"), nameof(Fiefs));
+        patch(AccessTools.PropertyGetter(typeof(Clan), "All"), nameof(Clans));
+        patch(AccessTools.PropertyGetter(typeof(Settlement), "IsTown"), nameof(Yes));
+        patch(AccessTools.PropertyGetter(typeof(Town), "IsTown"), nameof(Yes));
+        patch(AccessTools.PropertyGetter(typeof(Clan), "IsBanditFaction"), nameof(No));
+        patch(AccessTools.Method(typeof(Clan), "IsAtWarWith"), nameof(Yes));
+        patch(AccessTools.Method(typeof(FactionObject), "StartOpenRebellion"), nameof(OpenWar));
+        patch(AccessTools.Method(typeof(CivilWarSolidarityHelper), "RallyAiSupporters"), nameof(Rally));
+        patch(AccessTools.Method(typeof(GuardClanChangedKingdomRelationsPatch), "ApplySafeLeaveRelationPenalties"), nameof(Penalty));
+        patch(AccessTools.Method(typeof(KingdomManagementVM), "ExecuteClose"), nameof(Skip));
+        harmony.CreateClassProcessor(typeof(PlayerLandedSecessionPatch)).Patch();
+        harmony.CreateClassProcessor(typeof(PlayerSecessionOptionPatch)).Patch();
+        harmony.CreateClassProcessor(typeof(PlayerSecessionActionPatch)).Patch();
+        var menu = Blank<KingdomManagementVM>();
+        Field(menu, "_isKingdomActionEnabled", true);
+        InquiryElement Keep()
+        {
+            Call(menu, "ExecuteKingdomAction");
+            return _inquiry.InquiryElements.Single(e => (string)e.Identifier == "keep");
+        }
+        settings.EnableWarPeaceLogicRevamp = false;
+        var native = Keep();
+        var surrender = _inquiry.InquiryElements.Single(e => (string)e.Identifier == "dontkeep");
+        settings.EnableWarPeaceLogicRevamp = true;
+        var keep = Keep();
+        check(keep.IsEnabled && keep.Hint.Contains("stand alone") && native.Hint != keep.Hint
+            && surrender.HasSameContentWith(_inquiry.InquiryElements.Single(e => (string)e.Identifier == "dontkeep")),
+            "Only the native keep-holdings option changes when the revamp is on");
+
+        Call(manager, "ArmInitialCivilWarGrace", new object[] { null });
+        Call(manager, "ApplyInitialCivilWarGrace", new object[] { null });
+        check(!Keep().IsEnabled && Keep().Hint.Contains("pacified"), "Realm pacification explains the disabled option");
+        int notices = _notices;
+        ChangeKingdomAction.ApplyByLeaveWithRebellionAgainstKingdom(_clan);
+        check(_notices == notices + 1 && PersonalNotices.Last().Contains("pacified"),
+            "Calling the native departure directly cannot bypass realm pacification");
+        _day += 85;
+
+        var movement = Faction(_parent, FactionType.Independence);
+        active.Add(movement);
+        var ally = Blank<Clan>(); ally.StringId = "other_house";
+        movement.AddMember(ally);
+        check(!movement.IsUnilateralSecession && movement.Members.Contains(ally)
+            && IdeologyBehavior.IsAvailableConspiracyForRecruitment(movement, _parent),
+            "An organized independence movement can still gather supporters");
+        Field(movement, "_ultimatumPending", true);
+        check(!Keep().IsEnabled, "An outstanding ultimatum blocks personal secession");
+        _inquiry.AffirmativeAction(new List<InquiryElement> { keep });
+        check(_starts == 0 && active.Single() == movement, "A stale confirmation cannot bypass an ultimatum");
+        Field(movement, "_ultimatumPending", false);
+        _inquiry.AffirmativeAction(new List<InquiryElement> { keep });
+        check(_starts == 1 && _penalties == 0 && active.Single() == movement,
+            "A failed start preserves the old movement and never falls back to a native exit");
+        _startAllowed = true;
+        _inquiry.AffirmativeAction(new List<InquiryElement> { keep });
+        var solo = active.Single();
+        check(_starts == 2 && _penalties == 1 && _rallies == 0 && solo.IsUnilateralSecession
+            && solo.Members.SequenceEqual(new[] { _clan }), "Only the founder secedes and the ordinary defection penalty applies once");
+        solo.SetRebelKingdom(shell);
+        _warActive = true;
+        solo.AddMember(ally);
+        check(manager.PlayerRebellionJoinBlock(solo) != null && !solo.Members.Contains(ally)
+            && manager.ShouldBlockExternalCivilWarRecruitment(ally, shell), "Solo war rejects voluntary entry and native recruitment");
+        check(!(bool)Call(new IdeologyBehavior(), "AttemptDefectToActiveCivilWar", ally, manager),
+            "Rebellious lords cannot defect into a solo war");
+        _warActive = false;
+        manager.RemoveFaction(solo);
+        check(!manager.IsUnilateralSecessionRealm(shell), "Recruitment restriction ends with the war");
+
+        _detached = true;
+        var revamp = new WarPeaceRevampBehavior();
+        var pending = (Dictionary<string, string>)AccessTools.Field(typeof(WarPeaceRevampBehavior), "_pendingVanillaSecessions").GetValue(revamp);
+        pending.Add(_clan.StringId, _parent.StringId);
+        Call(revamp, "ProcessPendingVanillaSecessions");
+        check(pending.Count == 0 && active.Single().IsUnilateralSecession && _starts == 3 && _rallies == 0 && _penalties == 1,
+            "Adoption of a native player departure skips solidarity too");
+        check(!FactionObject.CreateLandedSecession(_parent, ally).IsUnilateralSecession,
+            "A native NPC departure is not a player's unilateral secession");
     }
 }

@@ -1012,7 +1012,7 @@ Updated Diplomacy compatibility checks for version 1.5.8, including detection of
 Revamped rebel faction dialogues with immersive persuasion options for recruiting supporters and resolving political disputes peacefully, including Traits of Calradia compatibility.
 Added persuasion and bribery options to influence court faction alignment ahead of the next term.
 
-1.5.11 CHANGELOG
+1.6.0 CHANGELOG
 
 Updated for Bannerlord 1.5.8.
 Expanded title grants with a redesigned menu, allowing rulers and vassals to grant individual titles or entire estates, establish new vassal houses and advance family inheritances by founding cadet branches during their lifetime.
@@ -1032,6 +1032,7 @@ Rebalanced marriage and betrothal preferences, allowing independent and mercenar
 Fixed artificial relationship history, duplicate memories and unintended opinion drift, ensuring new relationships reflect characters' natural affinities and differences.
 Rebalanced clan land ambitions and fief voting around household manpower, clan tier and personality, reducing excessive self-interest while preserving political competition for land.
 Improved political lobbying with projected voting support, more immersive negotiations, expanded council persuasion and a new royal prerogative allowing player rulers to claim fiefs against the wishes of their vassals.
+Revised independence mechanics so players leaving their kingdom with their holdings must fight alone, while organized independence factions retain the ability to rally other noble houses.
 
 1.2.0 DADG patch CHANGELOG
 

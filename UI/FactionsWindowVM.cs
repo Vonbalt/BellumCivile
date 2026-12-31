@@ -663,10 +663,10 @@ namespace BellumCivile.UI
             }
 
             if (selectedBackendFaction?.Members.Contains(Clan.PlayerClan) != true
-                && factionManager?.CivilWarGraceJoinBlock(selectedBackendFaction) is TextObject joinGrace)
+                && factionManager?.PlayerRebellionJoinBlock(selectedBackendFaction) is TextObject joinBlock)
             {
                 IsJoinLeaveEnabled = false;
-                JoinLeaveHint = new HintViewModel(joinGrace);
+                JoinLeaveHint = new HintViewModel(joinBlock);
             }
             if (IsCrownMembershipSelected)
             {
@@ -1149,9 +1149,9 @@ namespace BellumCivile.UI
             if (selectedBackendFaction == null) return;
             bool isPlayerInSelectedFaction = selectedBackendFaction.Members.Contains(Clan.PlayerClan);
             var manager = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
-            if (!isPlayerInSelectedFaction && manager?.CivilWarGraceJoinBlock(selectedBackendFaction) is TextObject joinGrace)
+            if (!isPlayerInSelectedFaction && manager?.PlayerRebellionJoinBlock(selectedBackendFaction) is TextObject joinBlock)
             {
-                BellumCivileNotifications.ShowPersonal(joinGrace, BellumNotificationColors.Warning);
+                BellumCivileNotifications.ShowPersonal(joinBlock, BellumNotificationColors.Warning);
                 RefreshButtonStates();
                 return;
             }

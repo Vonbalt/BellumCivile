@@ -1740,7 +1740,7 @@ namespace BellumCivile.Behaviors
                 return false;
 
             List<FactionObject> activeRebelFactions = manager.GetFactionsInKingdom(parentKingdom)
-                .Where(faction => faction != null && !faction.IsIdeology && faction.IsCivilWarActive())
+                .Where(faction => faction != null && !faction.IsIdeology && !faction.IsUnilateralSecession && faction.IsCivilWarActive())
                 .ToList();
             if (activeRebelFactions.Count == 0)
                 return false;
@@ -2110,6 +2110,7 @@ namespace BellumCivile.Behaviors
         {
             return faction != null
                 && !faction.IsIdeology
+                && !faction.IsUnilateralSecession
                 && !faction.IsGrandCoalition
                 && faction.ParentKingdom == kingdom
                 && faction.Leader?.Kingdom == kingdom

@@ -49,6 +49,8 @@ namespace BellumCivile.Patches
             ShouldBlockRecruitment(clan, targetKingdom, out bool feud);
             var text = feud
                 ? new TextObject("{=BC_Feud_RecruitBlock}You cannot recruit {CLAN_NAME} while their house is committed to an active private war. Their feud must be settled first.")
+                : Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.IsUnilateralSecessionRealm(targetKingdom) == true
+                ? new TextObject("{=BC_Secession_RecruitBlock}Your house must win its independence before you can ask {CLAN_NAME} to swear fealty to you.")
                 : new TextObject("{=BC_CivilWar_RecruitBlock}You cannot recruit {CLAN_NAME} while they are actively fighting in a civil war. Their loyalty must be decided on the battlefield first.");
             text.SetTextVariable("CLAN_NAME", clan.Name);
             BellumCivileNotifications.ShowPersonal(text, BellumNotificationColors.Danger);

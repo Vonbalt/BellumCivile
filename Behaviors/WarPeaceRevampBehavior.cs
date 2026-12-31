@@ -857,100 +857,72 @@ namespace BellumCivile.Behaviors
                 $"Queued landed clan rebellion for Bellum independence-war adoption; clan={clan.StringId}; former_realm={oldKingdom.StringId}; strongholds={CountClanStrongholds(clan)}.");
         }
 
-        internal bool TryStartPlayerLandedSecession(out string failureReason)
+        internal static TextObject PlayerSecessionBlock(Clan player)
         {
-            failureReason = string.Empty;
-            if (!IsRevampEnabled())
+            Kingdom realm = player?.Kingdom;
+            var manager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
+            // The player clan's minor-faction flag does not mean it is serving as a mercenary.
+            if (manager == null || realm == null || realm.IsEliminated || realm.RulingClan == player
+                || player.IsUnderMercenaryService || player.IsBanditFaction || !KingdomCreationSafetyHelper.IsValidFounder(player)
+                || CountClanStrongholds(player) == 0)
+                return new TextObject("{=BC_Secession_Ineligible}Only a vassal holding a town or castle can claim independence in this way.");
+
+            TextObject grace = manager.CivilWarGraceBlock(realm);
+            if (grace != null) return grace;
+            FactionObject existing = manager.GetRebelFaction(player);
+            if (BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(realm)
+                || existing != null && (existing.IsCommittedCrownChallenge || existing.HasTrackedRebelKingdom
+                    || existing.IsCivilWarActive() || CivilWarConflictBehavior.IsFactionTransferPending(existing)))
+                return new TextObject("{=BC_Secession_Committed}Your house has already taken up a cause. That dispute must be settled first.");
+            if (!FactionManagerBehavior.SuccessionOpportunityReady(realm))
+                return new TextObject("{=BC_Secession_Succession}You must wait until the succession to the throne is settled.");
+            return null;
+        }
+
+        internal static bool TryStartPlayerLandedSecession(out TextObject block)
+        {
+            Clan player = Clan.PlayerClan;
+            block = PlayerSecessionBlock(player);
+            if (block != null) return false;
+
+            var manager = Campaign.Current.GetCampaignBehavior<FactionManagerBehavior>();
+            Kingdom parent = player.Kingdom;
+            FactionObject existing = manager.GetRebelFaction(player);
+            bool ledMovement = existing?.Leader == player;
+            if (!TryStartLandedSecession(manager, parent, player, afterVanillaDeparture: false))
             {
-                failureReason = "war and peace revamp disabled";
+                block = new TextObject("{=BC_Secession_Failed}Your house could not raise its banner against the Crown.");
                 return false;
             }
 
-            Clan playerClan = Clan.PlayerClan;
-            Kingdom parentRealm = playerClan?.Kingdom;
-            if (playerClan?.Leader == null || playerClan.Leader.IsDead || playerClan.IsEliminated)
-            {
-                failureReason = "player clan is unavailable";
-                return false;
-            }
-
-            if (parentRealm == null || parentRealm.IsEliminated)
-            {
-                failureReason = "player has no valid parent realm";
-                return false;
-            }
-
-            if (parentRealm.RulingClan == playerClan)
-            {
-                failureReason = "the ruling clan must abdicate rather than secede";
-                return false;
-            }
-
-            // Bannerlord always classifies the player clan as a minor faction. For player-only
-            // political paths, current kingdom membership and landed status are authoritative.
-            if (playerClan.IsBanditFaction)
-            {
-                failureReason = "player clan is a bandit faction";
-                return false;
-            }
-
-            int strongholdCount = CountClanStrongholds(playerClan);
-            if (strongholdCount <= 0)
-            {
-                failureReason = "player clan holds no town or castle";
-                return false;
-            }
-
-            FactionManagerBehavior factionManager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
-            if (factionManager == null)
-            {
-                failureReason = "faction manager unavailable";
-                return false;
-            }
-
-            FactionObject existingRebellion = factionManager.GetRebelFaction(playerClan);
-            if (factionManager.HasCivilWarGrace(parentRealm))
-            {
-                failureReason = factionManager.CivilWarGraceBlock(parentRealm).ToString();
-                return false;
-            }
-            if (existingRebellion?.IsCivilWarActive() == true)
-            {
-                failureReason = "player clan is already fighting a civil war";
-                return false;
-            }
-
-            if (existingRebellion != null)
-            {
-                if (existingRebellion.Leader == playerClan)
-                    factionManager.RemoveFaction(existingRebellion);
-                else
-                    existingRebellion.RemoveMember(playerClan);
-            }
-
-            TextObject factionName = new TextObject("{=BC_FacName_Indep}{CLAN_NAME} Secessionists");
-            factionName.SetTextVariable("CLAN_NAME", playerClan.Name);
-            FactionObject independenceFaction = new FactionObject(
-                factionName.ToString(),
-                parentRealm,
-                playerClan,
-                FactionType.Independence);
-
-            factionManager.RegisterNewFaction(independenceFaction);
-            if (!independenceFaction.StartImmediateSecessionFromParentRealm())
-            {
-                factionManager.RemoveFaction(independenceFaction);
-                failureReason = "independence realm transition failed";
-                return false;
-            }
+            // The transfer normally removes the player from a gathering movement. Only
+            // dissolve a movement they led once their own rebellion has actually started.
+            if (ledMovement) manager.RemoveFaction(existing);
+            else if (existing?.Members.Contains(player) == true) existing.RemoveMember(player);
 
             GuardClanChangedKingdomRelationsPatch.ApplySafeLeaveRelationPenalties(
-                playerClan,
-                parentRealm,
-                ChangeKingdomAction.ChangeKingdomActionDetail.LeaveWithRebellion);
+                player, parent, ChangeKingdomAction.ChangeKingdomActionDetail.LeaveWithRebellion);
+            return true;
+        }
+
+        private static bool TryStartLandedSecession(FactionManagerBehavior manager, Kingdom parent, Clan house, bool afterVanillaDeparture)
+        {
+            if (manager.HasCivilWarGrace(parent) || !FactionManagerBehavior.SuccessionOpportunityReady(parent))
+                return false;
+
+            var faction = FactionObject.CreateLandedSecession(parent, house);
+            manager.RegisterNewFaction(faction);
+            if (!faction.StartImmediateSecession(afterVanillaDeparture, out string reason))
+            {
+                // Keep partial transfers tracked so the normal civil-war reconciler can finish them.
+                if (!faction.HasTrackedRebelKingdom) manager.RemoveFaction(faction);
+                BellumCivileLogger.Log(
+                    $"Landed secession failed; clan={house.StringId}; former_realm={parent.StringId}; adopted={afterVanillaDeparture}; reason={reason}.");
+                return false;
+            }
 
             BellumCivileLogger.Log(
-                $"Started player landed secession directly from kingdom menu; clan={playerClan.StringId}; former_realm={parentRealm.StringId}; rebel_realm={independenceFaction.GetRebelKingdom()?.StringId ?? "null"}; strongholds={strongholdCount}; supporters={Math.Max(0, independenceFaction.Members.Count - 1)}.");
+                $"Started landed secession; clan={house.StringId}; former_realm={parent.StringId}; rebel_realm={faction.TrackedRebelKingdomId}; unilateral={faction.IsUnilateralSecession}; adopted={afterVanillaDeparture}.");
             return true;
         }
 
@@ -980,25 +952,8 @@ namespace BellumCivile.Behaviors
                     continue;
                 }
 
-                TextObject factionName = new TextObject("{=BC_FacName_Indep}{CLAN_NAME} Secessionists");
-                factionName.SetTextVariable("CLAN_NAME", clan.Name);
-                FactionObject independenceFaction = new FactionObject(
-                    factionName.ToString(),
-                    formerRealm,
-                    clan,
-                    FactionType.Independence);
-
-                factionManager.RegisterNewFaction(independenceFaction);
-                if (!independenceFaction.StartImmediateSecessionAfterVanillaDeparture())
-                {
-                    factionManager.RemoveFaction(independenceFaction);
-                    BellumCivileLogger.Log(
-                        $"Failed Bellum independence-war adoption after faction registration; clan={clan.StringId}; former_realm={formerRealm.StringId}. The vanilla clan war remains active.");
-                    continue;
-                }
-
-                BellumCivileLogger.Log(
-                    $"Adopted vanilla landed-clan rebellion as Bellum independence war; clan={clan.StringId}; former_realm={formerRealm.StringId}; rebel_realm={independenceFaction.GetRebelKingdom()?.StringId ?? "null"}; strongholds={CountClanStrongholds(clan)}.");
+                if (!TryStartLandedSecession(factionManager, formerRealm, clan, afterVanillaDeparture: true))
+                    BellumCivileLogger.Log($"Could not adopt landed rebellion; clan={clan.StringId}; former_realm={formerRealm.StringId}.");
             }
         }
 

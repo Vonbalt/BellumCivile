@@ -1284,10 +1284,16 @@ namespace BellumCivile.Behaviors
             return true;
         }
 
+        internal bool IsUnilateralSecessionRealm(Kingdom realm) =>
+            BellumKingdomVisibilityHelper.IsCivilWarShell(realm)
+            && GetFactionByRebelKingdom(realm)?.IsUnilateralSecession == true;
+
         public bool ShouldBlockExternalCivilWarRecruitment(Clan clan, Kingdom targetKingdom)
         {
-            if (targetKingdom == null)
+            if (targetKingdom == null || clan == null)
                 return false;
+
+            if (clan.Kingdom != targetKingdom && IsUnilateralSecessionRealm(targetKingdom)) return true;
 
             if (!IsClanOnActiveCivilWarRebelSide(clan, out FactionObject activeFaction, out Kingdom rebelKingdom))
                 return false;

@@ -85,6 +85,7 @@ namespace BellumCivile
         [SaveableField(53)] private float _holyRestoredUntil;
         [SaveableField(54)] private float _holyPlunderUntil;
         [SaveableField(55)] private float _holyProfanedUntil;
+        [SaveableField(56)] private bool _unilateralSecession;
 
         internal void SacredDeed(string deed, float day)
         {
@@ -115,6 +116,7 @@ namespace BellumCivile
         }
         internal void MarkCommittedCourtChallenge() => _committedCourtChallenge = true;
         internal bool IsJudgmentResistance => _judgmentResistance;
+        internal bool IsUnilateralSecession => _unilateralSecession;
         internal void MarkJudgmentResistance() => _judgmentResistance = true;
         internal bool HasStartedCivilWar => _rebellionCreationCompleted;
         internal bool IsRebellionCreationPending => _rebellionCreationStarted && !_rebellionCreationCompleted;
@@ -713,11 +715,13 @@ namespace BellumCivile
         public void AddMember(Clan clan)
         {
             if (clan == null || (IsIdeology && !CourtMembershipEligibility.CanBelong(clan, ParentKingdom))) return;
+            // Still record a scripted transfer that has already happened, e.g. on succession.
+            if (IsUnilateralSecession && clan != Leader && !IsTrackedRebelKingdom(clan.Kingdom)) return;
             if (Type == FactionType.Tradition && !TraditionCourt.CanJoin(clan, this)) return;
             if (!IsIdeology && clan == ParentKingdom?.RulingClan) return;
             if (Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.IsCivilWarGraceBlocked(this) == true) return;
             if (clan == Clan.PlayerClan && !Members.Contains(clan)
-                && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.CivilWarGraceJoinBlock(this) != null) return;
+                && Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.PlayerRebellionJoinBlock(this) != null) return;
             if (_declaredLoyalist == clan) _declaredLoyalist = null;
             if (!Members.Contains(clan))
             {
@@ -1318,58 +1322,44 @@ namespace BellumCivile
             return UltimatumResolution.Failed;
         }
 
-        /// <summary>
-        /// Starts a landed player's secession directly from the kingdom-menu choice, before
-        /// vanilla detaches the clan into a clan-level war. Keeping the parent membership intact
-        /// until supporters are assessed lets feudal and personal calls to arms resolve normally.
-        /// </summary>
-        internal bool StartImmediateSecessionFromParentRealm()
+        // A personal renunciation is distinct from an organized independence ultimatum,
+        // even if the player founded the latter and has not yet recruited anyone.
+        internal static FactionObject CreateLandedSecession(Kingdom parent, Clan house)
         {
-            if (Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.IsCivilWarGraceBlocked(this) == true) return false;
-            if (IsIdeology
-                || IsCivilWarActive()
-                || HasTrackedRebelKingdom
-                || Leader == null
-                || Leader.IsEliminated
-                || ParentKingdom == null
-                || ParentKingdom.IsEliminated
-                || Leader.Kingdom != ParentKingdom
-                || ParentKingdom.RulingClan == Leader)
+            var name = new TextObject("{=BC_FacName_Indep}{CLAN_NAME} Secessionists").SetTextVariable("CLAN_NAME", house.Name);
+            return new FactionObject(name.ToString(), parent, house, FactionType.Independence)
             {
-                return false;
-            }
-
-            RallyAiSupportersOnce();
-            return StartOpenRebellion(playerCall: null, clearStandaloneLeaderWar: false, out _);
+                _unilateralSecession = house == Clan.PlayerClan
+            };
         }
 
-        /// <summary>
-        /// Adopts Bannerlord's clan-versus-kingdom war after a landed clan leaves its realm
-        /// with its holdings. The player's departure choice already serves as the ultimatum,
-        /// so this enters the armed independence phase directly.
-        /// </summary>
-        internal bool StartImmediateSecessionAfterVanillaDeparture()
+        internal bool StartImmediateSecession(bool afterVanillaDeparture, out string failureReason)
         {
-            if (IsIdeology
+            failureReason = "ineligible landed secession";
+            if (Type != FactionType.Independence
                 || IsCivilWarActive()
                 || HasTrackedRebelKingdom
                 || Leader == null
                 || Leader.IsEliminated
                 || ParentKingdom == null
                 || ParentKingdom.IsEliminated
-                || Leader.Kingdom != null
-                || !Leader.IsAtWarWith(ParentKingdom))
+                || ParentKingdom.RulingClan == Leader
+                || Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>()?.IsCivilWarGraceBlocked(this) == true
+                || (afterVanillaDeparture
+                    ? Leader.Kingdom != null || !Leader.IsAtWarWith(ParentKingdom)
+                    : Leader.Kingdom != ParentKingdom))
             {
                 return false;
             }
 
-            RallyAiSupportersOnce();
-            CivilWarPlayerCallContext playerCall = CivilWarSolidarityHelper.BuildPlayerCallContext(
-                this,
-                playerWasRebelFactionMember: false,
-                explicitContext: null);
-
-            return StartOpenRebellion(playerCall, clearStandaloneLeaderWar: true, out _);
+            CivilWarPlayerCallContext playerCall = null;
+            if (!IsUnilateralSecession)
+            {
+                RallyAiSupportersOnce();
+                playerCall = CivilWarSolidarityHelper.BuildPlayerCallContext(
+                    this, playerWasRebelFactionMember: false, explicitContext: null);
+            }
+            return StartOpenRebellion(playerCall, clearStandaloneLeaderWar: afterVanillaDeparture, out failureReason);
         }
 
         private bool StartOpenRebellion(
