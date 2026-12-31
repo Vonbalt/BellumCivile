@@ -601,6 +601,11 @@ internal static class Program
                 FactionNegotiationTests.Run(Check);
                 Console.WriteLine($"{_checks} faction negotiation checks passed.");
             }
+            else if (args.Contains("--kingdom-service"))
+            {
+                KingdomServiceDialogueTests.Run(Check);
+                Console.WriteLine($"{_checks} kingdom service dialogue checks passed.");
+            }
             else if (args.Contains("--vote-lobbying"))
             {
                 VoteLobbyingArmyTests.Run(Check);

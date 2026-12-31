@@ -5361,6 +5361,9 @@
     <string id="BC_CrownDeparture_AddressSister" text="Sister" />
     <string id="BC_CrownDeparture_AddressBrother" text="Brother" />
     <string id="BC_Dynasty_Restricted" text="A caretaker cannot swear an oath, take lands or claim a crown." />
+    <string id="BC_Oath_Requirements" text="Only {RULER} can accept your oath.{newline}Clan tier: {TIER} (minimum {REQUIRED}){newline}Relation with {RULER}: {CURRENT} (minimum {MINIMUM})" />
+    <string id="BC_Oath_Relation" text="You need a relation of at least {MINIMUM} with {HERO}.{newline}Current relation: {CURRENT}" />
+    <string id="BC_Oath_Wars" text="Your clan is at war with a realm that is at peace with {KINGDOM}." />
     <string id="BC_Handover_Regent" text="As regent, you hold this house in trust for its heir." />
     <string id="BC_Handover_Contract" text="Your house must first leave mercenary service." />
     <string id="BC_Handover_Conflict" text="Wait until your house is free of the present conflict." />
