@@ -835,6 +835,7 @@ namespace BellumCivile
             HashSet<string> eligibleIds = new HashSet<string>(eligibleCandidates.Select(clan => clan.StringId));
             Clan capturer = target.Town?.LastCapturedBy;
             Dictionary<string, int> nominations = eligibleCandidates.ToDictionary(clan => clan.StringId, _ => 0);
+            HashSet<Clan> selfNominations = new HashSet<Clan>();
             Dictionary<string, float> totals = validCandidates.ToDictionary(clan => clan.StringId, _ => 0f);
             Dictionary<string, List<string>> reasons = validCandidates.ToDictionary(clan => clan.StringId, _ => new List<string>());
 
@@ -860,14 +861,18 @@ namespace BellumCivile
                 }
 
                 if (best?.Candidate != null)
+                {
                     nominations[best.Candidate.StringId]++;
+                    if (best.Candidate == voter) selfNominations.Add(voter);
+                }
             }
 
             List<string> lines = validCandidates
                 .Select(candidate =>
                 {
                     int desired = FactionObject.CalculateDesiredFiefs(candidate);
-                    int ceiling = desired + C.FiefCandidateOrdinaryExcessAllowance;
+                    int practical = ClanFiefDesireHelper.CalculatePracticalFiefs(candidate);
+                    int ceiling = practical + C.FiefCandidateOrdinaryExcessAllowance;
                     bool deJure = FiefNominationHelper.IsDirectDeJureHolder(candidate, target);
                     float average = voters.Count > 0 ? totals[candidate.StringId] / voters.Count : 0f;
                     int nominationCount = nominations.TryGetValue(candidate.StringId, out int count) ? count : 0;
@@ -882,7 +887,7 @@ namespace BellumCivile
                         Candidate = candidate,
                         NominationCount = nominationCount,
                         Average = average,
-                        Line = $"- {candidate.Name} ({candidate.StringId}): nominations={nominationCount}; avg_score={average:0.0}; fiefs={candidate.Fiefs.Count}; desired={desired}; ordinary_ceiling={ceiling}; eligible={eligibleIds.Contains(candidate.StringId)}; direct_de_jure={deJure}; strength_bonus={MathF.Min(C.FiefCandidateStrengthBonusCap, candidate.CurrentTotalStrength * C.FiefCandidateStrengthScale):0.0}; influence_bonus={MathF.Min(C.FiefCandidateInfluenceBonusCap, candidate.Influence * C.FiefCandidateInfluenceScale):0.0}; common_reasons={topReasons}"
+                        Line = $"- {candidate.Name} ({candidate.StringId}): nominations={nominationCount}; self={selfNominations.Contains(candidate)}; avg_score={average:0.0}; fiefs={candidate.Fiefs.Count}; service_adults={HouseholdMembership.CountServiceAdults(candidate)}; practical={practical}; desired={desired}; ordinary_ceiling={ceiling}; eligible={eligibleIds.Contains(candidate.StringId)}; direct_de_jure={deJure}; strength_bonus={MathF.Min(C.FiefCandidateStrengthBonusCap, candidate.CurrentTotalStrength * C.FiefCandidateStrengthScale):0.0}; influence_bonus={MathF.Min(C.FiefCandidateInfluenceBonusCap, candidate.Influence * C.FiefCandidateInfluenceScale):0.0}; common_reasons={topReasons}"
                     };
                 })
                 .OrderByDescending(entry => entry.NominationCount)
@@ -890,7 +895,7 @@ namespace BellumCivile
                 .Select(entry => entry.Line)
                 .ToList();
 
-            return $"Fief vote evaluation for {target.Name} ({target.StringId}) in {kingdom.Name}: voters={voters.Count}; valid_candidates={validCandidates.Count}; eligible_candidates={eligibleCandidates.Count}; candidate_rule=desired fiefs + {C.FiefCandidateOrdinaryExcessAllowance} (direct de jure holder exempt; fallback to all if none qualify).\n"
+            return $"Fief vote evaluation for {target.Name} ({target.StringId}) in {kingdom.Name}: voters={voters.Count}; self_nominations={selfNominations.Count}; valid_candidates={validCandidates.Count}; eligible_candidates={eligibleCandidates.Count}; candidate_rule=practical need + {C.FiefCandidateOrdinaryExcessAllowance} (direct de jure holder exempt; fallback to all if none qualify).\n"
                 + string.Join("\n", lines);
         }
 

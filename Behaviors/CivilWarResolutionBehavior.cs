@@ -4055,7 +4055,7 @@ namespace BellumCivile.Behaviors
             else if (generosityLevel == -1) genScale -= C.PostWarRewardTraitScaleStep1;
             else if (generosityLevel <= -2) genScale -= C.PostWarRewardTraitScaleStep2;
 
-            int fiefsNeeded = FactionObject.CalculateDesiredFiefs(clan) - clan.Fiefs.Count;
+            int fiefsNeeded = ClanFiefDesireHelper.CalculatePracticalFiefs(clan) - clan.Fiefs.Count;
             if (fiefsNeeded > 0)
                 score += fiefsNeeded * C.PostWarRewardNeedBonusPerFief * genScale;
 

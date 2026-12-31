@@ -747,7 +747,9 @@ namespace BellumCivile
         // Candidate selection / ballot shaping
         public const float FiefCandidateNeedPerMissingFief     =  20f;
         public const float FiefCandidateNeedBonusCap           =  60f;
-        public const float FiefCandidateNeedyVoterMultiplier   =   0.50f;
+        public const float FiefSelfNeedyBonus                  =  20f;
+        public const float FiefSelfSatisfiedBonus              =   5f;
+        public const float FiefSelfGreedBonus                  =  25f;
         public const float FiefCandidatePopulistNeedBonusOne   =   8f;
         public const float FiefCandidatePopulistNeedBonusTwoPlus = 12f;
         public const float FiefCandidateSameFactionNeedBonusOne =  6f;
@@ -848,7 +850,6 @@ namespace BellumCivile
         public const float FiefSpiteMoodReq           = -50f;  // faction mood required for rebellious spite
 
         // Tyrant / Good King
-        public const float FiefTyrantGreedBonus       =  45f;
         public const float FiefTyrantDishonorBonus    =  45f;
         public const float FiefTyrantCalcBonus        =  25f;
         public const float FiefGoodKingGenerousPenalty=  60f;

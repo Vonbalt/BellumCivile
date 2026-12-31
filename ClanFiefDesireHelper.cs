@@ -10,27 +10,26 @@ namespace BellumCivile
         public const float RebelliousPressurePerMissingFief = 10f;
         public const float LandlessDesperationBonus = 10f;
 
+        // One adult at home and one in the field per holding, allowing an odd adult
+        // to cover one more estate. Even the smallest house has a claim to a first seat.
+        internal static int CalculatePracticalFiefs(Clan clan)
+        {
+            if (clan == null || clan.Tier <= 2) return 1;
+            int adults = HouseholdMembership.CountServiceAdults(clan);
+            return MathF.Max(1, MathF.Min(clan.Tier - 1, (adults + 1) / 2));
+        }
+
+        // Personal ambition affects political discontent, not another house's assessment of need.
         public static int CalculateDesiredFiefs(Clan clan)
         {
-            if (clan == null)
-                return 1;
-
-            int desired = clan.Tier;
-            Hero leader = clan.Leader;
-            if (leader != null)
-            {
-                int greed = leader.GetTraitLevel(DefaultTraits.Generosity);
-                int honor = leader.GetTraitLevel(DefaultTraits.Honor);
-
-                if (greed < 0) desired += 1;
-                else if (greed > 0) desired -= 1;
-
-                if (honor < 0) desired += 1;
-                else if (honor > 0) desired -= 1;
-            }
-
-            return desired < 1 ? 1 : desired;
+            int practical = CalculatePracticalFiefs(clan);
+            Hero leader = clan?.Leader;
+            return leader == null ? practical : PersonalTarget(practical,
+                leader.GetTraitLevel(DefaultTraits.Generosity), leader.GetTraitLevel(DefaultTraits.Honor));
         }
+
+        internal static int PersonalTarget(int practical, int generosity, int honor) =>
+            MathF.Max(1, practical - System.Math.Sign(generosity) - System.Math.Sign(honor));
 
         public static int CalculateMissingFiefs(Clan clan)
         {
@@ -64,7 +63,9 @@ namespace BellumCivile
                 if (!IsEligibleVassalForLandDemand(vassal, rulingClan))
                     continue;
 
-                realmUnmetDemand += MathF.Max(0, CalculateMissingFiefs(vassal));
+                realmUnmetDemand += MathF.Max(0, CalculatePracticalFiefs(vassal) - vassal.Fiefs.Count);
+                if (realmUnmetDemand >= crownSurplus)
+                    break;
             }
 
             int actionableHoarding = MathF.Min(crownSurplus, realmUnmetDemand);

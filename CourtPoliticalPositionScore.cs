@@ -23,9 +23,9 @@ namespace BellumCivile
         internal static CourtPoliticalPositionScore Calculate(
             int fiefs, int lawfulFiefs, float standingYears, int subordinateHouses,
             int legalBaronies, int missingLegalBaronies, float strength, float realmMeanStrength,
-            int frontierFiefs, int tier, bool isRuler, bool councilKnown, bool holdsOffice)
+            int frontierFiefs, int desiredFiefs, bool isRuler, bool councilKnown, bool holdsOffice)
         {
-            int desiredFiefs = Math.Max(1, tier);
+            desiredFiefs = Math.Max(1, desiredFiefs);
             return new CourtPoliticalPositionScore
             {
                 LawfulTenure = Share(lawfulFiefs, fiefs),

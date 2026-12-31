@@ -99,7 +99,11 @@ namespace BellumCivile
             float score = 0f;
             List<ReasonScore> reasons = new List<ReasonScore>();
 
-            int desiredFiefs = FactionObject.CalculateDesiredFiefs(candidate);
+            int desiredFiefs = ClanFiefDesireHelper.CalculatePracticalFiefs(candidate);
+            // A modest lord may already have enough. Ambition beyond capacity earns
+            // self-interest, not an additional claim on the realm's scarce land.
+            if (candidate == voter)
+                desiredFiefs = Math.Min(desiredFiefs, ClanFiefDesireHelper.PersonalTarget(desiredFiefs, generosity, honor));
             int fiefDelta = desiredFiefs - candidate.Fiefs.Count;
             if (fiefDelta > 0)
             {
@@ -116,10 +120,6 @@ namespace BellumCivile
                 if (candidate.Fiefs.Count > 0 && value > 0f)
                     reasons.Add(new ReasonScore("need", value));
             }
-            else if (fiefDelta == 0)
-            {
-                score += CalculateCandidateFiefNeedScore(fiefDelta);
-            }
             else
             {
                 score += CalculateCandidateFiefNeedScore(fiefDelta);
@@ -127,10 +127,9 @@ namespace BellumCivile
 
             if (candidate == voter)
             {
-                float selfValue = 25f;
-                if (generosity < 0) selfValue += C.FiefTyrantGreedBonus;
-                if (fiefDelta > 0) selfValue += 25f;
-                if (generosity > 0 && fiefDelta <= 0) selfValue -= 25f;
+                float selfValue = fiefDelta > 0 ? C.FiefSelfNeedyBonus : C.FiefSelfSatisfiedBonus;
+                if (generosity < 0) selfValue += C.FiefSelfGreedBonus;
+                if (generosity > 0 && fiefDelta <= 0) selfValue = 0f;
                 score += selfValue;
                 if (selfValue > 0f)
                     reasons.Add(new ReasonScore("self", selfValue));
@@ -286,7 +285,7 @@ namespace BellumCivile
                 }
             }
 
-            if (candidate.Fiefs.Count == 0)
+            if (candidate != voter && candidate.Fiefs.Count == 0)
             {
                 bool isSameFaction = voterFaction != null && candidateFaction != null && voterFaction == candidateFaction;
 
@@ -338,11 +337,6 @@ namespace BellumCivile
             {
                 if (candidate == rulingClan)
                 {
-                    if (generosity < 0)
-                    {
-                        score += C.FiefTyrantGreedBonus;
-                        reasons.Add(new ReasonScore("self", C.FiefTyrantGreedBonus));
-                    }
                     if (honor < 0)
                     {
                         score += C.FiefTyrantDishonorBonus;
@@ -423,17 +417,8 @@ namespace BellumCivile
             if (candidateDeficit <= 0)
                 return 0f;
 
-            int voterDeficit = voter != null
-                ? Math.Max(0, FactionObject.CalculateDesiredFiefs(voter) - voter.Fiefs.Count)
-                : 0;
-
             bool strongNeed = candidateDeficit >= 2;
-            float value = MathF.Min(
-                C.FiefCandidateNeedBonusCap,
-                candidateDeficit * C.FiefCandidateNeedPerMissingFief);
-
-            if (candidate != voter && voterDeficit > 0)
-                value *= C.FiefCandidateNeedyVoterMultiplier;
+            float value = CalculateCandidateFiefNeedScore(candidateDeficit);
 
             bool isSameFaction = voterFaction != null
                 && candidateFaction != null
@@ -449,16 +434,16 @@ namespace BellumCivile
                     ? C.FiefCandidateSameFactionNeedBonusTwoPlus
                     : C.FiefCandidateSameFactionNeedBonusOne;
 
-            if (voterGenerosity > 0)
+            if (candidate != voter && voterGenerosity > 0)
                 value += voterGenerosity * (strongNeed
                     ? C.FiefCandidateGenerousNeedBonusTwoPlus
                     : C.FiefCandidateGenerousNeedBonusOne);
-            else if (voterGenerosity < 0)
+            else if (candidate != voter && voterGenerosity < 0)
                 value -= -voterGenerosity * (strongNeed
                     ? C.FiefCandidateGreedyNeedPenaltyTwoPlus
                     : C.FiefCandidateGreedyNeedPenaltyOne);
 
-            if (voterMercy > 0)
+            if (candidate != voter && voterMercy > 0)
                 value += voterMercy * (strongNeed
                     ? C.FiefCandidateMercifulNeedBonusTwoPlus
                     : C.FiefCandidateMercifulNeedBonusOne);
@@ -631,7 +616,7 @@ namespace BellumCivile
             if (clan == null)
                 return false;
 
-            int desired = FactionObject.CalculateDesiredFiefs(clan);
+            int desired = ClanFiefDesireHelper.CalculatePracticalFiefs(clan);
             return clan.Fiefs.Count <= desired + C.FiefCandidateOrdinaryExcessAllowance;
         }
 

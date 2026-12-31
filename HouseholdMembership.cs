@@ -11,6 +11,7 @@ namespace BellumCivile
         {
             internal Hero Leader, Root;
             internal int Count;
+            internal int ServiceAdults = -1, ServiceRevision, FiefCount;
             internal readonly HashSet<Hero> BloodFamily = new HashSet<Hero>();
         }
 
@@ -30,10 +31,8 @@ namespace BellumCivile
             else Cache.Remove(clan);
         }
 
-        internal static bool IsFamily(Hero hero)
+        private static Entry GetEntry(Clan clan)
         {
-            Clan clan = hero?.Clan;
-            if (clan == null) return false;
             Hero root = RegencyBehavior.Instance?.GetLegalClanHead(clan) ?? clan.Leader;
             int count = (clan.Heroes?.Count ?? 0) + (clan.Companions?.Count ?? 0);
             if (!Cache.TryGetValue(clan, out var entry) || entry.Leader != clan.Leader
@@ -50,6 +49,44 @@ namespace BellumCivile
                 }
                 Cache[clan] = entry;
             }
+            return entry;
+        }
+
+        // Use the same staffing rule as marriage planning without running a marriage search
+        // for each voter/candidate pair. Household events and the daily clan tick clear the entry.
+        internal static int CountServiceAdults(Clan clan)
+        {
+            if (clan == null) return 0;
+            Entry entry = GetEntry(clan);
+            LordshipBehavior registry = LordshipBehavior.Instance;
+            bool ready = registry?.Ready == true;
+            int revision = ready ? registry.Revision : -1;
+            int fiefs = clan.Fiefs.Count;
+            if (entry.ServiceAdults >= 0 && entry.ServiceRevision == revision && entry.FiefCount == fiefs)
+                return entry.ServiceAdults;
+
+            int free = 0, endowed = 0, unendowed = 0;
+            foreach (Hero hero in Members(clan))
+            {
+                // Serving on campaign or being held prisoner is temporary, not a loss of manpower.
+                if (!hero.IsAlive || hero.IsDisabled || hero.IsChild || !MarriageParticipantPolicy.IsParticipant(hero))
+                    continue;
+                if (!ready || !IsRetainer(hero)) free++;
+                else if (registry.HasServiceSupport(hero)) endowed++;
+                else unendowed++;
+            }
+            int vacancies = unendowed > 0 ? registry.CountVacancies(clan) : 0;
+            entry.ServiceAdults = MarriageHealthRules.ServiceCapacity(free, endowed, unendowed, vacancies);
+            entry.ServiceRevision = revision;
+            entry.FiefCount = fiefs;
+            return entry.ServiceAdults;
+        }
+
+        internal static bool IsFamily(Hero hero)
+        {
+            Clan clan = hero?.Clan;
+            if (clan == null) return false;
+            Entry entry = GetEntry(clan);
             if (entry.BloodFamily.Contains(hero)) return true;
             // Marriage mods can change one side's link without changing the clan roster or raising native events.
             foreach (Hero relative in entry.BloodFamily)

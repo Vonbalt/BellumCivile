@@ -36,7 +36,7 @@ namespace TaleWorlds.CampaignSystem {
  public class Clan {
   public static readonly List<Clan> All=new List<Clan>(); public static Clan PlayerClan;
   public string StringId; public Kingdom Kingdom; public Hero Leader=new Hero(); public bool IsEliminated,IsMinorFaction,IsUnderMercenaryService;
-  public int Tier=4; public float Strength=600; public float Influence; public CampaignTime LastFactionChangeTime=CampaignTime.Now;
+  public int Tier=4, DesiredFiefs=2; public float Strength=600; public float Influence; public CampaignTime LastFactionChangeTime=CampaignTime.Now;
   public List<Town> Fiefs=new List<Town>();
  }
  public class Kingdom { public string StringId; public Clan RulingClan; public bool IsEliminated,Temporary; public Kingdom Parent; public List<Clan> Clans=new List<Clan>(); }
@@ -62,7 +62,7 @@ namespace TaleWorlds.CampaignSystem.Settlements {
  public class Town { public Settlement Settlement; }
 }
 namespace BellumCivile {
- public class FactionObject { public bool IsIdeology=true; public Clan Leader; public List<Clan> Members=new List<Clan>(); }
+ public class FactionObject { public bool IsIdeology=true; public Clan Leader; public List<Clan> Members=new List<Clan>(); public static int CalculateDesiredFiefs(Clan clan) => clan.DesiredFiefs; }
  public static class MarriageAllianceHelper {
   public static HashSet<string> Pairs=new HashSet<string>();
   public static bool HasMarriageAlliance(Clan a,Clan b) { return Pairs.Contains(a.StringId+":"+b.StringId)||Pairs.Contains(b.StringId+":"+a.StringId); }
@@ -124,7 +124,7 @@ public static class CourtPoliticalTests {
   var full=CourtPoliticalPositionScore.Calculate(0,0,40,100,100,100,10000,100,0,6,false,true,false);
   Equal(full.RealmStanding,12,"standing cap");Equal(full.SubordinateHouses,12,"vassal cap");Equal(full.LegalTerritory,12,"legal cap");Equal(full.MilitaryStrength,12,"military cap");Equal(full.LandShortage,12,"landless shortage");
   var ordinary=CourtPoliticalPositionScore.Calculate(2,2,10,1,5,0,600,600,1,4,false,true,false);
-  Equal(ordinary.Traditionalists,18,"lawful + ten years");Equal(ordinary.SubordinateHouses,6,"first subordinate");Equal(ordinary.MilitaryStrength,6,"mean force");Equal(ordinary.FrontierExposure,6,"half frontier");Equal(ordinary.LandShortage,6,"structural tier shortage");Equal(ordinary.PoliticalExclusion,3,"diminished exclusion");
+  Equal(ordinary.Traditionalists,18,"lawful + ten years");Equal(ordinary.SubordinateHouses,6,"first subordinate");Equal(ordinary.MilitaryStrength,6,"mean force");Equal(ordinary.FrontierExposure,6,"half frontier");Equal(ordinary.LandShortage,6,"half the desired holdings");Equal(ordinary.PoliticalExclusion,3,"diminished exclusion");
   var landless=CourtPoliticalPositionScore.Calculate(0,0,0,0,0,0,10,0,0,0,false,true,false);
   Equal(landless.LawfulTenure,0,"landless not secure");Equal(landless.PoliticalExclusion,12,"landless excluded");Check(landless.MilitaryStrength<1,"weak armies cannot max relative force");
   for(int i=0;i<10000;i++) {
@@ -164,6 +164,7 @@ public static class CourtPoliticalTests {
   Campaign.Current.Models.MapDistanceModel.Neighbors[b]=new List<Settlement>{d.Settlement};Start();
   using(var context=new CourtPoliticalPositionContext(realm)) {
    var s=context.GetScore(count);Equal(s.SubordinateHouses,6,"one subordinate despite duplicate title layers");Equal(s.LegalTerritory,4,"one of three legal baronies outside authority");Equal(s.FrontierExposure,12,"foreign frontier");Equal(s.LawfulTenure,12,"lawful physical estate");
+   Equal(s.LandShortage,6,"one holding out of two desired, independent of tier four");
    var r=context.GetScore(ruler);Equal(r.SubordinateHouses,9,"two distinct subordinate houses");Equal(r.LegalTerritory,3,"one lost barony in four");Equal(r.PoliticalExclusion,0,"ruler exclusion");
    int reads=Titles.ChildrenReads;context.GetScore(count);Check(Titles.ChildrenReads==reads,"legal footprint memoization");
    Check(RebellionPowerHelper.Calls==4,"military input read once per eligible house");
@@ -196,8 +197,11 @@ public static class CourtPoliticalTests {
   Clan.PlayerClan=c;c.IsMinorFaction=true;
   Equal(ties.GetScore(c,bloc).Total,12,"the player's own alignment includes social ties despite the minor flag");
   friend.Leader.Relations[c.Leader]=100;
-  Equal(ties.GetScore(friend,new FactionObject {Members=new List<Clan>{c}}).Total,0,"player preview does not change NPC recruitment");
+  var swornPlayer=new FactionObject {Members=new List<Clan>{c}};
+  var npcTies=new CourtSocialTieContext(realm,Titles);
+  Equal(npcTies.GetScore(friend,swornPlayer).Total,6,"a sworn player's friendship and marriage count despite the minor flag");
   c.IsUnderMercenaryService=true;Equal(ties.GetScore(c,bloc).Total,0,"mercenary service still excluded");
+  Equal(npcTies.GetScore(friend,swornPlayer).Total,0,"a player mercenary cannot attract NPC houses");
   c.IsUnderMercenaryService=false;c.IsMinorFaction=false;Clan.PlayerClan=null;
   int reads=ties.RelationReads;bloc.Leader=third;bloc.Members.Add(friend);s=ties.GetScore(c,bloc);Equal(s.Total,12,"leadership and duplicate-member invariance");Check(ties.RelationReads==reads && reads==3,"cached pair reads and self exclusion");
   bloc.Members=new List<Clan>{c};Equal(ties.GetScore(c,bloc).Total,0,"own house never attracts itself");
@@ -234,7 +238,7 @@ $inputFile = Join-Path $temp 'Harness.cs'
 $dll = Join-Path $temp 'Tests.dll'
 try {
     [System.IO.File]::WriteAllText($inputFile, $harness)
-    & dotnet $compiler /nologo /target:library /langversion:7.3 "/out:$dll" "/reference:$framework/mscorlib.dll" "/reference:$framework/System.dll" "/reference:$framework/System.Core.dll" (Join-Path $root 'CourtSocialTieContext.cs') (Join-Path $root 'CourtPoliticalPositionScore.cs') (Join-Path $root 'CourtPoliticalPositionContext.cs') (Join-Path $root 'Behaviors/CourtPoliticalPositionBehavior.cs') $inputFile
+    & dotnet $compiler /nologo /target:library /langversion:7.3 "/out:$dll" "/reference:$framework/mscorlib.dll" "/reference:$framework/System.dll" "/reference:$framework/System.Core.dll" (Join-Path $root 'NobleClanEligibilityHelper.cs') (Join-Path $root 'CourtSocialTieContext.cs') (Join-Path $root 'CourtPoliticalPositionScore.cs') (Join-Path $root 'CourtPoliticalPositionContext.cs') (Join-Path $root 'Behaviors/CourtPoliticalPositionBehavior.cs') $inputFile
     if ($LASTEXITCODE -ne 0) { throw 'Political position harness compilation failed.' }
     [Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($dll)) | Out-Null
     [CourtPoliticalTests]::Run()

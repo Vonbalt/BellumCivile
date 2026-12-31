@@ -2418,7 +2418,7 @@ namespace BellumCivile.Behaviors
                     : new TextObject("{=BC_Fief_Delib_PersuadeNeed}Their house lacks the lands expected of its station.");
                 correlations = new[] { Tuple.Create(DefaultTraits.Generosity, 1), Tuple.Create(DefaultTraits.Mercy, 1) };
 
-                int fiefDelta = candidate != null ? FactionObject.CalculateDesiredFiefs(candidate) - candidate.Fiefs.Count : 0;
+                int fiefDelta = candidate != null ? ClanFiefDesireHelper.CalculatePracticalFiefs(candidate) - candidate.Fiefs.Count : 0;
                 strength = fiefDelta > 0
                     ? PersuasionArgumentStrength.Easy
                     : PersuasionArgumentStrength.Hard;

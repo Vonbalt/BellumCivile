@@ -583,6 +583,11 @@ internal static class Program
                 NpcInfluenceBudgetTests.Run(Check);
                 Console.WriteLine($"{_checks} influence budget checks passed.");
             }
+            else if (args.Contains("--fief-desire"))
+            {
+                FiefDesireTests.Run(Check);
+                Console.WriteLine($"{_checks} land desire and nomination checks passed.");
+            }
             else if (args.Contains("--fief-allocation"))
             {
                 TitleCycleTests.Run(Check);

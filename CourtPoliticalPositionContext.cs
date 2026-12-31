@@ -139,7 +139,7 @@ namespace BellumCivile
             var score = CourtPoliticalPositionScore.Calculate(clan.Fiefs.Count, lawful,
                 _history?.GetStandingYears(clan, _realm) ?? 0f, house.Subordinates.Count,
                 legalBaronies.Count, missingLegal, house.Strength, _meanStrength,
-                frontier, clan.Tier, clan == _realm.RulingClan, _councilKnown, _officeHolders.Contains(clan.StringId));
+                frontier, FactionObject.CalculateDesiredFiefs(clan), clan == _realm.RulingClan, _councilKnown, _officeHolders.Contains(clan.StringId));
             _milliseconds += ElapsedMilliseconds(started);
             _history?.RecordScore(score);
             return score;

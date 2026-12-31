@@ -1030,6 +1030,7 @@ Added a Warband-inspired Companion Loyalty system featuring personality-driven r
 Added the ability to rename companions through the clan menu.
 Rebalanced marriage and betrothal preferences, allowing independent and mercenary captains to earn noble matches through reputation, accumulated military service and successful courtship.
 Fixed artificial relationship history, duplicate memories and unintended opinion drift, ensuring new relationships reflect characters' natural affinities and differences.
+Rebalanced clan land ambitions and fief voting around household manpower, clan tier and personality, reducing excessive self-interest while preserving political competition for land.
 
 1.2.0 DADG patch CHANGELOG
 
