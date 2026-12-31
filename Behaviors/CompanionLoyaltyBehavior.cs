@@ -59,6 +59,11 @@ namespace BellumCivile.Behaviors
         [SaveableField(31)] internal double NextWorks;
         [SaveableField(32)] internal double NextJourney;
         [SaveableField(33)] internal string LastForeignTown;
+        [SaveableField(34)] internal double NextRequest;
+        [SaveableField(35)] internal string Reminiscence;
+        [SaveableField(36)] internal bool AwaitingMercy;
+        [SaveableField(37)] internal int LastInvitation;
+        [SaveableField(38)] internal double SocialAgain;
         internal bool Negotiating => Notice >= ServiceNotice.Resignation;
 
         // Cooldowns belong to the witness, not to everyone travelling with the captain.
@@ -90,6 +95,16 @@ namespace BellumCivile.Behaviors
             ? null : Campaign.Current.GetCampaignBehavior<CompanionLoyaltyBehavior>();
         internal static bool Enabled => BellumCivileOptions.EnableCompanionLoyalty && Current != null;
         private static double Now => CampaignTime.Now.ToDays;
+        internal static int DialogueDays(int days) => Math.Max(1,
+            (int)Math.Round(days * 100d / BellumCivileOptions.CompanionDialogueFrequency, MidpointRounding.AwayFromZero));
+
+        private static void PauseSpeaker(CompanionService s, int days = 7)
+        {
+            // Friendship and rivalry checks keep the original rest period regardless of dialogue frequency.
+            double day = Now;
+            s.SocialAgain = day + days;
+            s.SpeakAgain = day + DialogueDays(days);
+        }
         private static float Days(int days) => (float)days / Math.Max(1, CampaignTime.DaysInYear);
         private List<CompanionService> _company = new List<CompanionService>();
         private Hero _captain;
@@ -105,16 +120,21 @@ namespace BellumCivile.Behaviors
             store.SyncData("BC_CompanyTalk", ref _nextTalk);
             store.SyncData("BC_CompanyReleased", ref _released);
             store.SyncData("BC_WanderingHouseholds", ref _households);
+            SyncCampTalk(store);
             if (!store.IsLoading) return;
             RestoreHouseholds();
             _company = _company ?? new List<CompanionService>();
             _released = _released ?? new Dictionary<Hero, double>();
             foreach (var s in _company)
-                if (s?.Notice == ServiceNotice.FamilyBond)
+            {
+                if (s == null) continue;
+                if (s.SocialAgain == 0) s.SocialAgain = s.SpeakAgain;
+                if (s.Notice == ServiceNotice.FamilyBond)
                 {
                     s.Notice = ServiceNotice.None;
                     s.Subject = CampIssue.None;
                 }
+            }
         }
 
         public override void RegisterEvents()
@@ -122,6 +142,7 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, starter =>
             {
                 Dialogues(starter);
+                RegisterCampTalk(starter);
                 Reconcile();
             });
             CampaignEvents.OnPlayerCharacterChangedEvent.AddNonSerializedListener(this, (_, next, party, changed) => Reconcile());
@@ -129,6 +150,8 @@ namespace BellumCivile.Behaviors
             CampaignEvents.NewCompanionAdded.AddNonSerializedListener(this, RejoinEmployer);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, Daily);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, Deliver);
+            CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, ReviewRequest);
+            RegisterRequestEvents();
             CampaignEvents.PlayerDesertedBattleEvent.AddNonSerializedListener(this, count => { if (count > 0) Witness(CampIssue.Abandon); });
             CampaignEvents.VillageStateChanged.AddNonSerializedListener(this, (v, old, state, party) =>
             {
@@ -148,6 +171,7 @@ namespace BellumCivile.Behaviors
                     cause == KillCharacterAction.KillCharacterActionDetail.ExecutionAfterMapEvent)) Witness(CampIssue.Execution);
             });
             CampaignEvents.MapEventEnded.AddNonSerializedListener(this, Battle);
+            CampaignEvents.MapEventEnded.AddNonSerializedListener(this, RequestBattle);
             CampaignEvents.SiegeEngineBuiltEvent.AddNonSerializedListener(this, (siege, side, engine) =>
             {
                 if (side == BattleSideEnum.Attacker && siege?.BesiegerCamp?.LeaderParty?.IsMainParty == true
@@ -190,6 +214,8 @@ namespace BellumCivile.Behaviors
                 _nextIncident = Now + 14;
                 _nextMorale = Now + 7;
                 _nextTalk = 0;
+                _testMember = null;
+                _lastRoad = null;
                 _captain = Hero.MainHero;
                 CloseTalk();
             }
@@ -271,7 +297,7 @@ namespace BellumCivile.Behaviors
             bool routine = Routine(issue);
             var pending = _company.FirstOrDefault(x => x.Notice == ServiceNotice.Objection || x.Notice == ServiceNotice.Praise);
             // The siege may have kept a comment about the engines waiting until the town fell.
-            bool canSpeak = pending == null || pending != _speaker && CanYield(pending, issue);
+            bool canSpeak = CommentFits(Now, _nextTalk) && (pending == null || pending != _speaker && CanYield(pending, issue));
             CompanionService speaker = null;
             int strongest = 0;
             foreach (var h in HouseholdMembership.Members(Clan.PlayerClan))
@@ -280,6 +306,11 @@ namespace BellumCivile.Behaviors
                 if (issue == CampIssue.ForeignTown && (h.Culture == null || h.Culture == town?.Culture)) continue;
                 var s = Entry(h);
                 if (s.Notice == ServiceNotice.Leaving) continue;
+                if (s.AwaitingMercy && issue == CampIssue.Mercy && BellumCivileOptions.EnableCompanionConversations)
+                {
+                    s.AwaitingMercy = false;
+                    s.Reminiscence = "shield";
+                }
                 if (issue == CampIssue.Pay && Now < s.NextPay || issue == CampIssue.Hunger && Now < s.NextMeal) continue;
                 var t = PoliticalContextBehavior.For(h);
                 int delta = Reaction(issue, Trait(h, DefaultTraits.Mercy), Trait(h, DefaultTraits.Honor), Trait(h, DefaultTraits.Valor),
@@ -348,10 +379,13 @@ namespace BellumCivile.Behaviors
         {
             Reconcile();
             if (action == "list")
-                return "civilwars.test_companion raid|quarrel|warning|leave <ID> (real consequences, test saves only)\n"
+                return "civilwars.test_companion raid|quarrel|warning|leave|confidence|tale|request <ID> (real consequences, test saves only)\n"
+                    + "Or specify a request instead of request: " + string.Join(", ", Enum.GetNames(typeof(CampFavor))) + "\n"
                     + string.Join("\n", _company.Select(x => $"{x.Member.StringId}: {x.Member.Name}, {Opinion(x.Member)}, "
                         + $"{(InCamp(x.Member) ? "in camp" : "away")}, {x.Notice}, promise: {x.Word}"));
             var s = _company.Find(x => x.Member.StringId == id);
+            if (action == "confidence" || action == "tale" || action == "request" || Enum.TryParse(action, true, out CampFavor _))
+                return TestCampTalk(s, action);
             if (s == null || s.Notice != ServiceNotice.None || Pending(s.Member) || s.Word != CampIssue.None || ProtectedEstate(s.Member))
                 return "Choose an available retainer with no business pending. Use civilwars.test_companion list.";
             if (action == "raid" || action == "quarrel")

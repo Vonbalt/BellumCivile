@@ -38,6 +38,7 @@ namespace BellumCivile.Behaviors
 
         private void CloseTalk()
         {
+            _campTalk = null;
             EndArguments();
             ClearOffer();
             _silverOffer = 0;

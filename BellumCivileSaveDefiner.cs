@@ -44,6 +44,7 @@ namespace BellumCivile
             AddClassDefinition(typeof(SuccessionDispatch), 177);
             AddClassDefinition(typeof(CompanionService), 182);
             AddClassDefinition(typeof(WanderingHousehold), 183);
+            AddClassDefinition(typeof(CompanionRequestQuest), 184);
             AddClassDefinition(typeof(CourtClientMotionDecision), 164);
             AddClassDefinition(typeof(CourtClientMotionDecision.MotionOutcome), 165);
             AddClassDefinition(typeof(VoluntaryPactDecision), 148);

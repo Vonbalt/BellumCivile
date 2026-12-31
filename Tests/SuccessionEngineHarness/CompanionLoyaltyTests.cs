@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Xml;
 using BellumCivile;
 using BellumCivile.Behaviors;
 using BellumCivile.Patches;
@@ -42,8 +44,77 @@ internal static class CompanionLoyaltyTests
         return false;
     }
 
-    internal static void Run(Action<bool, string> check)
+    private static void CheckGameStories(Action<bool, string> check, string game)
     {
+        var tales = (System.Collections.IDictionary)AccessTools.Field(typeof(CompanionLoyaltyBehavior), "Landmarks").GetValue(null);
+        var matched = new HashSet<string>();
+        foreach (string module in new[] { "SandBox", "NavalDLC" })
+        {
+            bool naval = module == "NavalDLC";
+            string folder = Path.Combine(game, "Modules", module, "ModuleData");
+            if (naval && !Directory.Exists(folder)) continue;
+            var xml = new XmlDocument { XmlResolver = null };
+            xml.Load(Path.Combine(folder, naval ? "naval_dialog_strings.xml" : "wanderer_strings.xml"));
+            var stories = xml.SelectNodes("//string[starts-with(@id,'backstory_a.spc_wanderer_')]").Cast<XmlElement>().ToArray();
+            check(stories.Length == (naval ? 11 : 67) && stories.All(x =>
+                CampStories.Personal(x.GetAttribute("id").Split('.')[1]) != null), "Every installed backstory is recognized: " + module);
+            xml.Load(Path.Combine(folder, "settlements.xml"));
+            foreach (XmlElement place in xml.SelectNodes("//Settlement"))
+            {
+                string id = place.GetAttribute("id");
+                if (!tales.Contains(id)) continue;
+                var entries = (Array)tales[id];
+                string attribute = place.HasAttribute("text") ? "text" : "name";
+                string key = place.GetAttribute(attribute).Split('}')[0].Substring(2);
+                foreach (object story in entries)
+                    check(((string[])AccessTools.Field(story.GetType(), "Entries").GetValue(story)).Contains(key),
+                        "Map and tale agree: " + module + " " + id);
+                matched.Add(id);
+            }
+        }
+        check(tales.Count == 58 && matched.Count >= 51 && tales.Values.Cast<Array>().Sum(a => a.Length) == 60,
+            "Landmark coverage including the three readings of Pravend");
+    }
+
+    internal static void Run(Action<bool, string> check, string game)
+    {
+        CheckGameStories(check, game);
+        check(ResolveRequest(CampFavor.Spar, true, false, false, false) == RequestStatus.Pending &&
+            ResolveRequest(CampFavor.Spar, true, true, false, false) == RequestStatus.Excused &&
+            ResolveRequest(CampFavor.Spar, true, true, false, true) == RequestStatus.Broken,
+            "Missed sparring only counts if a usable arena was offered");
+        foreach (CampFavor type in Enum.GetValues(typeof(CampFavor)))
+            check(ResolveRequest(type, false, false, false, true) == RequestStatus.Excused &&
+                ResolveRequest(type, true, true, true, true) == RequestStatus.Excused &&
+                ResolveRequest(type, true, true, false, true) == RequestStatus.Broken,
+                "Invalid or interrupted requests do not penalize the captain: " + type);
+        check(ConfidenceChance(39, 100) == 0 && ConfidenceChance(90, 29.99) == 0 &&
+            ConfidenceChance(40, 30) == 25 && ConfidenceChance(100, 30) == 55, "Trust and time in service both matter");
+        var names = new[] { ("empire", 12), ("sturgia", 10), ("battania", 10), ("vlandia", 13), ("aserai", 11), ("khuzait", 11) }
+            .SelectMany(pair => Enumerable.Range(0, pair.Item2).Select(i => pair.Item1 + "_" + i))
+            .Concat(new[] { "vlandia_0n", "empire_0n", "aserai_0n" })
+            .Concat(Enumerable.Range(0, 8).Select(i => "nord_" + i + "n"));
+        var scenes = names.Select(n => CampStories.Personal("spc_wanderer_" + n)).ToList();
+        check(scenes.All(scene => scene != null) && scenes.Select(scene => scene.Opening.Split('}').Last()).Distinct().Count() == 78,
+            "All 78 vanilla and naval companions get distinct confidences");
+        check(CampStories.Personal("unrelated_hero") == null &&
+            CampStories.General(default, 1, 0, 0).Opening != CampStories.General(default, -1, 0, 0).Opening,
+            "Custom companions speak for their own convictions");
+        var offers = Enum.GetValues(typeof(CampFavor)).Cast<CampFavor>().Select(FavorStory.For).ToArray();
+        check(offers.Select(o => o.Title).Distinct().Count() == 11 &&
+            offers.All(o => o.Task.Contains("{NAME}") && o.Task.Contains("{PLACE}") == o.Offer.Opening.Contains("{PLACE}")),
+            "Every invitation has a journal objective for the right companion and destination");
+        foreach (var scene in scenes.Concat(offers.Select(o => o.Offer)))
+            check(scene.Choices.Distinct().Count() == 3 && scene.Replies.All(line => !string.IsNullOrWhiteSpace(line)),
+                "Distinct responses to " + scene.Opening.Split('}').First());
+        var request = (CompanionRequestQuest)FormatterServices.GetUninitializedObject(typeof(CompanionRequestQuest));
+        foreach (var kind in new[] { CampFavor.Train, CampFavor.Wager })
+        {
+            AccessTools.Field(typeof(CompanionRequestQuest), "_favor").SetValue(request, (int)kind);
+            request.Progress = 1;
+            request.Advance(int.MaxValue);
+            check(request.Progress == (kind == CampFavor.Train ? 3 : 300), "Progress cannot overshoot: " + kind);
+        }
         int React(CampIssue e, int mercy = 0, int honor = 0, int valor = 0, int prudent = 0,
             int generous = 0, string trait = null) =>
             Reaction(e, mercy, honor, valor, prudent, generous, PoliticalTraits.Read(new[] { trait }));
@@ -129,14 +200,22 @@ internal static class CompanionLoyaltyTests
             check(RehireDelay(Parting.Hostile, year) == year && RehireDelay(Parting.BrokenWord, year) == year,
                 "Hostile departures and broken promises use a campaign year of " + year);
         }
-        var legacy = new CompanionService { Notice = ServiceNotice.FamilyBond, Stayed = Parting.Hostile, Grudge = CampIssue.Raid };
-        var ownBond = new CompanionService { Notice = ServiceNotice.Bound };
+        var legacy = new CompanionService { Notice = ServiceNotice.FamilyBond, Stayed = Parting.Hostile, Grudge = CampIssue.Raid, SpeakAgain = 107 };
+        var ownBond = new CompanionService { Notice = ServiceNotice.Bound, SpeakAgain = 128, SocialAgain = 107 };
         var voluntary = new CompanionService { Notice = ServiceNotice.Leaving, Exit = Parting.Peaceful };
         new CompanionLoyaltyBehavior().SyncData(new SavedCompany { Members = { legacy, ownBond, voluntary } });
         check(!legacy.Negotiating && legacy.Notice == ServiceNotice.None && legacy.Stayed == Parting.Hostile
             && legacy.Grudge == CampIssue.Raid, "Old family bond is cleared, preserving the adult's greeting and grievance");
         check(ownBond.Notice == ServiceNotice.Bound && voluntary.Notice == ServiceNotice.Leaving,
             "Personal obligations and voluntary departures survive the migration");
+        check(legacy.SocialAgain == 107 && ownBond.SocialAgain == 107 && ownBond.SpeakAgain == 128,
+            "Older saves inherit the original social pause; newer saves keep both dates");
+        check(CommentFits(100, 105) && !CommentFits(100, 105.01),
+            "An ordinary comment must still be timely when the party can speak again");
+        check(!CanDeliver(ServiceNotice.Objection, 100, 112) && !CanDeliver(ServiceNotice.Praise, 100, 112)
+            && CanDeliver(ServiceNotice.Objection, 112, 112) && CanDeliver(ServiceNotice.Warning, 100, 112)
+            && CanDeliver(ServiceNotice.Resignation, 100, 112) && CanDeliver(ServiceNotice.Audience, 100, 112),
+            "Quiet periods never delay urgent loyalty notices");
 
         check(RetentionPrice(100, -40) == 500 && RetentionPrice(300, -60) == 600,
             "The minimum retention offer applies before the relations surcharge");
@@ -145,8 +224,26 @@ internal static class CompanionLoyaltyTests
             "Retention uses today's hiring price, with a surcharge below -40 and no overflow");
 
         var harmony = new Harmony("bellum.tests.loyalty");
+        var config = AccessTools.Field(typeof(BellumCivileOptions), "_settings");
+        var original = config.GetValue(null);
+        var pacing = (BellumCivileSettings)FormatterServices.GetUninitializedObject(typeof(BellumCivileSettings));
         try
         {
+            config.SetValue(null, pacing);
+            int[] intervals = { 2, 3, 5, 7, 14, 30, 60, 84 };
+            pacing.CompanionDialogueFrequency = 100;
+            check(intervals.Select(DialogueDays).SequenceEqual(intervals), "Default frequency keeps every original interval");
+            pacing.CompanionDialogueFrequency = 50;
+            check(intervals.All(days => DialogueDays(days) == days * 2), "Half frequency doubles the time between conversations");
+            pacing.CompanionDialogueFrequency = 200;
+            check(intervals.Select(DialogueDays).SequenceEqual(new[] { 1, 2, 3, 4, 7, 15, 30, 42 }),
+                "Double frequency rounds half days up");
+            pacing.CompanionDialogueFrequency = 0;
+            check(DialogueDays(84) == 336, "Out-of-range low frequency is clamped to 25 percent");
+            pacing.CompanionDialogueFrequency = 400;
+            check(DialogueDays(1) == 1 && DialogueDays(3) == 1 && DialogueDays(7) == 2 && DialogueDays(84) == 28,
+                "Frequency is capped at 300 percent with a one-day minimum");
+            pacing.CompanionDialogueFrequency = 100;
             foreach (var patch in new[] { typeof(CompanyGrievances), typeof(CompanyGrievanceDelivery),
                 typeof(CompanyDesertion), typeof(CompanyDismissal), typeof(CompanyRehire),
                 typeof(HouseholdDepartureTown), typeof(HouseholdBirthTown), typeof(HouseholdPartyCommand),
@@ -159,6 +256,12 @@ internal static class CompanionLoyaltyTests
             var b = new CompanionLoyaltyBehavior();
             AccessTools.Method(typeof(CompanionLoyaltyBehavior), "Dialogues").Invoke(b,
                 new[] { FormatterServices.GetUninitializedObject(typeof(CampaignGameStarter)) });
+            harmony.Patch(AccessTools.Method(typeof(CampaignGameStarter), "AddGameMenuOption"),
+                prefix: new HarmonyMethod(typeof(CompanionLoyaltyTests), nameof(Skip)));
+            AccessTools.Method(typeof(CompanionLoyaltyBehavior), "RegisterCampTalk").Invoke(b,
+                new[] { FormatterServices.GetUninitializedObject(typeof(CampaignGameStarter)) });
+            check(Lines.Values.Count(x => x.From == "bc_fire_answer" && x.Player) == 3 &&
+                Lines.Values.Count(x => x.From == "bc_debate_choices" && x.Player) == 3, "Confidences and debates each allow three answers");
             foreach (var line in Lines)
             {
                 var next = line.Value.To;
@@ -185,6 +288,28 @@ internal static class CompanionLoyaltyTests
             var settle = AccessTools.Method(type, "SettleWord");
             _day = 100;
             var wanderer = (Hero)FormatterServices.GetUninitializedObject(typeof(Hero));
+            var service = new CompanionService { Member = wanderer };
+            ((List<CompanionService>)AccessTools.Field(type, "_company").GetValue(b)).Add(service);
+            var talk = AccessTools.Field(type, "_campTalk");
+            var sceneData = Activator.CreateInstance(talk.FieldType, true);
+            AccessTools.Field(talk.FieldType, "Member").SetValue(sceneData, wanderer);
+            talk.SetValue(b, sceneData);
+            pacing.CompanionDialogueFrequency = 25;
+            for (int rotation = 0; rotation < 3; rotation++)
+            {
+                AccessTools.Field(talk.FieldType, "Rotation").SetValue(sceneData, rotation);
+                for (int slot = 0; slot < 3; slot++)
+                {
+                    _opinion = 0;
+                    AccessTools.Method(type, "AnswerCampTalk").Invoke(b, new object[] { slot });
+                    check(_opinion == new[] { 5, 0, -5 }[(slot + rotation) % 3], "Choice moves with its reply and consequence");
+                }
+            }
+            pacing.CompanionDialogueFrequency = 100;
+            check(service.SpeakAgain == 128 && service.SocialAgain == 107,
+                "Changing frequency preserves the scheduled conversation date and the original social pause");
+            check(((List<string>)AccessTools.Field(type, "_confidants").GetValue(b)).Count == 1 && service.Word == CampIssue.None,
+                "One personal confidence receipt and no interference with loyalty promises");
             var cooldowns = (Dictionary<Hero, double>)AccessTools.Field(type, "_released").GetValue(b);
             cooldowns[wanderer] = _day + RehireDelay(Parting.Peaceful, 84);
             _day = 129.99;
@@ -215,7 +340,10 @@ internal static class CompanionLoyaltyTests
             _day = 100;
             _opinion = 0;
             s = new CompanionService { Subject = CampIssue.Raid, Notice = ServiceNotice.Objection };
+            pacing.CompanionDialogueFrequency = 25;
             pledge.Invoke(b, new object[] { s });
+            check(s.SpeakAgain == 128 && s.Deadline == 130, "A slow complaint cooldown does not extend the captain's promise");
+            pacing.CompanionDialogueFrequency = 100;
             check(_opinion == 0 && s.Deadline == 130 && !s.Final && s.Word == CampIssue.Raid, "Promising earns nothing");
             _day = 105;
             settle.Invoke(b, new object[] { s, false });
@@ -238,6 +366,10 @@ internal static class CompanionLoyaltyTests
             check(_opinion == -20 && s.Reconsider == _day + 30 && !s.Final,
                 "Keeping the final promise grants five, not five plus the negotiated bonus");
         }
-        finally { harmony.UnpatchAll(harmony.Id); }
+        finally
+        {
+            config.SetValue(null, original);
+            harmony.UnpatchAll(harmony.Id);
+        }
     }
 }

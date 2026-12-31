@@ -48,6 +48,8 @@ internal static class IntegrationSaveDefinitionTests
                 && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 182))?.Type == typeof(BellumCivile.Behaviors.CompanionService)
                 && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 183))?.Type == typeof(BellumCivile.Behaviors.WanderingHousehold),
                 "Retainer service record preserves the existing CrownChange save ID");
+            check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 184))?.Type ==
+                typeof(BellumCivile.Behaviors.CompanionRequestQuest), "Companion request journal has its own native save ID");
             check(context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 171))?.Type == typeof(CouncilBrief)
                 && context.TryGetTypeDefinition(new TypeSaveId(BellumCivileSaveDefiner.SaveBaseId + 172))?.Type == typeof(CouncilErrandQuest),
                 "Council offer and journal quest have separate, registered save IDs");

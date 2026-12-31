@@ -93,7 +93,7 @@ namespace BellumCivile.Behaviors
         {
             s.Notice = ServiceNotice.None;
             s.Subject = CampIssue.None;
-            s.SpeakAgain = Now + 7;
+            PauseSpeaker(s);
         }
 
         private static void Stay(CompanionService s, bool trust = true)
@@ -220,7 +220,7 @@ namespace BellumCivile.Behaviors
         {
             _nextIncident = Now + MBRandom.RandomInt(14, 31);
             if (_company.Any(x => x.Notice != ServiceNotice.None)) return;
-            var camp = _company.Where(x => InCamp(x.Member) && x.Word == CampIssue.None && x.SpeakAgain <= Now).ToList();
+            var camp = _company.Where(x => InCamp(x.Member) && x.Word == CampIssue.None && x.SocialAgain <= Now).ToList();
             if (camp.Count < 2) return;
             int first = MBRandom.RandomInt(camp.Count);
             for (int i = 0; i < camp.Count; i++)
@@ -241,7 +241,8 @@ namespace BellumCivile.Behaviors
                         Remember(a.Member, -10, "rival", 3, 20, b.Member);
                         a.Grudge = CampIssue.Quarrel;
                         a.GrudgeDay = Now;
-                        Schedule(a, ServiceNotice.Objection, CampIssue.Quarrel);
+                        if (a.SpeakAgain <= Now && CommentFits(Now, _nextTalk))
+                            Schedule(a, ServiceNotice.Objection, CampIssue.Quarrel);
                         return;
                     }
                     if (affinity >= FriendshipThreshold(x, y, experience) && !Retainer(a.Friend) && !Retainer(b.Friend))
@@ -249,7 +250,8 @@ namespace BellumCivile.Behaviors
                         a.Friend = b.Member;
                         b.Friend = a.Member;
                         Remember(a.Member, 10, "friend", 3, 20, b.Member);
-                        Schedule(a, ServiceNotice.Praise, CampIssue.Fellowship);
+                        if (a.SpeakAgain <= Now && CommentFits(Now, _nextTalk))
+                            Schedule(a, ServiceNotice.Praise, CampIssue.Fellowship);
                         return;
                     }
                 }

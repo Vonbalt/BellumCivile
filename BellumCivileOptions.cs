@@ -185,6 +185,8 @@ namespace BellumCivile
             Math.Max(1, Math.Min(4, Settings?.DynamicMercenaryStartingTier ?? C.DynamicMercenaryStartingTier));
         public static bool EnableDynamicRelationDrift => Settings?.EnableDynamicRelationDrift ?? true;
         public static bool EnableCompanionLoyalty => EnableDynamicRelationDrift && (Settings?.EnableCompanionLoyalty ?? true);
+        public static bool EnableCompanionConversations => EnableCompanionLoyalty && (Settings?.EnableCompanionConversations ?? true);
+        public static int CompanionDialogueFrequency => Math.Max(25, Math.Min(300, Settings?.CompanionDialogueFrequency ?? 100));
         public static float RelationMemoryDurationMultiplier => RelationMemoryRecord.NormalizeDurationMultiplier(Settings?.RelationMemoryDurationMultiplier ?? 1f);
         public static float DynamicRelationWeeklyDrift => Math.Max(0f, Settings?.DynamicRelationWeeklyDrift ?? C.DynamicRelationWeeklyDrift);
         public static BellumNotificationScope BellumCivileNotifications

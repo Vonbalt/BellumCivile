@@ -177,6 +177,13 @@ namespace BellumCivile
                 case "company_Favor": text = new TextObject("{=BC_CL_M_Favor}Rewarded another with land"); break;
                 case "company_Rescue": text = new TextObject("{=BC_CL_M_Rescue}Freed a fellow prisoner"); break;
                 case "company_service": text = new TextObject("{=BC_CL_M_service}Long service together"); break;
+                case "company_confided": text = new TextObject("{=BC_Fire_Trust}Understood my convictions"); break;
+                case "company_rebuff": text = new TextObject("{=BC_Fire_Slight}Made light of my concerns"); break;
+                case "company_outing": text = new TextObject("{=BC_Fire_Time}Made time for me"); break;
+                case "company_stoodup": text = new TextObject("{=BC_Fire_Forgot}Forgot a promise to me"); break;
+                case "company_scorn": text = new TextObject("{=BC_Fire_Scorn}Scoffed at my request"); break;
+                case "company_agreed": text = new TextObject("{=BC_Fire_Agreed}Shared my views"); break;
+                case "company_disagreed": text = new TextObject("{=BC_Fire_Disagreed}Offended my convictions"); break;
                 case "company_morale": text = new TextObject("{=BC_CL_M_morale}Spirits in the ranks"); break;
                 case "company_broken": text = new TextObject("{=BC_CL_M_broken}Broke a promise to me"); break;
                 case "company_kept": text = new TextObject("{=BC_CL_M_kept}Kept a promise to me"); break;

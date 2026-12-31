@@ -456,6 +456,14 @@ namespace BellumCivile
         [SettingPropertyGroup(Relationships, GroupOrder = RelationshipsGroupOrder)]
         public bool EnableCompanionLoyalty { get; set; } = true;
 
+        [SettingPropertyBool("{=BC_Fire_Option}Companion Conversations", Order = 6, RequireRestart = false, HintText = "{=BC_Fire_Hint}Your companions may share confidences, tell local tales or ask a favor. Requires Companion Loyalty. Default: On.")]
+        [SettingPropertyGroup(Relationships, GroupOrder = RelationshipsGroupOrder)]
+        public bool EnableCompanionConversations { get; set; } = true;
+
+        [SettingPropertyInteger("{=BC_Fire_Frequency}Companion Dialogue Frequency (%)", 25, 300, Order = 7, RequireRestart = false, HintText = "{=BC_Fire_Frequency_Hint}Higher values bring more complaints, praise, stories and requests. Requires Companion Loyalty. Default: 100%.")]
+        [SettingPropertyGroup(Relationships, GroupOrder = RelationshipsGroupOrder)]
+        public int CompanionDialogueFrequency { get; set; } = 100;
+
         [SettingPropertyFloatingInteger("{=BC_MCM_MemoryDuration}Memory Duration Multiplier", 0.25f, 5f, "0.00'x'", Order = 10, RequireRestart = false, HintText = "{=BC_MCM_MemoryDuration_Hint}How long favors and grudges affect relations. Also changes the time left on existing memories. Default: 1x.")]
         [SettingPropertyGroup(Relationships, GroupOrder = RelationshipsGroupOrder)]
         public float RelationMemoryDurationMultiplier { get; set; } = 1f;

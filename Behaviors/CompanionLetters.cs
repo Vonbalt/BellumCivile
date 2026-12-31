@@ -22,6 +22,12 @@ namespace BellumCivile.Behaviors
             && CampaignMission.Current == null && !InformationManager.IsAnyInquiryActive()
             && !Campaign.Current.ConversationManager.IsConversationInProgress && !ConversationManager.GetPersuasionIsActive();
 
+        // A long quiet period should not leave an already stale comment blocking a more recent event.
+        internal static bool CommentFits(double due, double earliest) => earliest <= due + 5;
+
+        internal static bool CanDeliver(ServiceNotice notice, double day, double nextTalk) =>
+            notice >= ServiceNotice.Warning || day >= nextTalk;
+
         private void Deliver()
         {
             if (!Enabled || _company.Count == 0 || _captain != Hero.MainHero || MobileParty.MainParty == null) return;
@@ -32,6 +38,13 @@ namespace BellumCivile.Behaviors
                 if (s.Word != CampIssue.None && Now >= s.Deadline && Retainer(s.Member)) SettleWord(s, Kept(s, s.Word));
                 if (s.Notice == ServiceNotice.None || s.Notice == ServiceNotice.Bound
                     || !Retainer(s.Member)) continue;
+                if ((s.Notice == ServiceNotice.Objection || s.Notice == ServiceNotice.Praise)
+                    && !CommentFits(s.Due, Math.Max(Now, _nextTalk)))
+                {
+                    s.Notice = ServiceNotice.None;
+                    s.Subject = CampIssue.None;
+                    continue;
+                }
                 ready = ready ?? ReadyToSpeak();
                 if (!ready.Value) continue;
                 if (s.Notice == ServiceNotice.Leaving)
@@ -44,7 +57,7 @@ namespace BellumCivile.Behaviors
                 if (s.Notice == ServiceNotice.Audience ? !inCamp || s.Due <= Now : s.Due > Now) continue;
                 if (s.Notice == ServiceNotice.Objection || s.Notice == ServiceNotice.Praise)
                 {
-                    if (!inCamp || Now - s.Due > 5 || s.Subject == CampIssue.Quarrel && !InCamp(s.Rival)
+                    if (!inCamp || s.Subject == CampIssue.Quarrel && !InCamp(s.Rival)
                         || s.Subject == CampIssue.Fellowship && !InCamp(s.Friend)
                         || s.Subject == CampIssue.Hunger && !PartyBase.MainParty.IsStarving
                         || s.Subject == CampIssue.Pay && MobileParty.MainParty.HasUnpaidWages <= 0)
@@ -56,8 +69,9 @@ namespace BellumCivile.Behaviors
                 if (s.Subject == CampIssue.Quarrel && !Retainer(s.Rival)) s.Subject = CampIssue.None;
                 if (next == null || s.Notice > next.Notice) next = s;
             }
-            if (next == null || _nextTalk > Now && next.Notice < ServiceNotice.Warning) return;
-            _nextTalk = Now + (next.Notice == ServiceNotice.Praise ? 5 : 3);
+            if (next == null) { OfferCampTalk(); return; }
+            if (!CanDeliver(next.Notice, Now, _nextTalk)) return;
+            _nextTalk = Now + DialogueDays(next.Notice == ServiceNotice.Praise ? 5 : 3);
             if (!InCamp(next.Member)) { Letter(next); return; }
             _speaker = next;
             CampaignMapConversation.OpenConversation(new ConversationCharacterData(Hero.MainHero.CharacterObject, PartyBase.MainParty),

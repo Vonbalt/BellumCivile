@@ -152,7 +152,7 @@ internal static class Program
             }
             else if (args.Contains("--companion-loyalty"))
             {
-                CompanionLoyaltyTests.Run(Check);
+                CompanionLoyaltyTests.Run(Check, _game);
                 IntegrationSaveDefinitionTests.Run(Check);
                 EncyclopediaConceptTests.Run(Check);
                 Console.WriteLine($"{_checks} companion loyalty, save definition and concept checks passed.");

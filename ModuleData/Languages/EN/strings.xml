@@ -10558,5 +10558,838 @@
     <string id="BC_CL_M_FieldAttack" text="Took the fight to an enemy lord" />
     <string id="BC_CL_M_SiegeWorks" text="Put us to work on the siege engines" />
     <string id="BC_CL_M_ForeignTown" text="Led us into unfamiliar lands" />
+    <string id="BC_Fire_Accounts" text="Profit so far: {COUNT}/300 denars." />
+    <string id="BC_Fire_Agreed" text="Shared my views" />
+    <string id="BC_Fire_Arena" text="Spar with {NAME}" />
+    <string id="BC_Fire_Bandits_Defer" text="I'd rather keep to our road for now." />
+    <string id="BC_Fire_Bandits_End" text="There is one less band waiting in ambush for the next traveller." />
+    <string id="BC_Fire_Bandits_Glad" text="I'll be the first to sing out when I spot them." />
+    <string id="BC_Fire_Bandits_Invite" text="A fine thing, riding in company. Little enough chance of robbers troubling us. I was thinking we might go looking for them instead, for the sake of the next poor fellow on the road." />
+    <string id="BC_Fire_Bandits_No" text="Let the poor fellow hire his own guards." />
+    <string id="BC_Fire_Bandits_Task" text="Defeat a bandit party in the field with {NAME} riding in your company." />
+    <string id="BC_Fire_Bandits_Title" text="A Test of Nerve" />
+    <string id="BC_Fire_Bandits_Yes" text="Keep an eye out for a band. We'll run them down together." />
+    <string id="BC_Fire_Bar" text="Aye. How can a lord entrust a gate to a man if the key belongs to whoever last spoke to him?" />
+    <string id="BC_Fire_Carts" text="I like to think there's a carter grumbling about a dull journey today, thanks to us." />
+    <string id="BC_Fire_Chance" text="And let the enemy rally? I'd have cursed that horn. Still, it's good to know what you'll expect of me." />
+    <string id="BC_Fire_Cook" text="I've given our cook a full account of that supper, Captain. I'm afraid we'll have to make our own breakfast tomorrow." />
+    <string id="BC_Fire_Debate" text="I've a moment now. What was it you wished to discuss?" />
+    <string id="BC_Fire_Defeat" text="I lost our bout. A hand reached down to pull me up. &quot;I'll be insufferable company for the next few days, Captain. You have only yourself to blame.&quot;" />
+    <string id="BC_Fire_Disagreed" text="Offended my convictions" />
+    <string id="BC_Fire_Expired" text="I let the days slip by without keeping my word to {NAME}." />
+    <string id="BC_Fire_Faith_Defer" text="I can't promise a pilgrimage just now." />
+    <string id="BC_Fire_Faith_End" text="I stood beside my companion as the names were spoken. We walked back in silence." />
+    <string id="BC_Fire_Faith_Glad" text="I'd like that, Captain." />
+    <string id="BC_Fire_Faith_Invite" text="There's a holy place at {PLACE} where folk of my faith go to remember the dead. I've a few names to speak there. Would you come with me?" />
+    <string id="BC_Fire_Faith_No" text="If the dead want your company they can come and fetch you." />
+    <string id="BC_Fire_Faith_Task" text="Accompany {NAME} to the holy place at {PLACE}." />
+    <string id="BC_Fire_Faith_Title" text="A Quiet Pilgrimage" />
+    <string id="BC_Fire_Faith_Yes" text="I'll walk beside you. You can tell me their names if you wish." />
+    <string id="BC_Fire_Flank" text="Then I'll take my fastest men. I want to be on the way back before those riders find our flank." />
+    <string id="BC_Fire_Fold" text="So we make the line shorter and twice as deep. I'd put the longest spears here, just behind your shoulder." />
+    <string id="BC_Fire_Folk" text="To the folk whose lives he's guarding. Open the gates." />
+    <string id="BC_Fire_Forgot" text="Forgot a promise to me" />
+    <string id="BC_Fire_Friend" text="Next time we sit down to a pie, let's bring {FRIEND}. You ought to hear the tales I hear on watch." />
+    <string id="BC_Fire_Frequency" text="Companion Dialogue Frequency (%)" />
+    <string id="BC_Fire_Frequency_Hint" text="Higher values bring more complaints, praise, stories and requests. Requires Companion Loyalty. Default: 100%." />
+    <string id="BC_Fire_Hint" text="Your companions may share confidences, tell local tales or ask a favor. Requires Companion Loyalty. Default: On." />
+    <string id="BC_Fire_HistoryQ" text="A captain swears to hold a town for his king. The king marches away. Food runs short. The elders bargain for the lives of the townsfolk and order him to open the gates. To whom does he owe his sword?" />
+    <string id="BC_Fire_History_Defer" text="I'll leave that to the storytellers tonight." />
+    <string id="BC_Fire_History_End" text="We parted with much to think on." />
+    <string id="BC_Fire_History_Glad" text="I'll give you both sides, Captain. A singer seldom does." />
+    <string id="BC_Fire_History_Invite" text="I heard a fine tale at the last fire. A city saved, an oath broken, and two men nearly at blows over which mattered more. Might I have your judgment when you have a moment?" />
+    <string id="BC_Fire_History_No" text="Find some other fool to waste an evening on dead men." />
+    <string id="BC_Fire_History_Task" text="Speak with {NAME} about the price of saving a city." />
+    <string id="BC_Fire_History_Title" text="A Question of History" />
+    <string id="BC_Fire_History_Yes" text="Gladly. I'll come and hear the case." />
+    <string id="BC_Fire_Home_Defer" text="I can't promise which way we'll ride." />
+    <string id="BC_Fire_Home_End" text="I lost the thread of the conversation early on. It was enough to see how readily my companion joined in." />
+    <string id="BC_Fire_Home_Glad" text="You may have to drag me away once I get talking." />
+    <string id="BC_Fire_Home_Invite" text="I miss the sound of my own folk arguing over the price of a hen. At {PLACE} even the children speak the way I do. Could we stop for a while if we pass that way?" />
+    <string id="BC_Fire_Home_No" text="If you miss it so much, perhaps you should have stayed there." />
+    <string id="BC_Fire_Home_Task" text="Visit {PLACE} with {NAME} and spend some time among the locals." />
+    <string id="BC_Fire_Home_Title" text="The Old Country" />
+    <string id="BC_Fire_Home_Yes" text="We'll make time for a visit." />
+    <string id="BC_Fire_Horn" text="Sound the recall. I'd have every shield in place before those riders come." />
+    <string id="BC_Fire_Hostage" text="I'd have called that a clever bargain, sitting here by the fire. I wonder whether I'd have the courage to walk out alone." />
+    <string id="BC_Fire_Hungry" text="And every morning he'd have to walk past the hungry children on his way to the wall. I couldn't do it." />
+    <string id="BC_Fire_Injury" text="Wait until you have both recovered from your wounds." />
+    <string id="BC_Fire_Lapse" text="What we had hoped to do together is no longer possible." />
+    <string id="BC_Fire_Later" text="Fair enough, Captain. Another time, perhaps." />
+    <string id="BC_Fire_Lavenia" text="If I had to get past Lavenia unseen I'd spend my last coin on a fisherman. A man on that wall can see a rider coming a long way off, but who counts the little boats going out at dawn?" />
+    <string id="BC_Fire_Left" text="Go with the pursuit. Make sure those men stay beaten." />
+    <string id="BC_Fire_Lives" text="I thought so too. What use is keeping faith with a lord if you leave him an empty town?" />
+    <string id="BC_Fire_Meal_Defer" text="I can't spare the evening just now." />
+    <string id="BC_Fire_Meal_End" text="By the time the innkeeper brought the bill we were finishing each other's stories." />
+    <string id="BC_Fire_Meal_Glad" text="I'll find us a corner away from the door. Just for once I'd like to eat in peace." />
+    <string id="BC_Fire_Meal_Invite" text="How long has it been since you and I sat down to a meal we didn't have to balance on our knees? There's a table and a hot pie waiting for us somewhere, Captain." />
+    <string id="BC_Fire_Meal_No" text="Have you nothing on your mind but your belly?" />
+    <string id="BC_Fire_Meal_Task" text="Share supper with {NAME} in a town tavern. You offered to pay the bill of 100 denars." />
+    <string id="BC_Fire_Meal_Title" text="An Evening in Good Company" />
+    <string id="BC_Fire_Meal_Yes" text="Find us a table at the next tavern. I'll pay for supper." />
+    <string id="BC_Fire_NewHands" text="Soldiers promoted: {COUNT}/3." />
+    <string id="BC_Fire_NoGrain" text="Bring five sacks of grain." />
+    <string id="BC_Fire_NoWood" text="Bring three loads of hardwood." />
+    <string id="BC_Fire_Oath" text="To the one who took his oath. He must bar the gates." />
+    <string id="BC_Fire_Option" text="Companion Conversations" />
+    <string id="BC_Fire_OsricQ" text="I've been thinking about the surrender of Paravenos to Osric. Suppose you'd sworn to hold those gates, but your senators ordered you to open them to spare the town. To whom did you owe your sword?" />
+    <string id="BC_Fire_Practice" text="I've been practising that stroke of yours, Captain. You won't catch me with it twice." />
+    <string id="BC_Fire_Pray" text="Accompany {NAME} to the holy place" />
+    <string id="BC_Fire_Press" text="Aye! Give them time to breathe and they'll remember they outnumber us. I thought you'd see it my way." />
+    <string id="BC_Fire_Price" text="I think I'd have called him a traitor. I'm glad to have heard the case for him from someone I'd follow." />
+    <string id="BC_Fire_Profit" text="They've stopped talking about your skill as a merchant, Captain. A pity. I was doing rather well out of it." />
+    <string id="BC_Fire_Ranks" text="Good. I've seen more men killed chasing a victory than winning one. I'll teach the new hands the call." />
+    <string id="BC_Fire_Relief_Defer" text="I daren't spare the grain just now." />
+    <string id="BC_Fire_Relief_End" text="We left the last of the grain with a family who had been living on broth." />
+    <string id="BC_Fire_Relief_Glad" text="Thank you. We'll start with those too weak to come to the door." />
+    <string id="BC_Fire_Relief_Invite" text="A fever is a wretched thing to face on an empty stomach. I'd like to make the rounds at {PLACE} with a little grain for the poorest households. Will you help me?" />
+    <string id="BC_Fire_Relief_No" text="If you mean to feed strays, do it out of your own bowl." />
+    <string id="BC_Fire_Relief_Task" text="Bring five sacks of grain to {PLACE} and help {NAME} tend the poorest families." />
+    <string id="BC_Fire_Relief_Title" text="A Physician's Duty" />
+    <string id="BC_Fire_Relief_Yes" text="I'll see you have five sacks to give them." />
+    <string id="BC_Fire_Rematch" text="Come to ask for another bout, Captain? I knew you'd be wanting your revenge." />
+    <string id="BC_Fire_Repair_Defer" text="I doubt we'll have time to stop and mend roofs." />
+    <string id="BC_Fire_Repair_End" text="We left the roofs sound and the tools with their owners. My hands will remember the work tomorrow." />
+    <string id="BC_Fire_Repair_Glad" text="The end with the fewest dents, Captain. We'll need three loads." />
+    <string id="BC_Fire_Repair_Invite" text="They make do with precious little at {PLACE}. A few loads of good timber and two pairs of hands would mend a fair few roofs. What do you say, Captain?" />
+    <string id="BC_Fire_Repair_No" text="If they want a carpenter they can hire one." />
+    <string id="BC_Fire_Repair_Task" text="Bring three loads of hardwood to {PLACE} and help {NAME} mend the villagers' roofs." />
+    <string id="BC_Fire_Repair_Title" text="An Honest Day's Work" />
+    <string id="BC_Fire_Repair_Yes" text="I'll bring the timber if you'll show me which end of a hammer to hold." />
+    <string id="BC_Fire_Right" text="Close up on the right. Let the runners find their own way back." />
+    <string id="BC_Fire_Road_A1_Trader_0" text="There was a time when the merchants of Quyaz governed themselves. Their captains spoke Kannic from one sea to the other. A curious thing, Captain, to lose a whole tongue and still know the price of everything." />
+    <string id="BC_Fire_Road_A2_Soldier_0" text="Fulq sold the use of this pass to one side, then the other, for twenty years. They say he sailed home with a ship full of gold. Every storyteller in the bazaar seems to have earned a little of it since." />
+    <string id="BC_Fire_Road_A4_Scholar_0" text="Look for a twist of vine leaves on the prows at Razih. The old Kannic sailors trusted a goddess with their fortunes. Her name's nearly gone, but few men care to put to sea without her mark." />
+    <string id="BC_Fire_Road_A5_Scout_0" text="If you smell jasmine on the evening breeze at Hubyar, think of poor Nimr. A stolen night with a girl of the Qild cost him the rest of his days in a cage in the market." />
+    <string id="BC_Fire_Road_A6_Trader_0" text="If ever you wonder why the legions marched so far for Sanala, ask a shipmaster how many mouths he can feed on one cargo of Damar grain. Then ask how many hungry men there are in a legion." />
+    <string id="BC_Fire_Road_A7_Builder_0" text="At Askar you can build on the foundations of an imperial camp. Dig deeper and who knows what you'd find? The Damar has changed its bed often enough to bury a dozen towns." />
+    <string id="BC_Fire_Road_B1_Scout_0" text="Marunath means the Horse of the Ford. Looking for the river? The bards say Ochlaigan made his last ford with the blood of his own horse. A bard can find a crossing anywhere." />
+    <string id="BC_Fire_Road_B2_Scholar_0" text="Queen Glanys married five high kings, so the tale goes. All five needed her to make them kings. Ask a singer at Dunglanys which of the six ruled Battania." />
+    <string id="BC_Fire_Road_B2_Scholar_1" text="Glanys, surely. Five men came to her for a crown." />
+    <string id="BC_Fire_Road_B2_Scholar_2" text="And it's her name the rock bears to this day." />
+    <string id="BC_Fire_Road_B2_Scholar_3" text="I'd pay to hear how the singer puts it." />
+    <string id="BC_Fire_Road_B2_Scholar_4" text="A wife lends her name. The men did the ruling." />
+    <string id="BC_Fire_Road_B2_Scholar_5" text="Five husbands, and you can name how many of them?" />
+    <string id="BC_Fire_Road_B3_Scout_0" text="From Car Banseth the faithful still look for the ships of High King Mon, come at last to save his people. I wonder how many times a lookout has raised a cheer only to see a Nord sail come out of the haze." />
+    <string id="BC_Fire_Road_B4_Healer_0" text="They say the grief of Algana of Seonon moved even the spirits beneath the lake. They gave her one more day and night with her dead love. I wonder which farewell was the harder." />
+    <string id="BC_Fire_Road_B5_Scout_0" text="In the Etircomb they blame the spring maidens for drawing men over the edge. Keep to the uphill side, Captain. Even a deaf man can slip on wet stone." />
+    <string id="BC_Fire_Road_EN1_Soldier_0" text="Sarapios broke a Battanian host and they named Epicrotea for his victory. Ask a soldier about him and the first thing you'll hear is how long he wore his hair." />
+    <string id="BC_Fire_Road_EN2_Healer_0" text="Diathma stands above an old shrine. They say the last of the Dryatics fought knee-deep in the lake below it, until they could no longer lift their arms. I wish I knew what they called the place." />
+    <string id="BC_Fire_Road_EN5_Scholar_0" text="Senator Litos taught the hill folk round Myzea to love the Republic. Then he tried to give them a republic of their own. That, it seems, was carrying the lesson a little too far for the Senate." />
+    <string id="BC_Fire_Road_ES1_Healer_0" text="You could learn every curse in a legion reading the walls of Danustica. Bad water, biting flies, the heat. Ask a local which plague was worst and I reckon he'd say the legionaries." />
+    <string id="BC_Fire_Road_ES2_Builder_0" text="The legions smashed every statue of the god-kings of Vostrum. A mason hates to waste good stone. I wonder how many doorsteps here have the face of a god underneath." />
+    <string id="BC_Fire_Road_ES3_Soldier_0" text="The herdsmen round Poros used to settle their own feuds. A lord could judge between two houses only if both asked him. Would you wait to be asked?" />
+    <string id="BC_Fire_Road_ES3_Soldier_1" text="Aye. Both sides are more likely to abide by a judgment they sought." />
+    <string id="BC_Fire_Road_ES3_Soldier_2" text="So they say the custom worked here." />
+    <string id="BC_Fire_Road_ES3_Soldier_3" text="I'd want to know how the quarrel began." />
+    <string id="BC_Fire_Road_ES3_Soldier_4" text="I'd ride in and take cattle from both until they stopped." />
+    <string id="BC_Fire_Road_ES3_Soldier_5" text="Then you'd have united them against you, at least." />
+    <string id="BC_Fire_Road_ES4_Builder_0" text="There's silver near Lycaron. A blessing if you're a miner, less so if you have to mend that wall every time some fellow decides he'd look well in the purple." />
+    <string id="BC_Fire_Road_ES5_Healer_0" text="In the old song, Sarpea begs the legions to leave Onira lest her husband kill their little boy. The singers always hurry on to his great deeds as a man. I'd have ended it when the soldiers turned away and the mother got her child back." />
+    <string id="BC_Fire_Road_EW1_Scholar_0" text="The man who gave Lageta to the Empire murdered his employer for it. The Senate condemned him and kept the town. Was that justice, Captain?" />
+    <string id="BC_Fire_Road_EW1_Scholar_1" text="They ought to have given back what he stole." />
+    <string id="BC_Fire_Road_EW1_Scholar_2" text="Aye. A fine speech costs a senator very little." />
+    <string id="BC_Fire_Road_EW1_Scholar_3" text="I'd like to hear the other side of it." />
+    <string id="BC_Fire_Road_EW1_Scholar_4" text="A town for the price of one speech? I'd have taken it too." />
+    <string id="BC_Fire_Road_EW1_Scholar_5" text="Then I'd best read the small hand on your treaties." />
+    <string id="BC_Fire_Road_EW2_Scholar_0" text="Zeonica bears the name of Lady Zeona. She ruled for her son, yet it's her name the sailors curse when the hot wind blows up from the Nahasa. An odd sort of immortality." />
+    <string id="BC_Fire_Road_EW3_Soldier_0" text="They mocked the speech of men from Jalmarys until General Carsos took power. When a senator asked him to repeat himself, he drew his sword. I imagine the general's accent gave no more trouble." />
+    <string id="BC_Fire_Road_EW4_Scout_0" text="After a passage through the pirate waters off Charas, a sailor used to give thanks at the first sight of Ortysia. Funny to name a place that meant so much to men at sea after a little marsh bird." />
+    <string id="BC_Fire_Road_K1_Soldier_0" text="Winter kept the legions from Baltakhand. It didn't keep Urkhun's riders out. I'd sooner stand watch in a snowstorm here than trust the cold to do it for me." />
+    <string id="BC_Fire_Road_K2_Scholar_0" text="Once a great flame burnt on the citadel of Akkalat for Padishah Hoshtar. Every herdsman who saw it knew to whom he owed tribute. How much firewood do you reckon it took to hold the steppe?" />
+    <string id="BC_Fire_Road_K3_Trader_0" text="At Makeb you used to pay a lord to drag your boat past the rapids. The last one refused to pay Urkhun in turn. Lost his head over it. A curious blind spot in a man who made his living from tolls." />
+    <string id="BC_Fire_Road_K4_Scout_0" text="Come here in spring and you'll see how Ortongard grew rich. Grass for miles. The old Darshi merchants bought up whole herds and drove them west. Imagine trying to hide the dust of a drove like that from raiders." />
+    <string id="BC_Fire_Road_K5_Trader_0" text="They used to send hides and salt out through those reeds at Chaikand and bring silk back across the lake. I'll wager the men who poled the boats home liked the return journey better." />
+    <string id="BC_Fire_Road_K6_Healer_0" text="In the hills above Odokh they tell of a king with serpents growing from his shoulders. I'd dearly like to know what his physician wrote down." />
+    <string id="BC_Fire_Road_N1_Healer_0" text="Beinland. The land of bones. A trader from Hvalvik will tell you it means ivory. A widow might point you to the shallow graves along the shore." />
+    <string id="BC_Fire_Road_N2_Builder_0" text="Gretysfjord was a market men packed away at summer's end. Then a chief put a wall round it and called himself jarl. Strange how a wall can turn a stallholder into a subject." />
+    <string id="BC_Fire_Road_N3_Soldier_0" text="Once the clans gathered here in spring and chose who'd lead them raiding come summer. Imagine if we all had a say in who gave the orders, Captain." />
+    <string id="BC_Fire_Road_N3_Soldier_1" text="I'd stand before you and make my case like any other." />
+    <string id="BC_Fire_Road_N3_Soldier_2" text="Good. I'd like to hear what you'd promise us." />
+    <string id="BC_Fire_Road_N3_Soldier_3" text="How long did they spend arguing?" />
+    <string id="BC_Fire_Road_N3_Soldier_4" text="I'd have the first man who suggested it flogged." />
+    <string id="BC_Fire_Road_N3_Soldier_5" text="Well, I can guess how you'd fare at Thronderlag." />
+    <string id="BC_Fire_Road_N4_Trader_0" text="On the Jumne below Hargard you can hear a bargain start in the tongue of the Vakken and finish in Sturgian. The fellow weighing the silver understands both well enough." />
+    <string id="BC_Fire_Road_S1_Soldier_0" text="A Battanian king hired Sturgians to turn his faithless Nord vassal out of Varcheg. They did the work and took the town for wages. You'd have to admire the wording of that bargain." />
+    <string id="BC_Fire_Road_S2_Trader_0" text="Gundar came ashore here to settle a quarrel over the spoils of his own defeated kin. By the time the last shirt of mail had changed hands, he'd made himself lord of Balgard. There's a man who knew what to charge for his trouble." />
+    <string id="BC_Fire_Road_S4_Scholar_0" text="A senator once had to offend someone very important to be sent to Varnovapol. Then came Nords hunting furs and steppe lords hunting a capital. I'd like to know how the exiles took all that excitement." />
+    <string id="BC_Fire_Road_S5_Trader_0" text="The great folk of Tyal can reckon up a surprising number of khans among their grandfathers. A marriage across those hills used to mean a safe road for the fur traders." />
+    <string id="BC_Fire_Road_S7_Soldier_0" text="In Revyl they tell how Princess Arkina barred the doors on her wedding night and set the hall alight to avenge her first husband. I'd wager the guests at the next wedding sat close by the windows." />
+    <string id="BC_Fire_Road_V1_Scholar_0" text="Ever wonder why half the hills in the west seem to be called Sargot? The Massa pitched their camps on them. Folk remembered the name long after they'd forgotten the name of the town that stood here before." />
+    <string id="BC_Fire_Road_V2_Builder_0" text="Oca drained a pool here to make fields. The Battanians say there was a queen at the bottom. I'd give a week's pay to know what the ditch diggers brought up with the last of the mud." />
+    <string id="BC_Fire_Road_V3_Healer_0" text="They sing about the towns Osric stormed. Give me the day he sat down with the senators of Paravenos instead. Think how many beds stood empty in the surgeons' halls that night." />
+    <string id="BC_Fire_Road_V3_Scholar_0" text="Pravend was Paravenos once, Captain. Men came from all over the Empire to hear what its senators had decreed. Then Osric came, and the senators bargained away the gates. I wonder what you'd have done in their sandals?" />
+    <string id="BC_Fire_Road_V3_Scholar_1" text="Saved the town. A gate can be won back. The dead stay dead." />
+    <string id="BC_Fire_Road_V3_Scholar_2" text="Aye. I'll wager there were mothers in those streets who blessed them." />
+    <string id="BC_Fire_Road_V3_Scholar_3" text="I'd have wanted to know how much grain was left." />
+    <string id="BC_Fire_Road_V3_Scholar_4" text="Hanged the first man who spoke of terms." />
+    <string id="BC_Fire_Road_V3_Scholar_5" text="Then I hope you had a way of beating Osric." />
+    <string id="BC_Fire_Road_V3_Soldier_0" text="Old Osric had the right of it here at Pravend. Burn the place and you can fill a purse once. Leave the shops standing and your grandchildren will still be collecting the rents." />
+    <string id="BC_Fire_Road_V5_Trader_0" text="When the mist lifts at Galend, count the boats coming in. When it settles again, listen for the sheep up on the hills. There's a fortune in wool here even when the sea gives them nothing." />
+    <string id="BC_Fire_Road_V7_Scholar_0" text="The old families used to spend the summer sailing among those islands. Imagine telling them their grandsons would come to Charas as strangers and pay customs to a Vlandian." />
+    <string id="BC_Fire_Road_castle_village_A1_1_Scout_0" text="Shariz, they call this bay at Tubilis. Out among those islands the boats go after everything from sardines to sharks. I'd ask which before I offered a hand hauling in a line." />
+    <string id="BC_Fire_Road_castle_village_A2_1_Builder_0" text="Up by Sahel the clouds break on the ridge. A hairline crack in the lining of a cistern here can cost a family a whole year's harvest." />
+    <string id="BC_Fire_Road_castle_village_B1_1_Trader_0" text="They make a white wine above the pass at Ab Comer that Vlandian and imperial lords both swear by. A good year for those vines and half the west drinks to Battanian health." />
+    <string id="BC_Fire_Road_castle_village_B2_1_Scout_0" text="The swineherds of Llanoc Hen know every path up these slopes. If we ever mean to come this way unseen, we'll have to reckon with a good many little lads with sticks." />
+    <string id="BC_Fire_Road_castle_village_EN2_1_Scholar_0" text="The water takes the edge off winter at Lochana. Enough for mulberry trees, and where you can grow those, you can raise silkworms. Strange to owe a fine silk gown to a stretch of cold water." />
+    <string id="BC_Fire_Road_castle_village_K1_1_Trader_0" text="Feel the wool if we stop at Usek. Long and fine. The folk who bred those sheep were still moving camp when their neighbours were laying foundations for houses." />
+    <string id="BC_Fire_Road_castle_village_N1_1_Trader_0" text="The folk of Laxahof used to risk their necks whaling for other men's purses. Now they fit out their own boats. I'd sooner buy a share in one of those than take a berth on a rich man's ship." />
+    <string id="BC_Fire_Road_castle_village_N1_2_Scholar_0" text="Agilting began as a place to meet and settle quarrels. There must have been a fair few. In the end the folk who came to argue built houses and stayed." />
+    <string id="BC_Fire_Road_castle_village_S1_1_Healer_0" text="When the grass gives out at Ustokol they feed the cattle kelp. First time I heard that I thought someone was trying to sell me a tale about salty milk." />
+    <string id="BC_Fire_Road_castle_village_V1_1_Trader_0" text="Olives do well by the little bay at Usanc. If you're buying oil, bring your own jar. A thick bottom has made many a seller a tidy profit." />
+    <string id="BC_Fire_Road_castle_village_V3_1_Scout_0" text="The boats from Drapand go far beyond Cape Fal for cod. When the catch comes in, watch for the boy they send running inland. Whoever hears first can have salt and carts waiting." />
+    <string id="BC_Fire_Road_village_V3_3_Trader_0" text="See the fields at Larnac? Men go to Pravend to see where the wealth of the west lies. I'd bring them here. A town can go a hundred years without silk. Try a fortnight without bread." />
+    <string id="BC_Fire_Roof" text="Mend roofs with {NAME} (3 hardwood)" />
+    <string id="BC_Fire_Scorn" text="Scoffed at my request" />
+    <string id="BC_Fire_ShieldAgain" text="Remember what you told me about my sword, Captain? When you gave the order to spare those folk, I was proud to draw it for you." />
+    <string id="BC_Fire_Short" text="You need 100 denars to pay for supper." />
+    <string id="BC_Fire_Slight" text="Made light of my concerns" />
+    <string id="BC_Fire_Spar_Defer" text="Another time. I've too much on my mind to give you a good bout." />
+    <string id="BC_Fire_Spar_End" text="We left the sand laughing. The bruises will keep a little longer." />
+    <string id="BC_Fire_Spar_Glad" text="Then it's settled. I'll try to leave you in a fit state to ride." />
+    <string id="BC_Fire_Spar_Invite" text="I know that little turn you give your wrist before you strike, Captain. At least, I think I do. Care to let me try my luck in the next arena? Just the two of us." />
+    <string id="BC_Fire_Spar_No" text="I've better things to do than knock you about in the sand." />
+    <string id="BC_Fire_Spar_Task" text="Join {NAME} in a town arena for a sparring match. We agreed to a friendly bout, with nothing riding on the outcome." />
+    <string id="BC_Fire_Spar_Title" text="A Friendly Bout" />
+    <string id="BC_Fire_Spar_Yes" text="Aye. We'll see how well you've been watching." />
+    <string id="BC_Fire_Stung" text="I see. I'll know better than to ask again." />
+    <string id="BC_Fire_Table" text="Share supper with {NAME} (100 denars)" />
+    <string id="BC_Fire_TacticsQ" text="These stones are our line. The enemy breaks here, on the left. Half our lads run after them. Over here on the right I can see fresh horsemen, still some way off. What would you have me do?" />
+    <string id="BC_Fire_Tactics_Defer" text="I have enough battles to think about just now." />
+    <string id="BC_Fire_Tactics_End" text="We had to draw the lines three times before we could agree where the danger lay." />
+    <string id="BC_Fire_Tactics_Glad" text="Good. I'll take the smaller stones for the horsemen. Easier to move." />
+    <string id="BC_Fire_Tactics_Invite" text="It's a queer thing to fight beside someone and never know what they saw of the battle. Will you talk me through a little matter of tactics when you're free?" />
+    <string id="BC_Fire_Tactics_No" text="You'll know all you need when I give the order." />
+    <string id="BC_Fire_Tactics_Task" text="Talk to {NAME} about holding a line in battle." />
+    <string id="BC_Fire_Tactics_Title" text="The Art of War" />
+    <string id="BC_Fire_Tactics_Yes" text="Aye. Find a patch of dirt and some stones for the men." />
+    <string id="BC_Fire_Terms" text="Offer himself as a hostage until his lord can be reached." />
+    <string id="BC_Fire_Thanks" text="You kept what we spoke of to yourself. There aren't many in this company who can hold their tongues so well." />
+    <string id="BC_Fire_Time" text="Made time for me" />
+    <string id="BC_Fire_Train_Defer" text="They'll have to make do with the old hands for now." />
+    <string id="BC_Fire_Train_End" text="The youngsters stood a little taller when we called them out before the company." />
+    <string id="BC_Fire_Train_Glad" text="Good. You teach them to keep their feet. I'll teach them to keep their teeth." />
+    <string id="BC_Fire_Train_Invite" text="A youngster asked me where to look when the line begins to give. I told him to watch the old hands. Could we take a few of the green ones in hand ourselves?" />
+    <string id="BC_Fire_Train_No" text="I'm their captain, not their nurse." />
+    <string id="BC_Fire_Train_Task" text="With {NAME} in your party, promote three soldiers of tier 1 or 2. We mean to give the new hands a good start." />
+    <string id="BC_Fire_Train_Title" text="The Measure of a Captain" />
+    <string id="BC_Fire_Train_Yes" text="Pick three. You and I will see them ready for the ranks." />
+    <string id="BC_Fire_Trust" text="Understood my convictions" />
+    <string id="BC_Fire_Tutor" text="Caught one of our youngsters showing a new hand how to stand, just the way you taught him. I let him get on with it." />
+    <string id="BC_Fire_Uthelaim" text="Look down at the farms below Uthelaim, Captain. Nothing much between them and a raiding party from the east. A sharp pair of eyes up there is worth a hundred spears arriving a day too late." />
+    <string id="BC_Fire_Victor" text="I won our bout. As we left the sand my companion caught my wrist. &quot;There! That's the turn I meant. Show me that again, slowly this time.&quot;" />
+    <string id="BC_Fire_Visit" text="Bring grain to the sick with {NAME} (5 grain)" />
+    <string id="BC_Fire_VisitHome" text="Visit the locals with {NAME}" />
+    <string id="BC_Fire_Wager_Defer" text="You may have to swallow your pride for now." />
+    <string id="BC_Fire_Wager_End" text="The accounts are settled. I am told a few of the company owe my friend an apology." />
+    <string id="BC_Fire_Wager_Glad" text="I'd best keep a tally. I mean to have an apology out of them." />
+    <string id="BC_Fire_Wager_Invite" text="The talk round the fire is that you couldn't turn a profit on a cart of salt in a snowbound town. I took your side. Care to save my good name?" />
+    <string id="BC_Fire_Wager_No" text="Mind your own purse and keep my name out of your wagers." />
+    <string id="BC_Fire_Wager_Task" text="Earn 300 denars in trade profits with {NAME} in your party. Only profits from trading goods count." />
+    <string id="BC_Fire_Wager_Title" text="A Merchant's Wager" />
+    <string id="BC_Fire_Wager_Yes" text="Watch what I make on my next few bargains." />
+    <string id="BC_Fire_Ykerslund" text="The herdsmen at Hoeksten turned up a great stone in a field. Their jarl thought it lucky and had it laid beneath Ykerslund Castle. A mason would call any stone that size a blessing, provided someone else had to move it." />
+    <string id="BC_Fire_aserai_0_Blunt" text="A fine physician should still have a name worth hearing." />
+    <string id="BC_Fire_aserai_0_Glad" text="You have them, Captain. Preferably on dry land." />
+    <string id="BC_Fire_aserai_0_Hear" text="Does the smell ever leave your clothes?" />
+    <string id="BC_Fire_aserai_0_Hurt" text="Then pray your next fever waits for one." />
+    <string id="BC_Fire_aserai_0_Kind" text="Nor would I ask for a pedigree when I could have your hands." />
+    <string id="BC_Fire_aserai_0_Tell" text="My master judged disputes in a cool courtyard. I learnt medicine in the belly of a stinking ship. Yet when a sailor put his feverish child in my arms he didn't ask whose son I was. Strange that I miss that part of the sea." />
+    <string id="BC_Fire_aserai_0n_Blunt" text="A wide berth, and no passage on my ship." />
+    <string id="BC_Fire_aserai_0n_Glad" text="At last! Someone who understands the value of an expensive education." />
+    <string id="BC_Fire_aserai_0n_Hear" text="A good stout length of timber to cling to." />
+    <string id="BC_Fire_aserai_0n_Hurt" text="May your luck be a better pilot than mine." />
+    <string id="BC_Fire_aserai_0n_Kind" text="The helm in foul weather. You've seen what the lucky men have yet to learn." />
+    <string id="BC_Fire_aserai_0n_Tell" text="I can name every rock in the Gulf of Charas that ever cost me a fortune. When I tell the tale in Quyaz the young sailors laugh. What would you give a man who's been wrecked so often?" />
+    <string id="BC_Fire_aserai_10_Blunt" text="The emir knew what he needed. So do I." />
+    <string id="BC_Fire_aserai_10_Glad" text="Give me a stick and a patch of level ground. I'll show you now." />
+    <string id="BC_Fire_aserai_10_Hear" text="Do you still carry it with you?" />
+    <string id="BC_Fire_aserai_10_Hurt" text="Very well. More stones." />
+    <string id="BC_Fire_aserai_10_Kind" text="Show me the drawing. Let's see what the emir missed." />
+    <string id="BC_Fire_aserai_10_Tell" text="My father weighed the rulings of dead judges. I weigh stones for throwing over walls. Yet the drawing I'm proudest of is the one the emir laughed at. I'd give a great deal to build something people wanted to keep." />
+    <string id="BC_Fire_aserai_1_Blunt" text="I pay one man's wages. The rest may stay buried." />
+    <string id="BC_Fire_aserai_1_Glad" text="The elder son! You remember! Come, there is a matter of his mother's line..." />
+    <string id="BC_Fire_aserai_1_Hear" text="How far back can you reckon them?" />
+    <string id="BC_Fire_aserai_1_Hurt" text="Some of them kept better company than I." />
+    <string id="BC_Fire_aserai_1_Kind" text="Aytham, son of Thamuq, son of Munbilas. You see, I was listening." />
+    <string id="BC_Fire_aserai_1_Tell" text="I have told you who begat my father, and his father before him. I haven't told you why I repeat their names. When no one will give a man his proper place, he must at least keep a place for the dead." />
+    <string id="BC_Fire_aserai_2_Blunt" text="Leave it out. Men pay to hear of captains." />
+    <string id="BC_Fire_aserai_2_Glad" text="A generous patron! I can work that into the second verse." />
+    <string id="BC_Fire_aserai_2_Hear" text="You might have to hire a better poet." />
+    <string id="BC_Fire_aserai_2_Hurt" text="So they told me under the Sultan's banner." />
+    <string id="BC_Fire_aserai_2_Kind" text="Begin with your own name. I'll have a song of my own soon enough." />
+    <string id="BC_Fire_aserai_2_Tell" text="I've been composing a verse or two about our exploits. There's a difficulty. By the time I've given you your due there's scarcely room for my name. What would you have me do?" />
+    <string id="BC_Fire_aserai_3_Blunt" text="I'd set six men on you. Three sounds rather chancy." />
+    <string id="BC_Fire_aserai_3_Glad" text="Well spoken. I'd rather keep you as a friend." />
+    <string id="BC_Fire_aserai_3_Hear" text="I'd want to know what we'd quarrelled over." />
+    <string id="BC_Fire_aserai_3_Hurt" text="A prudent answer. Now I know the worth of your word." />
+    <string id="BC_Fire_aserai_3_Kind" text="Hear your grievance. If you still wanted steel, I'd give you mine in person." />
+    <string id="BC_Fire_aserai_3_Tell" text="A man can refuse to draw against me and hide behind three servants. It has happened. Tell me honestly, if I stood before you alone and called you out, what would you do?" />
+    <string id="BC_Fire_aserai_4_Blunt" text="As long as he pays me my share, I don't ask." />
+    <string id="BC_Fire_aserai_4_Glad" text="Aye. Children are the first to give it away." />
+    <string id="BC_Fire_aserai_4_Hear" text="I'd ask the folk either side of the gate." />
+    <string id="BC_Fire_aserai_4_Hurt" text="I've moved my family once over just such an answer." />
+    <string id="BC_Fire_aserai_4_Kind" text="Watch the faces of the people when he comes to collect his due." />
+    <string id="BC_Fire_aserai_4_Tell" text="In my old alley every man with a stick called himself a protector. My father had his reasons. So did I. How do you tell when the man at the gate has become the very thing he's meant to keep out?" />
+    <string id="BC_Fire_aserai_5_Blunt" text="I would have you feel a little shame for once." />
+    <string id="BC_Fire_aserai_5_Glad" text="Then put your blanket where you please. I'll take first watch." />
+    <string id="BC_Fire_aserai_5_Hear" text="Perhaps he just wanted a warmer spot." />
+    <string id="BC_Fire_aserai_5_Hurt" text="You knew what I was when you hired me." />
+    <string id="BC_Fire_aserai_5_Kind" text="No. I'd rather know exactly who stands beside me." />
+    <string id="BC_Fire_aserai_5_Tell" text="A fellow asked me after supper whether the faces of the men I've killed ever trouble my sleep. I told him I sleep like a babe. He moved his blanket. Would you have had me lie?" />
+    <string id="BC_Fire_aserai_6_Blunt" text="Take his gold and sell him the spring next time." />
+    <string id="BC_Fire_aserai_6_Glad" text="You have the beginnings of wisdom, Captain. Now learn to read the sand." />
+    <string id="BC_Fire_aserai_6_Hear" text="How did he find his way back?" />
+    <string id="BC_Fire_aserai_6_Hurt" text="Even a rich man must drink tomorrow." />
+    <string id="BC_Fire_aserai_6_Kind" text="None of it. He paid for your footsteps, and the next traveller will still find water." />
+    <string id="BC_Fire_aserai_6_Tell" text="A stranger once offered me gold for the way to a hidden spring. I took him there blindfolded and gave him his fill. He called me a thief. Tell me, whose water was I selling?" />
+    <string id="BC_Fire_aserai_7_Blunt" text="Best keep quiet. Your brothers have enough to live down." />
+    <string id="BC_Fire_aserai_7_Glad" text="I'll give them something worth boasting of first." />
+    <string id="BC_Fire_aserai_7_Hear" text="Who carries letters that far south?" />
+    <string id="BC_Fire_aserai_7_Hurt" text="You sound very like the men who started it." />
+    <string id="BC_Fire_aserai_7_Kind" text="Send the tale in your own name. Let them learn to boast of you." />
+    <string id="BC_Fire_aserai_7_Tell" text="When my kin were mocked for letting women fight, the men drew blades to defend our honour. Two feuds came of it. I sometimes wonder whether to send home word of what I do here." />
+    <string id="BC_Fire_aserai_8_Blunt" text="Your brothers were right. Leave trade to men." />
+    <string id="BC_Fire_aserai_8_Glad" text="Three warehouses, Captain. I've had a long time to think about it." />
+    <string id="BC_Fire_aserai_8_Hear" text="What price did you reckon?" />
+    <string id="BC_Fire_aserai_8_Hurt" text="A man left the lamp burning." />
+    <string id="BC_Fire_aserai_8_Kind" text="I'd put it in two warehouses. And pay for better lamps." />
+    <string id="BC_Fire_aserai_8_Tell" text="I caught myself smelling a pinch of pepper at supper and reckoning the price of a whole warehouse. One lamp in the straw took my fortune. Do you think I'd be a fool to buy pepper again?" />
+    <string id="BC_Fire_aserai_9_Blunt" text="The child. Make an example of one and the rest learn." />
+    <string id="BC_Fire_aserai_9_Glad" text="You'd have lasted longer in our alley than I thought." />
+    <string id="BC_Fire_aserai_9_Hear" text="I'd count the coins before I did anything else." />
+    <string id="BC_Fire_aserai_9_Hurt" text="They learn to run faster. That's all." />
+    <string id="BC_Fire_aserai_9_Kind" text="The one waiting at the corner with empty hands." />
+    <string id="BC_Fire_aserai_9_Tell" text="When I see a child working a crowd I watch where the purse goes next. In our alley the big man took his cut even from my mother. If a child lifted your purse, who would you look for?" />
+    <string id="BC_Fire_battania_0_Blunt" text="I'd have sent you round to the kitchen door." />
+    <string id="BC_Fire_battania_0_Glad" text="And they'd have told you my mother was better. They'd be right." />
+    <string id="BC_Fire_battania_0_Hear" text="I'd have asked what a visit cost." />
+    <string id="BC_Fire_battania_0_Hurt" text="Then I hope your cook knows something of fevers." />
+    <string id="BC_Fire_battania_0_Kind" text="Asked the poor folk you'd already cured." />
+    <string id="BC_Fire_battania_0_Tell" text="When I first knocked on a rich man's door in my old dress, his servants laughed. When I came back in fine cloth, they let me lay hands on his child. Same hands, mind. What would you have done?" />
+    <string id="BC_Fire_battania_1_Blunt" text="I'd sooner drink in a charnel house." />
+    <string id="BC_Fire_battania_1_Glad" text="Beside me at the high table, then!" />
+    <string id="BC_Fire_battania_1_Hear" text="How high is this lintel to be?" />
+    <string id="BC_Fire_battania_1_Hurt" text="The company there would suit you." />
+    <string id="BC_Fire_battania_1_Kind" text="Gladly. Give me a seat where I can watch them come in." />
+    <string id="BC_Fire_battania_1_Tell" text="If I had my hall again I know just where I'd hang the first head. Above the lintel, low enough for tall guests to brush noses with it. Would you come and drink with me then?" />
+    <string id="BC_Fire_battania_2_Blunt" text="A famous name is a poor excuse for spilling kin's blood." />
+    <string id="BC_Fire_battania_2_Glad" text="I hope he'd have seen it so. He was a hard man to please." />
+    <string id="BC_Fire_battania_2_Hear" text="Only those who knew him could say." />
+    <string id="BC_Fire_battania_2_Hurt" text="And a poor reason to let them spill mine." />
+    <string id="BC_Fire_battania_2_Kind" text="You held the ford and walked away from a blood feud. Both took courage." />
+    <string id="BC_Fire_battania_2_Tell" text="My father was called Cynan the Brave. At that ford I kept thinking how pleased he'd be, right up until I saw the faces of our kin. Would he have been prouder had I stepped aside?" />
+    <string id="BC_Fire_battania_3_Blunt" text="Twenty years in a legion and still a wild hillman underneath." />
+    <string id="BC_Fire_battania_3_Glad" text="Ha! Now if only I could drill a few chiefs." />
+    <string id="BC_Fire_battania_3_Hear" text="Whichever one gets your shield up first." />
+    <string id="BC_Fire_battania_3_Hurt" text="You sound just like my first centurion." />
+    <string id="BC_Fire_battania_3_Kind" text="The one with sense enough to learn from both." />
+    <string id="BC_Fire_battania_3_Tell" text="It's twenty years of imperial drill I hear in my head when arrows start falling. Still, I count the beats in the tongue my mother taught me. Which side of me do you reckon keeps me alive?" />
+    <string id="BC_Fire_battania_4_Blunt" text="You stole a horse. I'd say you owe him rather more." />
+    <string id="BC_Fire_battania_4_Glad" text="With a ribbon round its neck. I'd pay to see his face." />
+    <string id="BC_Fire_battania_4_Hear" text="Can a goat be taught to take a bit?" />
+    <string id="BC_Fire_battania_4_Hurt" text="Then you can carry him the difference." />
+    <string id="BC_Fire_battania_4_Kind" text="Give him the goat. Keep your word better than he kept his." />
+    <string id="BC_Fire_battania_4_Tell" text="Sometimes I fancy riding back to the old lord's stable. I'd put a fine saddle on a goat and lead it up to his door. Remember what he offered me in place of my first horse?" />
+    <string id="BC_Fire_battania_5_Blunt" text="Better teach them where to put a knife so there's no need of a bandage." />
+    <string id="BC_Fire_battania_5_Glad" text="I'd like that. I'll start with how to press the cloth down hard." />
+    <string id="BC_Fire_battania_5_Hear" text="A useful thing on a long march." />
+    <string id="BC_Fire_battania_5_Hurt" text="I was a boy with a knife once. I know how that ends." />
+    <string id="BC_Fire_battania_5_Kind" text="Show our youngsters too. One pair of hands might have saved that boy." />
+    <string id="BC_Fire_battania_5_Tell" text="I can make a fire in the wet and find supper in a bare wood. Would you believe the first thing I'd teach a lad going out with a pack of his fellows is how to bind a cut?" />
+    <string id="BC_Fire_battania_6_Blunt" text="Leave the dead out of it. You'll spoil a good tale." />
+    <string id="BC_Fire_battania_6_Glad" text="Gods, he could sing. Knew every verse of the miller's wedding, even the foul ones." />
+    <string id="BC_Fire_battania_6_Hear" text="I remember the name." />
+    <string id="BC_Fire_battania_6_Hurt" text="Well, I wouldn't want to spoil your evening." />
+    <string id="BC_Fire_battania_6_Kind" text="What was he like, before it all went wrong?" />
+    <string id="BC_Fire_battania_6_Tell" text="I've told the tale of that hanging a hundred times. Always gets a laugh when I get to my escape. Some nights I'd rather someone asked me about poor Aed." />
+    <string id="BC_Fire_battania_7_Blunt" text="You had a knife and a quick hand. You were wasted on a hillside." />
+    <string id="BC_Fire_battania_7_Glad" text="That's just it. Even the stubborn old red one." />
+    <string id="BC_Fire_battania_7_Hear" text="The hills look peaceful from down here." />
+    <string id="BC_Fire_battania_7_Hurt" text="I was happy there, Captain." />
+    <string id="BC_Fire_battania_7_Kind" text="Aye. You knew at dusk if you'd brought everyone home." />
+    <string id="BC_Fire_battania_7_Tell" text="I used to give every cow a name. When I had to leave home I worried who'd take them up the hill. Ridiculous, with all the things I had to fear. Do you ever miss an ordinary day's work?" />
+    <string id="BC_Fire_battania_8_Blunt" text="Three is enough for me. I'd heed the warning." />
+    <string id="BC_Fire_battania_8_Glad" text="Their names. Aye, I can give you those." />
+    <string id="BC_Fire_battania_8_Hear" text="Did you ever meet that woman again?" />
+    <string id="BC_Fire_battania_8_Hurt" text="I do. Every day." />
+    <string id="BC_Fire_battania_8_Kind" text="Tell me their names instead. I'd like to hear what you loved about them." />
+    <string id="BC_Fire_battania_8_Tell" text="Three men, Captain. A spear, a fever, a fall from a horse. Sometimes I think the woman with the Sight did me one great wrong. Without her words I'd have grieved for them and been done. Now I count." />
+    <string id="BC_Fire_battania_9_Blunt" text="Silver spends better than a dead man's tales." />
+    <string id="BC_Fire_battania_9_Glad" text="I can still pick a sound calf at fifty paces. Perhaps I'll buy one." />
+    <string id="BC_Fire_battania_9_Hear" text="How far back could he go?" />
+    <string id="BC_Fire_battania_9_Hurt" text="I've plenty of tales I'd not sell you." />
+    <string id="BC_Fire_battania_9_Kind" text="A herd can be bought. It takes a lifetime to know what he taught you." />
+    <string id="BC_Fire_battania_9_Tell" text="My uncle could tell you the descent of every cow in his herd. Now that he's gone, the only one left to recite it is the woman who sold every beast she took. A queer inheritance, eh?" />
+    <string id="BC_Fire_empire_0_Blunt" text="I'd have put the boy out of my yard." />
+    <string id="BC_Fire_empire_0_Glad" text="So I should. Next time I shall take my own line along." />
+    <string id="BC_Fire_empire_0_Hear" text="Did the wall ever fall?" />
+    <string id="BC_Fire_empire_0_Hurt" text="Then best we stand well clear of any wall you build." />
+    <string id="BC_Fire_empire_0_Kind" text="You should have gone with him. Two men are harder to silence." />
+    <string id="BC_Fire_empire_0_Tell" text="A boy came to me once with a plumb line. His master's wall leant out a finger's breadth and he dared not tell him. Do you know what troubles me, Captain? I sent the lad back to speak up, knowing full well what it cost me to do the same." />
+    <string id="BC_Fire_empire_0n_Blunt" text="You should have stuck to honest repairs." />
+    <string id="BC_Fire_empire_0n_Glad" text="And he'll know the workmanship at once!" />
+    <string id="BC_Fire_empire_0n_Hear" text="I wonder how many of you are still at sea." />
+    <string id="BC_Fire_empire_0n_Hurt" text="Ask an honest shipwright who pays for the repairs." />
+    <string id="BC_Fire_empire_0n_Kind" text="He will when he sees the towers coming over the horizon." />
+    <string id="BC_Fire_empire_0n_Tell" text="They put our names on a list of exiles in Zeonica. A splendid list, really. You could build a fleet with the men on it. Do you think the archon ever stops to wonder whose fleet we're building?" />
+    <string id="BC_Fire_empire_10_Blunt" text="To keep him breathing until I have my answer." />
+    <string id="BC_Fire_empire_10_Glad" text="Then I may yet keep what remains of my oath." />
+    <string id="BC_Fire_empire_10_Hear" text="Have you ever heard from those men again?" />
+    <string id="BC_Fire_empire_10_Hurt" text="I ought to have asked you sooner." />
+    <string id="BC_Fire_empire_10_Kind" text="To tend his wounds. I'll do my own questioning." />
+    <string id="BC_Fire_empire_10_Tell" text="When the Bureau came for me the first time, I told myself a physician must go wherever there is pain. By the last time, I knew I was there to prolong it. If you ever take a man who knows something you need, what will you ask of me?" />
+    <string id="BC_Fire_empire_11_Blunt" text="A husband might have been cheaper than a lawsuit." />
+    <string id="BC_Fire_empire_11_Glad" text="Just so! I'd have a hole bored in it and wear it round my neck." />
+    <string id="BC_Fire_empire_11_Hear" text="I'd ask for the cost of the journey too." />
+    <string id="BC_Fire_empire_11_Hurt" text="I was not shopping for one." />
+    <string id="BC_Fire_empire_11_Kind" text="Because he'd have to put that coin in your hand before witnesses." />
+    <string id="BC_Fire_empire_11_Tell" text="The archon called me a horse thief for riding away on my own horse. If I could have my day before a magistrate, Captain, I think I'd ask for a single coin in damages. Can you guess why?" />
+    <string id="BC_Fire_empire_1_Blunt" text="I shall tell them myself. You've had us all for fools long enough." />
+    <string id="BC_Fire_empire_1_Glad" text="Ha! A man I never killed may yet save my life." />
+    <string id="BC_Fire_empire_1_Hear" text="Buy them a drink and see how many there are by morning." />
+    <string id="BC_Fire_empire_1_Hurt" text="I told you because I took you for a friend, not a town crier." />
+    <string id="BC_Fire_empire_1_Kind" text="Only if they ask. I'd sooner have a third man think twice." />
+    <string id="BC_Fire_empire_1_Tell" text="There's a tale going round that I killed three men in an alley with a broken bottle. Between us, Captain, there were two, and one ran. Should I put the lads straight?" />
+    <string id="BC_Fire_empire_2_Blunt" text="Sell the horse. Hire a dozen spearmen with the proceeds." />
+    <string id="BC_Fire_empire_2_Glad" text="Barley it is. You'd have got on with my father." />
+    <string id="BC_Fire_empire_2_Hear" text="What does an acre fetch in your country?" />
+    <string id="BC_Fire_empire_2_Hurt" text="A dozen men, and not one to carry on my father's service." />
+    <string id="BC_Fire_empire_2_Kind" text="Barley, I wager. A cataphract is little use afoot." />
+    <string id="BC_Fire_empire_2_Tell" text="As a boy I thought our little estate was ours by right. Then Father showed me the accounts. Every furrow went to keeping one horse under one soldier. If I ever have a field to my name, I know what I'll sow first." />
+    <string id="BC_Fire_empire_3_Blunt" text="A fine thing to confess to the one who pays you to stand fast." />
+    <string id="BC_Fire_empire_3_Glad" text="Aye. And I'll begin with the way they lace their boots." />
+    <string id="BC_Fire_empire_3_Hear" text="Do you still know anyone from the old ranks?" />
+    <string id="BC_Fire_empire_3_Hurt" text="Ask any man who's stood beside me whether I do." />
+    <string id="BC_Fire_empire_3_Kind" text="Teach the young ones what those men taught you. That's a debt you can pay." />
+    <string id="BC_Fire_empire_3_Tell" text="I used to curse the fever that kept me abed when my comrades marched away. Of late I wake up glad of it. Twenty years in the ranks, Captain, and that's what I'm ashamed of." />
+    <string id="BC_Fire_empire_4_Blunt" text="I make it I'd best have someone watch you." />
+    <string id="BC_Fire_empire_4_Glad" text="Then put another fellow at the rear. I mean it." />
+    <string id="BC_Fire_empire_4_Hear" text="I expect the carter counts them too." />
+    <string id="BC_Fire_empire_4_Hurt" text="Well, there's gratitude for an honest word." />
+    <string id="BC_Fire_empire_4_Kind" text="I make it we've hired the right man to watch our baggage." />
+    <string id="BC_Fire_empire_4_Tell" text="Found myself counting the guards on a passing cart today. Old habits. Only now I was thinking where I'd put another man, had the cart been mine to guard. What do you make of that?" />
+    <string id="BC_Fire_empire_5_Blunt" text="Put them back on. I'd not trust this lot with a bent nail." />
+    <string id="BC_Fire_empire_5_Glad" text="He complained. First time in my life I've been glad of a complaint." />
+    <string id="BC_Fire_empire_5_Hear" text="A sound night's sleep is worth a good deal on the march." />
+    <string id="BC_Fire_empire_5_Hurt" text="And here I was beginning to think you knew them." />
+    <string id="BC_Fire_empire_5_Kind" text="I hope you wore clean stockings, for the sake of the man beside you." />
+    <string id="BC_Fire_empire_5_Tell" text="I used to sleep with my boots on. Saves time getting clear when your own friends decide to slit your throat. Took them off last night. Slept till the pot was boiling." />
+    <string id="BC_Fire_empire_6_Blunt" text="A preacher and a robber. You picked the wrong trade of the two." />
+    <string id="BC_Fire_empire_6_Glad" text="No. The shame came a little later, down by the road." />
+    <string id="BC_Fire_empire_6_Hear" text="Thunder puts me in mind of wet blankets." />
+    <string id="BC_Fire_empire_6_Hurt" text="I'd sooner you left the preaching to him." />
+    <string id="BC_Fire_empire_6_Kind" text="You were looking for something better than silver. There's no shame in that." />
+    <string id="BC_Fire_empire_6_Tell" text="Ladimos promised us the heavens would open. In the end it was merchants opening their purses. I still catch myself looking up when it thunders, Captain. Foolish, eh?" />
+    <string id="BC_Fire_empire_7_Blunt" text="A cheer will do. Leave the thinking to me." />
+    <string id="BC_Fire_empire_7_Glad" text="That I can do. Best ask me before the men are listening." />
+    <string id="BC_Fire_empire_7_Hear" text="I'd sooner hear the enemy's numbers." />
+    <string id="BC_Fire_empire_7_Hurt" text="I've heard that order before. Precious few came back." />
+    <string id="BC_Fire_empire_7_Kind" text="Tell me where my plan will get good soldiers killed." />
+    <string id="BC_Fire_empire_7_Tell" text="I could bind my chest and pass for a lad easily enough. The hard part was cheering when some lord promised us glory. I never did learn to do that. What do you want to hear before a fight?" />
+    <string id="BC_Fire_empire_8_Blunt" text="She found a richer master, I've no doubt. Why trouble yourself?" />
+    <string id="BC_Fire_empire_8_Glad" text="I shall. She had a sister by the baths. That's a start." />
+    <string id="BC_Fire_empire_8_Hear" text="A house scatters quickly in bad times." />
+    <string id="BC_Fire_empire_8_Hurt" text="Because she had a life before she carried my tray." />
+    <string id="BC_Fire_empire_8_Kind" text="Perhaps she remembers you. Ask about her when next you're home." />
+    <string id="BC_Fire_empire_8_Tell" text="I can still lay out every room of the house we lost. Yet for the life of me I can't remember the face of the woman who brought my breakfast every morning. I wonder where she went when they turned us out." />
+    <string id="BC_Fire_empire_9_Blunt" text="I'd sleep better if you told me where you keep your share of our silver." />
+    <string id="BC_Fire_empire_9_Glad" text="Aye. And who I'd let stand at my back." />
+    <string id="BC_Fire_empire_9_Hear" text="Do you ever miss the noise of the alleys?" />
+    <string id="BC_Fire_empire_9_Hurt" text="Still a little thief to you, am I?" />
+    <string id="BC_Fire_empire_9_Kind" text="Here you choose who comes near you. That's worth more than a bolt." />
+    <string id="BC_Fire_empire_9_Tell" text="When I took that silver from the Centaurs I meant to buy a door with a bolt on the inside. Funny, isn't it? All this open country and I sleep better here than I ever did behind a door." />
+    <string id="BC_Fire_khuzait_0_Blunt" text="Tell him the khan invented it all. That's what he'll want to hear." />
+    <string id="BC_Fire_khuzait_0_Glad" text="A fine first lesson in respect for an enemy." />
+    <string id="BC_Fire_khuzait_0_Hear" text="Begin with a small engine. Let him see how it works." />
+    <string id="BC_Fire_khuzait_0_Hurt" text="I hope you never have occasion to teach my trade." />
+    <string id="BC_Fire_khuzait_0_Kind" text="Tell him how the men behind the walls taught us to bring them down." />
+    <string id="BC_Fire_khuzait_0_Tell" text="Father learnt his trade from prisoners. All those clever engines, and I don't know the name of a single man who taught him. If ever I take an apprentice, what ought I to tell him?" />
+    <string id="BC_Fire_khuzait_10_Blunt" text="Even the horse knew you had no business among them." />
+    <string id="BC_Fire_khuzait_10_Glad" text="True. And the next horse I take will know me first." />
+    <string id="BC_Fire_khuzait_10_Hear" text="Did the master ever find out who took him?" />
+    <string id="BC_Fire_khuzait_10_Hurt" text="Then you and he can congratulate one another." />
+    <string id="BC_Fire_khuzait_10_Kind" text="You'd have learnt. You've got back up after worse falls." />
+    <string id="BC_Fire_khuzait_10_Tell" text="I used to curse the horse that threw me when I rode off to find the Karakhuzaits. Lately I think he did me a kindness. Imagine me turning up among those riders, clinging to the mane with both hands." />
+    <string id="BC_Fire_khuzait_1_Blunt" text="Over a drunken blow? I'd have tied you up and handed you over." />
+    <string id="BC_Fire_khuzait_1_Glad" text="Beside me. That's all I ever asked of my brothers." />
+    <string id="BC_Fire_khuzait_1_Hear" text="I'd need to hear both sides first." />
+    <string id="BC_Fire_khuzait_1_Hurt" text="Then I know how far your loyalty goes." />
+    <string id="BC_Fire_khuzait_1_Kind" text="I'd ride out to meet the accusers beside you. I'd expect you to answer them." />
+    <string id="BC_Fire_khuzait_1_Tell" text="My brothers made peace with the kin of the fellow I struck dead. I still dream of riding home and finding them saddled, ready to stand by me after all. How far would you go for one of your own?" />
+    <string id="BC_Fire_khuzait_2_Blunt" text="A son who leaves his father unavenged deserves no kinder name." />
+    <string id="BC_Fire_khuzait_2_Glad" text="I hadn't thought of the boy. That's a comfort." />
+    <string id="BC_Fire_khuzait_2_Hear" text="Perhaps he'll never speak of it." />
+    <string id="BC_Fire_khuzait_2_Hurt" text="I've heard that from my own mother. It hurt more then." />
+    <string id="BC_Fire_khuzait_2_Kind" text="Whatever he says, his son still has a father to tell him stories." />
+    <string id="BC_Fire_khuzait_2_Tell" text="Some days I think of the man who killed my father. If he'd been the one to walk away from the feud, as I did, I'd have called him a coward. How do you reckon he'll speak of me to his son?" />
+    <string id="BC_Fire_khuzait_3_Blunt" text="A man ought to buy himself a horse if he wants to be remembered." />
+    <string id="BC_Fire_khuzait_3_Glad" text="Aye! Buy that fellow a pair of sound boots before the singer gets a coin." />
+    <string id="BC_Fire_khuzait_3_Hear" text="Usually I'm watching the men on the wall." />
+    <string id="BC_Fire_khuzait_3_Hurt" text="He ought to learn to climb if he wants to get inside." />
+    <string id="BC_Fire_khuzait_3_Kind" text="The poor devil who had to climb up and open it for him." />
+    <string id="BC_Fire_khuzait_3_Tell" text="I've marched behind three khans and taken more walls than most riders have seen. Still, when the songs begin, it's always a man on a horse at the gate. Who do you see first, Captain?" />
+    <string id="BC_Fire_khuzait_4_Blunt" text="That's how a free people learn to kneel." />
+    <string id="BC_Fire_khuzait_4_Glad" text="Then perhaps I owe the old men an apology." />
+    <string id="BC_Fire_khuzait_4_Hear" text="A camp tells you much if you take the time." />
+    <string id="BC_Fire_khuzait_4_Hurt" text="Easy to say when there's no one at your stirrup begging you to stay." />
+    <string id="BC_Fire_khuzait_4_Kind" text="Aye. You begin to reckon what a victory might cost them." />
+    <string id="BC_Fire_khuzait_4_Tell" text="I used to think our elders were cowards for accepting protection. Now when I look at a camp I find myself counting the very old and the little ones before I count the riders. Is that how it starts?" />
+    <string id="BC_Fire_khuzait_5_Blunt" text="The one who ends up on the rope." />
+    <string id="BC_Fire_khuzait_5_Glad" text="Ha! Father would have had that cut on his grave." />
+    <string id="BC_Fire_khuzait_5_Hear" text="That depends on who hears the case." />
+    <string id="BC_Fire_khuzait_5_Hurt" text="You'd have made a fine captain of the watch." />
+    <string id="BC_Fire_khuzait_5_Kind" text="Both. Only one of you has to work for it." />
+    <string id="BC_Fire_khuzait_5_Tell" text="Father paid the guards regular as rent till the new captain doubled his tax. You know what came of that. I've a question for you. If a thief pays you to leave him be, which of you is the thief?" />
+    <string id="BC_Fire_khuzait_6_Blunt" text="Without a flock you're a beggar in either place." />
+    <string id="BC_Fire_khuzait_6_Glad" text="I know just who. Though I'd have to teach them which end to milk." />
+    <string id="BC_Fire_khuzait_6_Hear" text="Would you know the way back to the old pastures?" />
+    <string id="BC_Fire_khuzait_6_Hurt" text="A beggar who's earned every coin you've paid me." />
+    <string id="BC_Fire_khuzait_6_Kind" text="Take a friend from the alleys with you. The grass is a lonely place." />
+    <string id="BC_Fire_khuzait_6_Tell" text="The far grass looks free from a city wall. Then you remember the price of a flock. If I had the sheep tomorrow, I wonder how long before I'd be missing the alleys." />
+    <string id="BC_Fire_khuzait_7_Blunt" text="A grander name might have earned you more silver." />
+    <string id="BC_Fire_khuzait_7_Glad" text="And choose whether to fight at all. That's the part I like." />
+    <string id="BC_Fire_khuzait_7_Hear" text="I thought it was a fair exchange for mine." />
+    <string id="BC_Fire_khuzait_7_Hurt" text="It would have earned them more silver." />
+    <string id="BC_Fire_khuzait_7_Kind" text="Because here you can walk away when the bout is over." />
+    <string id="BC_Fire_khuzait_7_Tell" text="I once heard two rich men arguing over what name to give me in the ring. Something out of an old imperial tale about wild women. Neither thought to ask mine. Why do you suppose I told you my own so readily?" />
+    <string id="BC_Fire_khuzait_8_Blunt" text="A pity she didn't hear the raiders." />
+    <string id="BC_Fire_khuzait_8_Glad" text="Aye. I'd like to have told her I was listening." />
+    <string id="BC_Fire_khuzait_8_Hear" text="You'd make a good night watch." />
+    <string id="BC_Fire_khuzait_8_Hurt" text="I won't speak of my mother with you again." />
+    <string id="BC_Fire_khuzait_8_Kind" text="She taught you to hear when something in your care is missing." />
+    <string id="BC_Fire_khuzait_8_Tell" text="Mother could lie awake and count the flock by the sound of the bells. I used to laugh at her. Now, when a horse slips its tether in the dark, I'm on my feet before the watch. Funny what she left me." />
+    <string id="BC_Fire_khuzait_9_Blunt" text="Find him a quiet corner and leave him there. He's had his turn." />
+    <string id="BC_Fire_khuzait_9_Glad" text="Oh, he'd know every driver by name! And every trick with a set of scales." />
+    <string id="BC_Fire_khuzait_9_Hear" text="Have you ever asked him?" />
+    <string id="BC_Fire_khuzait_9_Hurt" text="He never left me in a corner when I was a burden." />
+    <string id="BC_Fire_khuzait_9_Kind" text="At a good caravanserai, with a stool by the gate and a share of the takings." />
+    <string id="BC_Fire_khuzait_9_Tell" text="I thought I'd buy Da a farm when I'd made my fortune. Now I picture him sitting at his gate, watching the caravans go by, and I wonder how long he'd last. Where would you settle an old guard?" />
+    <string id="BC_Fire_nord_0_Blunt" text="I'd begin by finding a captain who could keep a ship." />
+    <string id="BC_Fire_nord_0_Glad" text="A better trial than the boasts I listened to over ale." />
+    <string id="BC_Fire_nord_0_Hear" text="I'd ask a shipmaster I trusted." />
+    <string id="BC_Fire_nord_0_Hurt" text="I've told you of my worst day. I hope yours is kinder." />
+    <string id="BC_Fire_nord_0_Kind" text="Watch who stays to haul a stranger's boat clear of the tide." />
+    <string id="BC_Fire_nord_0_Tell" text="Mother said I'd own the finest ship afloat. I still see the first one burning, and the backs of the men I'd chosen to defend her. How do you choose a crew, Captain?" />
+    <string id="BC_Fire_nord_1_Blunt" text="A man afraid of quiet had best stay ashore." />
+    <string id="BC_Fire_nord_1_Glad" text="I'd take the other oar for you." />
+    <string id="BC_Fire_nord_1_Hear" text="I've never seen ice that thick." />
+    <string id="BC_Fire_nord_1_Hurt" text="I swam to shore once. I know the way." />
+    <string id="BC_Fire_nord_1_Kind" text="With someone I trusted at the oar beside me, aye." />
+    <string id="BC_Fire_nord_1_Tell" text="In Svalfjord you can hear the ice complain all night. Since my uncle drowned, it's the quiet just before the boat went under that I hear. Would you go out again, knowing the sound of it?" />
+    <string id="BC_Fire_nord_2_Blunt" text="Blood comes first. Your brothers had the better claim." />
+    <string id="BC_Fire_nord_2_Glad" text="It's a relief to be asked only where it hurts." />
+    <string id="BC_Fire_nord_2_Hear" text="You needn't ask him." />
+    <string id="BC_Fire_nord_2_Hurt" text="They had my blood. They wanted his too." />
+    <string id="BC_Fire_nord_2_Kind" text="Whichever side it was, he was fortunate to find you first." />
+    <string id="BC_Fire_nord_2_Tell" text="My brothers and my husband would have had me choose between them. In the end I chose the woods. Sometimes when I bind a stranger's wound I wonder which side he'd have taken back on the Jumne." />
+    <string id="BC_Fire_nord_3_Blunt" text="The chief has men to feed. You should have paid." />
+    <string id="BC_Fire_nord_3_Glad" text="Ha! I'd have paid a sheep for that alone." />
+    <string id="BC_Fire_nord_3_Hear" text="Did you try another chief?" />
+    <string id="BC_Fire_nord_3_Hurt" text="And lived on the taste of victory all winter?" />
+    <string id="BC_Fire_nord_3_Kind" text="The right to call his chief a robber in front of witnesses." />
+    <string id="BC_Fire_nord_3_Tell" text="The Thing gave me judgment. My chief gave me a price for the men to enforce it. If the price of justice is all a man owns, Captain, what exactly has he won?" />
+    <string id="BC_Fire_nord_4_Blunt" text="I'd keep running. You've left them to manage well enough without you." />
+    <string id="BC_Fire_nord_4_Glad" text="Good counsel. And best I ask whether his grandfather's still about." />
+    <string id="BC_Fire_nord_4_Hear" text="I'd let him speak first." />
+    <string id="BC_Fire_nord_4_Hurt" text="I have wondered about that. More than I'd care to admit." />
+    <string id="BC_Fire_nord_4_Kind" text="Ask him whether his mother's well before you start calling him son." />
+    <string id="BC_Fire_nord_4_Tell" text="I sometimes think of going back to Grykka's hall one day. Suppose there's a young fellow sitting there with my nose and his mother's eyes. What's the first thing I ought to say?" />
+    <string id="BC_Fire_nord_5_Blunt" text="I'd say your father had the better head for command." />
+    <string id="BC_Fire_nord_5_Glad" text="Aye. He could read the water better than I could count silver." />
+    <string id="BC_Fire_nord_5_Hear" text="How deep was the water?" />
+    <string id="BC_Fire_nord_5_Hurt" text="I'd say you've never seen a sail go up in flames." />
+    <string id="BC_Fire_nord_5_Kind" text="A good ferryman knows when to make for shore. There's a lesson in that." />
+    <string id="BC_Fire_nord_5_Tell" text="Da used to take folk across the Jumne for a handful of coppers. One day on Laconis we took two laden ships and I thought I'd earned more than he had in a lifetime. He kept his coppers. Mine went to the bottom." />
+    <string id="BC_Fire_nord_6_Blunt" text="I'll listen when I can see daylight through the planks." />
+    <string id="BC_Fire_nord_6_Glad" text="Below the waterline, by the sternpost. Bring a stout blade." />
+    <string id="BC_Fire_nord_6_Hear" text="How long would you need ashore?" />
+    <string id="BC_Fire_nord_6_Hurt" text="Then I hope you swim well." />
+    <string id="BC_Fire_nord_6_Kind" text="Show me where to put the point of my knife. We'll look together." />
+    <string id="BC_Fire_nord_6_Tell" text="Dry strings, full bolt chests, every man at his post. I saw to it all. And all the while little worms were eating the ship out from under us. If I tell you a sound-looking hull must be hauled out, will you listen?" />
+    <string id="BC_Fire_nord_7_Blunt" text="Ask the men who took their heads. They seem to have enjoyed the jest." />
+    <string id="BC_Fire_nord_7_Glad" text="I hope so. There was a boy on one boat, no older than I was." />
+    <string id="BC_Fire_nord_7_Hear" text="Sailors have long memories." />
+    <string id="BC_Fire_nord_7_Hurt" text="That'll do, Captain." />
+    <string id="BC_Fire_nord_7_Kind" text="Someone whose life you spared may yet speak well of you." />
+    <string id="BC_Fire_nord_7_Tell" text="When we boarded a ship we'd swear to drink from the crew's skulls. They'd pay, we'd leave, and we'd laugh ourselves sick. I haven't told that jest since I found my fellows on the beach. Do you reckon anyone remembers us kindly?" />
+    <string id="BC_Fire_other_0_Blunt" text="I try not to get attached. There are always fresh hands to hire." />
+    <string id="BC_Fire_other_0_Glad" text="Aye. That's a good measure of a company." />
+    <string id="BC_Fire_other_0_Hear" text="I can't put a day to it." />
+    <string id="BC_Fire_other_0_Hurt" text="And always another captain, I suppose." />
+    <string id="BC_Fire_other_0_Kind" text="When someone noticed I was missing before they counted the horses." />
+    <string id="BC_Fire_other_0_Tell" text="There's a man by the fire who saves me the end of the loaf because he knows I like the crust. A little thing, Captain. When did you first feel you belonged somewhere?" />
+    <string id="BC_Fire_other_1_Blunt" text="Spend that time on something useful." />
+    <string id="BC_Fire_other_1_Glad" text="Then we'll need a good deal more parchment." />
+    <string id="BC_Fire_other_1_Hear" text="Where do you find ink on the road?" />
+    <string id="BC_Fire_other_1_Hurt" text="I find it useful, Captain." />
+    <string id="BC_Fire_other_1_Kind" text="Leave room for a second hand. I might have a question or two." />
+    <string id="BC_Fire_other_1_Tell" text="I keep a scrap of parchment with one line for each place we've been. It was meant to be a record of our travels. Somehow it's become a list of questions." />
+    <string id="BC_Fire_other_2_Blunt" text="I see a good many who ought to be grateful for their wages." />
+    <string id="BC_Fire_other_2_Glad" text="I'll begin at supper. Thank you for speaking plainly." />
+    <string id="BC_Fire_other_2_Hear" text="Ask me again after the next campaign." />
+    <string id="BC_Fire_other_2_Hurt" text="Then I'd best look elsewhere for instruction." />
+    <string id="BC_Fire_other_2_Kind" text="I do. Start by learning the names of the ones who march at the back." />
+    <string id="BC_Fire_other_2_Tell" text="One day I'd like to ride at the head of a company of my own. Do you look at those of us who follow you and see anyone you'd follow in turn?" />
+    <string id="BC_Fire_other_3_Blunt" text="Save the water for our own. Let theirs beg elsewhere." />
+    <string id="BC_Fire_other_3_Glad" text="I'd welcome the company. It gets lonely out there." />
+    <string id="BC_Fire_other_3_Hear" text="Does anyone go with you?" />
+    <string id="BC_Fire_other_3_Hurt" text="Thirst is a wretched way to die, Captain." />
+    <string id="BC_Fire_other_3_Kind" text="Pass me the second skin next time. I'll take the far end of the field." />
+    <string id="BC_Fire_other_3_Tell" text="I've had men ask me for a drink after a fight who'd have killed me an hour before. I'll tell you something. I find it easier to sleep on the nights I give them one." />
+    <string id="BC_Fire_other_4_Blunt" text="Remind me to put you well back next time." />
+    <string id="BC_Fire_other_4_Glad" text="You too? Well, I'll keep your secret if you keep mine." />
+    <string id="BC_Fire_other_4_Hear" text="Waiting is the worst of it." />
+    <string id="BC_Fire_other_4_Hurt" text="You'll have to look for me in front, as usual." />
+    <string id="BC_Fire_other_4_Kind" text="Watch my hand before I give the order some time." />
+    <string id="BC_Fire_other_4_Tell" text="I used to think courage meant a steady hand. Mine shakes something fierce when we're waiting to go in. Once we're moving it's steady as yours looks to me." />
+    <string id="BC_Fire_other_5_Blunt" text="A fool keeps a promise when the other fellow can't hold him to it." />
+    <string id="BC_Fire_other_5_Glad" text="Then your word is worth having." />
+    <string id="BC_Fire_other_5_Hear" text="A night's sleep changes a great deal." />
+    <string id="BC_Fire_other_5_Hurt" text="I shall remember that when next we strike a bargain." />
+    <string id="BC_Fire_other_5_Kind" text="Often. Those are the promises I take most care to keep." />
+    <string id="BC_Fire_other_5_Tell" text="My old master used to say an oath cost nothing till the day you wanted to break it. Did you ever give your word and wish the next morning you hadn't?" />
+    <string id="BC_Fire_other_6_Blunt" text="Are you laying plans to desert me?" />
+    <string id="BC_Fire_other_6_Glad" text="Then I think that coin can stay where it is awhile." />
+    <string id="BC_Fire_other_6_Hear" text="One coin won't go far in a town." />
+    <string id="BC_Fire_other_6_Hurt" text="I was hoping you knew me better." />
+    <string id="BC_Fire_other_6_Kind" text="No. I'd sooner you stayed because you wished to." />
+    <string id="BC_Fire_other_6_Tell" text="I've learnt to keep a coin stitched into the hem of my coat. Enough to get me a bed and a meal if I ever have to leave in a hurry. Does that trouble you?" />
+    <string id="BC_Fire_sturgia_0_Blunt" text="I'd see my roof burn before I bent my knee." />
+    <string id="BC_Fire_sturgia_0_Glad" text="You know, then. That was the sound we listened for." />
+    <string id="BC_Fire_sturgia_0_Hear" text="I suppose it depends on the king." />
+    <string id="BC_Fire_sturgia_0_Hurt" text="It's a cheaper boast when you've only your own bed under it." />
+    <string id="BC_Fire_sturgia_0_Kind" text="A great deal. A child should be able to sleep through the sound of hoofbeats." />
+    <string id="BC_Fire_sturgia_0_Tell" text="I've bound up enough men who curse their king. Sometimes I want to take one by the ear and show him the ashes of my village across the gulf. Tell me, Captain, how much would you put up with for a quiet hearth?" />
+    <string id="BC_Fire_sturgia_1_Blunt" text="Behind two steady fellows with orders to sit on you." />
+    <string id="BC_Fire_sturgia_1_Glad" text="There now! A man needs a little room to swing." />
+    <string id="BC_Fire_sturgia_1_Hear" text="That depends on the ground." />
+    <string id="BC_Fire_sturgia_1_Hurt" text="I might as well have stayed with the guard." />
+    <string id="BC_Fire_sturgia_1_Kind" text="At the head of the men I send through the breach." />
+    <string id="BC_Fire_sturgia_1_Tell" text="I dreamed last night I was back in the guard. There I was, the enemy breaking before me, and my old captain shouting to get back in line. I woke up laughing. Where would you have put me?" />
+    <string id="BC_Fire_sturgia_2_Blunt" text="Better to fall in battle while men still remember you fondly." />
+    <string id="BC_Fire_sturgia_2_Glad" text="I'll tell him that, next I see him. Whether he hides the nets or not." />
+    <string id="BC_Fire_sturgia_2_Hear" text="Is there good fishing where you come from?" />
+    <string id="BC_Fire_sturgia_2_Hurt" text="I'd rather have my father." />
+    <string id="BC_Fire_sturgia_2_Kind" text="A man who feeds his kin owes no one an apology." />
+    <string id="BC_Fire_sturgia_2_Tell" text="When I count my silver I see my father's hands. After his leg went bad he learnt to mend nets. Always hid them when his old comrades came calling. I wish he knew what I thought of that." />
+    <string id="BC_Fire_sturgia_3_Blunt" text="A dead master owes no wages. I'd have taken my share." />
+    <string id="BC_Fire_sturgia_3_Glad" text="That's the oath I'd swear again, if I could." />
+    <string id="BC_Fire_sturgia_3_Hear" text="I doubt any two men remember those days alike." />
+    <string id="BC_Fire_sturgia_3_Hurt" text="That's just what some of the lads said. I can still hear them." />
+    <string id="BC_Fire_sturgia_3_Kind" text="There were still people to protect. Remember them next time." />
+    <string id="BC_Fire_sturgia_3_Tell" text="I've asked myself a hundred times what I'd have done had I been at the emperor's door that night. It's the days after that I ought to think on. A guard with no emperor left to guard, and a city crying out for help." />
+    <string id="BC_Fire_sturgia_4_Blunt" text="Keep your money. You've sent enough men to join them since." />
+    <string id="BC_Fire_sturgia_4_Glad" text="One door. That's a thing I could do." />
+    <string id="BC_Fire_sturgia_4_Hear" text="Do the elders still set the price?" />
+    <string id="BC_Fire_sturgia_4_Hurt" text="You think that makes the first three easier?" />
+    <string id="BC_Fire_sturgia_4_Kind" text="Start with one door. A widow could use that silver now." />
+    <string id="BC_Fire_sturgia_4_Tell" text="I work out the blood money every spring. Three lives. I can reckon it in cattle, silver, even lengths of good cloth. Then I try to picture myself walking past their doors on the way to my field." />
+    <string id="BC_Fire_sturgia_5_Blunt" text="A hired sword ought to leave justice to better men." />
+    <string id="BC_Fire_sturgia_5_Glad" text="Half the crock! And a fine black eye, which he'd had already." />
+    <string id="BC_Fire_sturgia_5_Hear" text="Hard to tell one man's honey from another's." />
+    <string id="BC_Fire_sturgia_5_Hurt" text="Better men keep hiring me." />
+    <string id="BC_Fire_sturgia_5_Kind" text="Did you at least save the other fellow a spoonful?" />
+    <string id="BC_Fire_sturgia_5_Tell" text="I once stood champion for a man who'd stolen a hive. Won him his case, too. That winter he sent me a crock of honey. I spent a long while looking at it, Captain." />
+    <string id="BC_Fire_sturgia_6_Blunt" text="Bring a full purse and it hardly matters." />
+    <string id="BC_Fire_sturgia_6_Glad" text="Well, ours has been empty a fair while now." />
+    <string id="BC_Fire_sturgia_6_Hear" text="Sometimes you have to ask." />
+    <string id="BC_Fire_sturgia_6_Hurt" text="I'd best ask someone who knows the difference." />
+    <string id="BC_Fire_sturgia_6_Kind" text="See who still sits beside you when the jug's empty." />
+    <string id="BC_Fire_sturgia_6_Tell" text="I can read a trail in broken twigs, yet for years I couldn't tell whether a certain lass wanted me or the price of a wedding feast. How do you know when someone wants your company?" />
+    <string id="BC_Fire_sturgia_7_Blunt" text="Why invite ill fortune into a good stronghold?" />
+    <string id="BC_Fire_sturgia_7_Glad" text="I shall. In white stone against the black." />
+    <string id="BC_Fire_sturgia_7_Hear" text="Where would you set the tower?" />
+    <string id="BC_Fire_sturgia_7_Hurt" text="You'd have found a warm welcome at my uncle's." />
+    <string id="BC_Fire_sturgia_7_Kind" text="Make it big enough for them to see from the road." />
+    <string id="BC_Fire_sturgia_7_Tell" text="Father taught me to draw a tower before I could write my name. If ever I build one, I'll carve my mark over the gate. The very mark on my shoulder that frightened my kin so." />
+    <string id="BC_Fire_sturgia_8_Blunt" text="Honour is a pretty word for those who can afford it. We deal in killing." />
+    <string id="BC_Fire_sturgia_8_Glad" text="Ha! I'll remember that. Those songs might have spared a verse for the likes of us." />
+    <string id="BC_Fire_sturgia_8_Hear" text="I've known good and wicked folk who fought for nothing." />
+    <string id="BC_Fire_sturgia_8_Hurt" text="Aye. I suppose I ought to have known better than to ask." />
+    <string id="BC_Fire_sturgia_8_Kind" text="I pay you for your sword. The honour with which you wield it is your own." />
+    <string id="BC_Fire_sturgia_8_Tell" text="As a girl I knew a dozen songs of shield-maidens. I knew whom they slew and where they fell. Never once did I wonder who fed them. Tell me, Captain, is there honour in a sword that must be bought?" />
+    <string id="BC_Fire_sturgia_9_Blunt" text="I pay you to turn up sober. What more do you want?" />
+    <string id="BC_Fire_sturgia_9_Glad" text="Good. That's all I wanted to hear." />
+    <string id="BC_Fire_sturgia_9_Hear" text="The man on the next watch might remember." />
+    <string id="BC_Fire_sturgia_9_Hurt" text="Little enough, apparently." />
+    <string id="BC_Fire_sturgia_9_Kind" text="I know whose watch I can sleep through." />
+    <string id="BC_Fire_sturgia_9_Tell" text="When a man gets drunk and starts a fight they tell the tale for weeks. When I get him home in one piece and take his watch, no one remembers by morning. Do you, Captain?" />
+    <string id="BC_Fire_vlandia_0_Blunt" text="A king's little finger is worth a whole mouthful of his teeth." />
+    <string id="BC_Fire_vlandia_0_Glad" text="An answer to a prayer! Wait till I tell my old brothers." />
+    <string id="BC_Fire_vlandia_0_Hear" text="I should think a king gets toothache too." />
+    <string id="BC_Fire_vlandia_0_Hurt" text="Then I pray his finger never needs pulling." />
+    <string id="BC_Fire_vlandia_0_Kind" text="Ask the fellow with the tooth. He may have been praying for you." />
+    <string id="BC_Fire_vlandia_0_Tell" text="At the monastery we said prayers for the king's health every dawn. Last night a fellow with a bad tooth slept for the first time in days after I pulled it. I wonder which service the heavens set the greater store by." />
+    <string id="BC_Fire_vlandia_0n_Blunt" text="You owe that informant a debt of thanks, then." />
+    <string id="BC_Fire_vlandia_0n_Glad" text="Give me a stiff breeze and I'll show you why." />
+    <string id="BC_Fire_vlandia_0n_Hear" text="Do you ever miss the warehouses?" />
+    <string id="BC_Fire_vlandia_0n_Hurt" text="If we meet, I have a payment in mind." />
+    <string id="BC_Fire_vlandia_0n_Kind" text="I'd trust you between the rocks before I'd trust a guildsman on a clear reach." />
+    <string id="BC_Fire_vlandia_0n_Tell" text="When I was small I thought the Sea-Victuallers knew every secret on the coast. One informant sent us fleeing to the islands. I learnt more at the helm in one hard winter there than in all my father's warehouses." />
+    <string id="BC_Fire_vlandia_10_Blunt" text="Keep your mind on the engines. Any fool can mend a wheel." />
+    <string id="BC_Fire_vlandia_10_Glad" text="That'll take a while. Da knew some splendid ones." />
+    <string id="BC_Fire_vlandia_10_Hear" text="Which cart makes the worst racket?" />
+    <string id="BC_Fire_vlandia_10_Hurt" text="Give the next broken one to a fool, then." />
+    <string id="BC_Fire_vlandia_10_Kind" text="Teach one of the lads to hear it too. Give him your father's curses while you're at it." />
+    <string id="BC_Fire_vlandia_10_Tell" text="Da could tell a crooked wheel by the sound it made halfway down a street. I've caught myself listening for it in the baggage train. Sometimes I think I'll hear him curse a moment before I do." />
+    <string id="BC_Fire_vlandia_11_Blunt" text="Settle it as you did last time. Just see no one looks up." />
+    <string id="BC_Fire_vlandia_11_Glad" text="That's all I ever wanted of a captain." />
+    <string id="BC_Fire_vlandia_11_Hear" text="Is there someone you have in mind?" />
+    <string id="BC_Fire_vlandia_11_Hurt" text="I came here to be done with that." />
+    <string id="BC_Fire_vlandia_11_Kind" text="Come straight to me. I'll hear you both with your weapons put aside." />
+    <string id="BC_Fire_vlandia_11_Tell" text="In the Company of the Boar I learnt to mend a man's mail while wondering if he'd stick a bolt in my back. If I ever have that fear here, would you hear me before one of us gets to a ladder?" />
+    <string id="BC_Fire_vlandia_12_Blunt" text="Whatever his kin can afford to pay, if they're quick." />
+    <string id="BC_Fire_vlandia_12_Glad" text="Then I'll have no fear of calling on a man to yield." />
+    <string id="BC_Fire_vlandia_12_Hear" text="That depends on what he's done." />
+    <string id="BC_Fire_vlandia_12_Hurt" text="I'll think twice before I lead you to another trail." />
+    <string id="BC_Fire_vlandia_12_Kind" text="My protection while he's in my keeping." />
+    <string id="BC_Fire_vlandia_12_Tell" text="I can follow a man's tracks a week and never think of his face. It's when he puts his hands up that I see it. The ones I tracked for my old lord thought they'd be spared. What does surrender buy a man here?" />
+    <string id="BC_Fire_vlandia_1_Blunt" text="You might begin by finding a more illustrious father." />
+    <string id="BC_Fire_vlandia_1_Glad" text="By my spurs, there's glory enough in that!" />
+    <string id="BC_Fire_vlandia_1_Hear" text="We'll see how many horses we have that morning." />
+    <string id="BC_Fire_vlandia_1_Hurt" text="Take care, Captain. He is not here to answer you." />
+    <string id="BC_Fire_vlandia_1_Kind" text="Bring the second rank home with you, and they'll ask to follow you in the first." />
+    <string id="BC_Fire_vlandia_1_Tell" text="I can bear a scar. I can bear defeat. What still galls me is that some greybeard thought the second rank good enough for my father's son. When next the horns sound, how shall I earn the first?" />
+    <string id="BC_Fire_vlandia_2_Blunt" text="I hope I can still count on you to be the last man out." />
+    <string id="BC_Fire_vlandia_2_Glad" text="I had rather hoped you'd say that. It seems I have something to lose." />
+    <string id="BC_Fire_vlandia_2_Hear" text="No one knows until the hour comes." />
+    <string id="BC_Fire_vlandia_2_Hurt" text="Aye. There's always a use for a man without kin." />
+    <string id="BC_Fire_vlandia_2_Kind" text="Good. I'd miss you, and I want you back." />
+    <string id="BC_Fire_vlandia_2_Tell" text="When I volunteered to stay behind I thought there was no one to mourn me. It made the choice an easy one. Of late I've come to wonder whether I'd be quite so quick to offer." />
+    <string id="BC_Fire_vlandia_3_Blunt" text="What he does in a village is no affair of mine so long as he fights." />
+    <string id="BC_Fire_vlandia_3_Glad" text="I'd never thought of bringing him back for that." />
+    <string id="BC_Fire_vlandia_3_Hear" text="I pray I'm never faced with the choice." />
+    <string id="BC_Fire_vlandia_3_Hurt" text="So my old comrades would have it." />
+    <string id="BC_Fire_vlandia_3_Kind" text="I'd carry him back to face the people he'd wronged." />
+    <string id="BC_Fire_vlandia_3_Tell" text="If the worst man in your company fell wounded, would you go back for him? Even knowing what he'd do to the folk of the next village? I've spent a good many nights trying to answer that." />
+    <string id="BC_Fire_vlandia_4_Blunt" text="I'd pay well to know who speaks ill of me. Start with your friends." />
+    <string id="BC_Fire_vlandia_4_Glad" text="That's a little dearer, mind. But for you I'll make an exception." />
+    <string id="BC_Fire_vlandia_4_Hear" text="How much do they say I can afford?" />
+    <string id="BC_Fire_vlandia_4_Hurt" text="Ah. And whose purse do you suppose will buy your name?" />
+    <string id="BC_Fire_vlandia_4_Kind" text="I'd sooner hear what you think than who said what." />
+    <string id="BC_Fire_vlandia_4_Tell" text="The first time a lord paid me for a name, I thought how little he knew of his own streets. Now I wonder how much you know of the talk round our fires. Would you pay to hear it?" />
+    <string id="BC_Fire_vlandia_5_Blunt" text="Keep their faces clear. His won't help you kill them." />
+    <string id="BC_Fire_vlandia_5_Glad" text="We used to race each other up the rigging. He always let me win the first climb." />
+    <string id="BC_Fire_vlandia_5_Hear" text="I can give you a little time alone." />
+    <string id="BC_Fire_vlandia_5_Hurt" text="I wanted to remember him alive for a moment." />
+    <string id="BC_Fire_vlandia_5_Kind" text="Tell me something you used to do together. Start there." />
+    <string id="BC_Fire_vlandia_5_Tell" text="Sometimes when we pass a wharf I catch myself weighing up every length of chain. I can picture the men who drowned my brother as plain as I see you. His face is getting harder to recall." />
+    <string id="BC_Fire_vlandia_6_Blunt" text="Tell him his child learnt obedience at last." />
+    <string id="BC_Fire_vlandia_6_Glad" text="Aye. I think he'd understand that much." />
+    <string id="BC_Fire_vlandia_6_Hear" text="It gets cold up there without a cap." />
+    <string id="BC_Fire_vlandia_6_Hurt" text="He'd sooner have left me up there." />
+    <string id="BC_Fire_vlandia_6_Kind" text="Tell him you can put it back on and ride away whenever you please." />
+    <string id="BC_Fire_vlandia_6_Tell" text="Father took us up into the snow so he'd never have to take his cap off to another man. I doff mine to you often enough. Sometimes I wonder what he'd say if he saw me." />
+    <string id="BC_Fire_vlandia_7_Blunt" text="The man who owns the field owns the grain." />
+    <string id="BC_Fire_vlandia_7_Glad" text="My cousin would have liked that. He died for wanting much the same." />
+    <string id="BC_Fire_vlandia_7_Hear" text="I'd have to see the land first." />
+    <string id="BC_Fire_vlandia_7_Hurt" text="Then I know which side of your gate I'd be standing on." />
+    <string id="BC_Fire_vlandia_7_Kind" text="One measure, in the open, with both men watching." />
+    <string id="BC_Fire_vlandia_7_Tell" text="Near Usanc a tenant owes a third of his crop. I've seen a landlord take more and a robber take the lot, both swearing it was their due. If you held that land, who'd measure the grain?" />
+    <string id="BC_Fire_vlandia_8_Blunt" text="You threw away a good shop over a stranger's child. Don't throw away another." />
+    <string id="BC_Fire_vlandia_8_Glad" text="A rail. I could forge one myself. Funny I never thought of that." />
+    <string id="BC_Fire_vlandia_8_Hear" text="You'll want water close by too." />
+    <string id="BC_Fire_vlandia_8_Hurt" text="I'd do it again, Captain. Every time." />
+    <string id="BC_Fire_vlandia_8_Kind" text="Put a rail across the entrance. Let the riders come to you on foot." />
+    <string id="BC_Fire_vlandia_8_Tell" text="When I set up a forge again I want it down a narrow lane, too narrow for a rider to come thundering through. A poor spot for a smith, you'll say. I've seen enough of what a horse can do in a crowded street." />
+    <string id="BC_Fire_vlandia_9_Blunt" text="I hired the fighter. Spare me the housewife." />
+    <string id="BC_Fire_vlandia_9_Glad" text="Bring your own sauce. I'm not sharing mine." />
+    <string id="BC_Fire_vlandia_9_Hear" text="Depends what sort of wine you mean." />
+    <string id="BC_Fire_vlandia_9_Hurt" text="You may yet find out how hard a housewife hits." />
+    <string id="BC_Fire_vlandia_9_Kind" text="It takes nerve to grow old in our trade. Save a place at the table for me." />
+    <string id="BC_Fire_vlandia_9_Tell" text="When I was little I thought a fine death in a brawl was the best end a person could hope for. Now I fancy growing old with a loaf, a jug and a jar of anchovy sauce. Am I losing my nerve?" />
+    <string id="BC_Fire_Outnumbered" text="I've been thinking about that fight we won against the odds. Suppose next time we break their left and our lads scatter in pursuit. Then I spot fresh horsemen coming at our right. Where do you want me?" />
+    <string id="BC_Fire_Rival" text="You know who swore I'd eat sand before you broke a sweat? {RIVAL}. I wish I'd had the sense to put a few coins on it." />
+    <string id="BC_Fire_Road_B2_Scholar_6" text="He'll tell you it was the one who paid him for the song." />
+    <string id="BC_Fire_Road_ES3_Soldier_6" text="Some of the older feuds have outlived the last man who knew." />
+    <string id="BC_Fire_Road_EW1_Scholar_6" text="You'd have to ask the heirs of the man who lost the town. The senators wrote both accounts I've read." />
+    <string id="BC_Fire_Road_N3_Soldier_6" text="Long enough to be thoroughly in the mood for a fight by summer, I'd imagine." />
+    <string id="BC_Fire_Road_V3_Scholar_6" text="Aye, the grain merchant could probably have given a better account of that day than any senator." />
+    <string id="BC_Fire_aserai_0_Answer" text="Only when you burn them. Even then I have my doubts." />
+    <string id="BC_Fire_aserai_0n_Answer" text="Ha! Make it cedar. I can tell you from experience what the cheaper woods are worth." />
+    <string id="BC_Fire_aserai_10_Answer" text="In my head. I've drawn it often enough to know every span." />
+    <string id="BC_Fire_aserai_1_Answer" text="On my father's side? How long is it till we halt?" />
+    <string id="BC_Fire_aserai_2_Answer" text="A better poet would want paying before he heard the tale." />
+    <string id="BC_Fire_aserai_3_Answer" text="A fair question. Better to settle that before we measure the ground." />
+    <string id="BC_Fire_aserai_4_Answer" text="Ask them separately. A man will praise a guard who can hear him." />
+    <string id="BC_Fire_aserai_5_Answer" text="He found one a good thirty paces away." />
+    <string id="BC_Fire_aserai_6_Answer" text="The way he came, with my hand on his sleeve. Would you have had me leave him there?" />
+    <string id="BC_Fire_aserai_7_Answer" text="The salt merchants, if you know which wells they mean to visit." />
+    <string id="BC_Fire_aserai_8_Answer" text="Twice what I'd have paid before the fire. Isn't that always the way?" />
+    <string id="BC_Fire_aserai_9_Answer" text="Then you'd need to catch the child first. Good luck to you." />
+    <string id="BC_Fire_battania_0_Answer" text="Quite right too. A cure's little comfort if you have to sell the bed from under the patient." />
+    <string id="BC_Fire_battania_1_Answer" text="Take your measure on the way in and I'll tell the builder to allow a hand less." />
+    <string id="BC_Fire_battania_2_Answer" text="There are precious few of them left who'll speak to me." />
+    <string id="BC_Fire_battania_3_Answer" text="In that case it's my mother's voice, for certain." />
+    <string id="BC_Fire_battania_4_Answer" text="With enough patience, perhaps. I doubt the saddle would stay put." />
+    <string id="BC_Fire_battania_5_Answer" text="Aye. A day's march can be a long time to bleed." />
+    <string id="BC_Fire_battania_6_Answer" text="Then that's two of us here who do." />
+    <string id="BC_Fire_battania_7_Answer" text="They were, most days. I'd sing to hear my own voice come back off the rocks." />
+    <string id="BC_Fire_battania_8_Answer" text="No. I've thought of looking for her. Then I wonder what else she might see." />
+    <string id="BC_Fire_battania_9_Answer" text="Three generations without pausing. Four if you'd filled his cup." />
+    <string id="BC_Fire_empire_0_Answer" text="Last I heard it was standing. I hope that's the boy's doing." />
+    <string id="BC_Fire_empire_0n_Answer" text="Fewer every winter. A good carpenter can always find work ashore." />
+    <string id="BC_Fire_empire_10_Answer" text="No. Every time a man in a good coat asks for a physician, I wonder." />
+    <string id="BC_Fire_empire_11_Answer" text="And the horse's oats, I suppose. Might as well give him a proper reckoning." />
+    <string id="BC_Fire_empire_1_Answer" text="With enough wine I might have put a whole cohort to flight by dawn." />
+    <string id="BC_Fire_empire_2_Answer" text="Good river land? More than a man can earn riding guard for a season." />
+    <string id="BC_Fire_empire_3_Answer" text="A few. We write to the same innkeeper and he passes the letters on." />
+    <string id="BC_Fire_empire_4_Answer" text="He'd do better to count the bends in the road. That's where I'd be waiting." />
+    <string id="BC_Fire_empire_5_Answer" text="Worth a pair of boots, at any rate." />
+    <string id="BC_Fire_empire_6_Answer" text="Those too. We did a good deal of sleeping under hedges." />
+    <string id="BC_Fire_empire_7_Answer" text="Count the spears yourself. When you're in the front rank the last thing you want to do is count them." />
+    <string id="BC_Fire_empire_8_Answer" text="Aye. Pots and pans, silver and servants, all out the same door." />
+    <string id="BC_Fire_empire_9_Answer" text="Only at dawn. There was a woman with a tray of hot bread you could hear three streets off." />
+    <string id="BC_Fire_khuzait_0_Answer" text="My father began with a spoon and a date stone. My mother put an end to that lesson." />
+    <string id="BC_Fire_khuzait_10_Answer" text="I never went back to ask. One of us had sense enough to stay away." />
+    <string id="BC_Fire_khuzait_1_Answer" text="My brothers heard both. I suppose you know how much good that did me." />
+    <string id="BC_Fire_khuzait_2_Answer" text="Perhaps. Silence is a rare thing in a family like mine." />
+    <string id="BC_Fire_khuzait_3_Answer" text="Sensible. An ill time to take your eyes off them." />
+    <string id="BC_Fire_khuzait_4_Answer" text="Aye. More than the men who ride out to speak for it." />
+    <string id="BC_Fire_khuzait_5_Answer" text="If it's the captain of the watch I'd want my father to have a good long start." />
+    <string id="BC_Fire_khuzait_6_Answer" text="I know the stars to follow. Whether I'd know the grass when I got there is another matter." />
+    <string id="BC_Fire_khuzait_7_Answer" text="A fair exchange. I hadn't had many of those." />
+    <string id="BC_Fire_khuzait_8_Answer" text="So long as no one hangs a bell on the cook's mule." />
+    <string id="BC_Fire_khuzait_9_Answer" text="He'd say he wanted whatever cost the least. That's Da." />
+    <string id="BC_Fire_nord_0_Answer" text="So would I, now. I was rather taken with a good singing voice in those days." />
+    <string id="BC_Fire_nord_1_Answer" text="Then I hope you see it from shore the first time." />
+    <string id="BC_Fire_nord_2_Answer" text="No. And I never do." />
+    <string id="BC_Fire_nord_3_Answer" text="Aye. It seems justice costs much the same all along that coast." />
+    <string id="BC_Fire_nord_4_Answer" text="And find out whether his mother has told him anything about me? A brave course." />
+    <string id="BC_Fire_nord_5_Answer" text="Deep enough that I never felt the bottom. I've often wished I had." />
+    <string id="BC_Fire_nord_6_Answer" text="A tide to look her over. If I ask for another, you'll know why." />
+    <string id="BC_Fire_nord_7_Answer" text="Then perhaps the best I can hope is that they remember which of us was ashore." />
+    <string id="BC_Fire_other_0_Answer" text="No, I suppose it creeps up on most of us." />
+    <string id="BC_Fire_other_1_Answer" text="Soot from the pot and a little gum. Best read it before the rain comes." />
+    <string id="BC_Fire_other_2_Answer" text="I'll hold you to that. Gives me time to think what I'd do with the command." />
+    <string id="BC_Fire_other_3_Answer" text="Sometimes. It's easier to carry a man between two." />
+    <string id="BC_Fire_other_4_Answer" text="Whoever first thought to sound a horn did us all a kindness." />
+    <string id="BC_Fire_other_5_Answer" text="So does an empty purse. I've learnt not to swear anything before breakfast." />
+    <string id="BC_Fire_other_6_Answer" text="Then I'll have to find a cheaper town." />
+    <string id="BC_Fire_sturgia_0_Answer" text="Aye. I suppose the one I picture is always a long way off." />
+    <string id="BC_Fire_sturgia_1_Answer" text="Flat, firm, and room enough for two fools to run at each other. That's my favourite ground." />
+    <string id="BC_Fire_sturgia_2_Answer" text="Good enough that no man with a sound net need go hungry." />
+    <string id="BC_Fire_sturgia_3_Answer" text="Even the ones who stood the same watch tell it differently now." />
+    <string id="BC_Fire_sturgia_4_Answer" text="They reckon it up each year. I hear the price of a good cow has risen again." />
+    <string id="BC_Fire_sturgia_5_Answer" text="That's what the fellow who hired me said." />
+    <string id="BC_Fire_sturgia_6_Answer" text="I'd sooner walk barefoot through brambles. But you may be right." />
+    <string id="BC_Fire_sturgia_7_Answer" text="High enough that I could see the first dust of riders a day away." />
+    <string id="BC_Fire_sturgia_8_Answer" text="Aye. I've met a few of both sorts myself." />
+    <string id="BC_Fire_sturgia_9_Answer" text="He'd have to be awake when I went to fetch him." />
+    <string id="BC_Fire_vlandia_0_Answer" text="And no doubt he has a man whose sole duty is to pray for that tooth." />
+    <string id="BC_Fire_vlandia_0n_Answer" text="When it rains. There was a loft above the sailcloth where you could sleep all afternoon." />
+    <string id="BC_Fire_vlandia_10_Answer" text="The one that goes quiet on a bend. That axle wants seeing to." />
+    <string id="BC_Fire_vlandia_11_Answer" text="No. I'd just as soon settle the matter while I can say that." />
+    <string id="BC_Fire_vlandia_12_Answer" text="Then I'd best ask before I give him my word." />
+    <string id="BC_Fire_vlandia_1_Answer" text="One will suffice, provided I have my pick." />
+    <string id="BC_Fire_vlandia_2_Answer" text="So I thought the first time. There was precious little time to think when it came." />
+    <string id="BC_Fire_vlandia_3_Answer" text="So do I. It comes upon you quicker than you'd think." />
+    <string id="BC_Fire_vlandia_4_Answer" text="That depends on whether we're speaking of your purse or your patience." />
+    <string id="BC_Fire_vlandia_5_Answer" text="Thank you. I'll walk a little way with the baggage." />
+    <string id="BC_Fire_vlandia_6_Answer" text="Cold enough to teach a man to choose his quarrels." />
+    <string id="BC_Fire_vlandia_7_Answer" text="Look for the field with the old pear tree. That was ours." />
+    <string id="BC_Fire_vlandia_8_Answer" text="A good well and a neighbour who doesn't mind being woken before dawn." />
+    <string id="BC_Fire_vlandia_9_Answer" text="The sort you pour from a bottle, for a start." />
   </strings>
 </base>
