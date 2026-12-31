@@ -17,6 +17,7 @@ namespace BellumCivile.Behaviors
         [SaveableField(3)] internal Settlement Town;
         [SaveableField(4)] internal double CleanupAfter;
         [SaveableField(5)] internal double NextReview;
+        [SaveableField(6)] internal double NextMove;
 
         internal Hero Head => Adults.FirstOrDefault();
         internal IEnumerable<Hero> Members => Adults.Concat(Dependents);
@@ -154,6 +155,7 @@ namespace BellumCivile.Behaviors
         {
             var home = Wandering(selected);
             if (home == null) return false;
+            if (_employment?.PreserveWanderers == true) return true;
             if (home.Head != selected || Now < home.CleanupAfter || !home.Together
                 || home.Town == Hero.MainHero.CurrentSettlement || home.Members.Any(h => Refuses(h)
                     || h.IsPregnant || Campaign.Current.QuestManager.IsQuestGiver(h)
@@ -185,7 +187,7 @@ namespace BellumCivile.Behaviors
                     && h.IsAlive && h.IsChild && !h.IsDisabled && !h.IsPrisoner && !h.IsTraveling
                     && h.PartyBelongedTo == null && h.CompanionOf == null && !HouseholdMembership.IsFamily(h)
                     && Wandering(h) == null).ToList();
-                if (children.Count == 0) continue;
+                if (children.Count == 0 && (adults.Count < 2 || _employment == null)) continue;
                 var town = adults.Select(h => h.CurrentSettlement).FirstOrDefault(s => s?.IsTown == true && !s.IsUnderSiege)
                     ?? Town.AllTowns.FirstOrDefault(t => !t.Settlement.IsUnderSiege)?.Settlement
                     ?? Town.AllTowns.FirstOrDefault()?.Settlement;
@@ -203,6 +205,8 @@ namespace BellumCivile.Behaviors
         private void ReviewHouseholds()
         {
             if (_households.Count == 0) return;
+            bool preserve = _employment?.PreserveWanderers == true;
+            bool moveFamily = _employment?.ReplacesTownSwaps == true;
             foreach (var home in _households.ToArray())
             {
                 foreach (Hero h in home.Members.Where(h => !h.IsAlive || h.IsDisabled).ToList()) ForgetWanderer(h);
@@ -213,14 +217,44 @@ namespace BellumCivile.Behaviors
                 var town = home.Head.CurrentSettlement;
                 if (town?.IsTown == true && (town != home.Town || home.Members.Any(h => h.CurrentSettlement != town)))
                     Follow(home.Head, town);
+                if (moveFamily && home.Adults.Count + home.Dependents.Count > 1 && Now >= home.NextMove
+                    && home.Together && home.Town != Hero.MainHero.CurrentSettlement)
+                {
+                    // Stagger existing households as well as newly released ones.
+                    if (home.NextMove > 0)
+                    {
+                        MoveFamily(home);
+                        moveFamily = false;
+                    }
+                    home.NextMove = Now + MBRandom.RandomInt(14, 31);
+                }
                 // Some clan-born adults have no unique tavern template and never get a native cleanup roll.
-                if (Now >= home.NextReview)
+                if (!preserve && Now >= home.NextReview)
                 {
                     home.NextReview = Now + 30;
                     if ((home.Head.Father != null || home.Head.Mother != null || home.Head.Template?.Occupation != Occupation.Wanderer)
                         && MBRandom.RandomInt(16) == 0) TryCleanup(home.Head);
                 }
             }
+        }
+
+        // Culture matching replaces the vanilla swap entirely, but excludes Bellum families.
+        // Sample a destination without constructing a list or scanning the world's heroes.
+        private void MoveFamily(WanderingHousehold home)
+        {
+            Settlement destination = null;
+            int candidates = 0;
+            var culture = home.Head.Culture;
+            var playerTown = Hero.MainHero.CurrentSettlement;
+            foreach (var town in Town.AllTowns)
+            {
+                var next = town.Settlement;
+                if (next == home.Town || next == playerTown || next.IsUnderSiege || next.Culture != culture) continue;
+                if (MBRandom.RandomInt(++candidates) == 0) destination = next;
+            }
+            if (destination == null) return;
+            Place(home.Head, destination);
+            Follow(home.Head, destination);
         }
 
         // Native recruitment announces one adult at a time. Wait for the last one before

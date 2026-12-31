@@ -23,6 +23,7 @@ namespace BellumCivile
     {
         private UIExtender _uiExtender;
         private Harmony _harmony;
+        private CompanionLoyaltyBehavior _companionLoyalty;
         private bool _diplomacyKingdomFactionsButtonHijackPatched;
         private bool _diplomacyKingdomListFilterPatched;
         private bool _encyclopediaHeroRelationThresholdPatched;
@@ -261,6 +262,8 @@ namespace BellumCivile
 
         public override void OnGameEnd(Game game)
         {
+            _companionLoyalty?.DisconnectWanderers();
+            _companionLoyalty = null;
             UI.Grants.HouseGrantWindow.Reset();
             PoliticalContextBehavior.Clear();
             base.OnGameEnd(game);
@@ -333,7 +336,9 @@ namespace BellumCivile
                 campaignStarter.AddBehavior(new ControversyBehavior());
                 campaignStarter.AddBehavior(new MarriageAllianceBehavior());
                 campaignStarter.AddBehavior(new DynamicRelationBehavior());
-                campaignStarter.AddBehavior(new CompanionLoyaltyBehavior());
+                _companionLoyalty = new CompanionLoyaltyBehavior();
+                campaignStarter.AddBehavior(_companionLoyalty);
+                _companionLoyalty.ConnectWanderers(WandererEmployment.FindApi());
                 campaignStarter.AddBehavior(new MercenaryRelationMemoryBehavior());
                 campaignStarter.AddBehavior(new CourtPoliticalPositionBehavior());
                 campaignStarter.AddBehavior(new IdeologyBehavior());

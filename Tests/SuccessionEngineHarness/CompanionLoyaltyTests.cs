@@ -13,7 +13,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Conversation;
 using static BellumCivile.Behaviors.CompanionLoyaltyBehavior;
 
-internal static class CompanionLoyaltyTests
+internal static partial class CompanionLoyaltyTests
 {
     private sealed class SavedCompany : IDataStore
     {
@@ -365,6 +365,7 @@ internal static class CompanionLoyaltyTests
             settle.Invoke(b, new object[] { s, true });
             check(_opinion == -20 && s.Reconsider == _day + 30 && !s.Final,
                 "Keeping the final promise grants five, not five plus the negotiated bonus");
+            TestEmployment(check, harmony);
         }
         finally
         {

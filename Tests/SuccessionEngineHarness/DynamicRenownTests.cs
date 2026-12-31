@@ -334,6 +334,10 @@ internal static class DynamicRenownTests
                 "Wedding rewards lower house through native promotion and costs the higher house renown");
             Hook(typeof(MapEvent), "get_EventType", nameof(BattleType));
             Hook(typeof(MapEvent), "get_PlayerSide", nameof(Side));
+            // Install before the first scoreboard call so the release JIT cannot inline the native getters.
+            Hook(typeof(MapEvent), "get_MapEventSettlement", nameof(Fort));
+            Hook(typeof(Settlement), "get_OwnerClan", nameof(Owner));
+            Hook(typeof(Settlement), "get_Name", nameof(Name));
             _side = BattleSideEnum.Attacker;
             var battle = Battle(_player, _player, _other);
             notices.Clear();
@@ -411,9 +415,6 @@ internal static class DynamicRenownTests
             check(former.Renown == 325, "Losing a castle costs 10");
             check(notices.Count == 0, "NPC losses do not trigger player notices");
             _fort = fief;
-            Hook(typeof(MapEvent), "get_MapEventSettlement", nameof(Fort));
-            Hook(typeof(Settlement), "get_OwnerClan", nameof(Owner));
-            Hook(typeof(Settlement), "get_Name", nameof(Name));
             _type = MapEvent.BattleTypes.Siege;
             _side = BattleSideEnum.Defender;
             AccessTools.Field(typeof(MapEvent), "_battleState").SetValue(battle, BattleState.AttackerVictory);

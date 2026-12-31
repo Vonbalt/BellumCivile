@@ -26,7 +26,7 @@ namespace BellumCivile.Behaviors
         }
     }
 
-    public class DynamicRelationBehavior : CampaignBehaviorBase
+    public partial class DynamicRelationBehavior : CampaignBehaviorBase
     {
         private const int CurrentMemorySchemaVersion = 2;
         private const float FoundationCacheLifetimeDays = 30f;
@@ -218,6 +218,9 @@ namespace BellumCivile.Behaviors
             EnsureCollectionsInitialized();
             DynamicRelationPairKey key = new DynamicRelationPairKey(firstHero, secondHero);
             MigrateBloodKinshipBaseline();
+            // During loading, the legacy ledger still owns these scores until the session migrates them.
+            if (_memorySchemaVersion < CurrentMemorySchemaVersion && _runtimeRelationRecords.ContainsKey(key))
+                return vanillaStoredValue;
             // Notable inspection should not manufacture relationships or persistent zero records.
             if ((firstHero.IsNotable || secondHero.IsNotable) && vanillaStoredValue == 0
                 && !_runtimeMaterializedPairValues.ContainsKey(key) && !_personalMemoriesByPair.ContainsKey(key)
@@ -237,15 +240,12 @@ namespace BellumCivile.Behaviors
 #endif
 
             int naturalRelation = GetNaturalRelationRaw(key, firstHero, secondHero);
-            bool initializedNow = EnsurePairInitialized(key, firstHero, secondHero, naturalRelation, vanillaStoredValue);
+            if (!_runtimeMaterializedPairValues.TryGetValue(key, out int materialized))
+                InitializeOpening(key, firstHero, secondHero, naturalRelation, vanillaStoredValue);
+            else if (vanillaStoredValue != materialized)
+                ReconcileStoredValue(key, firstHero, secondHero, naturalRelation, materialized, vanillaStoredValue);
 
-            if (!initializedNow && _runtimeMaterializedPairValues.TryGetValue(key, out int materialized) && vanillaStoredValue != materialized)
-            {
-                int externalChange = vanillaStoredValue - materialized;
-                AddMemoryForChange(firstHero, secondHero, externalChange, RelationMemoryService.BuildFallbackDescriptor(externalChange));
-            }
-
-            int visible = MBMath.ClampInt(CalculateVisibleRelation(firstHero, secondHero, naturalRelation, out float validUntilDay), -100, 100);
+            int visible = CalculateVisibleRelation(firstHero, secondHero, naturalRelation, out float validUntilDay);
             _runtimeMaterializedPairValues[key] = visible;
             CacheVisibleRelation(key, visible, validUntilDay);
             if (vanillaStoredValue != visible)
@@ -319,9 +319,17 @@ namespace BellumCivile.Behaviors
             List<RelationMemoryRecord> memories = eligible ? GetActiveMemories(firstHero, secondHero) : new List<RelationMemoryRecord>();
             string memoryText = memories.Count == 0
                 ? "none"
-                : string.Join("; ", memories.Select(memory => RelationMemorySources.GetDisplayText(memory.SourceId, memory.ContextText) + "=" + FormatSigned(memory.GetCurrentValue(CurrentDay))));
+                : string.Join("; ", memories.Select(memory => RelationMemorySources.GetDisplayText(memory.SourceId, memory.ContextText)
+                    + $"={FormatSigned(memory.GetCurrentValue(CurrentDay))} ({memory.Scope}, original {FormatSigned(memory.Value)}, day {memory.StartDay:0.###})"));
             string reasonText = breakdown?.Reasons != null && breakdown.Reasons.Count > 0 ? string.Join("; ", breakdown.Reasons) : "none";
-            _runtimeOpeningAdjustments.TryGetValue(new DynamicRelationPairKey(firstHero, secondHero), out int opening);
+            var pairKey = new DynamicRelationPairKey(firstHero, secondHero);
+            _runtimeOpeningAdjustments.TryGetValue(pairKey, out int opening);
+            opening += memories.Where(m => m.SourceId == RelationMemorySources.PriorPersonalHistory
+                || m.SourceId == RelationMemorySources.PriorHistory).Sum(m => m.GetCurrentValue(CurrentDay));
+            if (eligible && _personalMemoriesByPair.TryGetValue(pairKey, out var records)
+                && FindOpeningConflict(records, breakdown.Total, IsPersonalOnlyPair(firstHero, secondHero)
+                    || PersonalKinshipHelper.GetBonus(firstHero, secondHero) > 0, CurrentDay) != null)
+                memoryText += "; possible opening conflict: preview with civilwars.repair_relation_history";
             return $"Relation memory {firstHero.Name} <-> {secondHero.Name}: enabled={BellumCivileOptions.EnableDynamicRelationDrift}; eligible={eligible}; raw={raw}; visible={visible}; foundation={breakdown?.Foundation ?? 0}; political={breakdown?.PoliticalConditions ?? 0}; natural={breakdown?.Total ?? 0}; opening_history={opening}; memories={memoryText}; {BuildCacheDiagnosticText()}; reasons={reasonText}.";
         }
 
@@ -664,40 +672,6 @@ namespace BellumCivile.Behaviors
             SetRawRelation(firstHero, secondHero, current);
         }
 
-        private bool EnsurePairInitialized(DynamicRelationPairKey pairKey, Hero firstHero, Hero secondHero, int naturalRelation, int rawValue)
-        {
-            if (_runtimeMaterializedPairValues.ContainsKey(pairKey))
-                return false;
-
-            bool preserveOpening = IsPersonalOnlyPair(firstHero, secondHero) || PersonalKinshipHelper.GetBonus(firstHero, secondHero) > 0;
-            int initialVisible = preserveOpening || rawValue != 0 ? MBMath.ClampInt(rawValue, -100, 100) : naturalRelation;
-            int residual = initialVisible - naturalRelation;
-            if (preserveOpening)
-            {
-                // Opening history is durable state, not an expiring/evictable event memory.
-                int existingMemories = 0;
-                float validUntil = float.MaxValue;
-                AddMemoryValues(_personalMemoriesByPair, pairKey, CurrentDay, ref existingMemories, ref validUntil);
-                if (!IsPersonalOnlyPair(firstHero, secondHero) && firstHero.Clan != null && secondHero.Clan != null)
-                    AddMemoryValues(_houseMemoriesByPair, new ClanPairKey(firstHero.Clan, secondHero.Clan), CurrentDay, ref existingMemories, ref validUntil,
-                        GetPersonalBereavementEvents(pairKey, CurrentDay));
-                int adjustment = residual - existingMemories;
-                AddOpeningHistory(pairKey, adjustment);
-            }
-            else if (residual != 0)
-            {
-                float weeklyDecay = Math.Max(0f, BellumCivileOptions.DynamicRelationWeeklyDrift);
-                AddMemoryRecord(new RelationMemoryRecord(RelationMemoryScope.Personal, firstHero.StringId, secondHero.StringId,
-                    RelationMemorySources.PriorHistory, null, residual, CurrentDay,
-                    CalculateLegacyExpiryDay(CurrentDay, residual, weeklyDecay), weeklyDecay));
-            }
-
-            _runtimeMaterializedPairValues[pairKey] = initialVisible;
-            if (rawValue != initialVisible)
-                SetRawRelation(firstHero, secondHero, initialVisible);
-            return true;
-        }
-
         private void AddMemoryForChange(Hero firstHero, Hero secondHero, int change, RelationMemoryDescriptor descriptor)
         {
             if (change == 0 || descriptor == null || firstHero == null || secondHero == null)
@@ -814,6 +788,9 @@ namespace BellumCivile.Behaviors
         }
 
         private int CalculateVisibleRelation(Hero firstHero, Hero secondHero, int naturalRelation, out float validUntilDay)
+            => MBMath.ClampInt(CalculateUnclampedRelation(firstHero, secondHero, naturalRelation, out validUntilDay), -100, 100);
+
+        private int CalculateUnclampedRelation(Hero firstHero, Hero secondHero, int naturalRelation, out float validUntilDay)
         {
             int memoryTotal = 0;
             _runtimeOpeningAdjustments.TryGetValue(new DynamicRelationPairKey(firstHero, secondHero), out int opening);
@@ -823,7 +800,7 @@ namespace BellumCivile.Behaviors
             if (!IsPersonalOnlyPair(firstHero, secondHero) && firstHero.Clan != null && secondHero.Clan != null && firstHero.Clan != secondHero.Clan)
                 AddMemoryValues(_houseMemoriesByPair, new ClanPairKey(firstHero.Clan, secondHero.Clan), day, ref memoryTotal, ref validUntilDay,
                     GetPersonalBereavementEvents(new DynamicRelationPairKey(firstHero, secondHero), day));
-            return MBMath.ClampInt(naturalRelation + opening + memoryTotal, -100, 100);
+            return naturalRelation + opening + memoryTotal;
         }
 
         private static void AddMemoryValues<TKey>(
@@ -1300,7 +1277,7 @@ namespace BellumCivile.Behaviors
                 int initialResidual = MBMath.ClampInt(oldRecord.LastRecordedValue, -100, 100) - natural;
                 RelationMemoryRecord priorHistory = new RelationMemoryRecord(RelationMemoryScope.Personal, firstHero.StringId, secondHero.StringId,
                     RelationMemorySources.PriorHistory, null, initialResidual, oldRecord.LastUpdateDay,
-                    CalculateLegacyExpiryDay(oldRecord.LastUpdateDay, initialResidual, weeklyDecay), weeklyDecay);
+                    CalculateLegacyExpiryDay(oldRecord.LastUpdateDay, initialResidual, weeklyDecay), weeklyDecay, MigratedOpening);
                 int currentResidual = priorHistory.GetCurrentValue(CurrentDay);
                 if (currentResidual != 0)
                     AddMemoryRecord(priorHistory);
@@ -1424,7 +1401,7 @@ namespace BellumCivile.Behaviors
         private void MigrateBloodKinshipBaseline()
         {
             if (_bloodKinshipBaselineMigrated && _spouseBaselineMigrated && _runtimeOpeningAdjustments.Count == 0) return;
-            // Only previously materialized pairs need rebasing. New pairs preserve their opening score on first access.
+            // Only previously materialized pairs need rebasing. Fresh pairs start with their natural bond.
             foreach (var pair in _runtimeMaterializedPairValues)
             {
                 Hero first = pair.Key.FirstHero;
@@ -1441,20 +1418,20 @@ namespace BellumCivile.Behaviors
             _spouseBaselineMigrated = true;
             // Retain the old save key for migration, but never create permanent opening offsets again.
             foreach (var pair in _runtimeOpeningAdjustments)
-                AddOpeningHistory(pair.Key, pair.Value);
+                AddOpeningHistory(pair.Key, pair.Value, MigratedOpening);
             _runtimeOpeningAdjustments.Clear();
             _openingRelationAdjustments.Clear();
             _foundationCache.Clear();
             ClearVisibleRelationCache();
         }
 
-        private void AddOpeningHistory(DynamicRelationPairKey pair, int value)
+        private void AddOpeningHistory(DynamicRelationPairKey pair, int value, string eventId)
         {
             if (value == 0) return;
             float duration = RelationMemoryService.BuildFallbackDescriptor(value).DurationDays;
             var memory = new RelationMemoryRecord(RelationMemoryScope.Personal,
                 pair.FirstHero.StringId, pair.SecondHero.StringId, RelationMemorySources.PriorPersonalHistory,
-                null, value, CurrentDay, CurrentDay + duration);
+                null, value, CurrentDay, CurrentDay + duration, eventId: eventId);
             // Before session launch, use the saved ledger scale; launch applies any MCM change to the whole ledger.
             if (!_memoryDurationReady)
                 memory.RescaleRemainingDuration(CurrentDay, _appliedMemoryDurationMultiplier);

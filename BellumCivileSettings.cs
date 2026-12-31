@@ -507,7 +507,11 @@ namespace BellumCivile
         [SettingPropertyGroup(Compatibility, GroupOrder = CompatibilityGroupOrder)]
         public System.Action BellumCompatDiplomacy { get => () => CompatibilityReport.Show(nameof(BellumCompatDiplomacy)); set { } }
 
-        [SettingPropertyButton("{=BC_MCM_CompatReport}Supported mods", Content = "{=BC_MCM_CompatDetails}Details", Order = 40, RequireRestart = false, HintText = CompatibilityReport.ReportHint)]
+        [SettingPropertyButton("{=BC_MCM_CompatWanderers}Nobles and Wanderers in AI Parties", Content = "{=BC_MCM_CompatDetails}Details", Order = 40, RequireRestart = false, HintText = CompatibilityReport.WanderersHint)]
+        [SettingPropertyGroup(Compatibility, GroupOrder = CompatibilityGroupOrder)]
+        public System.Action BellumCompatWanderers { get => () => CompatibilityReport.Show(nameof(BellumCompatWanderers)); set { } }
+
+        [SettingPropertyButton("{=BC_MCM_CompatReport}Supported mods", Content = "{=BC_MCM_CompatDetails}Details", Order = 50, RequireRestart = false, HintText = CompatibilityReport.ReportHint)]
         [SettingPropertyGroup(Compatibility, GroupOrder = CompatibilityGroupOrder)]
         public System.Action BellumCompatReport { get => () => CompatibilityReport.Show(nameof(BellumCompatReport)); set { } }
 

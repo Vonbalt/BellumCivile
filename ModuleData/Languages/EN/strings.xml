@@ -118,6 +118,9 @@
     <string id="BC_MCM_CompatHap" text="Harvest and Production" />
     <string id="BC_MCM_CompatHap_Hint" text="The Seneschal can draw provisions from local markets. Village production reflects council work." />
     <string id="BC_MCM_CompatDiplomacy" text="Diplomacy" />
+    <string id="BC_MCM_CompatWanderers" text="Nobles and Wanderers in AI Parties" />
+    <string id="BC_MCM_CompatWanderers_Hint" text="Companions who leave may find another captain. Couples and their young children travel together." />
+    <string id="BC_CompatWandererLoyaltyOff" text="Companion Loyalty is off. Nobles and Wanderers decides when companions leave over poor relations." />
     <string id="BC_MCM_CompatDiplomacy_Hint" text="Bellum recognises Diplomacy's rebels, pacts and first right to captured fiefs." />
     <string id="BC_MCM_CompatReport" text="Supported mods" />
     <string id="BC_MCM_CompatReport_Hint" text="Bellum recognises compatible mods automatically. Check which ones are loaded." />

@@ -235,7 +235,7 @@ internal static class TitleReorganizationTests
         (FeudalTitleRecord deJure, FeudalTitleRecord deFacto) = ((FeudalTitleRecord, FeudalTitleRecord))
             resolveDestinations.Invoke(titles, new object[] { county });
         string DestinationsText(FeudalTitleRecord legal, FeudalTitleRecord actual) => ((TextObject)
-            AccessTools.Method(ui, "BuildDissolutionDestinationText").Invoke(null, new object[]
+            AccessTools.Method(ui, "DissolutionDestinations").Invoke(null, new object[]
             {
                 new FeudalDissolutionPreview
                 {

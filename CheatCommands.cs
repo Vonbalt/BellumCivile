@@ -35,6 +35,7 @@
 * civilwars.repair_pending_votes [optional Kingdom Name]
 * civilwars.fief_vote_eval [Settlement Name/Id]
 * civilwars.relation_breakdown [Hero One] | [Hero Two]
+* civilwars.repair_relation_history [confirm] [Hero One] | [Hero Two]
 * civilwars.relation_stats [reset]
 * civilwars.set_heir_loyalty [Kingdom Name/Id] | [Heir Name/Id] | [0..100 or clear]
 * civilwars.titles_summary
@@ -740,6 +741,18 @@ namespace BellumCivile
                 return "Error: Could not find DynamicRelationBehavior.";
 
             return behavior.BuildDebugBreakdown(firstHero, secondHero);
+        }
+
+        [CommandLineFunctionality.CommandLineArgumentFunction("repair_relation_history", "civilwars")]
+        public static string RepairRelationHistory(List<string> args)
+        {
+            bool confirm = string.Equals(args?.FirstOrDefault(), "confirm", StringComparison.OrdinalIgnoreCase);
+            if (!TrySplitHeroArguments(confirm ? args.Skip(1).ToList() : args, out string first, out string second, out _))
+                return "Usage: civilwars.repair_relation_history [confirm] Hero One | Hero Two";
+            if (!TryResolveHero(first, out Hero a, out string error) || !TryResolveHero(second, out Hero b, out error))
+                return error;
+            return Campaign.Current?.GetCampaignBehavior<DynamicRelationBehavior>()?.RepairRelationHistory(a, b, confirm)
+                ?? "Error: Could not find DynamicRelationBehavior.";
         }
 
         [CommandLineFunctionality.CommandLineArgumentFunction("relation_stats", "civilwars")]

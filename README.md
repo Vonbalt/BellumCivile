@@ -8,9 +8,9 @@ For download of released versions go to the mod nexus page in: https://www.nexus
 
 | Item | Current state |
 | --- | --- |
-| Documentation revision | December 9, 2026 |
+| Documentation revision | December 31, 2026 |
 | Module version | See [the checked-in manifest](_Module/SubModule.xml) |
-| Target game version | Bannerlord 1.5.7 |
+| Target game version | Bannerlord 1.5.8 (War Sails 1.3.8 when enabled) |
 | Core runtime | .NET Framework 4.7.2 (`net472`) |
 | Required mod dependencies | Harmony, UIExtenderEx, Mod Configuration Menu v5 |
 | Optional integrations | Traits of Calradia, Faiths of Calradia, Diplomacy, True Noble Opinion, HAP, RBM Campaign, encyclopedia/banner integrations, Naval DLC / War Sails |
@@ -521,6 +521,10 @@ On departure Bellum places the household together in a safe town, without requir
 
 Both adults can negotiate for the household. Recheck both native hiring fees, party space and companion slots at confirmation. The player waits 30 days after a peaceful departure or dismissal, or one campaign year after expulsion or a broken last promise. The other captain's hiring policy is separate. Keep adult release and recruitment coordinated with any external employment provider; the lookup API alone does not make an external hire atomic.
 
+**Nobles and Wanderers in AI Parties** (optional, 1.5.8.1 recommended). Bellum keeps the player's loyalty decisions and relationship changes. Once a single hired wanderer is free to go, Bellum asks the [employment API](https://github.com/tadastalalas/NoblesAndWanderersInAIParties/blob/v1.5.8.1/Docs/Api.md) to send them home. The provider owns any pending release across saves. The rehire delay starts when the companion leaves. A refusal without a pending release uses Bellum's normal departure instead. With Companion Loyalty off, Bellum does not initiate departures.
+
+Bellum still handles departures involving families or clan-born retainers. Wanderer Continuity prevents Bellum's household cleanup, including its monthly checks. If culture-based travel replaces vanilla town swaps, Bellum moves free families together between towns of their culture. The integration reads the provider's live settings on 1.5.8.1 and preserves households if the continuity setting is unavailable. Check **MCM > Compatibility** in a campaign for connection status.
+
 While unemployed, minors are clanless dependents (`Special`), never tavern candidates. Only these tracked dependents bypass native coming-of-age relocation and party command. Native education and equipment still run before they become independent wanderers in town. Rehiring beforehand restores their clan-born status without consuming a slot. Children reaching adulthood in service are still retainers, not hired companions or members of the ruling family. The clan-destruction hook shelters dependents before the employer detaches adults; the daily review reunites them after delayed arrivals.
 
 On disposable saves with cheats enabled, use `civilwars.test_companion list`, then `civilwars.test_companion raid|quarrel|warning|leave <ID>` (choose one action). These are real conversations and consequences. Test both a party member and a remote retainer; save and reload during a promise or a messenger's journey. Run the harness with `--companion-loyalty` and `--household-membership`.
@@ -574,7 +578,7 @@ Player notifications mirror the native paths. Tier loss uses the same quick-info
 
 #### Quest renown
 
-[RenownEvents](Behaviors/RenownEvents.cs) handles the player's personal contracts on `OnQuestCompletedEvent`. The table covers direct quest awards in Bannerlord 1.5.7 at 100% gain and loss. Vanilla still pays successes. Costs use the ordinary personal reward, not extra renown from perks, alternative solutions delegated to companions, or the most lucrative branch. A partial success is still a success.
+[RenownEvents](Behaviors/RenownEvents.cs) handles the player's personal contracts on `OnQuestCompletedEvent`. The table covers direct quest awards in Bannerlord 1.5.8 at 100% gain and loss. Vanilla still pays successes. Costs use the ordinary personal reward, not extra renown from perks, alternative solutions delegated to companions, or the most lucrative branch. A partial success is still a success.
 
 | Quest | Native success | Failure or timeout |
 | --- | ---: | ---: |
@@ -1015,10 +1019,12 @@ Normal expulsion and non-execution treason judgments share the same friendship r
 
 The duration multiplier is **0.25x-5x**, default 1x. New memories scale centrally. Changes rescale remaining duration, not elapsed history; permanent conditions and expired records are unaffected. The saved last-applied multiplier prevents double scaling. Durations use campaign years (`CampaignTime.DaysInYear`).
 
-Two migration concepts must remain distinct:
+New relationships start from their natural opinion, including companions and relatives. Bannerlord stores no entry for zero, so a zero on first contact is not a reason to cancel culture, faith, personality or kinship. Notables still start neutral. A saved personal ledger takes precedence if the last published score is missing.
 
-- **Prior personal history** is temporary, with base duration `abs(value) / 3` years, bounded to 0.25-10 years before scaling. Migration preserves the immediate total and prevents expired history from being recreated.
+- **Prior personal history** carries the unexplained part of a nonzero native score or a saved migration adjustment. It lasts `abs(value) / 3` years, bounded to 0.25-10 years before scaling. A passive reset exactly reversing a marked native import retires that import, not a second favor or grievance. Explicit relation changes remain real events.
 - Legacy **Prior history** from the drifting model retains migration-only fading so loading does not abruptly change visible relation.
+
+For older saves, `civilwars.relation_breakdown Andronikos | Garios` shows the original amounts and dates. Use `civilwars.repair_relation_history Andronikos | Garios` to preview a suspected conflict, then `civilwars.repair_relation_history confirm Andronikos | Garios` only if it is incorrect. The command targets one pair: either an old household or kinship offset cancelling the natural score, or an old weekly balance and an equal, opposite anonymous change recorded at the same instant. Named events and unrelated memories are kept. Old records lack provenance, so Bellum does not automatically delete them.
 
 `RelationMemoryService` owns contexts/durations. `DynamicRelationBehavior` owns records/integration; `DynamicRelationBaselineHelper` owns natural/political calculations. Foundation and political caches are bounded and separate from durable memories. Expiry uses indexed pairs and lazy checks.
 
@@ -1113,7 +1119,7 @@ Use `BellumCivileNotifications` for optional political chat messages. Its Disabl
 
 [BellumCivileSettings.cs](BellumCivileSettings.cs) declares MCM. Runtime callers use [BellumCivileOptions.cs](BellumCivileOptions.cs) for safe access/defaults. [BellumCivileConstants.cs](BellumCivileConstants.cs) contains compiled balance values. Do not expose a toggle solely to preserve an obsolete implementation detail.
 
-MCM hints compare Bellum and unmodded defaults where there is a meaningful counterpart; Bellum-only mechanics keep their own defaults. In Bannerlord **1.5.7**, `PrisonerReleaseCampaignBehavior.DailyHeroTick` uses 4% in settlements and `4% * (5 - min(81, healthy members)^0.25)` in travelling parties (8-20%), before the player-captor reduction, perks and applicable Valor modifier. Vanilla normally releases prisoners at peace. `DefaultAgeModel`, `DefaultMarriageModel` and `EducationCampaignBehavior.ChildStateToAge` supply the age comparisons. Bellum's deliberation delay is additional to, not a replacement for, `KingdomDecision`'s 48-hour response window. Recheck these references when updating the target game version, and keep attribute fallbacks and English localization entries synchronized.
+MCM hints compare Bellum and unmodded defaults where there is a meaningful counterpart; Bellum-only mechanics keep their own defaults. In Bannerlord **1.5.8**, `PrisonerReleaseCampaignBehavior.DailyHeroTick` uses 4% in settlements and `4% * (5 - min(81, healthy members)^0.25)` in travelling parties (8-20%), before the player-captor reduction, perks and applicable Valor modifier. Vanilla normally releases prisoners at peace. `DefaultAgeModel`, `DefaultMarriageModel` and `EducationCampaignBehavior.ChildStateToAge` supply the age comparisons. Bellum's deliberation delay is additional to, not a replacement for, `KingdomDecision`'s 48-hour response window. Recheck these references when updating the target game version, and keep attribute fallbacks and English localization entries synchronized.
 
 | Group | Important defaults |
 | --- | --- |
@@ -1566,7 +1572,7 @@ Build on Windows with a .NET SDK capable of SDK-style projects, .NET Framework 4
 
 `Directory.Build.props` supplies a shared `GameFolder` default based on Windows' Program Files (x86) location and the standard Steam library layout. It is independent of where the repository is cloned. An explicit `-p:GameFolder` takes priority over the `GameFolder` environment variable, which in turn overrides the default.
 
-Build `main` and the local `bug-fixes` branch against the 1.5.7 installation with its matching dependencies. The archived 1.4.8 code requires a separate build against a 1.4.8 installation; these are not cross-version DLLs. Prefer separate worktrees and output folders when working across versions; after changing installations in the same checkout, rebuild with `--no-incremental`. Nested test `bin/` and `obj/` directories are excluded from reference discovery so stale test DLLs cannot silently override the chosen game's references.
+Build this revision against the 1.5.8 installation with its matching dependencies. The archived 1.4.8 code requires a separate build against a 1.4.8 installation; these are not cross-version DLLs. Prefer separate worktrees and output folders when working across versions; after changing installations in the same checkout, rebuild with `--no-incremental`. Nested test `bin/` and `obj/` directories are excluded from reference discovery so stale test DLLs cannot silently override the chosen game's references.
 
 From the repository root, select the installation below. For a custom Steam library or another storefront, replace `$game` with that installation's absolute path. Setting the environment variable also configures the PowerShell tests and engine harness for this session:
 
@@ -1604,19 +1610,19 @@ Ship manifest, XML, localization, and prefabs from the DLL's revision. A rebuilt
 
 Use a Bannerlord version token such as `v1.5.2` in the core manifest's `Version` element. Keep release notes or branch labels out of that attribute; an invalid token can prevent the launcher from loading the module. The companion has independent metadata.
 
-`main` targets Bannerlord 1.5.7; `bug-fixes` is the local development branch for fixes and new features. Generated `bin/` and `obj/` outputs, local IDE/tool settings, and private research under `docs/` are excluded from source control. Keep credentials, saves, and logs out of commits as well. Build runtime packages from the tracked source and assets; a source checkout or Git push does not install or publish a packaged release.
+`main` is the public release branch; `bug-fixes` is the local development branch for fixes and new features. Generated `bin/` and `obj/` outputs, local IDE/tool settings, and private research under `docs/` are excluded from source control. Keep credentials, saves, and logs out of commits as well. Build runtime packages from the tracked source and assets; a source checkout or Git push does not install or publish a packaged release.
 
 ### Game Version Boundaries
 
 The 1.5 integration uses `Kingdom.FormalName` and the three-argument rename API while keeping native names at the save boundary. Council incidents use the new string type IDs and hint objects. Relation calculations, execution/rescue hooks, fief-confirmation callbacks, prisoner perks and UIExtenderEx prefab attributes follow the 1.5 APIs. Active treaty hostages are excluded from the new native blood-feud execution queues; ordinary prisoners and Bellum's explicit treaty judgments retain their execution paths.
 
-Native **blood feuds** are distinct from Bellum's title claim feuds. In 1.5.7 a captor can execute an ordinary player-clan prisoner without a prior blood feud at an effective clan relation of -50 or worse; captor Mercy affects the odds. Bellum's relationship model can affect that input but does not change the native aggressor decision. The native AI-started handler identifies the AI clan in its notice but can still apply the broader execution penalties to the player clan. When triaging, distinguish the actual killer, the feud-start notice and the relation fallout; do not infer a Bellum claim war from a native execution notification.
+Native **blood feuds** are distinct from Bellum's title claim feuds. In 1.5.8 a captor can execute an ordinary player-clan prisoner without a prior blood feud at an effective clan relation of -50 or worse; captor Mercy affects the odds. Bellum's relationship model can affect that input but does not change the native aggressor decision. The native AI-started handler identifies the AI clan in its notice but can still apply the broader execution penalties to the player clan. When triaging, distinguish the actual killer, the feud-start notice and the relation fallout; do not infer a Bellum claim war from a native execution notification.
 
 The 1.5.6 update moves `BattleEnvironment` to the optional final argument of `PerkHelper.AddPerkBonusForCharacter`. Retained-prisoner escape uses this signature with the same secondary perk bonus and `Any` environment as native prisoner release. The engine harness's `--game-version-compatibility` suite verifies the installed helper, its native and Bellum callers, and the by-reference escape bonus.
 
 The 1.5.7 update adds an explicit sea-state parameter to `PartySizeLimitModel.GetPartyMemberSizeLimit`. Council patrol sizing and its runtime hook use the new signature, with the party's current navigation state, as native party sizing does. The game-version compatibility suite checks both calls and hook registration.
 
-The 1.5 engine migration preserved existing save identifiers; subsequent features append records and fields as needed. This does not guarantee that the game itself can roundtrip a 1.4.8 save through 1.5.7. Test with copies, keep the 1.4.8 installation and saves separate, and do not overwrite an older campaign when testing the new version. A new campaign, an existing-save load/save/reload, and live UI/event testing are still required before declaring release compatibility.
+The 1.5 engine migration preserved existing save identifiers; subsequent features append records and fields as needed. This does not guarantee that the game itself can roundtrip a 1.4.8 save through 1.5.8. Test with copies, keep the 1.4.8 installation and saves separate, and do not overwrite an older campaign when testing the new version. A new campaign, an existing-save load/save/reload, and live UI/event testing are still required before declaring release compatibility.
 
 ## Verification and Diagnostics
 

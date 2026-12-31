@@ -107,6 +107,7 @@ namespace BellumCivile.Behaviors
             if (!Retainer(head) || !_company.Contains(s)) return;
             var movers = Household(head).ToList();
             var stays = Children(head).Where(child => !child.IsChild).ToList();
+            if (s.ReleaseEmployer != null) return;
             // Do not leave a half-retired household if any one of its members is temporarily unavailable.
             if (!movers.All(Safe))
             {
@@ -115,6 +116,8 @@ namespace BellumCivile.Behaviors
                 s.Deferred = true;
                 return;
             }
+            // Clan-born retainers and families need Bellum's coordinated departure and hiring rules.
+            if (RequestWandererRelease(s, movers.Count, stays.Count)) return;
             Settlement town = SeekWork(head);
             if (town == null) { s.NextCheck = Now + 1; return; }
             foreach (var h in movers)

@@ -64,6 +64,7 @@ namespace BellumCivile.Behaviors
         [SaveableField(36)] internal bool AwaitingMercy;
         [SaveableField(37)] internal int LastInvitation;
         [SaveableField(38)] internal double SocialAgain;
+        [SaveableField(39)] internal Clan ReleaseEmployer;
         internal bool Negotiating => Notice >= ServiceNotice.Resignation;
 
         // Cooldowns belong to the witness, not to everyone travelling with the captain.
@@ -208,9 +209,11 @@ namespace BellumCivile.Behaviors
 
         private void Reconcile()
         {
+            ReviewReleases();
             if (_captain != Hero.MainHero || !Enabled)
             {
-                _company.Clear();
+                // Accepted external releases are irrevocable, even on a change of captain.
+                _company.RemoveAll(s => s?.ReleaseEmployer == null || s.ReleaseEmployer != Clan.PlayerClan);
                 _nextIncident = Now + 14;
                 _nextMorale = Now + 7;
                 _nextTalk = 0;

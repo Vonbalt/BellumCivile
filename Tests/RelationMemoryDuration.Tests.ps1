@@ -17,10 +17,8 @@ $start = $behavior.IndexOf('        private void RefreshMemoryDurationMultiplier
 $end = $behavior.IndexOf('        private void EnsureCollectionsInitialized()', $start)
 if ($start -lt 0 -or $end -le $start) { throw 'Duration refresh method missing.' }
 $refresh = $behavior.Substring($start, $end - $start)
-$start = $behavior.IndexOf('        private void ClearVisibleRelationCache()')
-$end = $behavior.IndexOf('        internal int LimitClientGrantGain(', $start)
-if ($start -lt 0 -or $end -le $start) { throw 'Visible cache reset method missing.' }
-$clear = $behavior.Substring($start, $end - $start)
+$clear = [regex]::Match($behavior, '(?ms)^        private void ClearVisibleRelationCache\(\).*?^        \}').Value
+if (!$clear) { throw 'Visible cache reset method missing.' }
 $harness = @'
 using System;
 using System.Collections.Generic;
