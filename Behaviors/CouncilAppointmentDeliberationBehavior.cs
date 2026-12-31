@@ -6,6 +6,8 @@ using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.BarterSystem;
 using TaleWorlds.CampaignSystem.BarterSystem.Barterables;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.Conversation;
+using TaleWorlds.CampaignSystem.Conversation.Persuasion;
 using TaleWorlds.CampaignSystem.Election;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -42,7 +44,8 @@ namespace BellumCivile.Behaviors
         private Clan _selectedCandidate;
         private List<Clan> _candidatePage = new List<Clan>();
         private int _candidatePageIndex;
-        private bool _persuasionSucceeded;
+        private NominationSurvey _appointmentSurvey;
+        private readonly PersuasionOptionArgs[] _appointmentArguments = new PersuasionOptionArgs[4];
 
         public override void RegisterEvents()
         {
@@ -452,7 +455,9 @@ namespace BellumCivile.Behaviors
                 ? _nominationScores.Where(pair => committedNominees.ContainsKey(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value)
                 : new Dictionary<string, float>();
 
-            ClearNominationState(prefix, keepCommitted: preserveCommitted);
+            // Only restore promises whose original candidate still qualifies. A replacement
+            // nomination is the house's preference, not a promise to back that candidate.
+            ClearNominationState(prefix);
             foreach (Clan voter in kingdom.Clans.Where(clan => CouncilAppointmentNominationHelper.IsValidVoter(clan, kingdom)))
             {
                 string voterKey = BuildVoterKey(kingdom, office, voter);
@@ -484,12 +489,13 @@ namespace BellumCivile.Behaviors
             Kingdom kingdom,
             PrivyCouncilOffice office, IEnumerable<Clan> candidates = null)
         {
-            string prefix = BuildPendingKey(kingdom, office) + "|";
+            var voters = new HashSet<string>(kingdom.Clans.Where(c => CouncilAppointmentNominationHelper.IsValidVoter(c, kingdom))
+                .Select(c => BuildVoterKey(kingdom, office, c)));
             PrivyCouncilBehavior council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
             HashSet<Clan> validCandidates = new HashSet<Clan>(
                 candidates ?? council?.GetAppointmentCandidatesForVote(kingdom, office) ?? new List<Clan>());
             return _nomineeByVoter
-                .Where(pair => pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+                .Where(pair => voters.Contains(pair.Key))
                 .GroupBy(pair => pair.Value)
                 .Select(group => new CouncilAppointmentNominationRanking
                 {
@@ -575,16 +581,14 @@ namespace BellumCivile.Behaviors
         {
             RemovePendingLifecycle(pendingKey);
             _activeDecisionKeys.Remove(pendingKey);
-            ClearNominationState(pendingKey + "|", keepCommitted: false);
+            ClearNominationState(pendingKey + "|");
         }
 
-        private void ClearNominationState(string prefix, bool keepCommitted)
+        private void ClearNominationState(string prefix)
         {
             VotePledgeService.Invalidate();
             foreach (string key in _nomineeByVoter.Keys.Where(key => key.StartsWith(prefix)).ToList())
             {
-                if (keepCommitted && _committedVotes.ContainsKey(key))
-                    continue;
                 _nomineeByVoter.Remove(key);
                 _nominationReasons.Remove(key);
                 _nominationScores.Remove(key);
@@ -601,7 +605,7 @@ namespace BellumCivile.Behaviors
                 "council_appointment_deliberation_response",
                 "{=BC_CouncilDelib_Topic}About the appointment before the {COUNCIL_NAME}...",
                 PrepareConversation,
-                null,
+                PrepareNominationSurvey,
                 100,
                 null,
                 null);
@@ -646,26 +650,29 @@ namespace BellumCivile.Behaviors
                 160,
                 null);
 
+            starter.AddDialogLine("council_appointment_stance_undecided", "council_appointment_deliberation_response",
+                "council_appointment_choices",
+                "{=BC_Office_Undecided}I have yet to settle on a name for the office of {OFFICE}. Whom would you put forward?",
+                () => ConversationCanDiscuss() && _conversationNominee == null, null, 150);
+
             starter.AddPlayerLine(
                 "council_appointment_support_player",
                 "council_appointment_choices",
                 "council_appointment_candidate_response",
-                "{=BC_CouncilDelib_SupportPlayer}I would ask you to support my house instead.",
+                "{=BC_Preview_CouncilMe}I would ask you to support my house. ({BC_COUNCIL_MY_COUNT})",
                 () => CanSelectCandidate(Clan.PlayerClan),
-                () => SelectCandidate(Clan.PlayerClan),
-                140,
-                null,
+                () => SelectCandidate(Clan.PlayerClan), 140,
+                (out TextObject hint) => _appointmentSurvey.Hint(Clan.PlayerClan, out hint),
                 null);
 
             starter.AddPlayerLine(
                 "council_appointment_support_self",
                 "council_appointment_choices",
                 "council_appointment_candidate_response",
-                "{=BC_CouncilDelib_SupportYou}I believe your own house should seek this office.",
+                "{=BC_Preview_CouncilYou}I believe you should seek this office. ({BC_COUNCIL_YOUR_COUNT})",
                 () => CanSelectCandidate(_conversationVoter),
-                () => SelectCandidate(_conversationVoter),
-                135,
-                null,
+                () => SelectCandidate(_conversationVoter), 135,
+                (out TextObject hint) => _appointmentSurvey.Hint(_conversationVoter, out hint),
                 null);
 
             starter.AddPlayerLine(
@@ -673,8 +680,8 @@ namespace BellumCivile.Behaviors
                 "council_appointment_choices",
                 "council_appointment_candidate_list",
                 "{=BC_CouncilDelib_SupportOther}I would prefer you to support another candidate.",
-                BeginCandidateSelection,
-                null,
+                () => _candidatePage.Count > 0,
+                () => _candidatePageIndex = 0,
                 130,
                 null,
                 null);
@@ -700,7 +707,7 @@ namespace BellumCivile.Behaviors
                     () => CandidateSlotCondition(slot),
                     () => CandidateSlotAction(slot),
                     120 - slot,
-                    null,
+                    (out TextObject hint) => _appointmentSurvey.Hint(_candidatePage[_candidatePageIndex * 5 + slot], out hint),
                     null);
             }
 
@@ -730,8 +737,14 @@ namespace BellumCivile.Behaviors
                 "council_appointment_candidate_acknowledge",
                 "council_appointment_candidate_response",
                 "council_appointment_sway_choices",
-                "{=BC_CouncilDelib_CandidateAcknowledge}You would have me support {SELECTED_CANDIDATE}. What reason have you to change my mind?",
-                () => _selectedCandidate != null,
+                "{=BC_Preview_NomineeReply}{BC_NOMINEE_REPLY}",
+                () =>
+                {
+                    if (_selectedCandidate?.Leader == null) return false;
+                    MBTextManager.SetTextVariable("BC_NOMINEE_REPLY",
+                        _appointmentSurvey.Reply(_selectedCandidate, _conversationVoter, _conversationNominee, true));
+                    return true;
+                },
                 null,
                 100,
                 null);
@@ -739,10 +752,10 @@ namespace BellumCivile.Behaviors
             starter.AddPlayerLine(
                 "council_appointment_persuade",
                 "council_appointment_sway_choices",
-                "council_appointment_persuasion_result",
-                "{=BC_CouncilDelib_Persuade}Their ability and standing make them the soundest choice for this office.",
+                "council_appointment_opening",
+                "{=BC_Preview_OfficeAsk}Hear me out. I believe I can put your doubts to rest.",
                 () => _selectedCandidate != null,
-                AttemptPersuasion,
+                StartAppointmentPersuasion,
                 120,
                 PersuasionClickable,
                 null);
@@ -769,25 +782,7 @@ namespace BellumCivile.Behaviors
                 null,
                 null);
 
-            starter.AddDialogLine(
-                "council_appointment_persuasion_success",
-                "council_appointment_persuasion_result",
-                "lord_pretalk",
-                "{=BC_CouncilDelib_PersuasionSuccess}Very well. You have made your case, and my support will go to {SELECTED_CANDIDATE}.",
-                () => _persuasionSucceeded,
-                ApplyPersuasionSuccess,
-                120,
-                null);
-
-            starter.AddDialogLine(
-                "council_appointment_persuasion_failure",
-                "council_appointment_persuasion_result",
-                "lord_pretalk",
-                "{=BC_CouncilDelib_PersuasionFailure}No. I have heard your argument, but my judgment remains unchanged.",
-                () => !_persuasionSucceeded,
-                ApplyPersuasionFailure,
-                110,
-                null);
+            RegisterAppointmentPersuasion(starter);
 
             starter.AddDialogLine(
                 "council_appointment_barter_accept",
@@ -826,7 +821,7 @@ namespace BellumCivile.Behaviors
         {
             Hero npc = Hero.OneToOneConversationHero;
             Kingdom kingdom = Clan.PlayerClan?.Kingdom;
-            if (npc?.Clan == null || kingdom == null || npc.Clan.Kingdom != kingdom)
+            if (!CourtDeliberationPreview.CanDiscuss(npc, kingdom))
                 return false;
 
             if (!CouncilAppointmentNominationHelper.IsValidVoter(npc.Clan, kingdom))
@@ -840,30 +835,46 @@ namespace BellumCivile.Behaviors
             _conversationKingdom = kingdom;
             _conversationOffice = office;
             _conversationVoter = npc.Clan;
-            string voterKey = BuildVoterKey(kingdom, office, npc.Clan);
-            _conversationNominee = ResolveClan(_nomineeByVoter.TryGetValue(
-                voterKey, out string nomineeId) ? nomineeId : null);
-            PrivyCouncilBehavior council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
-            if (CouncilAppointmentNominationHelper.ScoreCandidate(
-                    _conversationVoter, _conversationNominee, kingdom, office, council) == null)
-            {
-                _committedVotes.Remove(voterKey);
-                VotePledgeService.Invalidate();
-                CouncilAppointmentNominationResult replacement = CouncilAppointmentNominationHelper.ChooseNominee(
-                    _conversationVoter, kingdom, office, council);
-                _conversationNominee = replacement?.Candidate;
-                if (_conversationNominee != null)
-                {
-                    _nomineeByVoter[voterKey] = _conversationNominee.StringId;
-                    _nominationReasons[voterKey] = string.Join("|", replacement.Reasons);
-                    _nominationScores[voterKey] = replacement.Score;
-                }
-            }
+            _appointmentSurvey = null;
+            MBTextManager.SetTextVariable("COUNCIL_NAME", CourtInstitutionDisplayHelper.GetPrivyCouncilName(kingdom));
+            return true;
+        }
+
+        private Clan FiledNominee(Kingdom realm, PrivyCouncilOffice office)
+        {
+            string key = BuildPendingKey(realm, office);
+            return _pendingCourtAgendaIds.TryGetValue(key, out var agendaId) && _pendingProposerClan.TryGetValue(key, out var sponsor)
+                ? CourtAgendaBehavior.Current?.GetCouncilProceedingNominee(agendaId, realm, office, ResolveClan(sponsor)) : null;
+        }
+
+        private void PrepareNominationSurvey()
+        {
+            Kingdom kingdom = _conversationKingdom;
+            var office = _conversationOffice;
+            var council = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
+            var candidates = council.GetAppointmentCandidatesForVote(kingdom, office);
+            var eligible = candidates.ToDictionary(c => c.StringId);
+            Clan Nominee(Clan voter) => _nomineeByVoter.TryGetValue(BuildVoterKey(kingdom, office, voter), out var id)
+                && eligible.TryGetValue(id, out var nominee) ? nominee : null;
+            _conversationNominee = Nominee(_conversationVoter);
+            Clan filed = FiledNominee(kingdom, office);
+            var shortlist = CouncilAppointmentNominationHelper.BuildShortlist(
+                BuildStoredRanking(kingdom, office, candidates).Select(r => r.Candidate), candidates, filed);
+            _appointmentSurvey = new NominationSurvey(shortlist, filed,
+                kingdom.Clans.Where(c => CouncilAppointmentNominationHelper.IsValidVoter(c, kingdom)), Nominee,
+                voter => _committedVotes.ContainsKey(BuildVoterKey(kingdom, office, voter)));
+            MBTextManager.SetTextVariable("BC_COUNCIL_MY_COUNT", CourtDeliberationPreview.Count(_appointmentSurvey.Count(Clan.PlayerClan)));
+            MBTextManager.SetTextVariable("BC_COUNCIL_YOUR_COUNT", CourtDeliberationPreview.Count(_appointmentSurvey.Count(_conversationVoter)));
             _selectedCandidate = null;
-            _candidatePage.Clear();
+            // The list needs the speaker's order of preference, not a fresh eligibility
+            // scan and a list of reasons for every name. Recheck the choice on selection.
+            _candidatePage = candidates
+                .Where(candidate => candidate != kingdom.RulingClan && candidate != Clan.PlayerClan && candidate != _conversationVoter)
+                .OrderByDescending(candidate => council.CalculateAppointmentSupport(kingdom, _conversationVoter, candidate, office))
+                .ThenBy(candidate => candidate.StringId)
+                .ToList();
             _candidatePageIndex = 0;
             SetConversationVariables();
-            return true;
         }
 
         private bool ConversationHeroIsNotClanLeader()
@@ -926,37 +937,14 @@ namespace BellumCivile.Behaviors
             SetConversationVariables();
         }
 
-        private bool BeginCandidateSelection()
-        {
-            PrivyCouncilBehavior council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
-            if (council == null || _conversationVoter == null)
-                return false;
-
-            _candidatePage = council.GetAppointmentCandidatesForVote(_conversationKingdom, _conversationOffice)
-                .Where(candidate => candidate != _conversationKingdom?.RulingClan
-                    && candidate != Clan.PlayerClan
-                    && candidate != _conversationVoter
-                    && candidate != _conversationNominee)
-                .Select(candidate => new
-                {
-                    Candidate = candidate,
-                    Score = CouncilAppointmentNominationHelper.ScoreCandidate(
-                        _conversationVoter, candidate, _conversationKingdom, _conversationOffice, council)?.Score ?? -100f
-                })
-                .OrderByDescending(entry => entry.Score)
-                .ThenBy(entry => entry.Candidate.StringId)
-                .Select(entry => entry.Candidate)
-                .ToList();
-            _candidatePageIndex = 0;
-            return _candidatePage.Count > 0;
-        }
-
         private bool CandidateSlotCondition(int slot)
         {
             int index = _candidatePageIndex * 5 + slot;
             if (index < 0 || index >= _candidatePage.Count)
                 return false;
-            MBTextManager.SetTextVariable("CANDIDATE_" + slot, _candidatePage[index].Leader?.Name ?? _candidatePage[index].Name);
+            Clan candidate = _candidatePage[index];
+            MBTextManager.SetTextVariable("CANDIDATE_" + slot,
+                CourtDeliberationPreview.WithCount(candidate.Leader?.Name ?? candidate.Name, _appointmentSurvey.Count(candidate)));
             return true;
         }
 
@@ -978,7 +966,7 @@ namespace BellumCivile.Behaviors
             if (!VotePledgeService.CanPromise(_conversationVoter, _conversationKingdom,
                 VotePledgeService.CouncilKey(_conversationKingdom, _conversationOffice, _conversationVoter), out explanation)) return false;
             string voterKey = BuildVoterKey(_conversationKingdom, _conversationOffice, _conversationVoter);
-            if (_committedVotes.ContainsKey(voterKey))
+            if (_conversationNominee != null && _committedVotes.ContainsKey(voterKey))
             {
                 explanation = new TextObject("{=BC_CouncilDelib_AlreadyCommittedHint}This lord has already committed their support.");
                 return false;
@@ -996,32 +984,9 @@ namespace BellumCivile.Behaviors
             return _selectedCandidate != null;
         }
 
-        private void AttemptPersuasion()
-        {
-            Hero target = _conversationVoter?.Leader;
-            PrivyCouncilBehavior council = Campaign.Current?.GetCampaignBehavior<PrivyCouncilBehavior>();
-            if (target == null || _selectedCandidate == null || council == null)
-            {
-                _persuasionSucceeded = false;
-                return;
-            }
-
-            float chance = 20f
-                + (Hero.MainHero?.GetSkillValue(DefaultSkills.Charm) ?? 0) * 0.18f
-                + Hero.MainHero.GetRelation(target) * 0.25f
-                - target.GetTraitLevel(DefaultTraits.Honor) * 8f
-                + target.GetTraitLevel(DefaultTraits.Calculating) * 5f;
-            CouncilAppointmentNominationResult selected = CouncilAppointmentNominationHelper.ScoreCandidate(
-                _conversationVoter, _selectedCandidate, _conversationKingdom, _conversationOffice, council);
-            CouncilAppointmentNominationResult natural = CouncilAppointmentNominationHelper.ScoreCandidate(
-                _conversationVoter, _conversationNominee, _conversationKingdom, _conversationOffice, council);
-            chance += ((selected?.Score ?? -100f) - (natural?.Score ?? 0f)) * 0.15f;
-            chance = Math.Max(10f, Math.Min(85f, chance));
-            _persuasionSucceeded = MBRandom.RandomFloat * 100f <= chance;
-        }
-
         private void ApplyPersuasionSuccess()
         {
+            ConversationManager.EndPersuasion();
             VotePledgeService.TryCommit(_conversationVoter, _conversationKingdom,
                 VotePledgeService.CouncilKey(_conversationKingdom, _conversationOffice, _conversationVoter), () => SetCommittedCandidateVote(
                 _conversationKingdom,
@@ -1034,6 +999,7 @@ namespace BellumCivile.Behaviors
 
         private void ApplyPersuasionFailure()
         {
+            ConversationManager.EndPersuasion();
             string key = BuildVoterKey(_conversationKingdom, _conversationOffice, _conversationVoter);
             if (!string.IsNullOrEmpty(key))
                 _persuasionFailures[key] = true;
@@ -1046,7 +1012,7 @@ namespace BellumCivile.Behaviors
             if (!VotePledgeService.CanPromise(_conversationVoter, _conversationKingdom,
                 VotePledgeService.CouncilKey(_conversationKingdom, _conversationOffice, _conversationVoter), out explanation)) return false;
             string voterKey = BuildVoterKey(_conversationKingdom, _conversationOffice, _conversationVoter);
-            if (_committedVotes.ContainsKey(voterKey))
+            if (_conversationNominee != null && _committedVotes.ContainsKey(voterKey))
             {
                 explanation = new TextObject("{=BC_CouncilDelib_AlreadyCommittedHint}This lord has already committed their support.");
                 return false;
@@ -1106,12 +1072,12 @@ namespace BellumCivile.Behaviors
         private void ClearCandidateSelection()
         {
             _selectedCandidate = null;
-            _candidatePage.Clear();
             _candidatePageIndex = 0;
         }
 
         private void ClearConversation()
         {
+            _appointmentSurvey = null;
             _conversationKingdom = null;
             _conversationVoter = null;
             _conversationNominee = null;

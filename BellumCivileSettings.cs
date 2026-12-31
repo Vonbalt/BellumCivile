@@ -136,7 +136,7 @@ namespace BellumCivile
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public int TreatyDailyTributePerWarScore { get; set; } = C.TreatyDailyTributePerWarScore;
 
-        [SettingPropertyInteger("{=BC_MCM_NobleRansom}Noble Ransom Cost Multiplier (%)", 50, 1000, Order = 25, RequireRestart = false, HintText = "{=BC_MCM_NobleRansom_Hint}Adjusts noble ransoms in barter, offers and broker deals. Does not affect your own release or ordinary troop sales. Default: 500%.")]
+        [SettingPropertyInteger("{=BC_MCM_NobleRansom}Noble Ransom Cost Multiplier (%)", 50, 1000, Order = 25, RequireRestart = false, HintText = "{=BC_MCM_NobleRansom_Hint}Scales noble ransoms in barter, offers and broker deals. Excludes your own ransom and troop sales. Default: 500%.")]
         [SettingPropertyGroup(War, GroupOrder = WarGroupOrder)]
         public int NobleRansomPercent { get; set; } = 500;
 

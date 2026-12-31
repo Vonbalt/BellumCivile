@@ -16,7 +16,11 @@ internal static class CourtMandateEngineTests
     private static RealmLawSelectionRecord _record;
     private static Kingdom _realm;
     private static Hero _leader;
-    private static Clan _clan;
+    private static Clan _clan, _player;
+    private static float _balance;
+    private static bool Balance(ref float __result) { __result = _balance; return false; }
+    private static bool Player(ref Clan __result) { __result = _player; return false; }
+    private static bool Minimum(ref int __result) { __result = 20; return false; }
     private static bool _valid, _future, _allowed, _inArmy;
     private static int _resolved, _cancelled;
     private static bool Current(ref CourtAgendaBehavior __result) { __result = _court; return false; }
@@ -54,6 +58,12 @@ internal static class CourtMandateEngineTests
         {
             _court = new CourtAgendaBehavior(); _laws = new RealmLawBehavior(); _realm = Blank<Kingdom>();
             _clan = Blank<Clan>(); _leader = Blank<Hero>(); _valid = _future = _allowed = true;
+            _player = Blank<Clan>();
+            var service = type.Assembly.GetType("BellumCivile.VotePledgeService");
+            Patch(AccessTools.Method(service, "MinimumCost"), nameof(Minimum));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "Influence"), nameof(Balance));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "Kingdom"), nameof(Realm));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "IsAlive"), nameof(Yes));
             Patch(AccessTools.PropertyGetter(type, "Current"), nameof(Current));
             Patch(AccessTools.PropertyGetter(type.Assembly.GetType("BellumCivile.CourtMandateObjectiveSource"), "Laws"), nameof(Laws));
             Patch(AccessTools.Method(typeof(RealmLawBehavior), "GetOrInitialize"), nameof(Record));
@@ -65,7 +75,7 @@ internal static class CourtMandateEngineTests
             Patch(AccessTools.Method(type, "CancelMandateDecision"), nameof(Cancel));
             Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "IsFuture"), nameof(Future));
             Patch(AccessTools.PropertyGetter(typeof(Clan), "Leader"), nameof(Leader));
-            Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), nameof(Clan));
+            Patch(AccessTools.PropertyGetter(typeof(Clan), "PlayerClan"), nameof(Player));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(Clan));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "MainHero"), nameof(Main));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "IsDead"), nameof(No));
@@ -83,7 +93,12 @@ internal static class CourtMandateEngineTests
             }
             check((bool)Call("CommitMandate", "one", _leader, true, false, true), "Failed persuasion recorded on named ballot");
             check(!(bool)Call("CommitMandate", "one", _leader, true, false, false), "Failed persuasion blocks repeat attempt");
+            _balance = 19;
+            check(!(bool)Call("CommitMandate", "one", _leader, false, true, false), "A mandate promise cannot exceed the house's influence");
+            _balance = 20;
             check((bool)Call("CommitMandate", "one", _leader, false, true, false), "Eligible bribery can follow failed persuasion");
+            float Reserved() => (float)AccessTools.Method(service, "ReservedInfluence").Invoke(null, new object[] { _clan, null });
+            check(Reserved() == 20, "Mandate reform reserves one vote, including after an unsuccessful appeal");
             check(!(bool)Call("CommitMandate", "one", _leader, true, true, false), "Already committed vote cannot be repurchased");
             check(a.Mandate.Decision.DetermineSupport(_clan, new MandateReformDecision.ReformOutcome(false, old)) == 10000,
                 "Native decision consumes promised retention outcome");
@@ -96,6 +111,7 @@ internal static class CourtMandateEngineTests
             check(Call("MandatePledge", "one", _clan) == null, "Replacement clan leader is not bound"); _leader = original;
             Call("ClearMandatePledges", _clan, null);
             check(a.Mandate.Pledges.Count == 0, "Departure permanently clears commitments even if clan returns");
+            check(Reserved() == 0, "Clearing a mandate promise releases the reservation");
 
             _record = new RealmLawSelectionRecord { RealmId = "test" };
             foreach (string group in registry.Groups) _record.SelectedLaws[group] = registry.DefaultFor(group);

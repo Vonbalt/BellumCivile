@@ -16,6 +16,7 @@ namespace BellumCivile.Behaviors
     public sealed partial class CourtAgendaBehavior
     {
         private CourtAgendaRecord _clientLobbyAgenda;
+        private MotionSurvey _clientSurvey;
         private Hero _clientLobbySpeaker;
         private bool _clientLobbyApprove;
         private double _clientLobbyResistance;
@@ -63,6 +64,7 @@ namespace BellumCivile.Behaviors
             const string pick = prefix + "_pick", answer = prefix + "_answer", choices = prefix + "_choices";
             const string ask = prefix + "_ask", methods = prefix + "_methods", argue = prefix + "_argue", result = prefix + "_result";
             const string bargain = prefix + "_bargain", barter = prefix + "_barter";
+            MotionSurvey.Register(starter, choices, () => _clientSurvey);
             starter.AddPlayerLine(prefix + "_integration", "hero_main_options", answer,
                 "{=BC_ClientLobbyAskIntegration}What do you make of the Crown's proposal to bring {BC_CLIENT_LOBBY_CLIENT} into our realm?",
                 () => ShowSingleClientMotion(true), SelectSingleClientMotion, 100);
@@ -158,6 +160,34 @@ namespace BellumCivile.Behaviors
             ClearClientLobby();
             _clientLobbyAgenda = agenda;
             _clientLobbySpeaker = Hero.OneToOneConversationHero;
+            if (agenda == null) return;
+            int Promise(Clan voter)
+            {
+                int pledge = ClientMotionPledge(agenda, voter);
+                return IsClientMotionPromise(pledge) ? pledge : 0;
+            }
+            if (IsExchange(agenda))
+            {
+                var plan = PrisonerExchange.Read(agenda.Realm, agenda.Exchange.Target);
+                if (plan == null) return;
+                _clientSurvey = new MotionSurvey(agenda.Realm, "{=BC_Preview_Swap}Offer an exchange", "{=BC_Preview_Hold}Keep the captives",
+                    house => house == agenda.Sponsor ? 1 : PrisonerExchangeDecision.Opinion(plan, house).Stance, Promise,
+                    "{=BC_Preview_ExchangeYes}Many a house has an empty chair at its table. Most would gladly forgo a ransom to see their kin come home.",
+                    "{=BC_Preview_ExchangeNo}Those who took the prisoners have been busy at court. Few now seem willing to give them up in exchange.");
+                return;
+            }
+
+            bool integrate = IsIntegratingClient(agenda);
+            Kingdom client = agenda.ClientMotion.Client;
+            var common = ClientMotionSharedOpinion(agenda.Realm, client, integrate);
+            _clientSurvey = new MotionSurvey(agenda.Realm,
+                integrate ? "{=BC_Preview_Integrate}Unite the realms" : "{=BC_Preview_Expedition}Send an expedition",
+                integrate ? "{=BC_Preview_Separate}Keep the realms apart" : "{=BC_Preview_Stay}Stay the Crown's hand",
+                house => house == agenda.Sponsor ? 1 : CourtClientMotionDecision.AddVoterOpinion(common, house, client, integrate).Stance, Promise,
+                integrate ? "{=BC_Preview_JoinYes}Most are ready to welcome their lords to our council. They say it is time those who owe us fealty lived under our laws as well."
+                    : "{=BC_Preview_PunishYes}There is a great deal of rattling of swords at court. Many fear that if one oath goes unheeded, others will soon follow.",
+                integrate ? "{=BC_Preview_JoinNo}Our lords are content enough to take their tribute. Sharing the honours and offices of the realm with them is another matter."
+                    : "{=BC_Preview_PunishNo}Most would send an envoy before they send an army. I doubt the Crown will find many eager to ride on this errand.");
         }
 
         private static bool ShowClientMotionOption()
@@ -171,6 +201,7 @@ namespace BellumCivile.Behaviors
         private void ClearClientLobby()
         {
             _clientLobbyAgenda = null;
+            _clientSurvey = null;
             _clientLobbySpeaker = null;
             Array.Clear(_clientLobbyArguments, 0, _clientLobbyArguments.Length);
         }

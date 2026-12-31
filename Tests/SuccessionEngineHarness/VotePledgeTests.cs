@@ -91,6 +91,11 @@ internal static class VotePledgeTests
     { __result = __instance == _playerHero ? _player : _voter; return false; }
     private static bool NoParty(ref MobileParty __result) { __result = null; return false; }
     private static bool MapRealm(ref IFaction __result) { __result = _realm; return false; }
+    private static bool EligibleFiefs(Clan clanToExclude, ref IReadOnlyList<Clan> __result)
+    {
+        __result = new[] { _player, _candidate }.Where(c => c != clanToExclude).ToList();
+        return false;
+    }
     private static bool Pending(ref bool __result) { __result = _pending; return false; }
     private static bool Acceptable(ref bool __result)
     { if (_nativeAcceptance) return true; __result = _offerAcceptable; return false; }
@@ -146,7 +151,7 @@ internal static class VotePledgeTests
             policies.ClearBribedVotesForPolicy(_realm, policy);
             expulsions.ClearBribedVotesForTarget(_realm, _candidate);
             AccessTools.Method(typeof(CouncilAppointmentDeliberationBehavior), "ClearNominationState")
-                .Invoke(council, new object[] { _realm.StringId + "|" + (int)PrivyCouncilOffice.Marshal + "|", false });
+                .Invoke(council, new object[] { _realm.StringId + "|" + (int)PrivyCouncilOffice.Marshal + "|" });
         }
         void PledgeCouncil() => council.SetCommittedCandidateVote(_realm, PrivyCouncilOffice.Marshal, _voter, _candidate, "persuaded");
         var fiefYes = new SettlementClaimantDecision.ClanAsDecisionOutcome(_candidate);
@@ -354,6 +359,13 @@ internal static class VotePledgeTests
             Patch(AccessTools.PropertyGetter(typeof(Hero), "Clan"), nameof(HeroClan));
             Patch(AccessTools.PropertyGetter(typeof(Hero), "PartyBelongedTo"), nameof(NoParty));
             Patch(AccessTools.PropertyGetter(typeof(Settlement), "MapFaction"), nameof(MapRealm));
+            Patch(AccessTools.Method(Mod.GetType("BellumCivile.FiefNominationHelper"), "GetEligibleCandidates"), nameof(EligibleFiefs));
+            var excluded = (Dictionary<string, string>)AccessTools.Field(typeof(FiefDeliberationBehavior), "_pendingFiefExclude").GetValue(fiefs);
+            excluded["realm|castle"] = _candidate.StringId;
+            Patch(AccessTools.Method(typeof(FiefDeliberationBehavior), "ResolveClan"), nameof(FindClan));
+            check(!(bool)AccessTools.Method(typeof(FiefDeliberationBehavior), "CanNominate").Invoke(fiefs, new object[] { _realm, settlement, _candidate }),
+                "A voluntarily excluded house cannot buy a nomination");
+            excluded.Clear();
             Patch(AccessTools.Method(typeof(FiefDeliberationBehavior), "HasPendingFiefVoteForSettlement"), nameof(Pending));
             Patch(AccessTools.Method(typeof(PolicyDeliberationBehavior), "HasPendingVoteForPolicy"), nameof(Pending));
             Patch(AccessTools.Method(typeof(ExpulsionDeliberationBehavior), "HasPendingExpulsionForTarget"), nameof(Pending));

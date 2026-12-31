@@ -89,7 +89,7 @@ public override TextObject Name     => new TextObject("{=BC_Barter_ExpulsionBrib
             var deliberation = ExpulsionDeliberationBehavior.Current;
             if (_secured || !VotePledgeService.IsBarterParticipant(offerer, other, _voterClan, _kingdom)
                 || deliberation?.HasPendingExpulsionForTarget(_kingdom, _targetClan) != true
-                || _targetClan?.Kingdom != _kingdom) return false;
+                || _voterClan == _targetClan || _targetClan?.Kingdom != _kingdom) return false;
             int forcedScore = _swayToExpel ? C.ExpulsionBribeForcedSupportScore : -C.ExpulsionBribeForcedSupportScore;
             return _secured = VotePledgeService.TryCommit(_voterClan, _kingdom,
                 VotePledgeService.ExpulsionKey(_kingdom, _targetClan, _voterClan),

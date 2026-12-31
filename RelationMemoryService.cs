@@ -116,6 +116,8 @@ namespace BellumCivile
         public const string AllowedMyDispossession = "allowed_my_dispossession";
         public const string SeizedMyFief = "seized_my_fief";
         public const string ClaimedFiefForCrown = "claimed_fief_for_crown";
+        public const string FiefVoteOverruled = "fief_vote_overruled";
+        public const string FiefWithheldByCrown = "fief_withheld_by_crown";
         public const string ExpelledMyFriend = "expelled_my_friend";
         public const string AgreedOnTreatyPosition = "agreed_on_treaty_position";
         public const string OverruledTreatyPosition = "overruled_treaty_position";
@@ -401,6 +403,12 @@ namespace BellumCivile
                     break;
                 case ClaimedFiefForCrown:
                     text = new TextObject("{=BC_RelationMemory_ClaimedFiefForCrown}Claimed a fief for the crown");
+                    break;
+                case FiefVoteOverruled:
+                    text = new TextObject("{=BC_Preview_Overruled}Set aside our vote to keep a fief for the Crown");
+                    break;
+                case FiefWithheldByCrown:
+                    text = new TextObject("{=BC_Preview_PassedOver}Denied our house a fief despite the court's support");
                     break;
                 case ExpelledMyFriend:
                     text = new TextObject("{=BC_RelationMemory_ExpelledMyFriend}Expelled my friend from the realm");

@@ -87,8 +87,15 @@ namespace BellumCivile.Behaviors
         {
             var council = Campaign.Current.GetCampaignBehavior<PrivyCouncilBehavior>();
             var candidates = council?.GetIntegrationAppointmentCandidates(realm, office) ?? new List<Clan>();
-            var nominees = shortlist ?? Current?.BuildStoredRanking(realm, office, candidates).Take(3).Select(r => r.Candidate)
-                ?? Enumerable.Empty<Clan>();
+            var nominees = shortlist;
+            if (nominees == null)
+            {
+                var ranked = Current?.BuildStoredRanking(realm, office, candidates).Select(r => r.Candidate)
+                    ?? Enumerable.Empty<Clan>();
+                var filed = Current?.FiledNominee(realm, office);
+                nominees = filed != null && candidates.Contains(filed)
+                    ? new[] { filed }.Concat(ranked.Where(c => c != filed)).Take(3) : ranked.Take(3);
+            }
             return new PendingVoteSnapshot(id, PendingVoteKind.CouncilAppointment,
                 shortlist == null ? PendingVoteStage.Deliberation : PendingVoteStage.Ballot, realm, proposer,
                 office: office, scheduledDay: scheduledDay, candidates: candidates,

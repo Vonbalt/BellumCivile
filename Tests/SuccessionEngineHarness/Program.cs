@@ -644,6 +644,11 @@ internal static class Program
                 CouncilSchedulingCleanupTests.Run(Check);
                 Console.WriteLine($"{_checks} council nomination checks passed.");
             }
+            else if (args.Contains("--deliberation-preview"))
+            {
+                DeliberationPreviewTests.Run(Check, _game);
+                Console.WriteLine($"{_checks} deliberation preview and Crown decree checks passed.");
+            }
             else if (args.Contains("--vote-pledges"))
             {
                 VotePledgeTests.Run(Check);

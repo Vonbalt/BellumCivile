@@ -298,7 +298,7 @@ namespace BellumCivile.Patches
                 .ToDictionary(c => c.Clan.StringId);
 
             HashSet<string> eligibleCandidateIds = new HashSet<string>(
-                FiefNominationHelper.GetEligibleCandidates(kingdom, fiefDecision.Settlement, null)
+                FiefNominationHelper.GetEligibleCandidates(kingdom, fiefDecision.Settlement, fiefDecision.ClanToExclude)
                     .Select(clan => clan.StringId));
             candidateById = candidateById
                 .Where(entry => eligibleCandidateIds.Contains(entry.Key))

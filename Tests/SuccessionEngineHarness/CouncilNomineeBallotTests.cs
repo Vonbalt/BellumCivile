@@ -228,6 +228,17 @@ internal static class CouncilNomineeBallotTests
                 "An explicit negotiated pledge still overrides an NPC sponsor's normal preference");
             check(Ballot(factionDecision).Contains(_nominee), "Changing sponsor's vote does not erase the formal nominee's ballot access");
 
+            void RefreshNominations() => AccessTools.Method(deliberation.GetType(), "BuildPreliminaryNominations")
+                .Invoke(deliberation, new object[] { _realm, PrivyCouncilOffice.Marshal, true });
+            RefreshNominations();
+            check(deliberation.GetRecordedCandidatePledge(_realm, PrivyCouncilOffice.Marshal, _a) == _b.StringId,
+                "Refreshing an appointment preserves a pledge to a valid candidate");
+            _eligible.Remove(_b);
+            RefreshNominations();
+            check(deliberation.GetRecordedCandidatePledge(_realm, PrivyCouncilOffice.Marshal, _a) == null,
+                "An ineligible nominee's replacement does not inherit a promise");
+            _eligible.Add(_b);
+
             _eligible.Remove(_nominee);
             check(Ballot(factionDecision).Count == 0 && !factionDecision.IsAllowed(), "Faction's ineligible named nominee cancels the contest, not a silent substitution");
             agenda.Sponsor = _crown; agenda.Faction = null; _player = _crown;

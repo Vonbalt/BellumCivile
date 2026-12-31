@@ -46,6 +46,8 @@ namespace BellumCivile
             "council|" + realm?.StringId + "|" + (int)office + "|" + voter?.StringId;
         internal static string ClientMotionKey(Kingdom realm, string motionId, Clan voter) =>
             "client_motion|" + realm?.StringId + "|" + motionId + "|" + voter?.StringId;
+        internal static string MandateKey(Kingdom realm, string motionId, Clan voter) =>
+            "mandate|" + realm?.StringId + "|" + motionId + "|" + voter?.StringId;
 
         // These ballot types share the native 20-influence minimum tier.
         // Final voting/payment still consults the actual decision for its cost.
@@ -69,7 +71,8 @@ namespace BellumCivile
                 PolicyDeliberationBehavior.Current?.GetVotePledgeKeys(voter),
                 ExpulsionDeliberationBehavior.Current?.GetVotePledgeKeys(voter),
                 CouncilAppointmentDeliberationBehavior.Current?.GetVotePledgeKeys(voter),
-                CourtAgendaBehavior.Current?.ClientMotionPledgeKeys(voter)
+                CourtAgendaBehavior.Current?.ClientMotionPledgeKeys(voter),
+                CourtAgendaBehavior.Current?.MandatePledgeKeys(voter)
             })
                 if (source != null) keys.UnionWith(source);
             Reservations[voter] = keys;
@@ -158,7 +161,7 @@ namespace BellumCivile
                 int? score = ExpulsionDeliberationBehavior.Current?.GetBribedVote(realm, expulsion.ClanToExpel, voter);
                 if (!score.HasValue || score.Value == 0) return false;
                 key = ExpulsionKey(realm, expulsion.ClanToExpel, voter);
-                if (expulsion.ClanToExpel?.Kingdom == realm)
+                if (voter != expulsion.ClanToExpel && expulsion.ClanToExpel?.Kingdom == realm)
                     pledged = outcomes.OfType<ExpelClanFromKingdomDecision.ExpelClanDecisionOutcome>()
                         .FirstOrDefault(outcome => outcome.ShouldBeExpelled == (score.Value > 0));
             }
@@ -171,6 +174,13 @@ namespace BellumCivile
                 if (CouncilAppointmentDeliberationBehavior.Current.GetCommittedCandidateVote(realm, council.Office, voter) != null)
                     pledged = outcomes.OfType<PrivyCouncilAppointmentDecision.PrivyCouncilAppointmentOutcome>()
                         .FirstOrDefault(outcome => outcome.CandidateClan?.StringId == candidate);
+            }
+            else if (decision is MandateReformDecision mandate)
+            {
+                var promise = CourtAgendaBehavior.Current?.MandatePledge(mandate.MotionId, voter);
+                if (promise?.Committed != true) return false;
+                key = MandateKey(realm, mandate.MotionId, voter);
+                pledged = outcomes.OfType<MandateReformDecision.ReformOutcome>().FirstOrDefault(o => o.Reform == promise.Reform);
             }
             else if (decision is PrisonerExchangeDecision exchange && CourtAgendaBehavior.Current?.TryReadExchangeVote(exchange, voter, out bool exchangeApprove) == true)
             {

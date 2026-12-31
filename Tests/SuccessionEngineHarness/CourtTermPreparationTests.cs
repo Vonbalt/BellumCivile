@@ -53,10 +53,10 @@ internal static class CourtTermPreparationTests
     {
         var senate = Blank<PolicyObject>();
         senate.StringId = "senate";
+        ((TaleWorlds.Core.PropertyObject)senate).Initialize(new TextObject("Senate"), TextObject.GetEmpty());
         __result = new MBList<PolicyObject> { senate };
         return false;
     }
-    private static bool PolicyName(ref TextObject __result) { __result = new TextObject("Senate"); return false; }
     private static bool Term(ref float __result) { __result = _term; return false; }
     private static bool Deliberation(ref int __result) { __result = _deliberation; return false; }
     private static bool Player(ref Clan __result) { __result = _player; return false; }
@@ -155,7 +155,6 @@ internal static class CourtTermPreparationTests
             double beforeCountdown = _day;
             string Agenda() => restored.DescribeAgenda(_playerRealm, faction, compact: true);
             Patch(typeof(PolicyObject), "All", nameof(Policies), true);
-            Patch(typeof(TaleWorlds.Core.PropertyObject), "Name", nameof(PolicyName), true);
             Patch(typeof(CampaignTime), nameof(CampaignTime.ToString), nameof(DateLabel));
             var motion = new CourtAgendaRecord { Realm = _playerRealm, Faction = faction, PolicyId = "senate" };
             string Motion(CourtAgendaState state)
@@ -170,7 +169,7 @@ internal static class CourtTermPreparationTests
                 && Motion(CourtAgendaState.Defeated).EndsWith("(rejected, next term in 30 days)")
                 && Motion(CourtAgendaState.Completed).EndsWith("(completed, next term in 30 days)")
                 && Motion(CourtAgendaState.Cancelled).EndsWith("(cancelled, next term in 30 days)"),
-                "Finished motions retain their result alongside the next term countdown");
+                "Finished motions retain their result alongside the next term countdown: " + Motion(CourtAgendaState.Passed));
             check(Motion(CourtAgendaState.Voting).EndsWith("(voting)")
                 && Motion(CourtAgendaState.Deliberating).EndsWith("(deliberating)\nCourt session: Winter 6, 1085")
                 && !Motion(CourtAgendaState.PursuingObjective).Contains("next term"),

@@ -43,7 +43,7 @@ namespace BellumCivile
             BellumIntegrationBehavior.RequireCampaignThread();
             var behavior = ExpulsionDeliberationBehavior.Current;
             return CommitPledge(voter, realm, VotePledgeService.ExpulsionKey(realm, target, voter),
-                target != null && target.Kingdom == realm && target != realm?.RulingClan
+                target != null && voter != target && target.Kingdom == realm && target != realm?.RulingClan
                     && behavior?.HasPendingExpulsionForTarget(realm, target) == true
                     && !behavior.GetBribedVote(realm, target, voter).HasValue,
                 () => behavior.SetBribedVote(realm, target, voter,
@@ -56,7 +56,7 @@ namespace BellumCivile
             BellumIntegrationBehavior.RequireCampaignThread();
             var behavior = FiefDeliberationBehavior.Current;
             bool valid = behavior?.HasPendingFiefVoteForSettlement(realm, fief) == true
-                && fief.MapFaction == realm && VotePledgeService.IsEligible(candidate, realm)
+                && fief.MapFaction == realm && behavior.CanNominate(realm, fief, candidate)
                 && !behavior.GetBribedVote(realm, fief, voter).HasValue
                 && string.IsNullOrEmpty(behavior.GetBribedCandidateVote(realm, fief, voter));
             if (valid)

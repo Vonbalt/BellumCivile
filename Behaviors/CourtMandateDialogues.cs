@@ -25,6 +25,7 @@ namespace BellumCivile.Behaviors
             "{=BC_MandateArgStrategy}Consider how this settlement will shape the next reign. It offers the sounder course for our realm.",
             "{=BC_MandateArgCourage}Do not let fear of displeasing other houses decide your vote. Stand for the course you believe is right."
         };
+        private MotionSurvey _mandateSurvey;
         private bool MandateConversationLive() => _mandateSpeaker == Hero.OneToOneConversationHero
             && CanLobbyMandate(_mandateConversation, _mandateSpeaker);
         private CourtMandatePledge ConversationPledge => MandatePledge(_mandateConversation, _mandateSpeaker?.Clan);
@@ -33,6 +34,21 @@ namespace BellumCivile.Behaviors
             _mandateSpeaker = Hero.OneToOneConversationHero;
             _mandateConversation = PendingMandate(Clan.PlayerClan?.Kingdom)?.Mandate.Id;
             _mandateArguments.Clear();
+            _mandateSurvey = null;
+            var agenda = MandateAgenda(_mandateConversation);
+            if (agenda?.Mandate?.Decision == null) return;
+            SetMandateOutcomeText();
+            _mandateSurvey = new MotionSurvey(agenda.Realm, "{=BC_Preview_Reform}Change the term", "{=BC_Preview_NoReform}Keep the present term",
+                house => Math.Sign(agenda.Mandate.Decision.NaturalSupport(house) - 50f),
+                house =>
+                {
+                    var promise = MandatePledge(_mandateConversation, house);
+                    return promise?.Committed == true ? (promise.Reform ? 1 : -1) : 0;
+                },
+                agenda.Mandate.Direction > 0
+                    ? "{=BC_Preview_Longer}Many houses would give the Crown more time. They say a ruler can scarcely settle one quarrel before the next election stirs up another."
+                    : "{=BC_Preview_Shorter}There is much talk of calling the electors together more often. A ruler who must ask for their voices is less likely to forget them.",
+                "{=BC_Preview_KeepTerm}The old custom has more friends than the reformers reckoned on. Few care to change the terms by which the Crown is held.");
         }
         private void SetMandateOutcomeText()
         {
@@ -43,6 +59,7 @@ namespace BellumCivile.Behaviors
         }
         private void RegisterMandateDialogues(CampaignGameStarter starter)
         {
+            MotionSurvey.Register(starter, "bc_mandate_choices", () => _mandateSurvey);
             starter.AddPlayerLine("bc_mandate_entry", "hero_main_options", "bc_mandate_answer",
                 "{=BC_MandateQuestion}What is your judgment on the proposed change to elective mandates?",
                 () => { var a = PendingMandate(Clan.PlayerClan?.Kingdom); return a != null && CanLobbyMandate(a.Mandate.Id, Hero.OneToOneConversationHero); },
@@ -52,12 +69,15 @@ namespace BellumCivile.Behaviors
             starter.AddDialogLine("bc_mandate_promised", "bc_mandate_answer", "bc_mandate_choices",
                 "{=BC_MandatePromised}My word is already given on this proposal. I shall vote for {BC_MANDATE_OUTCOME}.",
                 () => { if (ConversationPledge?.Committed != true) return false; _mandateRequested = ConversationPledge.Reform; SetMandateOutcomeText(); return true; }, null, 150, null);
+            starter.AddDialogLine("bc_mandate_uncertain", "bc_mandate_answer", "bc_mandate_choices",
+                "{=BC_Preview_MandateUnsure}I am of two minds. We would be setting the length of this reign as well as those to come.",
+                () => MandateAgenda(_mandateConversation)?.Mandate?.Decision?.NaturalSupport(_mandateSpeaker.Clan) == 50f, null, 110);
             starter.AddDialogLine("bc_mandate_support", "bc_mandate_answer", "bc_mandate_choices",
-                "{=BC_MandateInclined}I am inclined to favor {BC_MANDATE_OUTCOME}, though I have not yet given my word. The change concerns future reigns; our present ruler's mandate would stand.",
+                "{=BC_Preview_MandateLean}I lean towards {BC_MANDATE_OUTCOME}. Mind you, we are settling the length of the present reign as well as those to come.",
                 () => { var a = MandateAgenda(_mandateConversation); if (a == null) return false;
                     _mandateRequested = a.Mandate.Decision.NaturalSupport(_mandateSpeaker.Clan) > 50; SetMandateOutcomeText(); return true; }, null, 100, null);
             starter.AddPlayerLine("bc_mandate_why", "bc_mandate_choices", "bc_mandate_motives",
-                "{=BC_MandateWhy}Why do you favor this course?", MandateConversationLive, null, 120, null, null);
+                "{=BC_MandateWeigh}What weighs most with you in this matter?", MandateConversationLive, null, 120, null, null);
             starter.AddDialogLine("bc_mandate_motive", "bc_mandate_motives", "bc_mandate_choices", "{=BC_MandateMotiveLine}{BC_MANDATE_MOTIVE}",
                 () => { MBTextManager.SetTextVariable("BC_MANDATE_MOTIVE", MandateMotive()); return true; }, null, 100, null);
             foreach (bool reform in new[] { true, false })
@@ -92,7 +112,7 @@ namespace BellumCivile.Behaviors
             }
             starter.AddDialogLine("bc_mandate_result_stale", "bc_mandate_result", "lord_pretalk",
                 "{=BC_MandateTalkStale}That proposal is no longer before us. There is nothing to settle here.",
-                () => !MandateConversationLive(), EndMandatePersuasion, 200, null);
+                () => !MandatePersuasionClickable(out _), EndMandatePersuasion, 200, null);
             string verdict = DeliberationDialogueHelper.AddFinalReaction(starter, "bc_mandate_result", MandatePersuasionFailed);
             starter.AddDialogLine("bc_mandate_result_success", verdict, "lord_pretalk",
                 "{=BC_MandatePersuaded}Very well. When this proposal comes before the court, my vote will be for {BC_MANDATE_OUTCOME}.",
@@ -126,6 +146,8 @@ namespace BellumCivile.Behaviors
         {
             hint = new TextObject("{=BC_MandateUnavailable}This vote is no longer open to negotiation.");
             if (!MandateConversationLive() || ConversationPledge?.Committed == true) return false;
+            if (!VotePledgeService.CanPromise(_mandateSpeaker.Clan, _mandateSpeaker.Clan.Kingdom,
+                VotePledgeService.MandateKey(_mandateSpeaker.Clan.Kingdom, _mandateConversation, _mandateSpeaker.Clan), out hint)) return false;
             if (ConversationPledge?.FailedPersuasion == true)
             { hint = new TextObject("{=BC_PolicyDelib_PersuasionAlreadyFailed}They have already rejected your argument in this matter."); return false; }
             return DeliberationDialogueHelper.Clickable(Hero.MainHero.GetRelation(_mandateSpeaker) >= 30, out hint,
@@ -148,6 +170,8 @@ namespace BellumCivile.Behaviors
         {
             hint = new TextObject("{=BC_MandateUnavailable}This vote is no longer open to negotiation.");
             if (!MandateConversationLive() || ConversationPledge?.Committed == true) return false;
+            if (!VotePledgeService.CanPromise(_mandateSpeaker.Clan, _mandateSpeaker.Clan.Kingdom,
+                VotePledgeService.MandateKey(_mandateSpeaker.Clan.Kingdom, _mandateConversation, _mandateSpeaker.Clan), out hint)) return false;
             return DeliberationDialogueHelper.Clickable(MandateBribeOpenness(_mandateConversation, _mandateSpeaker, _mandateRequested) >= 35,
                 out hint, "{=BC_PolicyDelib_BribeRefusal}They are not willing to bargain over this vote.");
         }

@@ -202,8 +202,10 @@ namespace BellumCivile.Patches
 
             if (popular != null && ____chosenOutcome != null && popular != ____chosenOutcome && ____chooser != null)
             {
-                int overrideCost = Campaign.Current.Models.ClanPoliticsModel
-                    .GetInfluenceRequiredToOverrideKingdomDecision(popular, ____chosenOutcome, ____decision);
+                var decree = CrownFiefDecree.For(____decision, ____chosenOutcome);
+                int overrideCost = decree != null
+                    ? (decree.Decision.Settlement.OwnerClan == ____chooser ? decree.Cost : 0)
+                    : Campaign.Current.Models.ClanPoliticsModel.GetInfluenceRequiredToOverrideKingdomDecision(popular, ____chosenOutcome, ____decision);
                 if (____chooser == Clan.PlayerClan)
                 {
                     if (overrideCost > 0)

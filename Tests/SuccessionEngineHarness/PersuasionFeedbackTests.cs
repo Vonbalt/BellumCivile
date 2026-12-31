@@ -40,6 +40,7 @@ internal static class PersuasionFeedbackTests
             Register(new CourtAgendaBehavior(), "RegisterClientMotionDialogues");
             Register(new CourtAgendaBehavior(), "RegisterMandateDialogues");
             Register(new ElectionLobbyingBehavior(), "AddDialogues");
+            Register(new CouncilAppointmentDeliberationBehavior());
             Register(new AppeasementBehavior());
             Register(new FiefDeliberationBehavior());
             Register(new PolicyDeliberationBehavior());
@@ -47,7 +48,11 @@ internal static class PersuasionFeedbackTests
 
             // Native AddPlayerLine has a ninth argument, the persuasion option delegate.
             var rolls = Lines.Where(l => l.Length == 9 && l[8] != null).GroupBy(l => (string)l[2]).ToList();
-            check(rolls.Count == 14, "Persuasion branches registered: " + string.Join(", ", rolls.Select(r => r.Key)));
+            check(rolls.Count == 15, "Persuasion branches registered: " + string.Join(", ", rolls.Select(r => r.Key)));
+            check(rolls.Single(r => r.Key == "council_appointment_persuasion_result").Count() == 4,
+                "Four council appeals use the native persuasion minigame");
+            check(Lines.Count(l => ((string)l[0]).EndsWith("_sound_court") && l.Length == 9 && l[7] != null) == 4,
+                "Policy, expulsion, mandate and shared foreign motion dialogues all register the court survey and tooltip");
             foreach (var group in rolls)
             {
                 var replies = Lines.Where(l => l.Length == 8 && (string)l[1] == group.Key).ToList();

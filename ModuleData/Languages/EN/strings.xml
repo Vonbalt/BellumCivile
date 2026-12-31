@@ -466,7 +466,7 @@
     <string id="BC_MCM_WarWillCaptivityMultiplier" text="Captivity Shock Multiplier" />
     <string id="BC_MCM_WarWillCaptivityMultiplier_Hint" text="Multiplier applied to War Will shocks from captured nobles, heirs, and rulers. Default: 1." />
     <string id="BC_MCM_NobleRansom" text="Noble Ransom Cost Multiplier (%)" />
-    <string id="BC_MCM_NobleRansom_Hint" text="Adjusts noble ransoms in barter, offers and broker deals. Does not affect your own release or ordinary troop sales. Default: 500%." />
+    <string id="BC_MCM_NobleRansom_Hint" text="Scales noble ransoms in barter, offers and broker deals. Excludes your own ransom and troop sales. Default: 500%." />
     <string id="BC_MCM_RetainedPrisonerDungeonEscape" text="Retained Prisoner Dungeon Escape Chance" />
     <string id="BC_MCM_RetainedPrisonerDungeonEscape_Hint" text="Base daily escape chance for nobles kept after peace in dungeons or parties in settlements. Default: 1%." />
     <string id="BC_MCM_RetainedPrisonerMobileEscape" text="Retained Prisoner Mobile Escape Chance" />
@@ -11409,5 +11409,137 @@
     <string id="BC_Fire_vlandia_7_Answer" text="Look for the field with the old pear tree. That was ours." />
     <string id="BC_Fire_vlandia_8_Answer" text="A good well and a neighbour who doesn't mind being woken before dawn." />
     <string id="BC_Fire_vlandia_9_Answer" text="The sort you pour from a bottle, for a start." />
+    <string id="BC_Decree_Confirm" text="The court has not put your house forward for {FIEF}. Will you set aside its counsel and keep these lands for the Crown?&#xA;&#xA;This will cost {COST} influence. Besides the jealousy of your vassals, each house whose vote you overrule will lose 5 relation with you." />
+    <string id="BC_Decree_Hint" text="Spend {COST} influence to set aside the vote and keep this fief. The houses you overrule will resent it." />
+    <string id="BC_Decree_Keep" text="Keep for the Crown" />
+    <string id="BC_Decree_Leader" text="As the court's first choice, {HOUSE} will lose a further 5 relation." />
+    <string id="BC_Decree_Poor" text="You need {COST} influence to set aside the claims of the other houses." />
+    <string id="BC_Decree_Return" text="Return to the vote" />
+    <string id="BC_Decree_Seal" text="Seal the decree" />
+    <string id="BC_MandateWeigh" text="What weighs most with you in this matter?" />
+    <string id="BC_Office_Accord" text="If our two houses speak with one voice, the others may yet set their quarrels aside. Let us give them cause to do so." />
+    <string id="BC_Office_Chancellor" text="How many feuds might we spare our children if we had a voice at court that both sides would heed?" />
+    <string id="BC_Office_Chaplain" text="When even kin will not share a table, we need a chaplain whose counsel both would hear. I know of no better choice." />
+    <string id="BC_Office_Closed" text="It seems the matter has passed out of our hands." />
+    <string id="BC_Office_Counsel" text="The Crown has flatterers enough. Let us give it a voice that will speak plainly, even when the truth is unwelcome." />
+    <string id="BC_Office_FavourOther" text="A friend at the council table is worth a dozen in the hall outside. Let us give {NAME} cause to remember us." />
+    <string id="BC_Office_FavourSelf" text="Give me your voice today, and when next your house has business before the council, you shall have my ear." />
+    <string id="BC_Office_FavourYou" text="Why leave your affairs to the good offices of others when you could speak for your house in council yourself?" />
+    <string id="BC_Office_Hear" text="Very well. What would the realm gain by such an appointment?" />
+    <string id="BC_Office_Justice" text="We ask our vassals to serve faithfully. What is that faith worth if we pass over good service whenever a friend asks a favour?" />
+    <string id="BC_Office_Lost" text="I have heard you out. On this matter I shall keep my own counsel." />
+    <string id="BC_Office_Marshal" text="An army of proud lords is a harder thing to lead than a company of spears. We need someone they will follow." />
+    <string id="BC_Office_More" text="That is worth weighing. What else can you tell me?" />
+    <string id="BC_Office_Seneschal" text="When the granaries run low, fine speeches will not feed our towns. Let us put their keeping in capable hands." />
+    <string id="BC_Office_Spymaster" text="A loose tongue at council can cost us a castle. I would trust this choice with the very keys to my gates." />
+    <string id="BC_Office_Undecided" text="I have yet to settle on a name for the office of {OFFICE}. Whom would you put forward?" />
+    <string id="BC_Office_Withdraw" text="I shall trouble you no further." />
+    <string id="BC_Office_Won" text="You have made your case. When the names are called, my house will speak for your choice." />
+    <string id="BC_Preview_Already" text="We are of one mind about {NAME}. Why should I bind myself before the court has heard the other names?" />
+    <string id="BC_Preview_AlreadySelf" text="I was already inclined to speak for you. But you ask for my word, and that I do not give lightly." />
+    <string id="BC_Preview_Answer" text="{BC_COURT_REPORT}" />
+    <string id="BC_Preview_Ask" text="How does the rest of the court stand on this matter?" />
+    <string id="BC_Preview_Banish" text="Banish the house" />
+    <string id="BC_Preview_BanishNo" text="They still have friends at court. And even among their enemies there are those who fear their own house might be next." />
+    <string id="BC_Preview_BanishYes" text="Even some of their old friends have fallen silent. I fear there will be few to plead for them when the court assembles." />
+    <string id="BC_Preview_Bargain" text="I know who stands behind {NAME}. What I do not know is why my house should join them." />
+    <string id="BC_Preview_BargainSelf" text="You have friends enough to get a hearing. What would my house gain by standing with them?" />
+    <string id="BC_Preview_Close" text="Another voice might just see {NAME} before the court. Why should it be mine?" />
+    <string id="BC_Preview_CloseSelf" text="Your name is on as many lips as your rival's. Mine might well tip the scales. What would you have me say?" />
+    <string id="BC_Preview_CouncilMe" text="I would ask you to support my house. ({BC_COUNCIL_MY_COUNT})" />
+    <string id="BC_Preview_CouncilYou" text="I believe you should seek this office. ({BC_COUNCIL_YOUR_COUNT})" />
+    <string id="BC_Preview_Count" text="{COUNT} nominations" />
+    <string id="BC_Preview_CrownMe" text="I would ask you to support my claim to the Crown." />
+    <string id="BC_Preview_Defend" text="Defend the house" />
+    <string id="BC_Preview_Divided" text="I have heard good men argue both sides. A single house with friends enough might yet turn the court." />
+    <string id="BC_Preview_ElectAlready" text="You know where my sympathies lie. But to give my word before the electors gather is another matter." />
+    <string id="BC_Preview_ElectAnswer" text="{BC_ELECT_ANSWER}" />
+    <string id="BC_Preview_ElectBacking" text="Backing in the final vote" />
+    <string id="BC_Preview_ElectFinal" text="Finalist: {NAME}&#xA;Nomination strength: {NOM}%&#xA;Electoral support: {SUP}%" />
+    <string id="BC_Preview_ElectLow" text="You have a long road to the throne. Why should my house be among the first to ride it with you?" />
+    <string id="BC_Preview_ElectLowOther" text="There are stronger names before the electors than {EL_CANDIDATE}. What is it you see that they do not?" />
+    <string id="BC_Preview_ElectOther" text="I know who would set {EL_CANDIDATE} upon the throne. Tell me why I should stand among them." />
+    <string id="BC_Preview_ElectOutside" text="{NAME} ({SHARE}% in nominations)" />
+    <string id="BC_Preview_ElectSpeaker" text="You would see me wear the crown? Tell me why you think the other houses would follow me." />
+    <string id="BC_Preview_ElectStand" text="{NAME} ({SHARE}% support)" />
+    <string id="BC_Preview_ElectTerm" text="A pledge lasts until {DATE}, unless the election comes first." />
+    <string id="BC_Preview_ElectUnlisted" text="{NAME} is outside the final three.&#xA;Nomination strength: {NOM}%" />
+    <string id="BC_Preview_ElectYou" text="Your name carries weight among the electors. Tell me, then, what sort of reign can we expect of you?" />
+    <string id="BC_Preview_Enact" text="Enact the law" />
+    <string id="BC_Preview_EnactNo" text="The proposal has found little favour at court. Even those who spoke well of it at first are beginning to have their doubts." />
+    <string id="BC_Preview_EnactYes" text="Most of those I have spoken with would see it made law. Whether they will spend their influence on it is another matter." />
+    <string id="BC_Preview_ExchangeNo" text="Those who took the prisoners have been busy at court. Few now seem willing to give them up in exchange." />
+    <string id="BC_Preview_ExchangeYes" text="Many a house has an empty chair at its table. Most would gladly forgo a ransom to see their kin come home." />
+    <string id="BC_Preview_ExileAgainst" text="I gave you my word that I would speak in their defence. I mean to keep it." />
+    <string id="BC_Preview_ExileFor" text="As I promised, I shall call for their banishment." />
+    <string id="BC_Preview_ExileLean" text="I fear we shall have no peace while they sit among us. Still, I would hear their defence." />
+    <string id="BC_Preview_ExileNo" text="I will not see a whole house driven from its lands on the strength of such accusations." />
+    <string id="BC_Preview_ExilePromise" text="{BC_EXILE_PROMISE}" />
+    <string id="BC_Preview_Expedition" text="Send an expedition" />
+    <string id="BC_Preview_Expired" text="That matter is no longer before the court." />
+    <string id="BC_Preview_Few" text="Few at court have spoken for {NAME}. What have the rest of us overlooked?" />
+    <string id="BC_Preview_FewSelf" text="I have heard little mention of your house in this matter. Still, you have my ear. Why should I speak for you?" />
+    <string id="BC_Preview_FiefGiven" text="I have not forgotten our agreement. You have my word on the matter." />
+    <string id="BC_Preview_FiefMe" text="I would put my own name forward. ({BC_FIEF_MY_COUNT})" />
+    <string id="BC_Preview_FiefOther" text="I would have {NAME} receive this fief." />
+    <string id="BC_Preview_FiefPromise" text="{BC_FIEF_PROMISE}" />
+    <string id="BC_Preview_FiefTheirs" text="As we agreed, I shall put forward the name of {NAME} when the court meets to dispose of {FIEF}." />
+    <string id="BC_Preview_FiefYou" text="I believe you should receive this fief. ({BC_FIEF_YOUR_COUNT})" />
+    <string id="BC_Preview_FiefYours" text="I gave you my word. When the court meets to settle the fate of {FIEF}, I shall speak for your house." />
+    <string id="BC_Preview_Filed" text="Named in the motion. A place on the ballot is assured." />
+    <string id="BC_Preview_First" text="Projected shortlist: first" />
+    <string id="BC_Preview_Group" text="{LABEL} ({COUNT}): {HOUSES}" />
+    <string id="BC_Preview_Hold" text="Keep the captives" />
+    <string id="BC_Preview_Inclined" text="Inclined" />
+    <string id="BC_Preview_Integrate" text="Unite the realms" />
+    <string id="BC_Preview_JoinNo" text="Our lords are content enough to take their tribute. Sharing the honours and offices of the realm with them is another matter." />
+    <string id="BC_Preview_JoinYes" text="Most are ready to welcome their lords to our council. They say it is time those who owe us fealty lived under our laws as well." />
+    <string id="BC_Preview_KeepTerm" text="The old custom has more friends than the reformers reckoned on. Few care to change the terms by which the Crown is held." />
+    <string id="BC_Preview_LandOther" text="I have heard others speak for {NAME}. What makes you so certain these lands would be in good hands?" />
+    <string id="BC_Preview_LandYou" text="A good many lords would see you hold these lands. Tell me why I should add my voice to theirs." />
+    <string id="BC_Preview_Longer" text="Many houses would give the Crown more time. They say a ruler can scarcely settle one quarrel before the next election stirs up another." />
+    <string id="BC_Preview_MandateLean" text="I lean towards {BC_MANDATE_OUTCOME}. Mind you, we are settling the length of the present reign as well as those to come." />
+    <string id="BC_Preview_MandateUnsure" text="I am of two minds. We would be setting the length of this reign as well as those to come." />
+    <string id="BC_Preview_Named" text="The council must hear the case for {NAME}. It need not grant the office. What do you see in your candidate?" />
+    <string id="BC_Preview_NamedSelf" text="Your name is already before the council. What would you do with the office, were it yours?" />
+    <string id="BC_Preview_NoReform" text="Keep the present term" />
+    <string id="BC_Preview_Nominating" text="Nominating" />
+    <string id="BC_Preview_NomineeReply" text="{BC_NOMINEE_REPLY}" />
+    <string id="BC_Preview_OfficeAsk" text="Hear me out. I believe I can put your doubts to rest." />
+    <string id="BC_Preview_OfficeOther" text="There is no want of friends for {NAME} at court. I would sooner hear what fits your candidate for the office." />
+    <string id="BC_Preview_OfficeSelf" text="You would have me put my own name forward? Tell me, what makes you think I am the one for the office?" />
+    <string id="BC_Preview_OfficeYou" text="Your name carries weight at court. Tell me how you would serve the realm in this office." />
+    <string id="BC_Preview_OtherHouses" text="Other houses only. How much influence they will spend remains to be seen." />
+    <string id="BC_Preview_Outside" text="Currently outside the shortlist." />
+    <string id="BC_Preview_Overruled" text="Set aside our vote to keep a fief for the Crown" />
+    <string id="BC_Preview_Own" text="Your house" />
+    <string id="BC_Preview_PassedOver" text="Denied our house a fief despite the court's support" />
+    <string id="BC_Preview_Pledged" text="Pledged" />
+    <string id="BC_Preview_PolicyAgainst" text="I have not forgotten my word. My house will stand against the motion." />
+    <string id="BC_Preview_PolicyFor" text="You have my word. When this motion is put to the court, I shall speak for it." />
+    <string id="BC_Preview_PolicyLean" text="I see some good in the proposal. I am minded to speak for it, though I have given no one my word." />
+    <string id="BC_Preview_PolicyPromise" text="{BC_POLICY_PROMISE}" />
+    <string id="BC_Preview_PunishNo" text="Most would send an envoy before they send an army. I doubt the Crown will find many eager to ride on this errand." />
+    <string id="BC_Preview_PunishYes" text="There is a great deal of rattling of swords at court. Many fear that if one oath goes unheeded, others will soon follow." />
+    <string id="BC_Preview_Quiet" text="Few will speak plainly of it yet. I would not take their silence for consent." />
+    <string id="BC_Preview_Reform" text="Change the term" />
+    <string id="BC_Preview_Reject" text="Reject the law" />
+    <string id="BC_Preview_Repeal" text="Repeal the law" />
+    <string id="BC_Preview_RepealNo" text="The law has its faults, but most houses would sooner live with them than see it struck down." />
+    <string id="BC_Preview_RepealYes" text="More than a few houses would gladly see the back of that law. Its friends are growing scarce." />
+    <string id="BC_Preview_Retain" text="Keep the law" />
+    <string id="BC_Preview_Second" text="Projected shortlist: second" />
+    <string id="BC_Preview_Separate" text="Keep the realms apart" />
+    <string id="BC_Preview_Shorter" text="There is much talk of calling the electors together more often. A ruler who must ask for their voices is less likely to forget them." />
+    <string id="BC_Preview_Shortlist" text="Up to three names go before the court. Nominations do not decide the final vote." />
+    <string id="BC_Preview_Side" text="{SIDE}: {TOTAL}" />
+    <string id="BC_Preview_Single" text="1 nomination" />
+    <string id="BC_Preview_Stay" text="Stay the Crown's hand" />
+    <string id="BC_Preview_Swap" text="Offer an exchange" />
+    <string id="BC_Preview_Third" text="Projected shortlist: third" />
+    <string id="BC_Preview_Tie" text="Tied in nominations for the last place." />
+    <string id="BC_Preview_Uncertain" text="Some have spoken, but enough hold their tongues that I would hesitate to call it either way." />
+    <string id="BC_Preview_Unsettled" text="Undecided" />
+    <string id="BC_Preview_WithCount" text="{LINE} ({COUNT})" />
   </strings>
 </base>

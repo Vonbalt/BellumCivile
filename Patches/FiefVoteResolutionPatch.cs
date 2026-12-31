@@ -195,6 +195,7 @@ namespace BellumCivile.Patches
 
             if (winner == kingdom.RulingClan)
             {
+                CrownFiefDecree.For(__instance, chosenOutcome)?.RecordOpposition(ruler);
                 List<Clan> jealousVassals = allIdeologies
                     .Where(faction => faction.Type != FactionType.Royalists)
                     .SelectMany(faction => GetEligibleFactionMembers(faction, kingdom))

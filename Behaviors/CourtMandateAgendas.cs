@@ -12,8 +12,18 @@ namespace BellumCivile.Behaviors
         private Dictionary<string, CampaignTime> _mandateSettledUntil = new Dictionary<string, CampaignTime>();
         private void ClearMandatePledges(Clan clan, Hero speaker)
         {
+            bool removed = false;
             foreach (var a in _agendas.Where(IsMandate))
-                a.Mandate?.Pledges?.RemoveAll(p => clan != null && p.Clan == clan || speaker != null && p.Speaker == speaker);
+                removed |= a.Mandate?.Pledges?.RemoveAll(p => clan != null && p.Clan == clan || speaker != null && p.Speaker == speaker) > 0;
+            if (removed) VotePledgeService.Invalidate();
+        }
+
+        internal IEnumerable<string> MandatePledgeKeys(Clan voter)
+        {
+            foreach (var a in _agendas)
+                if (a.Realm == voter.Kingdom && IsMandate(a) && a.IsFiled && !a.ResultApplied
+                    && a.Mandate?.Pledges?.Any(p => p.Clan == voter && p.Speaker == voter.Leader && p.Committed) == true)
+                    yield return VotePledgeService.MandateKey(a.Realm, a.Mandate.Id, voter);
         }
         internal static bool IsMandate(CourtAgendaRecord a) => a?.ObjectiveData?.Kind == CourtMandateRules.Kind;
         internal static bool MandateRealmReady(Kingdom realm) => ValidRealm(realm) && !realm.Leader.IsDead
@@ -61,8 +71,8 @@ namespace BellumCivile.Behaviors
         {
             var a = MandateAgenda(id);
             return a != null && PendingMandate(a.Realm) == a && Eligible(Clan.PlayerClan, a.Realm)
-                && speaker != null && !speaker.IsDead && !speaker.IsPrisoner && speaker == speaker.Clan?.Leader
-                && speaker != Hero.MainHero && Eligible(speaker.Clan, a.Realm);
+                && CourtDeliberationPreview.CanDiscuss(speaker, a.Realm)
+                && speaker == speaker.Clan.Leader && Eligible(speaker.Clan, a.Realm);
         }
         internal bool CommitMandate(string id, Hero speaker, bool reform, bool bribed, bool failed = false)
         {
@@ -70,6 +80,8 @@ namespace BellumCivile.Behaviors
             var a = MandateAgenda(id);
             var pledge = MandatePledge(id, speaker.Clan);
             if (pledge?.Committed == true || !bribed && pledge?.FailedPersuasion == true) return false;
+            if (!failed && !VotePledgeService.CanPromise(speaker.Clan, a.Realm,
+                VotePledgeService.MandateKey(a.Realm, id, speaker.Clan), out _)) return false;
             if (pledge == null)
             {
                 pledge = new CourtMandatePledge { Clan = speaker.Clan, Speaker = speaker };
@@ -77,6 +89,7 @@ namespace BellumCivile.Behaviors
             }
             pledge.FailedPersuasion |= failed;
             if (!failed) { pledge.Reform = reform; pledge.Committed = true; pledge.Bribed = bribed; }
+            VotePledgeService.Invalidate();
             return true;
         }
         private void AdvanceMandate(CourtAgendaRecord a)
@@ -138,6 +151,7 @@ namespace BellumCivile.Behaviors
         private static void ClearMandateQueue(CourtAgendaRecord a)
         {
             a.Mandate?.Pledges?.Clear();
+            VotePledgeService.Invalidate();
             foreach (var d in a.Realm.UnresolvedDecisions.OfType<MandateReformDecision>().Where(d => d.MotionId == a.Mandate?.Id).ToList())
                 a.Realm.RemoveDecision(d);
         }
@@ -146,6 +160,7 @@ namespace BellumCivile.Behaviors
             var a = MandateAgenda(d.MotionId);
             if (a?.IsFiled != true || a.Mandate.Decision != d || a.ResultApplied) return;
             a.Mandate.Pledges.Clear();
+            VotePledgeService.Invalidate();
             FinishExecutive(a, enacted ? CourtAgendaState.Passed : CourtAgendaState.Defeated, "mandate_vote_resolved");
             BellumCivileNotifications.Show(new TextObject(enacted
                 ? "{=BC_MandateApproval}The lords of {FACTION} welcome the court's adoption of {LAW} and praise the new settlement of the realm's succession."

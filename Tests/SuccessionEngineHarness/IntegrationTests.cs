@@ -64,6 +64,7 @@ internal static class IntegrationTests
     private static bool Enabled(ref bool __result) { __result = _enabled; return false; }
     private static bool Pending(ref bool __result) { __result = _pending; return false; }
     private static bool Player(ref Clan __result) { __result = _player; return false; }
+    private static bool Candidates(ref IReadOnlyList<Clan> __result) { __result = new[] { _player, _house }; return false; }
     private static bool MainHero(ref Hero __result) { __result = _main; return false; }
     private static bool Leader(Clan __instance, ref Hero __result) { Leaders.TryGetValue(__instance, out __result); return false; }
     private static bool Realm(Clan __instance, ref Kingdom __result) { __result = __instance == _foreign ? _other : _realm; return false; }
@@ -136,6 +137,7 @@ internal static class IntegrationTests
             AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { campaign });
             campaign.AddCampaignBehaviorManager(manager);
             Getter(typeof(Clan), "PlayerClan", nameof(Player)); Getter(typeof(Hero), "MainHero", nameof(MainHero));
+            Patch(AccessTools.Method(typeof(FiefNominationHelper), "GetEligibleCandidates"), nameof(Candidates));
             Getter(typeof(Clan), "Leader", nameof(Leader)); Getter(typeof(Clan), "Kingdom", nameof(Realm));
             Getter(typeof(Clan), "Influence", nameof(Balance)); Getter(typeof(Kingdom), "RulingClan", nameof(Ruler));
             Getter(typeof(Kingdom), "IsEliminated", nameof(No)); Getter(typeof(Kingdom), "UnresolvedDecisions", nameof(NoDecisions));

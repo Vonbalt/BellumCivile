@@ -55,6 +55,7 @@ namespace BellumCivile.Behaviors
         private readonly Dictionary<string, PersuasionOptionArgs> _policyPersuasionOptions = new Dictionary<string, PersuasionOptionArgs>();
 
         private float        _queriedScore;
+        private MotionSurvey _policySurvey;
         private bool         _swayToSupport;
         private bool         _currentQueryAlreadyBribed;
         private PolicyObject _currentQueryPolicy;
@@ -948,16 +949,25 @@ namespace BellumCivile.Behaviors
                 null,
                 200, null);
 
+            MotionSurvey.Register(starter, "policy_query_player_choice", () => _policySurvey);
             starter.AddDialogLine("policy_query_already_bribed", "policy_query_response", "policy_query_player_choice",
-                "{=BC_PolicyDelib_AlreadyBribed}We have already reached an arrangement on this matter. My vote on this question is decided.",
-                () => _currentQueryAlreadyBribed, null, 120, null);
+                "{=BC_Preview_PolicyPromise}{BC_POLICY_PROMISE}",
+                () =>
+                {
+                    if (!_currentQueryAlreadyBribed) return false;
+                    bool support = GetBribedVote(Clan.PlayerClan.Kingdom, _currentQueryPolicy, Hero.OneToOneConversationHero.Clan) > 0;
+                    MBTextManager.SetTextVariable("BC_POLICY_PROMISE", new TextObject(support
+                        ? "{=BC_Preview_PolicyFor}You have my word. When this motion is put to the court, I shall speak for it."
+                        : "{=BC_Preview_PolicyAgainst}I have not forgotten my word. My house will stand against the motion."));
+                    return true;
+                }, null, 120, null);
 
             starter.AddDialogLine("policy_query_strongly_support", "policy_query_response", "policy_query_player_choice",
                 "{=BC_PolicyDelib_StrongSupport}I firmly believe this is the right course for the realm. Unless the world turns upside down, I shall vote in its favor.",
                 () => _queriedScore > 100f, null, 110, null);
 
             starter.AddDialogLine("policy_query_agree", "policy_query_response", "policy_query_player_choice",
-                "{=BC_PolicyDelib_Agree}I lean in favor of this proposal. Unless circumstances change markedly, you may count on my support.",
+                "{=BC_Preview_PolicyLean}I see some good in the proposal. I am minded to speak for it, though I have given no one my word.",
                 () => _queriedScore > 10f, null, 100, null);
 
             starter.AddDialogLine("policy_query_neutral", "policy_query_response", "policy_query_player_choice",
@@ -1066,10 +1076,7 @@ namespace BellumCivile.Behaviors
         private bool PolicyMenuEntryCondition()
         {
             Hero npc = Hero.OneToOneConversationHero;
-            if (npc?.Clan == null) return false;
-            if (npc.Clan == Clan.PlayerClan) return false;
-            if (Clan.PlayerClan.Kingdom == null) return false;
-            if (npc.Clan.Kingdom != Clan.PlayerClan.Kingdom) return false;
+            if (!CourtDeliberationPreview.CanDiscuss(npc, Clan.PlayerClan?.Kingdom)) return false;
             RefreshPolicyConversationPendingKeys();
             return _conversationPendingKeys.Count > 0;
         }
@@ -1165,6 +1172,8 @@ namespace BellumCivile.Behaviors
 
         private void PolicyMenuSlotAction(int slot)
         {
+            _policySurvey = null;
+            _currentQueryAlreadyBribed = false;
             int index = (_conversationPendingPage * DeliberationDialogueHelper.PageSize) + slot;
             if (index < 0 || index >= _conversationPendingKeys.Count) return;
 
@@ -1195,6 +1204,15 @@ namespace BellumCivile.Behaviors
             Kingdom kingdom = Clan.PlayerClan.Kingdom;
             _currentQueryAlreadyBribed = kingdom != null
                 && _bribedVoteOverrides.ContainsKey(BribeKey(kingdom, policy, npc.Clan));
+            _policySurvey = new MotionSurvey(kingdom,
+                abolish ? "{=BC_Preview_Repeal}Repeal the law" : "{=BC_Preview_Enact}Enact the law",
+                abolish ? "{=BC_Preview_Retain}Keep the law" : "{=BC_Preview_Reject}Reject the law",
+                house => MotionSurvey.Stance(PolicyVoteAIPatch.CalculateSupportScore(tempDecision, house, !abolish, factionManager)),
+                house => GetBribedVote(kingdom, policy, house) ?? 0,
+                abolish ? "{=BC_Preview_RepealYes}More than a few houses would gladly see the back of that law. Its friends are growing scarce."
+                    : "{=BC_Preview_EnactYes}Most of those I have spoken with would see it made law. Whether they will spend their influence on it is another matter.",
+                abolish ? "{=BC_Preview_RepealNo}The law has its faults, but most houses would sooner live with them than see it struck down."
+                    : "{=BC_Preview_EnactNo}The proposal has found little favour at court. Even those who spoke well of it at first are beginning to have their doubts.");
         }
 
         private bool PolicyPendingSelectionHasMore() =>

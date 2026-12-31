@@ -23,14 +23,14 @@ namespace BellumCivile.Behaviors
             {
                 int slot = i;
                 s.AddPlayerLine("el_candidate_" + i, "el_candidates", "el_candidate_response", "{EL_NAME" + i + "}",
-                    () => Slot(slot), () => Select(slot), 110 - i);
+                    () => Slot(slot), () => Select(slot), 110 - i, (out TextObject hint) => ElectionHint(slot, out hint));
             }
             s.AddPlayerLine("el_more", "el_candidates", "el_candidates_intro", "{=BC_EL_More}Another name...",
                 () => (_page + 1) * 4 < _candidates.Count, () => _page++);
             s.AddPlayerLine("el_previous", "el_candidates", "el_candidates_intro", "{=BC_EL_Previous}Let us return to those other names.",
                 () => _page > 0, () => _page--);
             s.AddDialogLine("el_candidate_response", "el_candidate_response", "el_actions",
-                "{=BC_EL_Consider}I will hear what you have to say.", null, null);
+                "{=BC_Preview_ElectAnswer}{BC_ELECT_ANSWER}", null, null);
             s.AddPlayerLine("el_persuade", "el_actions", "el_persuasion_intro",
                 "{=BC_EL_Persuade}Let me explain why this would be the right choice.", null, StartPersuasion, 110, Persuadable);
             s.AddPlayerLine("el_bribe", "el_actions", "el_barter_intro",

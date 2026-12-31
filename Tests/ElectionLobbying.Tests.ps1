@@ -9,9 +9,11 @@ $barter = Read 'ElectionVoteBribeBarterable.cs'
 $patch = Read 'Patches/ElectionVoteBarterPatch.cs'
 $election = Read 'Behaviors/ElectiveSuccessionBehavior.cs'
 $court = Read 'Behaviors/CourtAgendaBehavior.cs'
-Check ($behavior.Contains('_candidates[index] == Hero.MainHero') -and
-    $behavior.Contains('{=BC_Fief_Delib_PushPlayer}I would like to nominate myself for such an honor.') -and
-    $behavior.Contains(': _candidates[index].Name')) 'Self-nomination reuses the existing localized first-person line; other candidates retain their names.'
+Check ($behavior.Contains('candidate == Hero.MainHero') -and
+    $behavior.Contains('{=BC_Preview_CrownMe}I would ask you to support my claim to the Crown.') -and
+    $behavior.Contains(': candidate.Name')) 'Self-nomination uses a first-person request for the Crown; other candidates retain their names.'
+Check ($behavior.Contains('Share(candidate, !finalist)') -and $behavior.Contains('_ballot.Support(candidate)') -and
+    $behavior.Contains('v.Nominee == candidate') -and $dialogue.Contains('ElectionHint(')) 'The dialogue distinguishes weighted nominations from final support.'
 Check ($dialogue.Contains('i < 6') -and $behavior.Contains('_used >= 3') -and $behavior.Contains('BlockTheOption(true)')) 'Six arguments, at most three distinct attempts.'
 Check ($integration.Contains('Hero.MainHero.GetRelation(speaker) < 30') -and $behavior.Contains('argument == 5 && Relation < 60')) 'General persuasion and personal-trust gates differ.'
 Check ($behavior.Contains('SyncData("BC_ElectionLobbyingAttempts"') -and $integration.Contains('_attempts[AttemptKeyFor(realm, speaker)] = until') -and

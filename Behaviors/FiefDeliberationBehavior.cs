@@ -73,6 +73,8 @@ namespace BellumCivile.Behaviors
         private Clan       _currentQueryNominee;
         private Clan       _currentQueryVoterClan;
         private List<Clan> _currentQueryCandidates = new List<Clan>();
+        private NominationSurvey _fiefSurvey;
+        private IReadOnlyList<Clan> _fiefEligibility = Array.Empty<Clan>();
         private int        _candidateSelectionPage;
         private List<string> _conversationPendingKeys = new List<string>();
         private int _conversationPendingPage;
@@ -244,13 +246,14 @@ namespace BellumCivile.Behaviors
             if (kingdom == null || settlement == null || validCandidates == null || maxCount <= 0)
                 return new List<FiefNominationRankingEntry>();
 
-            string prefix = PendingKey(kingdom, settlement) + "|";
             HashSet<string> validIds = new HashSet<string>(validCandidates
                 .Where(c => c != null)
                 .Select(c => c.StringId));
 
+            var voters = new HashSet<string>(kingdom.Clans.Where(c => FiefNominationHelper.IsValidVoter(c, kingdom))
+                .Select(c => BribeKey(kingdom, settlement, c)));
             return _fiefNomineeByVoter
-                .Where(kv => kv.Key.StartsWith(prefix) && validIds.Contains(kv.Value))
+                .Where(kv => voters.Contains(kv.Key) && validIds.Contains(kv.Value))
                 .GroupBy(kv => kv.Value)
                 .Select(group => new FiefNominationRankingEntry
                 {
@@ -1239,6 +1242,8 @@ namespace BellumCivile.Behaviors
                 _currentQueryNominee = null;
                 _currentQueryVoterClan = null;
                 _currentQueryCandidates.Clear();
+                _fiefSurvey = null;
+                _fiefEligibility = Array.Empty<Clan>();
                 ClearFiefPendingSelection();
             }
             else
@@ -1696,8 +1701,20 @@ namespace BellumCivile.Behaviors
                 200, null);
 
             starter.AddDialogLine("fief_query_already_bribed", "fief_query_stance_response", "fief_query_player_choice",
-                "{=BC_Fief_Delib_AlreadyBribed}You have already secured my support in this matter. My vote is committed.",
-                () => _currentQueryAlreadyBribed, null, 120, null);
+                "{=BC_Preview_FiefPromise}{BC_FIEF_PROMISE}",
+                () =>
+                {
+                    if (!_currentQueryAlreadyBribed) return false;
+                    var promise = _currentQueryNominee == null
+                        ? "{=BC_Preview_FiefGiven}I have not forgotten our agreement. You have my word on the matter."
+                        : _currentQueryNominee == Clan.PlayerClan
+                        ? "{=BC_Preview_FiefYours}I gave you my word. When the court meets to settle the fate of {FIEF}, I shall speak for your house."
+                        : "{=BC_Preview_FiefTheirs}As we agreed, I shall put forward the name of {NAME} when the court meets to dispose of {FIEF}.";
+                    MBTextManager.SetTextVariable("BC_FIEF_PROMISE", new TextObject(promise)
+                        .SetTextVariable("FIEF", _currentQuerySettlement.Name)
+                        .SetTextVariable("NAME", _currentQueryNominee?.Leader?.Name ?? TextObject.GetEmpty()));
+                    return true;
+                }, null, 120, null);
 
             starter.AddDialogLine("fief_query_stance_nominee", "fief_query_stance_response", "fief_query_player_choice",
                 "{=BC_Fief_Delib_StanceNominee}I believe {CANDIDATE_NAME} should receive {SETTLEMENT_NAME}. {REASON_TEXT}",
@@ -1728,16 +1745,14 @@ namespace BellumCivile.Behaviors
                 null, null, 70, null);
 
             starter.AddPlayerLine("fief_query_push_player", "fief_query_player_choice", "fief_candidate_selected_response",
-                "{=BC_Fief_Delib_PushPlayer}I would like to nominate myself for such an honor.",
-                FiefPlayerCandidatePushCondition,
-                FiefPlayerCandidatePushAction,
-                130, null, null);
+                "{=BC_Preview_FiefMe}I would put my own name forward. ({BC_FIEF_MY_COUNT})",
+                FiefPlayerCandidatePushCondition, FiefPlayerCandidatePushAction, 130,
+                (out TextObject hint) => _fiefSurvey.Hint(Clan.PlayerClan, out hint), null);
 
             starter.AddPlayerLine("fief_query_push_npc_self", "fief_query_player_choice", "lord_pretalk",
-                "{=BC_Fief_Delib_PushNpcSelf}I believe you should receive this fief.",
-                FiefNpcSelfPushCondition,
-                ApplyNpcSelfNominationEncouragement,
-                125, null, null);
+                "{=BC_Preview_FiefYou}I believe you should receive this fief. ({BC_FIEF_YOUR_COUNT})",
+                FiefNpcSelfPushCondition, ApplyNpcSelfNominationEncouragement, 125,
+                (out TextObject hint) => _fiefSurvey.Hint(_currentQueryVoterClan, out hint), null);
 
             starter.AddPlayerLine("fief_query_push_other", "fief_query_player_choice", "fief_candidate_list_response",
                 "{=BC_Fief_Delib_PushOther}I would prefer another lord to receive this fief.",
@@ -1756,10 +1771,10 @@ namespace BellumCivile.Behaviors
                     $"fief_query_push_candidate_{slot}",
                     "fief_candidate_list_choice",
                     "fief_candidate_selected_response",
-                    FiefCandidatePushText(slot),
+                    "{FC" + slot + "N}",
                     () => FiefCandidatePushCondition(slot),
-                    () => FiefCandidatePushAction(slot),
-                    120 - slot, null, null);
+                    () => FiefCandidatePushAction(slot), 120 - slot,
+                    (out TextObject hint) => _fiefSurvey.Hint(GetCandidateFromSelectionPage(slot), out hint), null);
             }
 
             starter.AddPlayerLine("fief_candidate_list_more", "fief_candidate_list_choice", "fief_candidate_list_response",
@@ -1772,17 +1787,15 @@ namespace BellumCivile.Behaviors
                 "{=BC_Fief_Delib_CandidateListBack}Never mind. Let us discuss another approach.",
                 null, ClearFiefCandidateSelection, 70, null, null);
 
-            starter.AddDialogLine("fief_candidate_selected_npc_self", "fief_candidate_selected_response", "fief_query_player_choice",
-                "{=BC_Fief_Delib_CandidateSelectedResponseSelf}Very well. I am listening, why should I back your claim?",
-                FiefSelectedCandidateIsPlayerCondition,
-                null,
-                110, null);
-
             starter.AddDialogLine("fief_candidate_selected_npc", "fief_candidate_selected_response", "fief_query_player_choice",
-                "{=BC_Fief_Delib_CandidateSelectedResponse}Very well. I am listening, why should I back the claim of {SELECTED_CANDIDATE_NAME}?",
-                FiefSelectedCandidateIsOtherCondition,
-                null,
-                100, null);
+                "{=BC_Preview_NomineeReply}{BC_NOMINEE_REPLY}", () =>
+                {
+                    Clan selected = ResolveClan(_selectedBribeCandidateClanId);
+                    if (selected?.Leader == null) return false;
+                    MBTextManager.SetTextVariable("BC_NOMINEE_REPLY",
+                        _fiefSurvey.Reply(selected, _currentQueryVoterClan, _currentQueryNominee, false));
+                    return true;
+                }, null, 100, null);
 
             starter.AddPlayerLine("fief_query_try_persuasion", "fief_query_player_choice", "fief_persuasion_response",
                 "{=BC_Fief_Delib_TryPersuasion}Perhaps I can convince you to change your mind.",
@@ -1941,20 +1954,10 @@ namespace BellumCivile.Behaviors
             return Hero.OneToOneConversationHero == null;
         }
 
-        private static string FiefCandidatePushText(int slot) =>
-            slot == 0 ? "{=BC_Fief_Delib_PushCandidate0}I would prefer {FC0N} to receive this fief."
-          : slot == 1 ? "{=BC_Fief_Delib_PushCandidate1}I would prefer {FC1N} to receive this fief."
-          : slot == 2 ? "{=BC_Fief_Delib_PushCandidate2}I would prefer {FC2N} to receive this fief."
-          : slot == 3 ? "{=BC_Fief_Delib_PushCandidate3}I would prefer {FC3N} to receive this fief."
-                      : "{=BC_Fief_Delib_PushCandidate4}I would prefer {FC4N} to receive this fief.";
-
         private bool FiefMenuEntryCondition()
         {
             Hero npc = Hero.OneToOneConversationHero;
-            if (npc?.Clan == null) return false;
-            if (npc.Clan == Clan.PlayerClan) return false;
-            if (Clan.PlayerClan.Kingdom == null) return false;
-            if (npc.Clan.Kingdom != Clan.PlayerClan.Kingdom) return false;
+            if (!CourtDeliberationPreview.CanDiscuss(npc, Clan.PlayerClan?.Kingdom)) return false;
             RefreshFiefConversationPendingKeys();
             return _conversationPendingKeys.Count > 0;
         }
@@ -2050,8 +2053,19 @@ namespace BellumCivile.Behaviors
                 && (_fiefBribedVotes.ContainsKey(BribeKey(kingdom, settlement, npc.Clan))
                     || _fiefBribedCandidateVotes.ContainsKey(BribeKey(kingdom, settlement, npc.Clan)));
 
-            _currentQueryNominee = GetNominatedCandidate(kingdom, settlement, npc.Clan);
-            _currentQueryCandidates = GetCurrentNominationRanking(kingdom, settlement, 5);
+            var eligible = FiefNominationHelper.GetEligibleCandidates(kingdom, settlement, GetCurrentExcludedClan());
+            _fiefEligibility = eligible;
+            var candidates = eligible.ToDictionary(c => c.StringId);
+            Clan Nominee(Clan house) => _fiefNomineeByVoter.TryGetValue(BribeKey(kingdom, settlement, house), out string id)
+                && candidates.TryGetValue(id, out var nominee) ? nominee : null;
+            _currentQueryNominee = Nominee(npc.Clan);
+            _fiefSurvey = new NominationSurvey(GetRankedNominatedCandidateIds(kingdom, settlement, eligible, 3)
+                .Select(id => candidates[id]), null,
+                kingdom.Clans.Where(c => FiefNominationHelper.IsValidVoter(c, kingdom)), Nominee,
+                house => _fiefBribedCandidateVotes.ContainsKey(BribeKey(kingdom, settlement, house)));
+            _currentQueryCandidates = GetSelectableFiefCandidates(eligible);
+            MBTextManager.SetTextVariable("BC_FIEF_MY_COUNT", CourtDeliberationPreview.Count(_fiefSurvey.Count(Clan.PlayerClan)));
+            MBTextManager.SetTextVariable("BC_FIEF_YOUR_COUNT", CourtDeliberationPreview.Count(_fiefSurvey.Count(npc.Clan)));
 
             string selfCandidateBlock = GetPlayerCandidateBlockReason();
             if (!string.IsNullOrEmpty(selfCandidateBlock))
@@ -2087,7 +2101,9 @@ namespace BellumCivile.Behaviors
             if (candidate?.Leader == null)
                 return false;
 
-            MBTextManager.SetTextVariable($"FC{slot}N", candidate.Leader.Name?.ToString() ?? candidate.Name?.ToString() ?? candidate.StringId);
+            var line = new TextObject("{=BC_Preview_FiefOther}I would have {NAME} receive this fief.")
+                .SetTextVariable("NAME", candidate.Leader.Name);
+            MBTextManager.SetTextVariable($"FC{slot}N", CourtDeliberationPreview.WithCount(line, _fiefSurvey.Count(candidate)));
             return true;
         }
 
@@ -2114,14 +2130,14 @@ namespace BellumCivile.Behaviors
             if (slot < 0)
                 return null;
 
-            List<Clan> candidates = GetSelectableFiefCandidates();
+            List<Clan> candidates = _currentQueryCandidates;
             int index = _candidateSelectionPage * 5 + slot;
             return index >= 0 && index < candidates.Count ? candidates[index] : null;
         }
 
         private bool FiefCandidateListMoreCondition()
         {
-            List<Clan> candidates = GetSelectableFiefCandidates();
+            List<Clan> candidates = _currentQueryCandidates;
             return (_candidateSelectionPage + 1) * 5 < candidates.Count;
         }
 
@@ -2577,7 +2593,7 @@ namespace BellumCivile.Behaviors
             Clan voter = _currentQueryVoterClan ?? Hero.OneToOneConversationHero?.Clan;
             Clan candidate = ResolveClan(_selectedBribeCandidateClanId);
 
-            if (kingdom != null && settlement != null && voter != null && candidate != null)
+            if (voter != null && CanNominate(kingdom, settlement, candidate))
                 VotePledgeService.TryCommit(voter, kingdom, VotePledgeService.FiefKey(kingdom, settlement, voter),
                     () => SetBribedCandidateVote(kingdom, settlement, voter, candidate));
 
@@ -2615,7 +2631,7 @@ namespace BellumCivile.Behaviors
             if (_fiefSelfEncouragementUsed.ContainsKey(pendingKey))
                 return false;
 
-            return FiefNominationHelper.IsValidCandidate(voter, kingdom, GetCurrentExcludedClan());
+            return _fiefEligibility.Contains(voter);
         }
 
         private void ApplyNpcSelfNominationEncouragement()
@@ -2666,12 +2682,12 @@ namespace BellumCivile.Behaviors
             if (_currentQueryAlreadyBribed || _currentQuerySettlement == null || Clan.PlayerClan?.Kingdom == null)
                 return false;
 
-            return GetSelectableFiefCandidates().Count > 0;
+            return _currentQueryCandidates.Count > 0;
         }
 
         private void OpenFiefCandidateSelectionInquiry()
         {
-            List<Clan> candidates = GetSelectableFiefCandidates();
+            List<Clan> candidates = _currentQueryCandidates;
             if (candidates.Count == 0)
                 return;
 
@@ -2721,7 +2737,15 @@ namespace BellumCivile.Behaviors
             BellumCivileNotifications.ShowPersonal(text, BellumNotificationColors.Neutral);
         }
 
-        private List<Clan> GetSelectableFiefCandidates()
+        internal bool CanNominate(Kingdom kingdom, Settlement settlement, Clan candidate)
+        {
+            if (!VotePledgeService.IsEligible(candidate, kingdom) || settlement == null || settlement.MapFaction != kingdom) return false;
+            _pendingFiefExclude.TryGetValue(PendingKey(kingdom, settlement), out var id);
+            Clan excluded = string.IsNullOrEmpty(id) ? null : ResolveClan(id);
+            return FiefNominationHelper.GetEligibleCandidates(kingdom, settlement, excluded).Contains(candidate);
+        }
+
+        private List<Clan> GetSelectableFiefCandidates(IReadOnlyList<Clan> eligible)
         {
             Kingdom kingdom = Clan.PlayerClan?.Kingdom;
             Settlement settlement = _currentQuerySettlement;
@@ -2730,11 +2754,10 @@ namespace BellumCivile.Behaviors
             if (kingdom == null || settlement == null || voter == null)
                 return new List<Clan>();
 
-            Clan excluded = GetCurrentExcludedClan();
             Clan capturerClan = ResolveStoredCapturerClan(PendingKey(kingdom, settlement));
             var factionManager = Campaign.Current?.GetCampaignBehavior<FactionManagerBehavior>();
 
-            return FiefNominationHelper.GetEligibleCandidates(kingdom, settlement, excluded)
+            return eligible
                 .Where(c => c != Clan.PlayerClan && c != voter)
                 .Select(c => new
                 {
@@ -2794,6 +2817,7 @@ namespace BellumCivile.Behaviors
             if (Clan.PlayerClan.Kingdom != kingdom) return "player_wrong_kingdom";
             if (Clan.PlayerClan.IsEliminated) return "player_clan_eliminated";
             if (Clan.PlayerClan.IsUnderMercenaryService) return "player_clan_mercenary";
+            if (!_fiefEligibility.Contains(Clan.PlayerClan)) return "outside_eligible_candidates";
 
             return "";
         }

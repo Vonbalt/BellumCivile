@@ -46,6 +46,7 @@ namespace BellumCivile.Behaviors
         private readonly Dictionary<string, PersuasionOptionArgs> _expelPersuasionOptions = new Dictionary<string, PersuasionOptionArgs>();
 
         private float  _queriedScore;
+        private MotionSurvey _expulsionSurvey;
         private bool   _swayToExpel;
         private bool   _currentQueryAlreadyBribed;
         private Clan   _currentQueryTargetClan;
@@ -155,14 +156,14 @@ namespace BellumCivile.Behaviors
 
         public int? GetBribedVote(Kingdom kingdom, Clan targetClan, Clan voterClan)
         {
-            if (kingdom == null || targetClan == null || voterClan == null) return null;
+            if (kingdom == null || targetClan == null || voterClan == null || targetClan == voterClan) return null;
             if (_expelBribedOverrides.TryGetValue(BribeKey(kingdom, targetClan, voterClan), out int score)) return score;
             return null;
         }
 
         public void SetBribedVote(Kingdom kingdom, Clan targetClan, Clan voterClan, int score)
         {
-            if (kingdom == null || targetClan == null || voterClan == null) return;
+            if (kingdom == null || targetClan == null || voterClan == null || targetClan == voterClan) return;
             _expelBribedOverrides[BribeKey(kingdom, targetClan, voterClan)] = score;
             VotePledgeService.Invalidate();
         }
@@ -698,16 +699,25 @@ namespace BellumCivile.Behaviors
                 null,
                 200, null);
 
+            MotionSurvey.Register(starter, "expulsion_query_player_choice", () => _expulsionSurvey);
             starter.AddDialogLine("expulsion_query_already_bribed", "expulsion_query_response", "expulsion_query_player_choice",
-                "{=BC_Expul_AlreadyBribed}We have already reached an arrangement regarding this matter. My position is set.",
-                () => _currentQueryAlreadyBribed, null, 120, null);
+                "{=BC_Preview_ExilePromise}{BC_EXILE_PROMISE}",
+                () =>
+                {
+                    if (!_currentQueryAlreadyBribed) return false;
+                    bool expel = GetBribedVote(Clan.PlayerClan.Kingdom, _currentQueryTargetClan, Hero.OneToOneConversationHero.Clan) > 0;
+                    MBTextManager.SetTextVariable("BC_EXILE_PROMISE", new TextObject(expel
+                        ? "{=BC_Preview_ExileFor}As I promised, I shall call for their banishment."
+                        : "{=BC_Preview_ExileAgainst}I gave you my word that I would speak in their defence. I mean to keep it."));
+                    return true;
+                }, null, 120, null);
 
             starter.AddDialogLine("expulsion_query_strongly_support", "expulsion_query_response", "expulsion_query_player_choice",
                 "{=BC_Expul_StrongSupport}I say good riddance. The realm is better without such traitors.",
                 () => _queriedScore > 100f, null, 110, null);
 
             starter.AddDialogLine("expulsion_query_agree", "expulsion_query_response", "expulsion_query_player_choice",
-                "{=BC_Expul_Agree}I lean toward supporting the king's judgment, though I keep an open mind.",
+                "{=BC_Preview_ExileLean}I fear we shall have no peace while they sit among us. Still, I would hear their defence.",
                 () => _queriedScore > 10f, null, 100, null);
 
             starter.AddDialogLine("expulsion_query_neutral", "expulsion_query_response", "expulsion_query_player_choice",
@@ -719,7 +729,7 @@ namespace BellumCivile.Behaviors
                 () => _queriedScore >= -100f, null, 80, null);
 
             starter.AddDialogLine("expulsion_query_strongly_oppose", "expulsion_query_response", "expulsion_query_player_choice",
-                "{=BC_Expul_StrongOppose}I will not raise my hand against an innocent lord. The king oversteps.",
+                "{=BC_Preview_ExileNo}I will not see a whole house driven from its lands on the strength of such accusations.",
                 null, null, 70, null);
 
             // -------------------- Player choices after hearing the stance --------------------
@@ -898,12 +908,7 @@ namespace BellumCivile.Behaviors
         private bool ExpulsionMenuEntryCondition()
         {
             Hero npc = Hero.OneToOneConversationHero;
-            if (npc?.Clan == null) return false;
-            if (npc.Clan == Clan.PlayerClan) return false;
-            if (npc.Clan.IsUnderMercenaryService) return false;
-            if (npc.Clan.IsMinorFaction && npc.Clan != Clan.PlayerClan) return false;
-            if (Clan.PlayerClan.Kingdom == null) return false;
-            if (npc.Clan.Kingdom != Clan.PlayerClan.Kingdom) return false;
+            if (!CourtDeliberationPreview.CanDiscuss(npc, Clan.PlayerClan?.Kingdom)) return false;
             RefreshExpulsionConversationPendingKeys();
             return _conversationPendingKeys.Count > 0;
         }
@@ -932,7 +937,8 @@ namespace BellumCivile.Behaviors
 
             string prefix = KingdomPrefix(kingdom);
             _conversationPendingKeys = _pendingExpelDate
-                .Where(kv => kv.Key.StartsWith(prefix) && TryResolvePendingExpulsionForConversation(kingdom, kv.Key, out _))
+                .Where(kv => kv.Key.StartsWith(prefix) && TryResolvePendingExpulsionForConversation(kingdom, kv.Key, out Clan target)
+                    && target != Hero.OneToOneConversationHero?.Clan)
                 .OrderBy(kv => kv.Value)
                 .Select(kv => kv.Key)
                 .ToList();
@@ -991,6 +997,8 @@ namespace BellumCivile.Behaviors
 
         private void ExpulsionMenuSlotAction(int slot)
         {
+            _expulsionSurvey = null;
+            _currentQueryAlreadyBribed = false;
             int index = (_conversationPendingPage * DeliberationDialogueHelper.PageSize) + slot;
             if (index < 0 || index >= _conversationPendingKeys.Count) return;
 
@@ -1016,6 +1024,11 @@ namespace BellumCivile.Behaviors
             Kingdom kingdom = Clan.PlayerClan.Kingdom;
             _currentQueryAlreadyBribed = kingdom != null
                 && _expelBribedOverrides.ContainsKey(BribeKey(kingdom, targetClan, npc.Clan));
+            _expulsionSurvey = new MotionSurvey(kingdom, "{=BC_Preview_Banish}Banish the house", "{=BC_Preview_Defend}Defend the house",
+                house => MotionSurvey.Stance(ExpulsionVoteAIPatch.CalculateSupportScore(targetClan, proposerClan, house, factionManager)),
+                house => GetBribedVote(kingdom, targetClan, house) ?? 0,
+                "{=BC_Preview_BanishYes}Even some of their old friends have fallen silent. I fear there will be few to plead for them when the court assembles.",
+                "{=BC_Preview_BanishNo}They still have friends at court. And even among their enemies there are those who fear their own house might be next.");
         }
 
         private bool ExpulsionPendingSelectionHasMore() =>

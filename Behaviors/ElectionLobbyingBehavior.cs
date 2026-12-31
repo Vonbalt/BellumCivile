@@ -42,9 +42,7 @@ namespace BellumCivile.Behaviors
             store.SyncData("BC_ElectionLobbyingAttempts", ref _attempts);
             _attempts = _attempts ?? new Dictionary<string, CampaignTime>();
         }
-        private bool Entry() => Hero.OneToOneConversationHero?.Clan != null
-            && Hero.OneToOneConversationHero.Clan != Clan.PlayerClan && !Clan.PlayerClan.IsUnderMercenaryService
-            && Hero.OneToOneConversationHero.Clan.Kingdom == Clan.PlayerClan.Kingdom
+        private bool Entry() => CourtDeliberationPreview.CanDiscuss(Hero.OneToOneConversationHero, Clan.PlayerClan?.Kingdom)
             && ElectiveSuccessionBehavior.UsesElection(Clan.PlayerClan.Kingdom);
         private void Begin()
         {
@@ -169,15 +167,64 @@ namespace BellumCivile.Behaviors
         {
             int index = _page * 4 + slot;
             if (index >= _candidates.Count) return false;
-            MBTextManager.SetTextVariable("EL_NAME" + slot, _candidates[index] == Hero.MainHero
-                ? new TextObject("{=BC_Fief_Delib_PushPlayer}I would like to nominate myself for such an honor.")
-                : _candidates[index].Name);
+            var candidate = _candidates[index];
+            var name = candidate == Hero.MainHero
+                ? new TextObject("{=BC_Preview_CrownMe}I would ask you to support my claim to the Crown.") : candidate.Name;
+            bool finalist = _ballot.Finalists.Contains(candidate);
+            MBTextManager.SetTextVariable("EL_NAME" + slot, new TextObject(finalist
+                ? "{=BC_Preview_ElectStand}{NAME} ({SHARE}% support)"
+                : "{=BC_Preview_ElectOutside}{NAME} ({SHARE}% in nominations)")
+                .SetTextVariable("NAME", name).SetTextVariable("SHARE", Share(candidate, !finalist)));
+            return true;
+        }
+
+        private string Share(Hero candidate, bool nominations)
+        {
+            double total = _ballot.TotalWeight;
+            double weight = nominations ? _ballot.Votes.Where(v => v.Nominee == candidate).Sum(v => v.Weight)
+                : _ballot.Support(candidate);
+            return (total > 0 ? 100 * weight / total : 0).ToString("0.#");
+        }
+
+        private bool ElectionHint(int slot, out TextObject hint)
+        {
+            hint = null;
+            int index = _page * 4 + slot;
+            if (_ballot == null || index >= _candidates.Count) return false;
+            Hero candidate = _candidates[index];
+            bool finalist = _ballot.Finalists.Contains(candidate);
+            var nominations = _ballot.Votes.Where(v => v.Nominee == candidate);
+            bool Promised(ElectiveCommitment vote) => vote.Source == "bribed" || vote.Source == "persuaded";
+            var heading = new TextObject(finalist
+                ? "{=BC_Preview_ElectFinal}Finalist: {NAME}\nNomination strength: {NOM}%\nElectoral support: {SUP}%"
+                : "{=BC_Preview_ElectUnlisted}{NAME} is outside the final three.\nNomination strength: {NOM}%")
+                .SetTextVariable("NAME", candidate.Name).SetTextVariable("NOM", Share(candidate, true))
+                .SetTextVariable("SUP", Share(candidate, false));
+            string details = CourtDeliberationPreview.Row("{=BC_Preview_Pledged}Pledged", nominations.Where(Promised).Select(v => v.Clan))
+                + CourtDeliberationPreview.Row("{=BC_Preview_Nominating}Nominating", nominations.Where(v => !Promised(v)).Select(v => v.Clan));
+            if (finalist)
+                details += CourtDeliberationPreview.Row("{=BC_Preview_ElectBacking}Backing in the final vote",
+                    _ballot.Votes.Where(v => v.Supported == candidate).Select(v => v.Clan));
+            if (!_ballot.Completed && !_ballot.Frozen && _until.IsFuture)
+                details += "\n\n" + new TextObject("{=BC_Preview_ElectTerm}A pledge lasts until {DATE}, unless the election comes first.")
+                    .SetTextVariable("DATE", _until.ToString());
+            hint = new TextObject("{=!}" + heading + details);
             return true;
         }
         private void Select(int slot)
         {
             _candidate = _candidates[_page * 4 + slot]; _options.Clear();
             MBTextManager.SetTextVariable("EL_CANDIDATE", _candidate.Name);
+            bool self = _candidate == Hero.MainHero;
+            string reply = Vote?.Supported == _candidate
+                ? "{=BC_Preview_ElectAlready}You know where my sympathies lie. But to give my word before the electors gather is another matter."
+                : _candidate == _speaker ? "{=BC_Preview_ElectSpeaker}You would see me wear the crown? Tell me why you think the other houses would follow me."
+                : !_ballot.Finalists.Contains(_candidate)
+                ? self ? "{=BC_Preview_ElectLow}You have a long road to the throne. Why should my house be among the first to ride it with you?"
+                    : "{=BC_Preview_ElectLowOther}There are stronger names before the electors than {EL_CANDIDATE}. What is it you see that they do not?"
+                : self ? "{=BC_Preview_ElectYou}Your name carries weight among the electors. Tell me, then, what sort of reign can we expect of you?"
+                    : "{=BC_Preview_ElectOther}I know who would set {EL_CANDIDATE} upon the throne. Tell me why I should stand among them.";
+            MBTextManager.SetTextVariable("BC_ELECT_ANSWER", new TextObject(reply).SetTextVariable("EL_CANDIDATE", _candidate.Name));
         }
         private bool Stance()
         {

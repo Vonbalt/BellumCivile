@@ -34,6 +34,7 @@ namespace BellumCivile.Patches
         public static float CalculateSupportScore(Clan targetClan, Clan proposerClan, Clan voterClan, FactionManagerBehavior factionManager)
         {
             if (voterClan == null || voterClan.Leader == null || targetClan == null || factionManager == null) return 0f;
+            if (targetClan == voterClan) return -100f;
 
             Kingdom kingdom = voterClan.Kingdom;
             if (kingdom == null) return 0f;

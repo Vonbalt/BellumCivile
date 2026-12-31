@@ -89,7 +89,7 @@ public override TextObject Name     => new TextObject("{=BC_Barter_FiefVoteBribe
             var deliberation = FiefDeliberationBehavior.Current;
             if (_secured || !VotePledgeService.IsBarterParticipant(offerer, other, _voterClan, _kingdom)
                 || deliberation?.HasPendingFiefVoteForSettlement(_kingdom, _settlement) != true
-                || _settlement.MapFaction != _kingdom || !VotePledgeService.IsEligible(_preferredCandidate, _kingdom)) return false;
+                || _settlement.MapFaction != _kingdom || !deliberation.CanNominate(_kingdom, _settlement, _preferredCandidate)) return false;
             return _secured = VotePledgeService.TryCommit(_voterClan, _kingdom,
                 VotePledgeService.FiefKey(_kingdom, _settlement, _voterClan),
                 () => deliberation.SetBribedCandidateVote(_kingdom, _settlement, _voterClan, _preferredCandidate));
