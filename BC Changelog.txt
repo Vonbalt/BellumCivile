@@ -1048,4 +1048,4 @@ Preserved the revised starting allegiances, settlement ownership, political map 
 Fixed an issue where receiving a de facto title grant incorrectly removed the recipient’s claim to its legal ownership.
 Fixed a campaign startup crash affecting Linux players using Proton, caused by premature initialization of Dynastic Continuity patches.
 Fixed cadet branch creation leaving descendants’ spouses behind as retainers instead of transferring their families together.
-Expanded dynastic marriages with voluntary residence at a spouse's court and the formation of cadet branches through cross-clan inheritance.
+Improved dynastic marriages with voluntary residence at a spouse's court and the formation of cadet branches through cross-clan inheritance.
