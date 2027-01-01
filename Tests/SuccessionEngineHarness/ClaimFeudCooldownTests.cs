@@ -707,13 +707,64 @@ internal static partial class ClaimFeudCooldownTests
         List<CourtTitleGrantRecord> Offers(CourtAgendaBehavior office) =>
             Field<List<CourtTitleGrantRecord>>(office, "_tribunalOffers");
 
+        var source = typeof(CourtAgendaBehavior).Assembly.GetType("BellumCivile.CourtTitleGrantObjectiveSource");
+        foreach (bool viaCourt in new[] { true, false })
+        foreach (bool vacant in new[] { true, false })
+        {
+            RoyalCounty(80, viaCourt);
+            var target = viaCourt ? _title : duchy;
+            if (!viaCourt)
+            {
+                _player = _crown;
+                _title.SetDeJureHolder(_other.StringId);
+                _title.SetDeFactoHolder(_other.StringId);
+            }
+            string legal = vacant ? string.Empty : _holder.StringId;
+            target.SetDeJureHolder(legal);
+            target.SetDeFactoHolder(_crown.StringId);
+            Call(_titles, "RebuildRuntimeIndexes", true, false);
+            var rival = _titles.GetStrongestActiveClaim(_claimant, target)
+                ?? _titles.RegisterClaim(_claimant, target, FeudalClaimStrength.Strong, "fixture");
+            var claim = viaCourt
+                ? _titles.RegisterClaim(_other, target, FeudalClaimStrength.Weak, "fabricated_claim", carrierHero: _other.Leader)
+                : _titles.RegisterClaim(_other, target, FeudalClaimStrength.Strong, "former_holder");
+            bool granted;
+            if (viaCourt)
+            {
+                var plan = (CourtTitleGrantRecord)AccessTools.Method(source, "Snapshot")
+                    .Invoke(null, new object[] { _realm, target, _other });
+                plan.Paid = plan.TransferAttempted = true;
+                granted = (bool)Call(_titles, "CompleteCourtTitleGrant", plan, null);
+            }
+            else granted = _titles.TryGrantTitleByRuler(_crown, _other, target, false, out _, out _);
+
+            check(granted && target.DeFactoHolderClanId == _other.StringId && target.DeJureHolderClanId == legal
+                && claim != null && _titles.GetStrongestActiveClaim(_other, target) == claim
+                && rival != null && _titles.GetStrongestActiveClaim(_claimant, target) == rival,
+                $"Possession-only {target.TitleType} grant preserves the recipient's and rival's claims (vacant: {vacant})");
+            var assessment = FeudalTitleUsurpationAssessmentService.Evaluate(_titles, _other, target, false);
+            check(assessment.CanUsurp && assessment.IsLegalRecognition == vacant,
+                $"The {target.TitleType} recipient may still seek {(vacant ? "recognition" : "usurpation")}");
+        }
+
+        foreach (bool includePossession in new[] { true, false })
+        {
+            RoyalCounty(80, false);
+            if (!includePossession) _title.SetDeFactoHolder(_holder.StringId);
+            var claim = _titles.RegisterClaim(_other, _title, FeudalClaimStrength.Strong, "fixture");
+            check(claim != null && _titles.TryGrantTitleByRuler(_crown, _other, _title, false, out _, out _)
+                && _title.DeJureHolderClanId == _other.StringId
+                && _title.DeFactoHolderClanId == (includePossession ? _other : _holder).StringId
+                && _titles.GetStrongestActiveClaim(_other, _title) == null,
+                $"Legal ownership settles the recipient's claim (possession granted: {includePossession})");
+        }
+
         RoyalCounty(29, false);
         check(Punish(_other) && duchy.DeFactoHolderClanId == _crown.StringId && _title.DeFactoHolderClanId == _crown.StringId,
             "Controlling both baronies is insufficient for claimless recognition below +30");
         RoyalCounty(30, false);
         _sovereign = new FeudalTitleRecord("crown_title", "Realm", FeudalTitleType.Kingdom,
             _crown.StringId, _crown.StringId, "", "", _realm.StringId, 0, 0);
-        var source = typeof(CourtAgendaBehavior).Assembly.GetType("BellumCivile.CourtTitleGrantObjectiveSource");
         bool CrownEligible(bool byPossession) => (bool)AccessTools.Method(source, "Eligible")
             .Invoke(null, new object[] { _realm, _title, _other, byPossession });
         check(CrownEligible(true) && !CrownEligible(false),

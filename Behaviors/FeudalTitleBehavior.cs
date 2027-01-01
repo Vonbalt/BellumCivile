@@ -7203,7 +7203,8 @@ namespace BellumCivile.Behaviors
 
         private void RemoveRedundantClaimsForHolder(Clan holderClan, FeudalTitleRecord title)
         {
-            if (holderClan == null || title == null)
+            // Possession alone still requires a claim to establish legal ownership.
+            if (holderClan == null || title == null || title.DeJureHolderClanId != holderClan.StringId)
                 return;
 
             RemoveClaimsForClanToTitle(holderClan, title);
