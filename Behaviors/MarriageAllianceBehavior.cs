@@ -13,7 +13,7 @@ namespace BellumCivile.Behaviors
     /// spouses who created the alliance are still alive. Household-only records prevent native
     /// parent-clan checks from inventing employer alliances without guessing about older weddings.
     /// </summary>
-    public class MarriageAllianceBehavior : CampaignBehaviorBase
+    public partial class MarriageAllianceBehavior : CampaignBehaviorBase
     {
         private const string RecordVersion = "v3";
         private const string LegacyRecordVersion = "v2";
@@ -42,6 +42,9 @@ namespace BellumCivile.Behaviors
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
             CampaignEvents.HeroKilledEvent.AddNonSerializedListener(this, OnHeroKilled);
             CampaignEvents.OnHeroChangedClanEvent.AddNonSerializedListener(this, OnHeroChangedClan);
+            CampaignEvents.TickEvent.AddNonSerializedListener(this, DispatchResidenceOrder);
+            CampaignEvents.OnHeroTeleportationRequestedEvent.AddNonSerializedListener(this,
+                (hero, town, party, detail) => ForgetResidenceTrip(hero));
         }
 
         public override void SyncData(IDataStore dataStore)
@@ -50,6 +53,7 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BellumCivile_MarriageAlliancePairs", ref _marriageAlliancePairs);
             dataStore.SyncData("BellumCivile_MarriageTruceWeddings", ref _marriageTruceWeddings);
             dataStore.SyncData("BellumCivile_MarriageLineageParents", ref _lineageParents);
+            SyncResidence(dataStore);
             if (_lineageParents == null) _lineageParents = new Dictionary<string, string>();
             EnsureCollectionsInitialized();
             if (dataStore.IsLoading) MarkAllianceCacheDirty(invalidateRelationBaseline: false);
@@ -131,6 +135,7 @@ namespace BellumCivile.Behaviors
 
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
+            RegisterResidenceDialogue(starter);
             EnsureCollectionsInitialized();
             PruneInvalidPairs();
         }
@@ -173,6 +178,7 @@ namespace BellumCivile.Behaviors
         private void OnHeroKilled(Hero victim, Hero killer, KillCharacterAction.KillCharacterActionDetail detail, bool showNotification)
         {
             if (victim == null) return;
+            ForgetResidenceTrip(victim);
             // A child conceived before a father's death still follows the agreement.
             if (_lineageParents.Count != 0 && victim.Spouse is Hero spouse && (victim.IsFemale || !spouse.IsPregnant))
                 _lineageParents.Remove(SpouseKey(victim.StringId, spouse.StringId));

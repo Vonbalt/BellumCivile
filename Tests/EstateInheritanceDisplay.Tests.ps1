@@ -55,7 +55,8 @@ Check ($display -notmatch 'DailyTick|HourlyTick|RegisterEvents|\.Shares\.Add\(|s
 $refresh = $mixin.Substring($mixin.IndexOf('public override void OnRefresh()'))
 Check (([regex]::Matches($refresh, 'EstateInheritanceDisplay.BuildHeroEntries\(_hero\)')).Count -eq 1 -and
     $refresh.IndexOf('EstateInheritanceDisplay.BuildHeroEntries(_hero)') -lt
-        $refresh.IndexOf('if (_hero?.Clan == null || _hero.Clan.Leader != _hero)')) 'Inheritance is built once per refresh before the clan-leader-only guard.'
+        $refresh.IndexOf('if (_hero?.Clan == null) return;') -and
+    $refresh.IndexOf('if (_hero?.Clan == null) return;') -lt $refresh.IndexOf('if (_hero.Clan.Leader != _hero) return;')) 'Inheritance is built once per refresh before the clan and clan-leader guards.'
 Check ($refresh.Contains('BellumInheritance.Clear()') -and $refresh.Contains('HasBellumInheritance = BellumInheritance.Count > 0')) 'Refresh clears old inheritance rows and updates empty-state visibility.'
 Check ($xml.SelectNodes("//ListPanel[@IsVisible='@HasBellumInheritance']").Count -eq 1 -and
     $xml.SelectNodes("//GridWidget[@DataSource='{BellumInheritance}' and @ColumnCount='2']").Count -eq 1 -and
@@ -70,7 +71,9 @@ Check ($labels[0].DoNotAcceptEvents -eq 'true' -and $link.LocalName -eq 'ButtonW
 Check ($xml.SelectNodes("//*[@Id='AlliesDivider']").Count -eq 1 -and
     !($xml.SelectNodes('//*[@Id]') | Group-Object Id | Where-Object Count -gt 1)) 'The vanilla allies divider remains and prefab IDs are unique.'
 $ids = [regex]::Matches($display, '\{=([^}]+)\}') | ForEach-Object { $_.Groups[1].Value }
-Check (@($ids | Where-Object { $_ -notlike 'BC_EstatePreview_*' }).Count -eq 0) 'Every new display localization ID uses BC_EstatePreview_*.'
+Check (@($ids | Where-Object { $_ -notlike 'BC_EstatePreview_*' -and $_ -notin @('BC_Grant_Received','BC_Grant_ReceivedFrom') }).Count -eq 0) 'Estate display strings use preview keys or the two existing advance-receipt labels.'
+Check ($heroShares.Contains('BranchProspect(share)') -and $display.Contains('BranchProspect(branch)') -and
+    $display.Contains('BC_EstatePreview_BranchExpected') -and $display.Contains('BC_EstatePreview_BranchFounded')) 'Both hero and house distinguish a projected marital branch from a founded house.'
 $strings = [xml](Read 'ModuleData/Languages/EN/strings.xml')
 $sources = $display + (Read 'UI/EncyclopediaHeroFeudalTitlesMixin.cs') + (Read 'Patches/EncyclopediaClanSuccessionPatch.cs') + (Read 'Behaviors/PartitionCrossClanInheritance.cs')
 $localized = [regex]::Matches($sources, '"\{=(BC_Estate(?:Preview|Inheritance)_[^}]+)\}([^"\r\n]*)"')

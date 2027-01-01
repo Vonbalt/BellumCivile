@@ -149,12 +149,24 @@ namespace BellumCivile
                 && share.Heir == hero && !share.IsEscheat && (!pending || !share.Completed)))
             {
                 string context = FromEstate(record, pending);
+                if (share.BranchFamily != null)
+                    context += "\n" + BranchProspect(share);
                 List<Asset> assets = GetAssets(record, share, pending);
                 if (assets.Count == 0 && pending)
                     assets.Add(new Asset(new TextObject("{=BC_EstatePreview_SettlementPending}Estate settlement outstanding").ToString()));
                 foreach (Asset asset in assets)
                     entries.Add(HeroEntry(asset, context));
             }
+        }
+
+        private static string BranchProspect(CrossClanEstateShare share)
+        {
+            if (share.CadetPlan?.CadetInitialized == true)
+                return new TextObject("{=BC_EstatePreview_BranchFounded}New house: {HOUSE}")
+                    .SetTextVariable("HOUSE", HouseName(share.CadetPlan.Cadet)).ToString();
+            return new TextObject("{=BC_EstatePreview_BranchExpected}Expected to found a branch of {HOUSE} at {SEAT}.")
+                .SetTextVariable("HOUSE", HouseName(share.BranchFamily))
+                .SetTextVariable("SEAT", Settlement.Find(share.BranchSeatId)?.Name ?? TextObject.GetEmpty()).ToString();
         }
 
         private static StringPairItemVM HeroEntry(Asset asset, string context)
@@ -205,6 +217,8 @@ namespace BellumCivile
                         text.SetTextVariable("BENEFICIARY", beneficiary);
                         beneficiary = text.ToString();
                     }
+                    var branch = group.FirstOrDefault(s => s.BranchFamily != null);
+                    if (branch != null) beneficiary += "\n" + BranchProspect(branch);
                 }
                 rows.Add(Paragraph(beneficiary + "\n" + FromEstate(record, pending) + "\n"
                     + (assets.Count > 0 ? SummarizeAssets(assets)

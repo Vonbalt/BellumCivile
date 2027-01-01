@@ -286,24 +286,33 @@ namespace BellumCivile.Behaviors
             }
             if (share.Recipient == null)
             {
-                if (share.CadetPlan != null || (heir.Clan == record.Source && !share.Primary && heir != record.Source.Leader
+                ReviewMaritalBranch(record, share, titles);
+                if (share.CadetPlan != null || share.BranchFamily != null || (heir.Clan == record.Source && !share.Primary && heir != record.Source.Leader
                     && heir != Hero.MainHero && heir != RegencyBehavior.Instance?.GetLegalClanHead(record.Source)))
                 {
+                    if (share.BranchFamily != null && share.CadetPlan?.Cadet == null)
+                    {
+                        var seat = Settlement.Find(share.BranchSeatId);
+                        if (seat?.SiegeEvent != null || seat?.Party?.MapEvent != null)
+                        { ReportEstateShare(record, share, "awaiting battle at founding seat"); return; }
+                    }
                     if (share.CadetPlan == null)
                     {
+                        // Founders and dependants leave the birth house. Only the death
+                        // estate below supplies property, money and inherited claims.
                         var draft = new CrownAccessionRecord
                         {
                             Realm = record.PolicyVersion > 0 && share.DomesticOnly
                                 ? CrownAccessionBehavior.Instance?.ResolveEstateRealm(record.Realm) ?? record.Realm
                                 : record.Realm,
-                            PreviousHouse = record.Source,
+                            PreviousHouse = share.BranchFamily ?? record.Source,
                             Predecessor = record.Deceased,
                             Heir = heir,
                             CadetId = "bc_partition_estate_" + Guid.NewGuid().ToString("N"),
-                            EndowmentFiefs = share.Fiefs.ToList(),
+                            EndowmentFiefs = share.Fiefs.OrderByDescending(id => id == share.BranchSeatId).ToList(),
                             Household = { heir.StringId }
                         };
-                        draft.CadetNamingSettlementId = share.PrimaryFiefId;
+                        draft.CadetNamingSettlementId = share.BranchSeatId ?? share.PrimaryFiefId;
                         draft.CadetName = PreviewAbdicationCadetName(draft);
                         share.CadetPlan = draft;
                     }
@@ -314,9 +323,11 @@ namespace BellumCivile.Behaviors
                     { ReportEstateShare(record, share, "awaiting the founding household"); return; }
                     if (!PrepareAbdicationCadet(share.CadetPlan))
                     { ReportEstateShare(record, share, "awaiting cadet preparation: " + share.CadetPlan.AbdicationFailure); return; }
-                    titles.MoveCrownHeirClaims(heir, record.Source, heir.Clan);
+                    titles.MoveCrownHeirClaims(heir, share.CadetPlan.EndowmentHouse, heir.Clan);
                 }
                 share.Recipient = heir.Clan;
+                if (share.BranchFamily != null && share.CadetPlan?.Cadet == share.Recipient)
+                    ApplyCadetParentRelationBonus(share.Recipient, share.BranchFamily);
             }
             Clan recipient = share.Recipient;
             if (!share.IsEscheat && (recipient != heir.Clan || recipient.IsEliminated))
@@ -413,12 +424,16 @@ namespace BellumCivile.Behaviors
             if (recipient != record.Source && (share.DeliveredTitles.Count > 0 || share.DeliveredFiefs.Count > 0
                 || share.GoldPayment.EndowmentGold > 0))
             {
-                var message = new TextObject(share.IsEscheat
+                bool founded = share.BranchFamily != null && recipient == share.CadetPlan?.Cadet && !share.BeneficiaryReconciled;
+                var message = new TextObject(founded
+                    ? "{=BC_EstateInheritance_Branch}Upon the death of {PARENT}, {HEIR} inherited {ESTATE} from {HOUSE} and founded {RECIPIENT}, a new branch of {FAMILY}."
+                    : share.IsEscheat
                     ? "{=BC_EstateInheritance_Reverted}Following the death of {PARENT}, {ESTATE} of {HOUSE} reverted to {RECIPIENT}, the ruling house of {REALM}, because no eligible blood heir remained within the realm."
                     : "{=BC_EstateInheritance_Delivered}Following the death of {PARENT}, {HEIR} inherited {ESTATE} from {HOUSE}. The inheritance is now held by {RECIPIENT} in {REALM}.");
                 message.SetTextVariable("PARENT", record.Deceased.Name);
                 message.SetTextVariable("HEIR", heir.Name);
                 message.SetTextVariable("HOUSE", record.Source.Name);
+                if (founded) message.SetTextVariable("FAMILY", share.BranchFamily.Name);
                 message.SetTextVariable("RECIPIENT", recipient.Name);
                 message.SetTextVariable("ESTATE", DescribeDeliveredEstate(share, titles, recipient));
                 message.SetTextVariable("REALM", recipient.Kingdom?.Name
@@ -463,7 +478,10 @@ namespace BellumCivile.Behaviors
                 || !plan.Household.Contains(plan.Heir.StringId)
                 || plan.Household.Any(id => id != plan.Heir.StringId && CrownAccessionBehavior.ResolveAbdicationHero(id) == null))
                 return false;
-            var members = CadetHousehold(plan.EndowmentHouse, plan.Heir, shares.Where(s => s != null).Select(s => s.Heir));
+            var reserved = shares.Where(s => s != null).Select(s => s.Heir);
+            if (shares.Any(s => s?.CadetPlan == plan && s.BranchFamily != null))
+                reserved = reserved.Concat(ProtectedHouseHeirs(plan.EndowmentHouse));
+            var members = CadetHousehold(plan.EndowmentHouse, plan.Heir, reserved);
             plan.Household = members.Select(h => h.StringId).ToList();
             return !members.Any(CadetMemberBusy);
         }
@@ -473,7 +491,9 @@ namespace BellumCivile.Behaviors
             var plan = share.CadetPlan;
             if (plan?.Household == null) return;
             var otherHeirs = new HashSet<Hero>(estate.Shares.Where(s => s != null && s != share).Select(s => s.Heir));
-            Hero legalHead = RegencyBehavior.Instance?.GetLegalClanHead(estate.Source);
+            Clan household = plan.EndowmentHouse ?? estate.Source;
+            if (share.BranchFamily != null) otherHeirs.UnionWith(ProtectedHouseHeirs(household));
+            Hero legalHead = RegencyBehavior.Instance?.GetLegalClanHead(household);
             plan.Household.RemoveAll(id =>
             {
                 if (id == plan.Heir?.StringId) return false;
@@ -481,9 +501,9 @@ namespace BellumCivile.Behaviors
                 // Unresolved references still defer preparation. Already-transferred living
                 // members stay put; only unexecuted dependant moves are reconciled.
                 if (member == null || (member.IsAlive && plan.Cadet != null && member.Clan == plan.Cadet)) return false;
-                bool remove = member.IsDead || otherHeirs.Contains(member) || member == estate.Source.Leader
+                bool remove = member.IsDead || otherHeirs.Contains(member) || member == household.Leader
                     || member == legalHead || member == Hero.MainHero
-                    || (member.Clan != null && member.Clan != estate.Source)
+                    || (member.Clan != null && member.Clan != household)
                     || CrownAccessionBehavior.Instance?.IsPendingCrownHeir(member) == true;
                 if (remove)
                     BellumCivileLogger.Log($"Estate cadet dependant retained outside household; cadet={plan.CadetId}; heir={plan.Heir?.StringId}; member={id}; current_house={member.Clan?.StringId}; separate_beneficiary={otherHeirs.Contains(member)}.");

@@ -53,5 +53,8 @@ namespace BellumCivile
         [SaveableField(23)] public bool DomesticOnly;
         [SaveableField(24)] public bool IsEscheat;
         [SaveableField(25)] public bool ReceivesGold;
+        // Only newly projected estates can nominate a branch. Never infer one on loading an older journal.
+        [SaveableField(26)] public Clan BranchFamily;
+        [SaveableField(27)] public string BranchSeatId;
     }
 }

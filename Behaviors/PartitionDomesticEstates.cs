@@ -105,6 +105,8 @@ namespace BellumCivile.Behaviors
                         new SuccessionLawSet(estate.GenderLaw, estate.SuccessionLaw)).FirstOrDefault(Valid);
                 replacement = replacement ?? (estate.DomesticHeirs ?? new List<Hero>()).FirstOrDefault(Valid);
                 share.Heir = replacement;
+                share.BranchFamily = null;
+                share.BranchSeatId = null;
                 share.Recipient = null;
                 share.CadetPlan = null;
                 share.BeneficiaryReconciled = true;

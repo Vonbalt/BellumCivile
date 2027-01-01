@@ -166,6 +166,12 @@ namespace BellumCivile
             var paidHeirs = new HashSet<Hero>();
             foreach (var share in record.Shares)
                 share.ReceivesGold = !share.IsEscheat && paidHeirs.Add(share.Heir);
+            if (partition && !ruling && roots.Count == 0 && record.Shares.All(s => s.DomesticOnly))
+            {
+                var principal = record.Shares.FirstOrDefault(s => s.Primary && !s.IsEscheat);
+                if (principal != null && principal.Heir?.Clan != source && principal.Fiefs.Count > 0)
+                    PartitionSuccessionBehavior.ProjectMaritalBranch(record, principal, titles);
+            }
             return HasCompleteManifest(record, estateTitles, fiefs.Select(f => f.Settlement.StringId)) ? record : null;
         }
 

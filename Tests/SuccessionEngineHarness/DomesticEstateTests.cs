@@ -1213,6 +1213,7 @@ internal static partial class DomesticEstateTests
                     "another hourly pass cannot issue a second receipt");
             });
             RunGrantHouseholdCases(Case, Patch);
+            RunMaritalBranchCases(Case, Patch, Getter, harmony);
         }
         finally
         {

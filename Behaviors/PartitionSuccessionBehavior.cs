@@ -691,6 +691,7 @@ namespace BellumCivile.Behaviors
                     Campaign.Current.GetCampaignBehavior<DynasticClaimBehavior>()?.RegisterCadetDynasticTie(
                         cadet, heir, record.Realm, parent, record.GrantRootId != null ? "family_grant_cadet"
                             : record.ChallengeConcession ? "succession_concession_cadet"
+                            : record.CadetId.StartsWith("bc_partition_estate_", StringComparison.Ordinal) ? "partition_cadet"
                             : record.IsAbdication ? "abdication_cadet" : "crown_accession_cadet");
                 record.CadetAnnounced = true;
                 CampaignEventDispatcher.Instance.OnClanCreated(cadet, isCompanion: false);

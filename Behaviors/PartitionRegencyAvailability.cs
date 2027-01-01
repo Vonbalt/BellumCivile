@@ -78,6 +78,8 @@ namespace BellumCivile.Behaviors
                 // Delivery receipts remain attached to the share. Only its undelivered
                 // remainder follows a viable beneficiary or reverts to the Crown.
                 share.Heir = successor;
+                share.BranchFamily = null;
+                share.BranchSeatId = null;
                 share.Recipient = null;
                 share.CadetPlan = null;
                 share.BeneficiaryReconciled = true;
