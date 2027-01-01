@@ -93,11 +93,16 @@ namespace BellumCivile.Behaviors
                         .SetEquals(current.Settlements.Select(s => s.StringId)))
                 { reason = "captured house state changed before founder creation"; return false; }
             }
+            var shares = pending.MixedEstate?.Shares ?? pending.EstateShares;
+            var household = CadetHousehold(journal.RetainedHouse, journal.Heir,
+                shares?.Select(s => s.Heir) ?? pending.CrownPromotions.Select(p => p.Heir));
+            if (household.Any(CadetMemberBusy))
+            { reason = "founding household is temporarily unavailable"; return false; }
             if (!journal.TryBeginFounderCreation()) return false;
             try
             {
                 var created = CreatePartitionCadetAtResidence(journal.RetainedHouse, journal.Parent,
-                    journal.Heir, residence, journal.CrownId, true, journal);
+                    journal.Heir, residence, journal.CrownId, true, journal, household);
                 if (journal.TryRecoverFounder(created))
                 {
                     placeholders[0].Transfer = RealmUnionSnapshotService.CaptureClan(created);

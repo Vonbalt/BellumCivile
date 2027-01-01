@@ -115,6 +115,20 @@ namespace BellumCivile.Behaviors
         internal static Clan ChildrenHouse(Hero mother, Hero father) =>
             mother?.Clan == father?.Clan ? mother?.Clan : AgreedLineage(mother, father) ?? mother?.Clan;
 
+        // The wedding record keeps both original houses, even after a grant changes them.
+        internal bool MarriedIntoHouseBeforeGrant(Hero child, Hero spouse, Clan source)
+        {
+            if (_lineageParents.ContainsKey(SpouseKey(child.StringId, spouse.StringId))) return false;
+            foreach (string record in _marriageAlliancePairs)
+            {
+                if (!TryParseRecord(record, out var first, out var second, out var a, out var b)
+                    || record.StartsWith(HouseholdRecordVersion + "|", StringComparison.Ordinal)) continue;
+                if (a == child.StringId && b == spouse.StringId) return first == source.StringId;
+                if (b == child.StringId && a == spouse.StringId) return second == source.StringId;
+            }
+            return false;
+        }
+
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
             EnsureCollectionsInitialized();

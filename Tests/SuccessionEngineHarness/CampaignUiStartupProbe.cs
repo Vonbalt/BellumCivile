@@ -68,9 +68,20 @@ internal static class CampaignUiStartupProbe
             .Invoke(null, new object[] { harmony });
         check(AccessTools.Field(typeof(GameTexts), "_gameTextManager").GetValue(null) == null,
             "Optional Family Tree refresh inspection does not initialize native game texts");
-        check(!harmony.GetPatchedMethods().Any(m => m.DeclaringType == helper),
+        var encounter = typeof(TaleWorlds.CampaignSystem.CampaignBehaviors.EncounterGameMenuBehavior);
+        var earlyTargets = harmony.GetPatchedMethods().Select(m => m.DeclaringType).Distinct().ToArray();
+        check(!earlyTargets.Contains(helper),
             "No startup patch targets CampaignUIHelper before game texts exist, even on a lazy CLR");
+        check(!earlyTargets.Contains(encounter),
+            "No startup patch targets EncounterGameMenuBehavior before game texts exist");
         GameTexts.Initialize(new GameTextManager());
+        // Inspect the early targets after startup so the audit cannot itself trigger premature initialization.
+        var unsafeTargets = earlyTargets.Where(t => t?.TypeInitializer != null
+            && PatchProcessor.GetOriginalInstructions(t.TypeInitializer)
+                .Any(i => i.operand is MethodInfo method && method.DeclaringType == typeof(GameTexts)))
+            .Select(t => t.FullName).ToArray();
+        check(unsafeTargets.Length == 0, "No early target calls GameTexts in its static initializer: "
+            + string.Join(", ", unsafeTargets));
         var module = (BellumCivile.SubModule)FormatterServices.GetUninitializedObject(typeof(BellumCivile.SubModule));
         AccessTools.Field(typeof(BellumCivile.SubModule), "_harmony").SetValue(module, harmony);
         var tooltip = typeof(KingdomPolicyButtonPatch).Assembly.GetType("BellumCivile.Patches.RoyalArmySupportTooltipPatch", true);
@@ -83,6 +94,16 @@ internal static class CampaignUiStartupProbe
         var behaviorText = AccessTools.Method(helper, "GetMobilePartyBehaviorText");
         check(Harmony.GetPatchInfo(behaviorText)?.Postfixes.Count(p => p.PatchMethod.DeclaringType == tooltip) == 1,
             "Army support tooltip installs exactly once across repeated campaigns");
+        var caretaker = typeof(KingdomPolicyButtonPatch).Assembly.GetType("BellumCivile.Patches.DynastyCaretakerPatch", true);
+        var applyCaretaker = AccessTools.Method(typeof(BellumCivile.SubModule), "TryPatchDynastyCaretaker");
+        check(!patchTypes.Contains(caretaker) && start.Any(i => applyCaretaker.Equals(i.operand)),
+            "Caretaker restrictions are deferred to campaign startup");
+        applyCaretaker.Invoke(module, null);
+        applyCaretaker.Invoke(module, null);
+        RuntimeHelpers.RunClassConstructor(encounter.TypeHandle);
+        var siege = AccessTools.Method(encounter, "game_menu_town_town_besiege_on_condition");
+        check(Harmony.GetPatchInfo(siege)?.Postfixes.Count(p => p.PatchMethod.DeclaringType == caretaker) == 1,
+            "Encounter menus initialize safely and the caretaker siege restriction installs only once");
         var applyHistory = AccessTools.Method(typeof(BellumCivile.SubModule), "TryPatchHostageEncyclopediaHistory");
         applyHistory.Invoke(module, null);
         applyHistory.Invoke(module, null);

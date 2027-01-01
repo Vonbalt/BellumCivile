@@ -30,6 +30,7 @@ namespace BellumCivile
         private bool _hostageEncyclopediaHistoryPatched;
         private bool _encyclopediaClanSuccessionPatched;
         private bool _royalArmySupportTooltipPatched;
+        private bool _dynastyCaretakerPatched;
         private bool _navalDlcPatchRegistered;
         private static bool _navalDlcAssemblyResolverRegistered;
         public static bool ShouldShowStandaloneFactionsTab => !ModIntegrationHelper.IsDiplomacyLoaded;
@@ -239,9 +240,9 @@ namespace BellumCivile
             if (type == typeof(Patches.EncyclopediaClanSuccessionPatch))
                 return true;
 
-            // Mono can run CampaignUIHelper's static initializer while Harmony patches it.
-            // GameTexts is not ready until game startup, and a failed initializer cannot be retried.
-            if (type == typeof(Patches.RoyalArmySupportTooltipPatch))
+            // Mono may initialize CampaignUIHelper or EncounterGameMenuBehavior during patching.
+            // Both need GameTexts, and a failed static initializer cannot be retried.
+            if (type == typeof(Patches.RoyalArmySupportTooltipPatch) || type == typeof(Patches.DynastyCaretakerPatch))
                 return true;
 
             if (type == typeof(Patches.DiplomacyKingdomListFilterPatch))
@@ -416,6 +417,23 @@ namespace BellumCivile
                 TryPatchHostageEncyclopediaHistory();
                 TryPatchEncyclopediaClanSuccession();
                 TryPatchRoyalArmySupportTooltip();
+                TryPatchDynastyCaretaker();
+            }
+        }
+
+        private void TryPatchDynastyCaretaker()
+        {
+            if (_dynastyCaretakerPatched || _harmony == null)
+                return;
+
+            try
+            {
+                _harmony.CreateClassProcessor(typeof(Patches.DynastyCaretakerPatch)).Patch();
+                _dynastyCaretakerPatched = true;
+            }
+            catch (Exception ex)
+            {
+                BellumCivileLogger.Log($"Failed to apply dynasty caretaker patch: {ex}");
             }
         }
 

@@ -301,12 +301,8 @@ namespace BellumCivile.Behaviors
                             Heir = heir,
                             CadetId = "bc_partition_estate_" + Guid.NewGuid().ToString("N"),
                             EndowmentFiefs = share.Fiefs.ToList(),
-                            Household = new List<string> { heir.StringId }
+                            Household = { heir.StringId }
                         };
-                        draft.Household = new[] { heir, heir.Spouse }.Concat(heir.Children)
-                            .Where(h => h != null && h.IsAlive && h.Clan == record.Source
-                                && h != record.Source.Leader && h != Hero.MainHero)
-                            .Distinct().Select(h => h.StringId).ToList();
                         draft.CadetNamingSettlementId = share.PrimaryFiefId;
                         draft.CadetName = PreviewAbdicationCadetName(draft);
                         share.CadetPlan = draft;
@@ -314,6 +310,8 @@ namespace BellumCivile.Behaviors
                     if (heir.IsPrisoner || heir.PartyBelongedTo?.MapEvent != null || heir.PartyBelongedTo?.SiegeEvent != null)
                     { ReportEstateShare(record, share, "awaiting heir freedom or battle completion"); return; }
                     ReconcileEstateCadetHousehold(record, share);
+                    if (!RefreshEstateHousehold(share.CadetPlan, record.Shares))
+                    { ReportEstateShare(record, share, "awaiting the founding household"); return; }
                     if (!PrepareAbdicationCadet(share.CadetPlan))
                     { ReportEstateShare(record, share, "awaiting cadet preparation: " + share.CadetPlan.AbdicationFailure); return; }
                     titles.MoveCrownHeirClaims(heir, record.Source, heir.Clan);
@@ -454,6 +452,20 @@ namespace BellumCivile.Behaviors
             text.SetTextVariable("TITLES", summary);
             text.SetTextVariable("COUNT", names.Count - 3);
             return text.ToString();
+        }
+
+        // A wait for release can outlast a wedding or birth. Refresh only before
+        // creation; a partially moved household must resume from its saved roster.
+        private static bool RefreshEstateHousehold(CrownAccessionRecord plan, IEnumerable<CrossClanEstateShare> shares)
+        {
+            if (plan.Cadet != null || plan.CadetInitialized || plan.CadetAnnounced) return true;
+            if (plan.Heir?.IsAlive != true || plan.EndowmentHouse == null || plan.Heir.Clan != plan.EndowmentHouse || plan.Household == null
+                || !plan.Household.Contains(plan.Heir.StringId)
+                || plan.Household.Any(id => id != plan.Heir.StringId && CrownAccessionBehavior.ResolveAbdicationHero(id) == null))
+                return false;
+            var members = CadetHousehold(plan.EndowmentHouse, plan.Heir, shares.Where(s => s != null).Select(s => s.Heir));
+            plan.Household = members.Select(h => h.StringId).ToList();
+            return !members.Any(CadetMemberBusy);
         }
 
         private static void ReconcileEstateCadetHousehold(CrossClanEstateRecord estate, CrossClanEstateShare share)

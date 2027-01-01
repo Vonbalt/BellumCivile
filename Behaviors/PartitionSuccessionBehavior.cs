@@ -90,6 +90,7 @@ namespace BellumCivile.Behaviors
             dataStore.SyncData("BC_CadetDynasties", ref _cadetDynasties);
             dataStore.SyncData("BC_FamilyGrants", ref _familyGrants);
             dataStore.SyncData("BC_PendingHouseGrant", ref _pendingGrant);
+            dataStore.SyncData("BC_GrantHouseholdsReviewed", ref _grantHouseholdsReviewed);
             _familyGrants = _familyGrants ?? new List<CrownAccessionRecord>();
             _cadetDynasties = _cadetDynasties ?? new Dictionary<string, string>();
             _cadetNames = _cadetNames ?? new Dictionary<string, CadetNameRecord>();
@@ -203,6 +204,7 @@ namespace BellumCivile.Behaviors
 
         private void OnDailyTick()
         {
+            if (!_grantHouseholdsReviewed && !GrantPending) RepairLegacyGrantHouseholds();
             if (!BellumCivileOptions.EnablePartitionSuccession)
                 return;
 
@@ -333,6 +335,14 @@ namespace BellumCivile.Behaviors
             }
             int assignments = Math.Min(inheritanceUnits.Count, secondaryHeirs.Count);
             var reservedHeirs = secondaryHeirs.Take(assignments).Concat(new[] { primaryHeir }).ToList();
+            // Check every new household before transferring the first sibling's share.
+            if (secondaryHeirs.Take(assignments).Any(h => h?.IsAlive == true && h.Clan == parentClan
+                && !IsMinorPartitionHeir(h) && IsOrdinaryPartitionHeir(h, parentClan, deadLeader, primaryHeir)
+                && CadetHousehold(parentClan, h, reservedHeirs).Any(CadetMemberBusy)))
+            {
+                record.ReadyDate = CampaignTime.Now + CampaignTime.Hours(6f);
+                return false;
+            }
             if (record.EstateShares != null && !PreparePartitionWards(record, parentClan, deadLeader, primaryHeir, inheritanceUnits))
             {
                 record.ReadyDate = CampaignTime.Now + CampaignTime.Hours(1f);
@@ -745,7 +755,7 @@ namespace BellumCivile.Behaviors
                 return null;
 
             return CreatePartitionCadetAtResidence(parentClan, kingdom, heir, fief, fief.StringId, parentWasRulingClanAtDeath,
-                reservedHeirs: reservedHeirs);
+                household: CadetHousehold(parentClan, heir, reservedHeirs));
         }
 
         // Not called by live succession until Crown allocation and promotion are wired together.
@@ -763,8 +773,10 @@ namespace BellumCivile.Behaviors
 
         private Clan CreatePartitionCadetAtResidence(Clan parentClan, Kingdom kingdom, Hero heir,
             Town residence, string identitySeed, bool parentWasRulingClanAtDeath, CrownPartitionPromotionRecord promotion = null,
-            List<Hero> reservedHeirs = null)
+            List<Hero> household = null)
         {
+            household = household ?? CadetHousehold(parentClan, heir);
+            if (!household.Contains(heir) || household.Any(CadetMemberBusy)) return null;
             string clanId = promotion?.FounderId ?? BuildUniqueClanIdFromSeed(parentClan, identitySeed, heir);
             if (promotion != null && (!promotion.FounderCreationStarted || promotion.Founder != null
                 || string.IsNullOrWhiteSpace(clanId) || Clan.All.Any(c => c.StringId == clanId))) return null;
@@ -791,9 +803,8 @@ namespace BellumCivile.Behaviors
             cadetClan.SetInitialHomeSettlement(residence.Settlement);
             KingdomVisualHelper.AssignCadetKingdom(cadetClan, kingdom, visuals);
 
-            var otherEstateHeirs = GetCrownPromotionBatch(promotion)?.MixedEstate?.Shares
-                .Where(s => s.Heir != heir).Select(s => s.Heir).ToList();
-            TransferHouseholdToCadet(parentClan, cadetClan, heir, reservedHeirs ?? otherEstateHeirs);
+            foreach (Hero member in household)
+                TransferHeroToClan(member, parentClan, cadetClan, preserveNonLeaderArmy: true);
             cadetClan.SetLeader(heir);
             RecordCadetDescent(parentClan, cadetClan, heir);
             BetrothalBehavior.Instance?.FollowSuccession(heir, parentClan, cadetClan);
@@ -834,23 +845,51 @@ namespace BellumCivile.Behaviors
                 RelationMemorySources.CadetHouseFounded, RelationMemoryScope.House);
         }
 
-        private static void TransferHouseholdToCadet(Clan parentClan, Clan cadetClan, Hero heir, List<Hero> reservedHeirs = null)
+        // Follow the founder's line, never a spouse's other relatives. A separate
+        // beneficiary or a child in another house keeps their own branch intact.
+        internal static List<Hero> CadetHousehold(Clan source, Hero heir, IEnumerable<Hero> reservedHeirs = null)
         {
-            if (parentClan == null || cadetClan == null || heir == null)
-                return;
-
-            List<Hero> movers = new List<Hero> { heir };
-            if (heir.Spouse != null && heir.Spouse.Clan == parentClan && heir.Spouse != parentClan.Leader)
-                movers.Add(heir.Spouse);
+            var reserved = new HashSet<Hero>(reservedHeirs ?? Enumerable.Empty<Hero>())
+            {
+                source.Leader, RegencyBehavior.Instance?.GetLegalClanHead(source),
+                Hero.MainHero, Hero.MainHero?.Spouse
+            };
+            var partition = Campaign.Current?.GetCampaignBehavior<PartitionSuccessionBehavior>();
+            bool Eligible(Hero member) => member != null && member.Clan == source && !reserved.Contains(member)
+                && member.CompanionOf == null && RegencyBehavior.Instance?.IsActingRegent(member) != true
+                && CrownAccessionBehavior.Instance?.IsPendingCrownHeir(member) != true
+                && partition?.HasCrossClanShare(member) != true;
 
             // Partition can prepare a cadet before the pending Crown transfer resumes.
+            var line = new List<Hero> { heir };
+            var seen = new HashSet<Hero> { heir };
             if (CrownAccessionBehavior.Instance?.IsPendingCrownHeir(heir) != true)
-                movers.AddRange(heir.Children
-                    .Where(child => child != null && child.Clan == parentClan && child != parentClan.Leader));
+            {
+                for (int i = 0; i < line.Count; i++)
+                    foreach (var child in line[i].Children ?? Enumerable.Empty<Hero>())
+                        if (seen.Add(child) && Eligible(child)) line.Add(child);
+            }
 
-            foreach (Hero hero in movers.Distinct().Where(h => h == heir || reservedHeirs?.Contains(h) != true).ToList())
-                TransferHeroToClan(hero, parentClan, cadetClan);
+            var movers = new List<Hero>();
+            foreach (Hero relative in line)
+            {
+                if (!relative.IsAlive) continue;
+                movers.Add(relative);
+                var spouse = relative.Spouse;
+                if (spouse?.IsAlive == true && seen.Add(spouse) && Eligible(spouse)) movers.Add(spouse);
+            }
+            // Some marriage mods maintain the spouse link on only one side.
+            var relatives = new HashSet<Hero>(line);
+            foreach (var spouse in HouseholdMembership.Members(source))
+                if (spouse.Spouse?.IsAlive == true && relatives.Contains(spouse.Spouse)
+                    && spouse.IsAlive && seen.Add(spouse) && Eligible(spouse)) movers.Add(spouse);
+            return movers;
         }
+
+        internal static bool CadetMemberBusy(Hero h) => h.IsDisabled || h.IsPrisoner || h.IsTraveling
+            || h.PartyBelongedTo?.MapEvent != null || h.PartyBelongedTo?.SiegeEvent != null
+            || h.PartyBelongedTo?.IsCurrentlyAtSea == true || h.PartyBelongedTo?.IsCaravan == true
+            || RegencyBehavior.Instance?.IsActingRegent(h) == true;
 
         internal static bool CanRetainChallengeParty(Hero heir, Clan parent, MobileParty party) =>
             heir != null && parent != null && party != null && party.IsActive && party.IsLordParty

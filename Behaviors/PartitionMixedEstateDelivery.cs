@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -88,22 +87,20 @@ namespace BellumCivile.Behaviors
             if (!IsEligibleMixedFounder(estate, share.Heir)) return false;
             if (share.CadetPlan == null)
             {
-                var otherHeirs = new HashSet<Hero>(estate.Shares.Where(s => s.Heir != share.Heir).Select(s => s.Heir));
                 var draft = new CrownAccessionRecord { Realm = estate.Realm, PreviousHouse = estate.Source,
                     Predecessor = estate.Deceased, Heir = share.Heir, CadetId = "bc_mixed_estate_" + Guid.NewGuid().ToString("N"),
                     EndowmentFiefs = share.Fiefs.ToList(), CadetNamingSettlementId = share.PrimaryFiefId,
-                    Household = new[] { share.Heir, share.Heir.Spouse }.Concat(share.Heir.Children)
-                        .Where(h => h != null && h.IsAlive && h.Clan == estate.Source && h != estate.Source.Leader
-                            && h != Hero.MainHero && !otherHeirs.Contains(h)).Distinct().Select(h => h.StringId).ToList() };
+                    Household = { share.Heir.StringId } };
                 draft.CadetName = PreviewAbdicationCadetName(draft);
                 share.CadetPlan = draft;
             }
             var home = Settlement.Find(share.PrimaryFiefId);
             if (home?.Town == null || home.OwnerClan != estate.Source || !share.Fiefs.Contains(home.StringId)
+                || !RefreshEstateHousehold(share.CadetPlan, estate.Shares)
                 || Clan.All.Any(c => c.StringId == share.CadetPlan.CadetId)
                 || !TryValidateCadetHousehold(share.CadetPlan, out _)) return false;
-            if (share.CadetPlan.Household.Select(ResolveHero).Any(h => h == null || !h.IsAlive || h.IsPrisoner || h.IsTraveling
-                || h.PartyBelongedTo?.MapEvent != null || h.PartyBelongedTo?.SiegeEvent != null || h.PartyBelongedTo?.Army != null)) return false;
+            if (share.CadetPlan.Household.Select(ResolveHero).Any(h => h == null || !h.IsAlive || CadetMemberBusy(h)
+                || h.PartyBelongedTo?.Army != null)) return false;
             share.PartitionFounderStarted = true;
             if (!PrepareAbdicationCadet(share.CadetPlan)) { reason = share.CadetPlan.AbdicationFailure; return false; }
             share.Recipient = share.CadetPlan.Cadet;

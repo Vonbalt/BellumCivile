@@ -1212,6 +1212,7 @@ internal static partial class DomesticEstateTests
                 c(journal.Single() == receipt && AccessTools.Field(typeof(PartitionSuccessionBehavior), "_pendingGrant").GetValue(w.Partition) == null,
                     "another hourly pass cannot issue a second receipt");
             });
+            RunGrantHouseholdCases(Case, Patch);
         }
         finally
         {

@@ -86,11 +86,8 @@ namespace BellumCivile.Behaviors
             var estate = pending.MixedEstate;
             var heirs = new HashSet<Hero>(estate.Shares.Select(s => s.Heir));
             foreach (var heir in heirs.Where(h => h.Clan == estate.Source && h != estate.Source.Leader))
-            foreach (var member in new[] { heir, heir.Spouse }.Concat(heir.Children)
-                .Where(h => h != null && h.IsAlive && h.Clan == estate.Source && h != estate.Source.Leader
-                    && (h == heir || !heirs.Contains(h))))
-                if (member.IsPrisoner || member.IsTraveling || member.PartyBelongedTo?.Army != null
-                    || member.PartyBelongedTo?.MapEvent != null || member.PartyBelongedTo?.SiegeEvent != null)
+            foreach (var member in CadetHousehold(estate.Source, heir, heirs))
+                if (CadetMemberBusy(member) || member.PartyBelongedTo?.Army != null)
                 { reason = "mixed estate household awaits freedom and completion of military duties"; return false; }
             return true;
         }

@@ -229,19 +229,13 @@ namespace BellumCivile.Behaviors
                     || CompanionSubinfeudationService.IsLeadingCaravan(Recipient)
                     || _titles.GetParentTitle(Titles.First(t => t.TitleType == FeudalTitleType.Barony), FeudalHierarchyMode.DeFacto) == null))
                     return new TextObject("{=BC_Grant_Retainer}This retainer cannot establish a vassal house here.");
-                Household.Add(Recipient);
                 if (kin)
                 {
                     var primary = SuccessionLawHelper.GetLegalSuccessionLine(Source).FirstOrDefault();
-                    Household.AddRange(new[] { Recipient.Spouse }.Concat(Recipient.Children)
-                        .Where(h => h != null && h.IsAlive && h.Clan == Source && h != Hero.MainHero
-                            && h != primary && h != Hero.MainHero.Spouse && h != Recipient && !h.IsPlayerCompanion
-                            && !_partition.HasCrossClanShare(h) && CrownAccessionBehavior.Instance?.IsPendingCrownHeir(h) != true)
-                        .Distinct());
+                    Household.AddRange(PartitionSuccessionBehavior.CadetHousehold(Source, Recipient, new[] { primary }));
                 }
-                if (Household.Any(h => h.IsDisabled || h.IsPrisoner || h.IsTraveling || h.PartyBelongedTo?.MapEvent != null
-                    || h.PartyBelongedTo?.SiegeEvent != null || h.PartyBelongedTo?.IsCurrentlyAtSea == true
-                    || h.PartyBelongedTo?.IsCaravan == true || RegencyBehavior.Instance?.IsActingRegent(h) == true))
+                else Household.Add(Recipient);
+                if (Household.Any(PartitionSuccessionBehavior.CadetMemberBusy))
                     return new TextObject("{=BC_Grant_Busy}The new household must be free of captivity, voyages and battle.");
             }
             if (RoyalGrant)

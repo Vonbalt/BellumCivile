@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -34,26 +33,22 @@ namespace BellumCivile.Behaviors
                     { reason = "lesser share has no available inherited residence"; return false; }
                     if (share.CadetPlan == null)
                     {
-                        var otherHeirs = new HashSet<Hero>(pending.EstateShares.Where(s => s != share).Select(s => s.Heir));
                         var draft = new CrownAccessionRecord
                         {
                             Realm = realm, PreviousHouse = source, Predecessor = ResolveHero(pending.DeadLeaderId),
                             Heir = share.Heir, CadetId = BuildUniqueClanIdFromSeed(source, share.RootTitleId.Length == 0
                                 ? home.StringId : share.RootTitleId, share.Heir), EndowmentFiefs = share.Fiefs.ToList(),
-                            Household = new[] { share.Heir, share.Heir.Spouse }.Concat(share.Heir.Children)
-                                .Where(h => h != null && h.IsAlive && h.Clan == source && h != source.Leader
-                                    && h != Hero.MainHero && !otherHeirs.Contains(h))
-                                .Distinct().Select(h => h.StringId).ToList()
+                            Household = { share.Heir.StringId }
                         };
                         draft.CadetNamingSettlementId = share.PrimaryFiefId;
                         draft.CadetName = PreviewAbdicationCadetName(draft);
                         share.CadetPlan = draft;
                     }
-                    if (Clan.All.Any(c => c.StringId == share.CadetPlan.CadetId)
+                    if (!RefreshEstateHousehold(share.CadetPlan, pending.EstateShares)
+                        || Clan.All.Any(c => c.StringId == share.CadetPlan.CadetId)
                         || !share.CadetPlan.Household.Contains(share.Heir.StringId)
                         || share.CadetPlan.Household.Select(ResolveHero).Any(h => h == null || !h.IsAlive || h.Clan != source
-                            || h.IsPrisoner || h.IsTraveling || h.PartyBelongedTo?.MapEvent != null
-                            || h.PartyBelongedTo?.SiegeEvent != null || h.PartyBelongedTo?.Army != null))
+                            || CadetMemberBusy(h) || h.PartyBelongedTo?.Army != null))
                     { reason = "lesser household is unavailable or its reserved identity is occupied"; return false; }
                     share.PartitionFounderStarted = true;
                     if (!PrepareAbdicationCadet(share.CadetPlan))
