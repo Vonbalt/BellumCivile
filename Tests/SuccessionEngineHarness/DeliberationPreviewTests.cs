@@ -30,6 +30,7 @@ internal static class DeliberationPreviewTests
     private static readonly List<string> Memories = new List<string>();
     private static bool _discount, _temporary, _playerChooses = true;
     private static float _balance, _votersPaid;
+    private static readonly Dictionary<Clan, float> Balances = new Dictionary<Clan, float>();
     private static DecisionOutcome _award;
     private static bool GetKing(ref Hero __result) { __result = King; return false; }
     private static bool GetCrown(ref Clan __result) { __result = Crown; return false; }
@@ -41,7 +42,8 @@ internal static class DeliberationPreviewTests
     private static bool Label(ref TextObject __result) { __result = new TextObject("Jaculan"); return false; }
     private static bool Temporary(ref bool __result) { __result = _temporary; return false; }
     private static bool Chooser(ref bool __result) { __result = _playerChooses; return false; }
-    private static bool Balance(ref float __result) { __result = _balance; return false; }
+    private static bool Balance(Clan __instance, ref float __result)
+    { if (!Balances.TryGetValue(__instance, out __result)) __result = _balance; return false; }
     private static bool Pay(float __1) { _balance += __1; return false; }
     private static bool Expense(float __1) { _votersPaid += __1; return false; }
     private static bool Memory(int __2, string __4) { Memories.Add(__4 + ":" + __2); return false; }
@@ -66,6 +68,17 @@ internal static class DeliberationPreviewTests
     internal static void Run(Action<bool, string> check, string game)
     {
         var xml = new XmlDocument();
+        xml.Load(Path.Combine(game, "Modules", "Native", "GUI", "Prefabs", "Information", "HintTooltip.xml"));
+        check(xml.SelectSingleNode("//RichTextWidget[@Brush='Tooltip.Description.Text']") != null, "Native dialogue hints use the styled rich-text brush");
+        var brush = new TaleWorlds.GauntletUI.Brush();
+        var original = brush.DefaultStyle.FontColor;
+        DeliberationHintStyles.Register(brush);
+        DeliberationHintStyles.Register(brush);
+        check(brush.Styles.Count == 4 && brush.DefaultStyle.FontColor == original
+            && brush.GetStyleOrDefault(DeliberationHintStyles.Pledged).FontColor == Color.ConvertStringToColor("#82E06AFF")
+            && brush.GetStyleOrDefault(DeliberationHintStyles.Inclined).FontColor == Color.ConvertStringToColor("#FF8C00FF")
+            && brush.GetStyleOrDefault(DeliberationHintStyles.Short).FontColor == Colors.Red,
+            "Vote colours register once and leave the native hint style alone");
         xml.Load(Path.Combine(game, "Modules", "SandBox", "GUI", "Prefabs", "KingdomManagement", "Decision", "KingdomDecision.xml"));
         var attr = typeof(CrownFiefDecreeExtension).GetCustomAttributesData().Single(a => a.AttributeType.Name == "PrefabExtensionAttribute");
         check(xml.SelectNodes((string)attr.ConstructorArguments[1].Value).Count == 1, "One native ballot insertion point");
@@ -102,6 +115,8 @@ internal static class DeliberationPreviewTests
             Patch(AccessTools.PropertyGetter(typeof(DefaultPerks.Charm), "GoodNatured"), nameof(OtherPerk));
             Patch(AccessTools.Method(typeof(Hero), "GetPerkValue", new[] { typeof(PerkObject) }), nameof(HasPerk));
             Patch(AccessTools.Method(typeof(BellumKingdomVisibilityHelper), "IsTemporaryBellumKingdom"), nameof(Temporary));
+            Patch(AccessTools.Method(typeof(NpcInfluenceBudgetService), "IsAtForeignWar"), nameof(No));
+            Patch(AccessTools.Method(typeof(NpcInfluenceBudgetService), "IsLeadingArmy"), nameof(No));
             Patch(AccessTools.Method(typeof(DecisionItemBaseVM), "RefreshCanEndDecision"), nameof(Skip));
             Patch(AccessTools.Method(typeof(KingdomElection), "ApplyChosenOutcome"), nameof(Resolve));
             Patch(AccessTools.Method(typeof(ChangeClanInfluenceAction), "Apply"), nameof(Pay));
@@ -109,20 +124,45 @@ internal static class DeliberationPreviewTests
             Patch(AccessTools.Method(typeof(RelationMemoryService), "ApplyChange"), nameof(Memory));
             harmony.CreateClassProcessor(typeof(BellumCivile.Patches.NpcKingdomDecisionPaymentBudgetPatch)).Patch();
 
+            Balances[A] = 120; Balances[B] = 20; Balances[C] = 120;
             var survey = new NominationSurvey(new[] { A, B, C }, A, new[] { A, B, C },
-                h => h == A ? C : B, h => h == B);
+                h => h == A ? C : B, h => h == B ? "pledge" : null);
             check(survey.Count(A) == 0 && survey.Count(B) == 2 && survey.Count(C) == 1, "Nomination counts");
             check(survey.Hint(A, out var filed) && filed.ToString().Contains("assured"), "Reserved candidate kept without votes");
-            check(survey.Hint(B, out var names) && names.ToString().Contains("Pledged (1): Beric")
-                && names.ToString().Contains("Inclined (1): Cedric"), "Pledges separate from leanings");
-            var tie = new NominationSurvey(new[] { A, B, C }, null, Realm.Clans, h => h, _ => false);
+            check(survey.Hint(B, out var names) && names.ToString().Contains("BellumVotePledged\">Pledged</span> (1): Beric")
+                && names.ToString().Contains("BellumVoteInclined\">Inclined</span> (1): Cedric")
+                && !names.ToString().Contains("Lacking influence"), "Pledges separate from leanings");
+            var tie = new NominationSurvey(new[] { A, B, C }, null, Realm.Clans, h => h, _ => null);
             check(tie.Hint(Crown, out var tied) && tied.ToString().Contains("Tied"), "Cutoff tie shown outside the ballot");
             check(MotionSurvey.Stance(10) == 0 && MotionSurvey.Stance(-10) == 0 && MotionSurvey.Stance(11) == 1
                 && MotionSurvey.Stance(-11) == -1, "Marginal opinions remain undecided");
-            var sides = new MotionSurvey(Realm, "For", "Against", h => h == C ? 0 : -1, h => h == B ? 1 : 0, "Yes", "No");
-            var hint = AccessTools.Field(typeof(MotionSurvey), "_hint").GetValue(sides).ToString();
-            check(hint.Contains("Pledged (1): Beric") && hint.Contains("Inclined (1): Aldric")
+            MotionSurvey Motion(Func<Clan, int> natural, Func<Clan, int> promised) =>
+                new MotionSurvey(Realm, "For", "Against", natural, promised, _ => "pledge", "Yes", "No", "Weak yes", "Weak no");
+            string Hint(MotionSurvey m) => AccessTools.Field(typeof(MotionSurvey), "_hint").GetValue(m).ToString();
+            string Reply(MotionSurvey m) => AccessTools.Field(typeof(MotionSurvey), "_reply").GetValue(m).ToString();
+            var sides = Motion(h => h == C ? 0 : -1, h => h == B ? 1 : 0);
+            var hint = Hint(sides);
+            check(hint.Contains("Pledged</span> (1): Beric") && hint.Contains("Inclined</span> (1): Aldric")
                 && hint.Contains("Undecided (1): Cedric") && !hint.Contains("Your house"), "Promises take priority, player not presumed");
+            Balances[B] = 19; Balances[C] = -5;
+            var weak = new NominationSurvey(new[] { A }, null, new[] { A, B, C }, _ => A, h => h == B ? "pledge" : null);
+            check(weak.Count(A) == 3 && weak.Hint(A, out var support)
+                && support.ToString().Contains("BellumVoteShort\">Lacking influence</span> (2): Beric (pledged), Cedric")
+                && !support.ToString().Contains("BellumVotePledged") && support.ToString().Contains("put a name forward"),
+                "Negative influence and an insolvent pledge still count toward the shortlist, without double counting");
+            check(weak.Reply(A, B, C, false).GetID() == "BC_Preview_ThinLand"
+                && weak.Reply(A, B, C, true).GetID() == "BC_Preview_ThinOffice",
+                "Fragile backing uses the right land and appointment dialogue");
+            var few = Motion(h => h == A ? -1 : 1, _ => 0);
+            check(Hint(few).Contains("For: 0 of 2 could vote today") && Reply(few) == "Weak yes"
+                && Reply(Motion(h => h == A ? 1 : -1, _ => 0)) == "Weak no",
+                "On either side an unfunded majority does not elicit a confident forecast");
+            Balances[B] = 116;
+            check(Hint(Motion(_ => 1, _ => 0)).Contains("For: 1 of 3"), "Ordinary votes protect the NPC reserve");
+            _discount = true;
+            check(Hint(Motion(_ => 1, _ => 0)).Contains("For: 2 of 3"), "Perk discount counts at the exact reserve boundary");
+            _discount = false;
+            Balances.Clear();
 
             var decision = Blank<SettlementClaimantDecision>();
             Set(decision, "_kingdom", Realm);

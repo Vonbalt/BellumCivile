@@ -13,11 +13,10 @@ namespace BellumCivile.Behaviors
     {
         private readonly List<Clan> _ballot;
         private readonly Clan _reserved;
-        private readonly Dictionary<Clan, List<Clan>> _nominations = new Dictionary<Clan, List<Clan>>();
-        private readonly HashSet<Clan> _pledged = new HashSet<Clan>();
+        private readonly Dictionary<Clan, SurveySupport> _nominations = new Dictionary<Clan, SurveySupport>();
 
         internal NominationSurvey(IEnumerable<Clan> ballot, Clan reserved, IEnumerable<Clan> voters,
-            Func<Clan, Clan> nominee, Func<Clan, bool> pledged)
+            Func<Clan, Clan> nominee, Func<Clan, string> pledgeKey)
         {
             _ballot = ballot.Take(3).ToList();
             _reserved = reserved;
@@ -26,9 +25,8 @@ namespace BellumCivile.Behaviors
                 var choice = nominee(house);
                 if (choice == null) continue;
                 if (!_nominations.TryGetValue(choice, out var group))
-                    _nominations.Add(choice, group = new List<Clan>());
-                group.Add(house);
-                if (pledged(house)) _pledged.Add(house);
+                    _nominations.Add(choice, group = new SurveySupport());
+                group.Add(house, pledgeKey(house));
             }
         }
 
@@ -46,21 +44,32 @@ namespace BellumCivile.Behaviors
                 : rank < 0 ? "{=BC_Preview_Outside}Currently outside the shortlist."
                 : rank == 0 ? "{=BC_Preview_First}Projected shortlist: first"
                 : rank == 1 ? "{=BC_Preview_Second}Projected shortlist: second" : "{=BC_Preview_Third}Projected shortlist: third";
-            var supporters = _nominations.TryGetValue(candidate, out var group) ? group : new List<Clan>();
+            _nominations.TryGetValue(candidate, out var supporters);
             hint = new TextObject("{=!}" + candidate.Leader.Name + "\n" + new TextObject(position)
                 + (candidate != _reserved && Contested(candidate) ? "\n" + new TextObject("{=BC_Preview_Tie}Tied in nominations for the last place.") : "")
-                + CourtDeliberationPreview.Row("{=BC_Preview_Pledged}Pledged", supporters.Where(_pledged.Contains))
-                + CourtDeliberationPreview.Row("{=BC_Preview_Inclined}Inclined", supporters.Where(h => !_pledged.Contains(h)))
-                + "\n\n" + new TextObject("{=BC_Preview_Shortlist}Up to three names go before the court. Nominations do not decide the final vote."));
+                + supporters?.Rows()
+                + "\n\n" + new TextObject(supporters?.ShortOfInfluence == true
+                    ? "{=BC_Preview_NominationOnly}A house may put a name forward even if it cannot spare the influence to vote for it today."
+                    : "{=BC_Preview_Shortlist}Up to three names go before the court. Nominations do not decide the final vote."));
             return true;
         }
 
         internal TextObject Reply(Clan candidate, Clan speaker, Clan preferred, bool appointment)
         {
             bool self = candidate == Clan.PlayerClan;
-            bool calculating = speaker.Leader.GetTraitLevel(DefaultTraits.Calculating) > 0;
             string line;
-            if (candidate == preferred)
+            if (candidate != speaker && _nominations.TryGetValue(candidate, out var backing) && backing.Fragile)
+            {
+                if (appointment)
+                    line = self
+                        ? "{=BC_Preview_ThinOfficeSelf}I have heard your name put forward more than once. But some of your friends have little sway left at court. Why should I speak for you when the council meets?"
+                        : "{=BC_Preview_ThinOffice}Some of those who speak so highly of {NAME} have little sway left in council. Tell me, what would the realm gain by this appointment?";
+                else
+                    line = self
+                        ? "{=BC_Preview_ThinLandSelf}I have heard your name at more than one table. But some who speak for you have scarcely a favour left to call in. Tell me, why should the land be yours?"
+                        : "{=BC_Preview_ThinLand}Several houses would see {NAME} hold these lands. Some have scarcely a favour left to call in. Tell me, why should I lend my voice to theirs?";
+            }
+            else if (candidate == preferred)
                 line = self ? "{=BC_Preview_AlreadySelf}I was already inclined to speak for you. But you ask for my word, and that I do not give lightly."
                     : "{=BC_Preview_Already}We are of one mind about {NAME}. Why should I bind myself before the court has heard the other names?";
             else if (candidate == speaker)
@@ -74,7 +83,7 @@ namespace BellumCivile.Behaviors
             else if (!_ballot.Contains(candidate))
                 line = self ? "{=BC_Preview_FewSelf}I have heard little mention of your house in this matter. Still, you have my ear. Why should I speak for you?"
                     : "{=BC_Preview_Few}Few at court have spoken for {NAME}. What have the rest of us overlooked?";
-            else if (calculating)
+            else if (speaker.Leader.GetTraitLevel(DefaultTraits.Calculating) > 0)
                 line = self ? "{=BC_Preview_BargainSelf}You have friends enough to get a hearing. What would my house gain by standing with them?"
                     : "{=BC_Preview_Bargain}I know who stands behind {NAME}. What I do not know is why my house should join them.";
             else if (appointment)

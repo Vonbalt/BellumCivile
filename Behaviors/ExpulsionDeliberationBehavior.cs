@@ -1027,8 +1027,11 @@ namespace BellumCivile.Behaviors
             _expulsionSurvey = new MotionSurvey(kingdom, "{=BC_Preview_Banish}Banish the house", "{=BC_Preview_Defend}Defend the house",
                 house => MotionSurvey.Stance(ExpulsionVoteAIPatch.CalculateSupportScore(targetClan, proposerClan, house, factionManager)),
                 house => GetBribedVote(kingdom, targetClan, house) ?? 0,
+                house => VotePledgeService.ExpulsionKey(kingdom, targetClan, house),
                 "{=BC_Preview_BanishYes}Even some of their old friends have fallen silent. I fear there will be few to plead for them when the court assembles.",
-                "{=BC_Preview_BanishNo}They still have friends at court. And even among their enemies there are those who fear their own house might be next.");
+                "{=BC_Preview_BanishNo}They still have friends at court. And even among their enemies there are those who fear their own house might be next.",
+                "{=BC_Preview_ThinBanish}Their enemies are already dividing up the spoils. A little soon, I think. Some of them have precious few favours left to call in.",
+                "{=BC_Preview_ThinDefend}They have no shortage of friends willing to plead for them. I fear some of those friends have little more than kind words to offer.");
         }
 
         private bool ExpulsionPendingSelectionHasMore() =>

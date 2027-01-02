@@ -246,6 +246,14 @@ internal static class VotePledgeTests
                 "Concurrent fief and numeric-office council keys reserve exactly one minimum vote each");
             check(CanPromise(fiefKey) && CanPromise(councilKey) && !CanPromise(policyKey),
                 "Replacing an existing promise is affordable, overpromising the same funds is not");
+            var fundedPreview = new SurveySupport();
+            fundedPreview.Add(_voter, fiefKey);
+            _balance = 39;
+            var depleted = new SurveySupport();
+            depleted.Add(_voter, fiefKey);
+            check(fundedPreview.Ready == 1 && depleted.Ready == 0 && depleted.Count == 1 && Reserved() == 40,
+                "Preview honours the other ballot's reserve without consuming either promise");
+            _balance = 40;
             promise[0](); PledgeCouncil();
             check(Reserved() == 40, "Repeated setters do not duplicate reservations");
             _preferred = councilYes;

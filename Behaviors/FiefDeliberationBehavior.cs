@@ -2066,7 +2066,8 @@ namespace BellumCivile.Behaviors
             _fiefSurvey = new NominationSurvey(GetRankedNominatedCandidateIds(kingdom, settlement, eligible, 3)
                 .Select(id => candidates[id]), null,
                 kingdom.Clans.Where(c => FiefNominationHelper.IsValidVoter(c, kingdom)), Nominee,
-                house => _fiefBribedCandidateVotes.ContainsKey(BribeKey(kingdom, settlement, house)));
+                house => _fiefBribedCandidateVotes.ContainsKey(BribeKey(kingdom, settlement, house))
+                    ? VotePledgeService.FiefKey(kingdom, settlement, house) : null);
             _currentQueryCandidates = GetSelectableFiefCandidates(eligible);
             MBTextManager.SetTextVariable("BC_FIEF_MY_COUNT", CourtDeliberationPreview.Count(_fiefSurvey.Count(Clan.PlayerClan)));
             MBTextManager.SetTextVariable("BC_FIEF_YOUR_COUNT", CourtDeliberationPreview.Count(_fiefSurvey.Count(npc.Clan)));

@@ -1209,10 +1209,15 @@ namespace BellumCivile.Behaviors
                 abolish ? "{=BC_Preview_Retain}Keep the law" : "{=BC_Preview_Reject}Reject the law",
                 house => MotionSurvey.Stance(PolicyVoteAIPatch.CalculateSupportScore(tempDecision, house, !abolish, factionManager)),
                 house => GetBribedVote(kingdom, policy, house) ?? 0,
+                house => VotePledgeService.PolicyKey(kingdom, policy, house),
                 abolish ? "{=BC_Preview_RepealYes}More than a few houses would gladly see the back of that law. Its friends are growing scarce."
                     : "{=BC_Preview_EnactYes}Most of those I have spoken with would see it made law. Whether they will spend their influence on it is another matter.",
                 abolish ? "{=BC_Preview_RepealNo}The law has its faults, but most houses would sooner live with them than see it struck down."
-                    : "{=BC_Preview_EnactNo}The proposal has found little favour at court. Even those who spoke well of it at first are beginning to have their doubts.");
+                    : "{=BC_Preview_EnactNo}The proposal has found little favour at court. Even those who spoke well of it at first are beginning to have their doubts.",
+                abolish ? "{=BC_Preview_ThinRepeal}You could fill a hall with lords who curse that law. Finding enough of them with the influence to strike it down is another matter."
+                    : "{=BC_Preview_ThinEnact}There was no lack of voices calling for this law. But some of the loudest have called in too many favours of late.",
+                abolish ? "{=BC_Preview_ThinRetain}The old law still has friends. Whether they have enough sway left to save it is another matter."
+                    : "{=BC_Preview_ThinReject}If grumbling could bury a proposal, this one would be long dead. As it is, some of its fiercest foes have little sway left at court.");
         }
 
         private bool PolicyPendingSelectionHasMore() =>

@@ -11558,6 +11558,30 @@
     <string id="BC_Preview_Separate" text="Keep the realms apart" />
     <string id="BC_Preview_Shorter" text="There is much talk of calling the electors together more often. A ruler who must ask for their voices is less likely to forget them." />
     <string id="BC_Preview_Shortlist" text="Up to three names go before the court. Nominations do not decide the final vote." />
+    <string id="BC_Preview_Affordable" text="{SIDE}: {READY} of {TOTAL} could vote today" />
+    <string id="BC_Preview_NominationOnly" text="A house may put a name forward even if it cannot spare the influence to vote for it today." />
+    <string id="BC_Preview_PromiseShort" text="{HOUSE} (pledged)" />
+    <string id="BC_Preview_Short" text="Lacking influence" />
+    <string id="BC_Preview_Spent" text="Talk comes cheaply over supper. Of those who have spoken, I doubt a single house has any influence to spare." />
+    <string id="BC_Preview_ThinBanish" text="Their enemies are already dividing up the spoils. A little soon, I think. Some of them have precious few favours left to call in." />
+    <string id="BC_Preview_ThinDefend" text="They have no shortage of friends willing to plead for them. I fear some of those friends have little more than kind words to offer." />
+    <string id="BC_Preview_ThinEnact" text="There was no lack of voices calling for this law. But some of the loudest have called in too many favours of late." />
+    <string id="BC_Preview_ThinHold" text="There is much talk of the ransoms we would forgo. But some of those counting the silver have few friends left who owe them a favour." />
+    <string id="BC_Preview_ThinJoin" text="Many speak of bringing both realms under one law. Some have little influence left to spend on it, though. I would not make room at the council table just yet." />
+    <string id="BC_Preview_ThinKeepTerm" text="Most would keep to the old custom. But some of its staunchest defenders have little sway left, and those eager for change know it." />
+    <string id="BC_Preview_ThinLand" text="Several houses would see {NAME} hold these lands. Some have scarcely a favour left to call in. Tell me, why should I lend my voice to theirs?" />
+    <string id="BC_Preview_ThinLandSelf" text="I have heard your name at more than one table. But some who speak for you have scarcely a favour left to call in. Tell me, why should the land be yours?" />
+    <string id="BC_Preview_ThinLonger" text="Many would give the Crown a longer reign. But a ruler needs more than kind words to keep the throne, and some can offer little else just now." />
+    <string id="BC_Preview_ThinOffice" text="Some of those who speak so highly of {NAME} have little sway left in council. Tell me, what would the realm gain by this appointment?" />
+    <string id="BC_Preview_ThinOfficeSelf" text="I have heard your name put forward more than once. But some of your friends have little sway left at court. Why should I speak for you when the council meets?" />
+    <string id="BC_Preview_ThinPunish" text="You would think from the talk in the hall that we march at dawn. Yet some who cry loudest for punishment have little sway in council." />
+    <string id="BC_Preview_ThinReject" text="If grumbling could bury a proposal, this one would be long dead. As it is, some of its fiercest foes have little sway left at court." />
+    <string id="BC_Preview_ThinRepeal" text="You could fill a hall with lords who curse that law. Finding enough of them with the influence to strike it down is another matter." />
+    <string id="BC_Preview_ThinRetain" text="The old law still has friends. Whether they have enough sway left to save it is another matter." />
+    <string id="BC_Preview_ThinSeparate" text="Most would rather take the tribute and leave those lords to their own affairs. Whether they still have the influence to keep them out of our council is another question." />
+    <string id="BC_Preview_ThinShorter" text="Many are impatient to choose a ruler again. If only their voices carried as much weight in council as they do in the hall." />
+    <string id="BC_Preview_ThinStay" text="Many would sooner send a letter than a levy. But some of those urging restraint have few favours left to call in." />
+    <string id="BC_Preview_ThinSwap" text="Many would trade captives gladly. I have seen men go from door to door begging others to speak for the exchange. Their own word carries little weight just now." />
     <string id="BC_Preview_Side" text="{SIDE}: {TOTAL}" />
     <string id="BC_Preview_Single" text="1 nomination" />
     <string id="BC_Preview_Stay" text="Stay the Crown's hand" />

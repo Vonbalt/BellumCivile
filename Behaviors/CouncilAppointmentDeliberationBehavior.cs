@@ -869,7 +869,8 @@ namespace BellumCivile.Behaviors
                 BuildStoredRanking(kingdom, office, candidates).Select(r => r.Candidate), candidates, filed);
             _appointmentSurvey = new NominationSurvey(shortlist, filed,
                 kingdom.Clans.Where(c => CouncilAppointmentNominationHelper.IsValidVoter(c, kingdom)), Nominee,
-                voter => _committedVotes.ContainsKey(BuildVoterKey(kingdom, office, voter)));
+                voter => _committedVotes.ContainsKey(BuildVoterKey(kingdom, office, voter))
+                    ? VotePledgeService.CouncilKey(kingdom, office, voter) : null);
             MBTextManager.SetTextVariable("BC_COUNCIL_MY_COUNT", CourtDeliberationPreview.Count(_appointmentSurvey.Count(Clan.PlayerClan)));
             MBTextManager.SetTextVariable("BC_COUNCIL_YOUR_COUNT", CourtDeliberationPreview.Count(_appointmentSurvey.Count(_conversationVoter)));
             _selectedCandidate = null;

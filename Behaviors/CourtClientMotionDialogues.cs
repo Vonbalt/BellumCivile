@@ -166,14 +166,17 @@ namespace BellumCivile.Behaviors
                 int pledge = ClientMotionPledge(agenda, voter);
                 return IsClientMotionPromise(pledge) ? pledge : 0;
             }
+            string PledgeKey(Clan voter) => VotePledgeService.ClientMotionKey(agenda.Realm, agenda.IntegrationId, voter);
             if (IsExchange(agenda))
             {
                 var plan = PrisonerExchange.Read(agenda.Realm, agenda.Exchange.Target);
                 if (plan == null) return;
                 _clientSurvey = new MotionSurvey(agenda.Realm, "{=BC_Preview_Swap}Offer an exchange", "{=BC_Preview_Hold}Keep the captives",
-                    house => house == agenda.Sponsor ? 1 : PrisonerExchangeDecision.Opinion(plan, house).Stance, Promise,
+                    house => house == agenda.Sponsor ? 1 : PrisonerExchangeDecision.Opinion(plan, house).Stance, Promise, PledgeKey,
                     "{=BC_Preview_ExchangeYes}Many a house has an empty chair at its table. Most would gladly forgo a ransom to see their kin come home.",
-                    "{=BC_Preview_ExchangeNo}Those who took the prisoners have been busy at court. Few now seem willing to give them up in exchange.");
+                    "{=BC_Preview_ExchangeNo}Those who took the prisoners have been busy at court. Few now seem willing to give them up in exchange.",
+                    "{=BC_Preview_ThinSwap}Many would trade captives gladly. I have seen men go from door to door begging others to speak for the exchange. Their own word carries little weight just now.",
+                    "{=BC_Preview_ThinHold}There is much talk of the ransoms we would forgo. But some of those counting the silver have few friends left who owe them a favour.");
                 return;
             }
 
@@ -183,11 +186,15 @@ namespace BellumCivile.Behaviors
             _clientSurvey = new MotionSurvey(agenda.Realm,
                 integrate ? "{=BC_Preview_Integrate}Unite the realms" : "{=BC_Preview_Expedition}Send an expedition",
                 integrate ? "{=BC_Preview_Separate}Keep the realms apart" : "{=BC_Preview_Stay}Stay the Crown's hand",
-                house => house == agenda.Sponsor ? 1 : CourtClientMotionDecision.AddVoterOpinion(common, house, client, integrate).Stance, Promise,
+                house => house == agenda.Sponsor ? 1 : CourtClientMotionDecision.AddVoterOpinion(common, house, client, integrate).Stance, Promise, PledgeKey,
                 integrate ? "{=BC_Preview_JoinYes}Most are ready to welcome their lords to our council. They say it is time those who owe us fealty lived under our laws as well."
                     : "{=BC_Preview_PunishYes}There is a great deal of rattling of swords at court. Many fear that if one oath goes unheeded, others will soon follow.",
                 integrate ? "{=BC_Preview_JoinNo}Our lords are content enough to take their tribute. Sharing the honours and offices of the realm with them is another matter."
-                    : "{=BC_Preview_PunishNo}Most would send an envoy before they send an army. I doubt the Crown will find many eager to ride on this errand.");
+                    : "{=BC_Preview_PunishNo}Most would send an envoy before they send an army. I doubt the Crown will find many eager to ride on this errand.",
+                integrate ? "{=BC_Preview_ThinJoin}Many speak of bringing both realms under one law. Some have little influence left to spend on it, though. I would not make room at the council table just yet."
+                    : "{=BC_Preview_ThinPunish}You would think from the talk in the hall that we march at dawn. Yet some who cry loudest for punishment have little sway in council.",
+                integrate ? "{=BC_Preview_ThinSeparate}Most would rather take the tribute and leave those lords to their own affairs. Whether they still have the influence to keep them out of our council is another question."
+                    : "{=BC_Preview_ThinStay}Many would sooner send a letter than a levy. But some of those urging restraint have few favours left to call in.");
         }
 
         private static bool ShowClientMotionOption()

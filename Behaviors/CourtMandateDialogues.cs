@@ -45,10 +45,15 @@ namespace BellumCivile.Behaviors
                     var promise = MandatePledge(_mandateConversation, house);
                     return promise?.Committed == true ? (promise.Reform ? 1 : -1) : 0;
                 },
+                house => VotePledgeService.MandateKey(agenda.Realm, _mandateConversation, house),
                 agenda.Mandate.Direction > 0
                     ? "{=BC_Preview_Longer}Many houses would give the Crown more time. They say a ruler can scarcely settle one quarrel before the next election stirs up another."
                     : "{=BC_Preview_Shorter}There is much talk of calling the electors together more often. A ruler who must ask for their voices is less likely to forget them.",
-                "{=BC_Preview_KeepTerm}The old custom has more friends than the reformers reckoned on. Few care to change the terms by which the Crown is held.");
+                "{=BC_Preview_KeepTerm}The old custom has more friends than the reformers reckoned on. Few care to change the terms by which the Crown is held.",
+                agenda.Mandate.Direction > 0
+                    ? "{=BC_Preview_ThinLonger}Many would give the Crown a longer reign. But a ruler needs more than kind words to keep the throne, and some can offer little else just now."
+                    : "{=BC_Preview_ThinShorter}Many are impatient to choose a ruler again. If only their voices carried as much weight in council as they do in the hall.",
+                "{=BC_Preview_ThinKeepTerm}Most would keep to the old custom. But some of its staunchest defenders have little sway left, and those eager for change know it.");
         }
         private void SetMandateOutcomeText()
         {
