@@ -1053,3 +1053,4 @@ Improved dynastic marriages with voluntary residence at a spouse's court and the
 1.6.2 CHANGELOG
 
 Improved political voting previews with colour-coded support, influence availability and more immersive deliberation dialogues.
+Expanded Bellum’s integration API with personal lordship and marriage settlement queries.
