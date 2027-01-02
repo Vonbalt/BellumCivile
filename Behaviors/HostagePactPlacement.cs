@@ -106,8 +106,40 @@ namespace BellumCivile.Behaviors
                 ? VoluntaryPactDeliveryResult.Cancelled : VoluntaryPactDeliveryResult.Deferred;
         }
 
+        internal string EstablishTestPact(Kingdom first, Kingdom second, int days)
+        {
+            if (!BellumCivileOptions.EnableWarPeaceLogicRevamp) return "Error: Enable Bellum's war and peace revamp first.";
+            if (days < 1 || !HostagePactRules.IsValidDuration(days)) return "Error: Invalid hostage pact duration.";
+            if (first == second || first?.Leader == null || second?.Leader == null || first.IsEliminated || second.IsEliminated)
+                return "Error: Choose two different active kingdoms with rulers.";
+            if (first.IsAtWarWith(second) || first.IsAllyWith(second)) return "Error: The kingdoms must be at peace and not allied.";
+            if (ClientKingdomBehavior.Instance?.IsClientKingdom(first) == true
+                || ClientKingdomBehavior.Instance?.IsClientKingdom(second) == true)
+                return "Error: Client kingdoms cannot exchange hostages independently.";
+            if (HasPactBetween(first, second)
+                || Campaign.Current?.GetCampaignBehavior<VoluntaryPactProposalBehavior>()?.HasPendingPair(first, second) == true)
+                return "Error: These kingdoms already have a pledge or a proposal in progress.";
+
+            foreach (var realm in new[] { first, second })
+            {
+                if (BellumKingdomVisibilityHelper.IsTemporaryBellumKingdom(realm) || CivilWarConflictBehavior.IsRealmTransferPending(realm))
+                    return $"Error: {realm.Name} is temporary or in transition.";
+                if (SelectHolding(realm.RulingClan) == null) return $"Error: {realm.Name}'s ruling house has no secure holding.";
+            }
+            Hero Candidate(Kingdom realm, Hero other = null) => TreatyHostageEligibility.GetCandidates(realm)
+                .FirstOrDefault(c => c.Hero != Hero.MainHero && c.Hero != other)?.Hero;
+            var a = Candidate(first);
+            var b = Candidate(second, a);
+            if (a == null || b == null) return $"Error: {(a == null ? first : second).Name}'s ruler has no eligible relative available.";
+
+            // No price was negotiated. Use the fixed-price record so even a one-day test has valid custody terms.
+            return TryEstablishCore(first, second, a, b, days, null, true, null, out var pact)
+                ? $"Hostage pact for {days} day(s): {a.Name} of {first.Name} at {pact.FirstHostage.Holding.Name}; {b.Name} of {second.Name} at {pact.SecondHostage.Holding.Name}."
+                : "Error: The hostage exchange could not be completed. Check the custody log for details.";
+        }
+
         private bool TryEstablishCore(Kingdom first, Kingdom second, Hero firstHostage, Hero secondHostage,
-            int durationDays, int baselineDays, bool voluntaryPeacetime, string voluntaryProposalId, out HostagePactRecord result)
+            int durationDays, int? baselineDays, bool voluntaryPeacetime, string voluntaryProposalId, out HostagePactRecord result)
         {
             result = null;
             if (_maintaining || !BellumCivileOptions.EnableWarPeaceLogicRevamp || first == null || second == null
@@ -126,8 +158,11 @@ namespace BellumCivile.Behaviors
             var firstRecord = Prepare(a, first.RulingClan, second.RulingClan, baselineDays);
             var secondRecord = Prepare(b, second.RulingClan, first.RulingClan, baselineDays);
             if ((a != null && firstRecord == null) || (b != null && secondRecord == null)) return false;
-            if (firstRecord != null) firstRecord.NegotiatedCost = HostagePactRules.GetNegotiatedCost(firstRecord.Tier, durationDays, baselineDays);
-            if (secondRecord != null) secondRecord.NegotiatedCost = HostagePactRules.GetNegotiatedCost(secondRecord.Tier, durationDays, baselineDays);
+            if (baselineDays.HasValue)
+            {
+                if (firstRecord != null) firstRecord.NegotiatedCost = HostagePactRules.GetNegotiatedCost(firstRecord.Tier, durationDays, baselineDays.Value);
+                if (secondRecord != null) secondRecord.NegotiatedCost = HostagePactRules.GetNegotiatedCost(secondRecord.Tier, durationDays, baselineDays.Value);
+            }
             var pact = new HostagePactRecord { Id = Guid.NewGuid().ToString("N"), FirstRealm = first, SecondRealm = second,
                 FirstHouse = first.RulingClan, SecondHouse = second.RulingClan,
                 AgreedDurationDays = durationDays, DurationRecorded = true,
@@ -158,7 +193,7 @@ namespace BellumCivile.Behaviors
             return false;
         }
 
-        private static TreatyHostageRecord Prepare(TreatyHostageCandidate candidate, Clan supplier, Clan receiver, int baselineDays)
+        private static TreatyHostageRecord Prepare(TreatyHostageCandidate candidate, Clan supplier, Clan receiver, int? baselineDays)
         {
             if (candidate == null) return null;
             var holding = SelectHolding(receiver);
@@ -166,7 +201,7 @@ namespace BellumCivile.Behaviors
                 ReceivingHouse = receiver, Holding = holding, PreviousHome = candidate.Hero.CurrentSettlement,
                 PreviousHeroState = (int)candidate.Hero.HeroState, Tier = candidate.Tier,
                 NegotiatedCost = HostagePactRules.GetTreatyCost(candidate.Tier),
-                DurationPriced = true, DurationBaselineDays = baselineDays };
+                DurationPriced = baselineDays.HasValue, DurationBaselineDays = baselineDays.GetValueOrDefault() };
         }
 
         private static bool Place(TreatyHostageRecord record)

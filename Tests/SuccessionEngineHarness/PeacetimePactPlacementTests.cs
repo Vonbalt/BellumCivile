@@ -58,6 +58,8 @@ internal static class PeacetimePactPlacementTests
     private static bool ClanRealm(Clan __instance, ref Kingdom __result)
     { __result = __instance == _firstHouse ? _first : _second; return false; }
     private static bool Holding(ref Settlement __result) { __result = _holding; return false; }
+    private static bool HoldingName(ref TaleWorlds.Localization.TextObject __result)
+    { __result = new TaleWorlds.Localization.TextObject("{=!}Test Keep"); return false; }
     private static bool Candidates(ref object __result) { __result = _candidates; return false; }
     private static bool Time(ref CampaignTime __result) { __result = CampaignTime.Days(_testDay); return false; }
     private static bool Place(TreatyHostageRecord record, ref bool __result)
@@ -577,6 +579,16 @@ internal static class PeacetimePactPlacementTests
             var establish = AccessTools.Method(typeof(HostagePactBehavior), "TryEstablishVoluntary");
             bool Run(HostagePactBehavior b) => (bool)establish.Invoke(b, new object[] { _first, _second, firstHero, secondHero, 100, 50 });
             List<HostagePactRecord> Pacts(HostagePactBehavior b) => (List<HostagePactRecord>)AccessTools.Field(typeof(HostagePactBehavior), "_pacts").GetValue(b);
+
+            _allied = _allyOnSecondPlacement = false; _placements = _recoveryCalls = 0;
+            var trial = new HostagePactBehavior();
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "Name"), nameof(HoldingName));
+            var report = trial.EstablishTestPact(_first, _second, 7);
+            check(report.Contains("Test Keep") && _placements == 2 && Pacts(trial).Single().EndDay == 7
+                && Pacts(trial).Single().FirstHostage.Hero == firstHero && Pacts(trial).Single().SecondHostage.Hero == secondHero,
+                "The console exchanges two different eligible hostages for the requested duration: " + report);
+            check(trial.EstablishTestPact(_second, _first, 30).StartsWith("Error:") && _placements == 2,
+                "Reversing the realms cannot duplicate a test pact");
 
             _allied = _allyOnSecondPlacement = false; _placements = _recoveryCalls = 0;
             var success = new HostagePactBehavior();

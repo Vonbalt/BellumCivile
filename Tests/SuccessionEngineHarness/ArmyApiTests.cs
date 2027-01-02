@@ -97,6 +97,13 @@ internal static class ArmyApiTests
     private static bool Player(ref Hero __result) { __result = _main; return false; }
     private static bool Relation(ref int __result) { __result = _relation; return false; }
     private static bool Enabled(ref bool __result) { __result = true; return false; }
+    private static bool Disabled(ref bool __result) { __result = false; return false; }
+    private static bool ArmyRealm(Army __instance, ref Kingdom __result) { __result = __instance.LeaderParty.LeaderHero.Clan.Kingdom; return false; }
+    private static bool PartyOf(Hero __instance, ref MobileParty __result) { __result = Leaders.First(p => p.Value == __instance).Key; return false; }
+    private static bool Owner(ref IFaction __result) { __result = _enemy; return false; }
+    private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Zero; return false; }
+    private static bool Label(ref TaleWorlds.Localization.TextObject __result)
+    { __result = new TaleWorlds.Localization.TextObject("{=!}Test"); return false; }
     private static bool Kingdoms(ref MBReadOnlyList<Kingdom> __result)
     {
         __result = new MBReadOnlyList<Kingdom>(Leaders.Values.Select(hero => hero.Clan.Kingdom).Distinct());
@@ -184,6 +191,8 @@ internal static class ArmyApiTests
             "Royal siege takes priority without duplicating the target or deleting native choices");
         var old = Campaign.Current;
         var h = new Harmony("bellum.tests.army-api");
+        var dayTicks = AccessTools.Field(typeof(CampaignTime), "TimeTicksPerDay");
+        var oldDayTicks = dayTicks.GetValue(null);
         var realm = Blank<Kingdom>(); realm.StringId = "realm";
         void Current(Campaign c) => AccessTools.PropertySetter(typeof(Campaign), "Current").Invoke(null, new object[] { c });
         bool Rejected() { try { BellumIntegration.IsTemporaryWarRealm(realm); return false; } catch (InvalidOperationException) { return true; } }
@@ -491,10 +500,44 @@ internal static class ArmyApiTests
             realm.StringId = "bc_feud_test";
             check(BellumIntegration.IsTemporaryWarRealm(realm) && BellumIntegration.CanSummonArmyParty(target, ruler),
                 "Active feud sides waive ordinary hierarchy and hostility restrictions");
+
+            // No live map or supplies in this fixture. Keep order acceptance, registration and revalidation real.
+            dayTicks.SetValue(null, 1000L);
+            realm.StringId = "realm";
+            _enemy = Blank<Kingdom>();
+            Patch(AccessTools.PropertyGetter(options, "EnableRoyalArmyCommands"), nameof(Enabled));
+            Patch(AccessTools.PropertyGetter(typeof(CampaignTime), "Now"), nameof(Now));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "PartyBelongedTo"), nameof(PartyOf));
+            Patch(AccessTools.PropertyGetter(typeof(Hero), "Name"), nameof(Label));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "Name"), nameof(Label));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "MapFaction"), nameof(Owner));
+            Patch(AccessTools.PropertyGetter(typeof(Settlement), "IsFortification"), nameof(Enabled));
+            Patch(AccessTools.PropertyGetter(typeof(Army), "Kingdom"), nameof(ArmyRealm));
+            foreach (var method in new[] { "ActiveArmy", "Supplied", "StrongEnough", "Reachable" })
+                Patch(AccessTools.Method(behavior, method), nameof(Enabled));
+            foreach (var method in new[] { "Locked", "ReadyToMarch" })
+                Patch(AccessTools.Method(behavior, method), nameof(Disabled));
+            Set(army, "<LeaderParty>k__BackingField", ruler);
+            Set(ruler, "_army", army);
+            AccessTools.PropertySetter(typeof(MobileParty), "Ai").Invoke(ruler, new object[] { Blank<MobilePartyAi>() });
+            var royal = (RoyalArmyOrdersBehavior)instance;
+            var report = royal.IssueTestOrder(Leaders[ruler], RoyalCommand.Besiege, fort);
+            check(!report.StartsWith("Error:") && BellumIntegration.HasActiveRoyalOrders(army)
+                && royal.Find(army).Target == fort && royal.Find(army).ReservedInfluence == 0 && royal.Pending(army) == null,
+                "An immediate free test order is visible to an AI planner outside the player's realm: " + report);
+            var active = royal.Find(army);
+            check(royal.IssueTestOrder(Leaders[ruler], RoyalCommand.Patrol, fort).StartsWith("Error:")
+                && royal.Find(army) == active, "An active order cannot be overwritten by the console");
+            active.IsTestOrder = false;
+            check(!BellumIntegration.HasActiveRoyalOrders(army), "Normal orders still require player authority");
+            active.IsTestOrder = true;
+            _enemy = Blank<Kingdom>();
+            check(!BellumIntegration.HasActiveRoyalOrders(army), "A change of ownership invalidates even a test order");
         }
         finally
         {
-            h.UnpatchAll(h.Id); Leaders.Clear(); _main = null; _ally = _enemy = null; Current(old);
+            h.UnpatchAll(h.Id); dayTicks.SetValue(null, oldDayTicks);
+            Leaders.Clear(); _main = null; _ally = _enemy = null; Current(old);
         }
     }
     private static bool SkipLog() => false;

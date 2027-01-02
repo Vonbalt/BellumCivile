@@ -38,13 +38,16 @@ internal static class AlliancePeaceTests
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static bool Campaign(ref Campaign __result) { __result = _campaign; return false; }
     private static bool Player(ref Clan __result) { __result = _player; return false; }
-    private static bool Realm(ref Kingdom __result) { __result = _first; return false; }
-    private static bool ClanRealm(ref Kingdom __result) { __result = _first; return false; }
+    private static bool _outside;
+    private static int _day, _votes;
+    private static bool Realm(ref Kingdom __result) { __result = _outside ? _other : _first; return false; }
+    private static bool ClanRealm(Clan __instance, ref Kingdom __result) { __result = _outside && __instance == _player ? _other : _first; return false; }
     private static bool Ruler(ref Clan __result) { __result = _playerRules ? _player : _ruler; return false; }
     private static bool Enabled(ref bool __result) { __result = _enabled; return false; }
     private static bool No(ref bool __result) { __result = false; return false; }
     private static bool Yes(ref bool __result) { __result = true; return false; }
-    private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Days(100); return false; }
+    private static bool Now(ref CampaignTime __result) { __result = CampaignTime.Days(_day); return false; }
+    private static bool CountVote() { _votes++; return false; }
     private static bool Resolve(string kingdomId, ref Kingdom __result)
     { __result = new[] { _first, _second, _caller, _other }.FirstOrDefault(k => k.StringId == kingdomId); return false; }
     private static bool Name(Kingdom __instance, ref TextObject __result)
@@ -53,6 +56,7 @@ internal static class AlliancePeaceTests
     { __result = new MBReadOnlyList<Kingdom>(new List<Kingdom> { _first, _second, _caller, _other }); return false; }
     private static bool SideEffect()
     { _effects++; throw new InvalidOperationException("An alliance-restricted treaty reached a side effect"); }
+    private static bool Draft() => _outside ? false : SideEffect();
     private static bool Remove() { _removed++; return false; }
     private static bool Message() { _messages++; return false; }
 
@@ -72,7 +76,7 @@ internal static class AlliancePeaceTests
         _caller = Blank<Kingdom>(); _caller.StringId = "caller";
         _other = Blank<Kingdom>(); _other.StringId = "other";
         _player = Blank<Clan>(); _npc = Blank<Clan>(); _ruler = Blank<Clan>();
-        _enabled = true; _playerRules = false;
+        _enabled = true; _playerRules = _outside = false; _day = 100; _votes = 0;
         var scores = new WarScoreBehavior();
         var treaties = new ForeignTreatyBehavior();
         var native = Blank<AllianceCampaignBehavior>();
@@ -144,7 +148,8 @@ internal static class AlliancePeaceTests
             Patch(AccessTools.Method(typeof(Kingdom), "RemoveDecision"), nameof(Remove));
             Patch(AccessTools.Method(notificationType.BaseType, "ExecuteRemove"), nameof(Remove));
             Patch(AccessTools.Method(typeof(InformationManager), "DisplayMessage", new[] { typeof(InformationMessage) }), nameof(Message));
-            foreach (string name in new[] { "DraftAiTerms", "SpendCouncilCommitments", "SpendRulerOverride", "ApplyTerritorialTerms", "ApplyRoyalMarriageTerms", "ApplyFinalCouncilConsequences" })
+            Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "DraftAiTerms"), nameof(Draft));
+            foreach (string name in new[] { "SpendCouncilCommitments", "SpendRulerOverride", "ApplyTerritorialTerms", "ApplyRoyalMarriageTerms", "ApplyFinalCouncilConsequences" })
                 Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), name), nameof(SideEffect));
             h.Patch(AccessTools.Method(typeof(Kingdom), "AddDecision"), prefix: new HarmonyMethod(typeof(KingdomPeaceDecisionAddedParleyCleanupPatch), "Prefix"));
             h.Patch(AccessTools.Method(notificationType, "OnInspect"), prefix: new HarmonyMethod(typeof(KingdomPeaceVoteNotificationParleyPatch), "Prefix"));
@@ -173,7 +178,7 @@ internal static class AlliancePeaceTests
                 foreach (bool aiOnly in new[] { false, true })
                 {
                     var war = War(forced);
-                    check(!(bool)Call(treaties, "TryQueueParley", war, forced, true, "test", aiOnly, aiOnly, _first, null, false, null, 0)
+                    check(!(bool)Call(treaties, "TryQueueParley", war, forced, true, "test", aiOnly, aiOnly, _first, null, false, null, 0, aiOnly ? 5 : 0)
                         && proposals.Count == 0 && !war.ParleyPending && _effects == 0,
                         "Admission blocks before drafting, notifications or costs: forced=" + forced + "; AI=" + aiOnly);
                 }
@@ -267,6 +272,23 @@ internal static class AlliancePeaceTests
                 "Foreign peace notification guard does not take over internal conflict decisions");
             manager.Items.Remove(native);
             check(!Blocked(_first, _second), "Missing native alliance behavior does not prevent ordinary negotiations");
+            manager.Items.Add(new BellumIntegrationBehavior());
+            Patch(AccessTools.Method(typeof(ForeignTreatyBehavior), "ResolvePendingParley"), nameof(CountVote));
+            var timedWar = War();
+            check(treaties.QueueTestParley(_first, _second, 4).StartsWith("Error:") && !timedWar.ParleyPending,
+                "The console cannot put a player's own war on hold");
+            _outside = true;
+            string report = treaties.QueueTestParley(_first, _second, 4);
+            check(!report.StartsWith("Error:") && !proposals.Single().IsForced && BellumIntegration.IsPeacePending(_second, _first),
+                "Timed AI parley is visible to planners without forcing a result: " + report);
+            check(treaties.QueueTestParley(_second, _first, 10).StartsWith("Error:") && proposals.Count == 1,
+                "Duplicate command cannot replace or extend a parley");
+            _day = 103; Call(treaties, "OnDailyTick");
+            check(_votes == 0 && timedWar.ParleyPending, "No early AI vote during the requested observation period");
+            _day = 104; Call(treaties, "OnDailyTick");
+            check(_votes == 1, "Normal AI consideration resumes on the due date");
+            Pending(); Call(treaties, "OnDailyTick");
+            check(_votes == 2, "Ordinary parleys have no test hold");
         }
         finally { h.UnpatchAll(h.Id); ticks.SetValue(null, oldTicks); _campaign = null; }
     }

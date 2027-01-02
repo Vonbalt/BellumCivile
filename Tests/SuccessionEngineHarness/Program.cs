@@ -75,6 +75,11 @@ internal static class Program
                 AdvancedStartTitleTests.Run(Check);
                 Console.WriteLine($"{_checks} advanced start title checks passed.");
             }
+            else if (args.Contains("--campaign-commands"))
+            {
+                CampaignTestCommandTests.Run(Check);
+                Console.WriteLine($"{_checks} campaign command checks passed.");
+            }
             else if (args.Contains("--army-api"))
             {
                 ArmyApiTests.Run(Check, _game);

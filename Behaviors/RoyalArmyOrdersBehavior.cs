@@ -55,6 +55,7 @@ namespace BellumCivile
         [SaveableField(19)] internal double DeliveryDay;
         [SaveableField(20)] internal int ReservedInfluence;
         [SaveableField(21)] internal Clan PayingClan;
+        [SaveableField(22)] internal bool IsTestOrder;
         internal bool IsSupport => SupportedArmy != null;
         internal bool IsDefensive => FriendlyRealm != null;
         internal RoyalCommand Command => IsSupport ? RoyalCommand.Support : IsDefensive ? (Patrol ? RoyalCommand.Patrol : RoyalCommand.Reinforce)
@@ -191,7 +192,8 @@ namespace BellumCivile.Behaviors
         private bool Current(RoyalArmyOrder order) => CampaignTime.Now.ToDays < order.Deadline && Valid(order);
 
         private bool Valid(RoyalArmyOrder order) => BellumCivileOptions.EnableRoyalArmyCommands && !_externalCommander
-            && InCommand(order.Army) && order.Issuer == Hero.MainHero && order.Army.Kingdom == order.Realm
+            && (order.IsTestOrder ? !order.IsSupport && ActiveArmy(order.Army) : InCommand(order.Army))
+            && order.Issuer == Hero.MainHero && order.Army.Kingdom == order.Realm
             && order.Commander == order.Army.LeaderParty.LeaderHero && (order.IsSupport || order.Target != null)
             && (order.IsSupport ? order.SupportedArmy.Kingdom == order.FriendlyRealm && ValidSupport(order.Army, order.SupportedArmy)
                 : order.IsDefensive
@@ -352,7 +354,8 @@ namespace BellumCivile.Behaviors
         {
             _pending.Remove(order.Army);
             _orders[order.Army] = order;
-            ChangeClanInfluenceAction.Apply(order.Commander.Clan, order.ReservedInfluence);
+            if (order.ReservedInfluence != 0)
+                ChangeClanInfluenceAction.Apply(order.Commander.Clan, order.ReservedInfluence);
             order.ReservedInfluence = 0;
             order.PayingClan = null;
         }
@@ -404,7 +407,6 @@ namespace BellumCivile.Behaviors
 
         internal TextObject Issue(Army army, Hero commander, Kingdom targetRealm, Settlement target, int quotedCost, RoyalCommand command)
         {
-            bool raid = command == RoyalCommand.Raid;
             bool defensive = command == RoyalCommand.Reinforce || command == RoyalCommand.Patrol;
             bool patrol = command == RoyalCommand.Patrol;
             var block = Block(army, defensive: defensive);
@@ -415,9 +417,43 @@ namespace BellumCivile.Behaviors
                 || target == null || !target.IsFortification || target.MapFaction != targetRealm
                 || (Find(army) is RoyalArmyOrder current && current.Target == target && current.Command == command))
                 return new TextObject("{=BC_Orders_Changed}The circumstances have changed. Review your orders before sending a messenger.");
-            return Dispatch(new RoyalArmyOrder { Army = army, Commander = commander, Realm = army.Kingdom,
+            return Dispatch(SettlementOrder(army, commander, targetRealm, target, command), quotedCost);
+        }
+
+        private static RoyalArmyOrder SettlementOrder(Army army, Hero commander, Kingdom targetRealm, Settlement target, RoyalCommand command)
+        {
+            bool defensive = command == RoyalCommand.Reinforce || command == RoyalCommand.Patrol;
+            return new RoyalArmyOrder { Army = army, Commander = commander, Realm = army.Kingdom,
                 Issuer = Hero.MainHero, Enemy = defensive ? null : targetRealm, FriendlyRealm = defensive ? targetRealm : null,
-                Patrol = patrol, Target = target, RemainingVillages = raid ? new List<string>() : null }, quotedCost);
+                Patrol = command == RoyalCommand.Patrol, Target = target, RemainingVillages = command == RoyalCommand.Raid ? new List<string>() : null };
+        }
+
+        internal string IssueTestOrder(Hero commander, RoyalCommand command, Settlement destination)
+        {
+            if (!BellumCivileOptions.EnableRoyalArmyCommands) return "Error: Enable royal army commands first.";
+            if (_externalCommander) return "Error: Military AI Overhaul is directing these armies.";
+            var army = commander?.PartyBelongedTo?.Army;
+            if (!ActiveArmy(army) || army.LeaderParty.LeaderHero != commander)
+                return "Error: Choose the leader of an active AI army, not an attached party.";
+            if (Pending(army) != null || _orders.ContainsKey(army))
+                return "Error: This army already has orders or a messenger on the way.";
+            if (army.LeaderParty.Ai == null || Locked(army.LeaderParty))
+                return "Error: This army is engaged or cannot change its orders right now.";
+            bool singleVillage = command == RoyalCommand.Raid && destination?.IsVillage == true;
+            var target = singleVillage ? destination.Village?.Bound : destination;
+            if (target?.IsFortification != true || !(target.MapFaction is Kingdom realm) || realm.IsEliminated)
+                return "Error: Choose a town or castle held by a kingdom, or a bound village for a raid.";
+
+            var order = SettlementOrder(army, commander, realm, target, command);
+            order.IsTestOrder = true;
+            if (!Valid(order))
+                return order.Patrol ? "Error: Patrol your army's own kingdom during a war."
+                    : order.IsDefensive ? "Error: Reinforce your army's kingdom or an ally fighting a common enemy."
+                    : "Error: The target must belong to a kingdom at war with this army.";
+            if (singleVillage) order.RemainingVillages.Add(destination.StringId);
+            var reason = AcceptSettlement(order);
+            return reason != null ? $"Error: {reason}"
+                : $"{commander.Name}: {command} {destination.Name} (first destination: {order.Destination.Name}). No influence spent.";
         }
 
         private TextObject AcceptSettlement(RoyalArmyOrder order)
@@ -447,14 +483,16 @@ namespace BellumCivile.Behaviors
             order.Deadline = CampaignTime.Now.ToDays + days;
             if (raid)
             {
-                order.RemainingVillages = target.BoundVillages.Where(v => RaidAvailable(v, targetRealm))
-                    .Select(v => v.Settlement.StringId).Distinct().ToList();
+                if (order.RemainingVillages.Count == 0)
+                    order.RemainingVillages = target.BoundVillages.Where(v => RaidAvailable(v, targetRealm))
+                        .Select(v => v.Settlement.StringId).Distinct().ToList();
                 if (!SelectVillage(order))
                     return new TextObject("{=BC_Orders_NoVillage}{COMMANDER} reports that none of the villages around {TARGET} are within reach of the raiders.").SetTextVariable("COMMANDER", commander.Name).SetTextVariable("TARGET", target.Name);
             }
             Activate(order);
             party.Ai.RethinkAtNextHourlyTick = true;
             DirectMarch(order);
+            if (order.IsTestOrder) return null;
             Chat((patrol ? new TextObject("{=BC_Orders_PatrolAccepted}{COMMANDER} will see to it that the roads around {TARGET} are patrolled for {DAYS} days upon arrival.")
                 : order.Relieving ? new TextObject("{=BC_Orders_ReliefAccepted}{COMMANDER} has received your orders to relieve {TARGET} and hold it for {DAYS} days once the siege is lifted.")
                 : defensive ? new TextObject("{=BC_Orders_ReinforceAccepted}{COMMANDER} will reinforce the garrison at {TARGET} and stand watch there for {DAYS} days upon arrival.")

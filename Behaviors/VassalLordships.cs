@@ -82,13 +82,14 @@ namespace BellumCivile.Behaviors
             if (village != null && TryGrantVassal(clan, village, oath.Recipient, oath.Ruler, out var grant)) _oathGrant = grant;
         }
 
-        internal bool CanGrantVassal(Clan source, Settlement village, Hero recipient)
-            => CanGrantVassalEstate(source, village, recipient) && ShareLordshipRealm(source, recipient.Clan);
+        internal bool CanGrantVassal(Clan source, Settlement village, Hero recipient, bool allowAiGrant = false)
+            => (allowAiGrant || source == Clan.PlayerClan || recipient?.Clan == Clan.PlayerClan)
+                && CanGrantVassalEstate(source, village, recipient) && ShareLordshipRealm(source, recipient.Clan);
 
         private bool CanGrantVassalEstate(Clan source, Settlement village, Hero recipient)
             => Ready && recipient?.Clan != null && HouseholdMembership.Supports(source) && source != recipient.Clan
                 && (recipient.Clan == Clan.PlayerClan ? source.Kingdom?.RulingClan == source
-                    : IsPlayerVassal(source, recipient.Clan))
+                    : IsVassal(source, recipient.Clan))
                 && recipient == recipient.Clan.Leader
                 && recipient.IsAlive && !recipient.IsChild && !recipient.IsDisabled && !recipient.IsPrisoner
                 && !recipient.Clan.IsUnderMercenaryService
@@ -100,9 +101,9 @@ namespace BellumCivile.Behaviors
             => source == Clan.PlayerClan && recipient?.Clan != null && recipient.Clan.Kingdom == null
                 && CanGrantVassalEstate(source, village, recipient);
 
-        private static bool IsPlayerVassal(Clan source, Clan house)
+        private static bool IsVassal(Clan source, Clan house)
         {
-            if (source == null || source != Clan.PlayerClan || source.Kingdom == null || source.IsUnderMercenaryService
+            if (source == null || source.Kingdom == null || source.IsUnderMercenaryService
                 || house == null || house == source || !house.IsNoble || house.IsEliminated
                 || house.IsMinorFaction || house.IsUnderMercenaryService) return false;
             if (house.Kingdom == null)
@@ -115,7 +116,7 @@ namespace BellumCivile.Behaviors
         {
             var source = Clan.PlayerClan;
             IEnumerable<Hero> people = audience == GrantAudience.Vassals
-                ? source?.Kingdom?.Clans.Where(c => IsPlayerVassal(source, c)).Select(c => c.Leader) ?? Enumerable.Empty<Hero>()
+                ? source?.Kingdom?.Clans.Where(c => IsVassal(source, c)).Select(c => c.Leader) ?? Enumerable.Empty<Hero>()
                 : HouseholdMembership.Members(source).Where(h => audience == GrantAudience.Family
                     ? HouseholdMembership.IsFamily(h) : HouseholdMembership.IsRetainer(h));
             return people.Where(h => h?.IsAlive == true && !h.IsDisabled && !h.IsChild && !h.IsNotable
@@ -137,10 +138,11 @@ namespace BellumCivile.Behaviors
             return TryGrantVassal(Clan.PlayerClan, village, recipient, Clan.PlayerClan.Leader, out _);
         }
 
-        internal bool TryGrantVassal(Clan source, Settlement village, Hero recipient, Hero ruler, out PersonalLordshipRecord grant)
+        internal bool TryGrantVassal(Clan source, Settlement village, Hero recipient, Hero ruler, out PersonalLordshipRecord grant,
+            bool allowAiGrant = false)
         {
             grant = null;
-            if (ruler != source?.Leader || !CanGrantVassal(source, village, recipient)) return false;
+            if (ruler != source?.Leader || !CanGrantVassal(source, village, recipient, allowAiGrant)) return false;
             grant = new PersonalLordshipRecord { Village = village, Parent = village.Village.Bound, GrantingClan = source,
                 Holder = recipient, GrantedDay = Now, RewardApplied = true, IsVassalGrant = true,
                 BeneficiaryClan = recipient.Clan, Grantor = ruler };

@@ -672,6 +672,29 @@ namespace BellumCivile.Behaviors
             return kingdom != null && !kingdom.IsEliminated && kingdom.RulingClan?.Leader != null;
         }
 
+        internal string QueueTestParley(Kingdom first, Kingdom second, int days)
+        {
+            if (!WarPeaceRevampBehavior.IsRevampEnabled()) return "Error: Enable Bellum's war and peace revamp first.";
+            if (first == second || !IsTreatyRealmAvailable(first) || !IsTreatyRealmAvailable(second)
+                || !IsAiOnlyWar(first, second) || Clan.PlayerClan?.Kingdom == first || Clan.PlayerClan?.Kingdom == second)
+                return "Error: Choose two active AI kingdoms outside the player's service.";
+            if (!first.IsAtWarWith(second)) return $"Error: {first.Name} and {second.Name} are not at war.";
+            var war = Campaign.Current.GetCampaignBehavior<WarScoreBehavior>()?.GetActiveWar(first, second);
+            if (war?.ConflictType != WarScoreConflictType.ForeignWar || !WarScoreBehavior.IsForeignWarPair(first, second))
+                return "Error: Choose the two principal kingdoms in an active foreign war.";
+            EnsureCollectionsInitialized();
+            if (war.ParleyPending || war.WhitePeaceOfferPending || war.ResolutionPending || war.TerminalResolutionQueued
+                || CivilWarConflictBehavior.IsScoreTransferPending(war) || _preparedOffers.ContainsKey(war)
+                || _proposals.Any(p => p?.WarKey == war.WarKey
+                    && (p.State == TreatyProposalState.ParleyPending || p.State == TreatyProposalState.Accepted)))
+                return "Error: A peace offer or settlement is already pending in this war.";
+
+            // Skip the AI's decision to initiate talks, not the normal draft, vote or settlement.
+            return TryQueueParley(war, false, false, "console", true, false, first, out var report, testHoldDays: days)
+                ? $"{report}. The AI will consider the terms on the first daily check after {days} day(s)."
+                : $"Error: {report}";
+        }
+
         internal string ForceWhitePeace(Kingdom first, Kingdom second)
         {
             if (first == second || !IsTreatyRealmAvailable(first) || !IsTreatyRealmAvailable(second))
@@ -868,7 +891,7 @@ namespace BellumCivile.Behaviors
 
         private bool TryQueueParley(WarScoreRecord war, bool forced, bool preferWhitePeace, string reason,
             bool requireAiOnly, bool automaticRequest, Kingdom drafter, out string report,
-            bool previewOnly = false, Clan sponsor = null, int filingCost = 0)
+            bool previewOnly = false, Clan sponsor = null, int filingCost = 0, int testHoldDays = 0)
         {
             report = "foreign parley could not be queued";
             if (!WarPeaceRevampBehavior.IsRevampEnabled() || war == null || !war.IsActive || war.ConflictType != WarScoreConflictType.ForeignWar)
@@ -977,6 +1000,7 @@ namespace BellumCivile.Behaviors
                 return false;
             }
 
+            proposal.TestHoldDays = testHoldDays;
             _proposals.Add(proposal);
             _councilSnapshots.Remove(proposal.ProposalId);
             BellumCivileLogger.Log($"Foreign treaty parley queued; war={war.WarKey}; winner={winner.StringId}; loser={loser.StringId}; forced={forced}; white_peace={preferWhitePeace}; reason={reason}.");
@@ -1203,6 +1227,8 @@ namespace BellumCivile.Behaviors
 
                 if (IsAiOnlyWar(winner, loser))
                 {
+                    if (proposal.IsTestHoldActive(today) && war?.ParleyPending == true && winner.IsAtWarWith(loser))
+                        continue;
                     ResolvePendingParley(war, proposal);
                     continue;
                 }

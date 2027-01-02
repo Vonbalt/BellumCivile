@@ -38,6 +38,11 @@ internal static class HostagePactRecordTests
         check((bool)Call(legacyOneSided, "TryActivate", 10d), "Wartime and legacy one-sided pacts remain supported");
         var mutualVoluntary = Make(); mutualVoluntary.VoluntaryPeacetime = true;
         check((bool)Call(mutualVoluntary, "TryActivate", 10d), "Voluntary pact accepts a valid mutual exchange");
+        var shortTest = Make();
+        shortTest.VoluntaryPeacetime = shortTest.DurationRecorded = true;
+        shortTest.AgreedDurationDays = 1;
+        check(shortTest.TryActivate(10.5) && !shortTest.IsDue(11.49) && shortTest.IsDue(11.5)
+            && !HostagePactRules.IsNegotiableDuration(1), "Fixed-price test pacts can expire in one day without changing negotiated durations");
         var longerVoluntary = Make(); longerVoluntary.VoluntaryPeacetime = true;
         longerVoluntary.DurationRecorded = true; longerVoluntary.AgreedDurationDays = 100;
         longerVoluntary.FirstHostage.DurationPriced = longerVoluntary.SecondHostage.DurationPriced = true;

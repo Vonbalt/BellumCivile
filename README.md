@@ -876,6 +876,17 @@ Automatic mutual white peace requires absolute score **<=10**, both strength-wei
 
 For testing with the revamp enabled, use `civilwars.force_peace Vlandia | Battania` (kingdom names or IDs). It settles the principal foreign war through the normal white-peace path, returns occupations and cancels pending votes without charging pledges. It skips readiness and ratification, but not quest or call-to-arms restrictions. Use `civilwars.end` for civil wars.
 
+#### Campaign AI testing
+
+These commands require a loaded campaign and cheat mode. Use a test save: they create real orders, agreements and grants. Use names or StringIds, separating arguments with `|`. Both durations accept 1 to 1,000 campaign days.
+
+| Command | Effect |
+| --- | --- |
+| `civilwars.queue_parley Vlandia \| Battania 3` | Starts talks in an active foreign war between two AI kingdoms. The first realm drafts the terms. On the first daily check after the requested time (default 3 days), the AI may accept or reject them. Does not force peace or replace pending talks. |
+| `civilwars.hostage_pact Vlandia \| Battania 7` | Exchanges eligible relatives of both sovereign ruling houses at peace, without a vote. Each needs a safe holding. Omit the duration to use the configured pact minimum. |
+| `civilwars.royal_order <army leader> \| besiege \| <settlement>` | Issues an immediate, free order without requiring the player to be ruler or Marshal. Use `besiege`, `reinforce` or `patrol` with a town or castle; `raid` accepts a single village or a town or castle for its surrounding villages. Normal military restrictions still apply. |
+| `civilwars.grant_lordship <lord> \| <village>` | The holder of the parent barony grants a vacant village to an eligible NPC noble in their own household or the head of a vassal house. Does not transfer the barony. |
+
 For an active private war, enable cheats and run `civilwars.claim_feud_wars` to see the participating clan IDs. Use `civilwars.end_feud <clan name or ID> claimant`, `holder` or `peace`. The clan identifies the war, even if it is a supporter. The last word selects claimant victory, holder victory or white peace, regardless of the named clan's side. Resume time on the campaign map to process the settlement. An existing outcome cannot be overwritten.
 
 At forced capitulation, a defeated player ruler can review and sign the victorious ruler's terms but cannot edit or reset them. Disabled controls explain this restriction. The same authority check guards backend draft replacement, including saved pending parleys. Ordinary negotiations remain editable, and a victorious player ruler may still grant lenient terms or white peace. If a forced NPC draft becomes over budget while the defeated player is reviewing it, signing requests a within-budget revision by the victor and leaves the new terms open for review before a second signature; an unrecoverable draft closes without spending influence or applying terms.
@@ -1298,6 +1309,8 @@ Additive API extensions keep version 1; probe for the particular method/event wh
 | `ManagesRelationPair(first, second)` | Includes the enabled setting and Bellum's hero-pair eligibility. Temporary relation-patch suppression does not surrender ownership. |
 | `GetHostageStatus(hero)` | Returns a copied status, or null when no relevant reservation/captivity remains. Distinguishes reserved, active peace pledge, awaiting disposition and ordinary retained prisoner; also exposes expiry, agreement validity, protection and actual treaty custody. |
 | `IsPlayerNominalFief(village)`, `GetPlayerNominalFiefIds()` | Read-only queries for the active player character's valid personal village lordship. Returns a boolean or a copied zero-or-one village StringId list, excluding native holdings and grants to other household members. |
+| `Settlement GetLordshipVillage(Hero hero)` | The hero's active personal lordship, including vassal and marriage grants. Returns null for no grant. Owning the parent castle or town does not count. |
+| `bool HasMarriageSettlement(Hero hero)` | True only for an active lifetime marriage grant to this hero, not a betrothal promise or an ordinary lordship. |
 | `GetCourtAgendas(realm)` | Copies current/retained agendas with persistent IDs, objective kind/target/action, enact/repeal direction, state and dates. Session dates are scheduling data, not record identity. |
 | `GetClaimFeuds(realm)`, `ClaimFeudPetitionReady` | Read active private disputes and receive newly queued petitions before normal judgment. |
 | `CanJudgeClaimFeud`, `TryJudgeClaimFeud` | Validate a court hearing and deliver the current ruler's verdict through Bellum's ordinary petition rules. |

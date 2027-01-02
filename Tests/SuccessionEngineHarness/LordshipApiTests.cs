@@ -89,6 +89,7 @@ internal static class LordshipApiTests
             var ordinary = Village(_player, "native_owned_village", out var playerCastle);
             var registry = new LordshipBehavior(); Registry(registry); Field(registry, "_campaign", campaign);
             void Empty(string reason) => check(!BellumIntegration.IsPlayerNominalFief(village)
+                && BellumIntegration.GetLordshipVillage(_main) == null && !BellumIntegration.HasMarriageSettlement(_main)
                 && BellumIntegration.GetPlayerNominalFiefIds().Count == 0, reason);
             Registry(null); Empty("An absent lordship registry returns false/empty without creating one"); Registry(registry);
             var grant = new PersonalLordshipRecord { Village = village, Parent = parent, GrantingClan = source,
@@ -97,6 +98,26 @@ internal static class LordshipApiTests
             Empty("Saved grants remain unavailable until lordship initialization finishes");
             Field(registry, "_ready", true);
             var api = System.Type.GetType("BellumCivile.BellumIntegration, BellumCivile", true);
+            var byHero = api.GetMethod("GetLordshipVillage", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Hero) }, null);
+            var marriage = api.GetMethod("HasMarriageSettlement", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Hero) }, null);
+            check(byHero?.ReturnType == typeof(Settlement) && marriage?.ReturnType == typeof(bool)
+                && byHero.Invoke(null, new object[] { _main }) == village && !(bool)marriage.Invoke(null, new object[] { _main }),
+                "Campaign AI integrations can discover a vassal grant by hero without treating it as a marriage grant");
+            check(BellumIntegration.GetLordshipVillage(null) == null && !BellumIntegration.HasMarriageSettlement(null)
+                && BellumIntegration.GetLordshipVillage(ruler) == null, "Null heroes and the barony owner have no personal grant");
+            var noble = Person(source, "npc");
+            var estate = Village(source, "village_A2", out var seat);
+            var gift = new PersonalLordshipRecord { Village = estate, Parent = seat, GrantingClan = source, Holder = noble };
+            Grants(registry).Add(gift); Index(registry);
+            check(BellumIntegration.GetLordshipVillage(noble) == estate && !BellumIntegration.HasMarriageSettlement(noble),
+                "An NPC household grant is visible without a marriage lock");
+            gift.IsMarriageSettlement = true;
+            check(BellumIntegration.HasMarriageSettlement(noble) && BellumIntegration.GetLordshipVillage(noble) == estate,
+                "A lifetime grant is identified by its recipient");
+            Field(seat.Town, "_ownerClan", _player);
+            check(!BellumIntegration.HasMarriageSettlement(noble) && BellumIntegration.GetLordshipVillage(noble) == null,
+                "Losing the parent holding invalidates both queries before maintenance");
+            Grants(registry).Remove(gift); Index(registry);
             var getIds = api.GetMethod("GetPlayerNominalFiefIds", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
             var isFief = api.GetMethod("IsPlayerNominalFief", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Settlement) }, null);
             check(getIds?.ReturnType == typeof(IReadOnlyList<string>) && isFief?.ReturnType == typeof(bool)
@@ -113,8 +134,10 @@ internal static class LordshipApiTests
                 && parent.OwnerClan == source && Grants(registry).Single() == grant,
                 "Returned IDs are detached snapshots and querying does not change grants, revisions or native ownership");
             check(Task.Run(() => Rejected(() => BellumIntegration.GetPlayerNominalFiefIds())
+                && Rejected(() => BellumIntegration.GetLordshipVillage(noble))
+                && Rejected(() => BellumIntegration.HasMarriageSettlement(noble))
                 && Rejected(() => BellumIntegration.IsPlayerNominalFief(village))).Result,
-                "Both queries reject background access before reading mutable campaign state");
+                "All lordship queries reject background access before reading mutable campaign state");
             Field(registry, "_campaign", Blank<Campaign>()); Empty("A registry from another campaign cannot leak stale grants"); Field(registry, "_campaign", campaign);
             var initialHero = _main;
             _main = null; Empty("No active player character returns false/empty"); _main = initialHero;

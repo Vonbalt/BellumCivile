@@ -62,7 +62,7 @@ internal static partial class AsylumVisitTests
     private static readonly HashSet<Settlement> UnsafeHosts = new HashSet<Settlement>();
     private static readonly HashSet<Hero> Women = new HashSet<Hero>();
     private static readonly List<Settlement> Holdings = new List<Settlement>();
-    private static Clan _player, _exile, _vassal;
+    private static Clan _player, _exile, _vassal, _observer;
     private static Hero _ruler, _guest, _speaker;
     private static Kingdom _realm, _foreign;
     private static Clan _foreignCrown;
@@ -93,7 +93,7 @@ internal static partial class AsylumVisitTests
     private static bool Remaining(CampaignTime __instance, ref float __result) { __result = (float)__instance.ToDays - _day; return false; }
     private static bool Elapsed(CampaignTime __instance, ref float __result) { __result = _day - (float)__instance.ToDays; return false; }
     private static bool Future(CampaignTime __instance, ref bool __result) { __result = __instance.ToDays > _day; return false; }
-    private static bool Player(ref Clan __result) { __result = _player; return false; }
+    private static bool Player(ref Clan __result) { __result = _observer ?? _player; return false; }
     private static bool PlayerHero(ref Hero __result) { __result = _ruler; return false; }
     private static bool Speaker(ref Hero __result) { __result = _speaker; return false; }
     private static bool Leader(Clan __instance, ref Hero __result) { Leaders.TryGetValue(__instance, out __result); return false; }
@@ -499,11 +499,15 @@ internal static partial class AsylumVisitTests
         var component = Blank<Village>(); AccessTools.Field(typeof(Settlement), "Village").SetValue(village, component);
         AccessTools.Field(typeof(Village), "_bound").SetValue(component, parent);
         check((bool)Call(registry, "CanOfferAsylumGrant", _player, village, _guest), "An independent landless petitioner may be promised a vacant village");
-        check(!(bool)Call(registry, "CanGrantVassal", _player, village, _guest), "The promised estate cannot be granted before actual admission");
+        check(!registry.CanGrantVassal(_player, village, _guest), "The promised estate cannot be granted before actual admission");
         Realms[_exile] = _realm;
-        check((bool)Call(registry, "CanGrantVassal", _player, village, _guest), "An admitted landless vassal is eligible without becoming a household retainer");
-        var args = new object[] { _player, village, _guest, _ruler, null };
-        check((bool)Call(registry, "TryGrantVassal", args), "A player ruler can endow the admitted clan leader");
+        check(registry.CanGrantVassal(_player, village, _guest), "An admitted landless vassal is eligible without becoming a household retainer");
+        _observer = _vassal;
+        check(!registry.CanGrantVassal(_player, village, _guest)
+            && registry.CanGrantVassal(_player, village, _guest, allowAiGrant: true),
+            "Only explicit test grants permit a non-player ruler to endow an AI vassal through this path");
+        _observer = null;
+        check(registry.TryGrantVassal(_player, village, _guest, _ruler, out _), "A player ruler can endow the admitted clan leader");
         var grant = registry.GetGrant(_guest);
         check(grant?.IsValid == true && grant.IsVassalGrant && grant.BeneficiaryClan == _exile && parent.OwnerClan == _player,
             "Endowment preserves both clan identity and native parent-barony ownership");

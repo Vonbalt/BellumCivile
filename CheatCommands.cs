@@ -68,6 +68,10 @@
 * civilwars.defensive_pact_attack [Target Kingdom] | [Member Kingdom]
  * civilwars.war_score [Kingdom Name] | [Target Kingdom Name]
  * civilwars.force_peace [Kingdom Name] | [Target Kingdom Name]
+ * civilwars.queue_parley [Kingdom] | [Kingdom] [days]
+ * civilwars.hostage_pact [Kingdom] | [Kingdom] [days]
+ * civilwars.royal_order [Army Leader] | [besiege/raid/reinforce/patrol] | [Settlement]
+ * civilwars.grant_lordship [Lord] | [Village]
  * civilwars.foreign_treaties
  * civilwars.client_realms
  * civilwars.client_info [Client Kingdom Name]
@@ -103,7 +107,7 @@ namespace BellumCivile
     /// Why did I do this file?
     /// To provide a suite of in-game console commands for debugging and testing the mod's core political and rebellion systems without needing to play through entire campaigns.
     /// </summary>
-    public static class CheatCommands
+    public static partial class CheatCommands
     {
         [CommandLineFunctionality.CommandLineArgumentFunction("test_companion", "civilwars")]
         public static string TestCompanion(List<string> args)

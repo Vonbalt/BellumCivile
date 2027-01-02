@@ -8,6 +8,20 @@ namespace BellumCivile
 {
     public static partial class BellumIntegration
     {
+        /// <summary>The village held personally by this hero, or null if there is no active grant.</summary>
+        public static Settlement GetLordshipVillage(Hero hero) => GetActiveLordship(hero)?.Village;
+
+        /// <summary>Whether this hero holds a lifetime lordship granted as a marriage settlement.</summary>
+        public static bool HasMarriageSettlement(Hero hero) => GetActiveLordship(hero)?.IsMarriageSettlement == true;
+
+        private static PersonalLordshipRecord GetActiveLordship(Hero hero)
+        {
+            BellumIntegrationBehavior.RequireCampaignThread();
+            var registry = LordshipBehavior.Instance;
+            var grant = registry?.Ready == true ? registry.GetGrant(hero) : null;
+            return grant?.IsValid == true && grant.Holder == hero ? grant : null;
+        }
+
         /// <summary>Whether this village is the active player character's valid personal lordship.</summary>
         public static bool IsPlayerNominalFief(Settlement village)
         {

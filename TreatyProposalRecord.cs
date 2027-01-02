@@ -30,6 +30,9 @@ namespace BellumCivile
         [SaveableField(21)] private bool _councilConsequencesApplied;
         [SaveableField(22)] private float _resolvedDay;
         [SaveableField(23)] private bool _hasResolutionDate;
+        [SaveableField(24)] internal int TestHoldDays;
+
+        internal bool IsTestHoldActive(float today) => TestHoldDays > 0 && today < CreatedDay + TestHoldDays;
 
         internal bool TryMarkCouncilConsequences()
         {
